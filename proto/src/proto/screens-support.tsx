@@ -88,7 +88,8 @@ function TicketThreadModal({ ticket, onClose, staff }: { ticket: SupportTicket; 
 
 export function SupportScreen() {
   const { ticketList, feedbackList, createTicket, submitFeedback, voteFeedback, currentMember, navigate, signedIn, toast, query } = useApp();
-  const [tab, setTab] = useState(query.new === "feedback" ? "feedback" : query.tab === "tickets" ? "tickets" : "help");
+  const tab = query.new === "feedback" ? "feedback" : query.tab === "tickets" ? "tickets" : query.tab === "feedback" ? "feedback" : "help";
+  const setTab = (next: string) => navigate(`/support?tab=${next}`);
   const [faqQ, setFaqQ] = useState("");
   const [faqCat, setFaqCat] = useState("");
   const [openFaq, setOpenFaq] = useState<string | null>(null);

@@ -11,7 +11,7 @@ import { RegisterScreen } from "./screens-auth";
 import { DocumentsScreen, DocumentDetailScreen, EventsScreen, JobsScreen, JobDetailScreen, MentorshipScreen, MentorshipOfferDetailScreen, MyAccountScreen, NotificationsScreen, ProductDetailScreen, ShopScreen } from "./screens-public2";
 import { MessagingScreen } from "./screens-messaging";
 import { TopicsDirectoryScreen } from "./screens-channels";
-import { ArchiveScreen, ElectionScreen, GovernanceScreen, NotFoundScreen, PostScreen } from "./screens-governance";
+import { ArchiveScreen, ElectionScreen, GovernanceScreen, MeetingDetailScreen, MotionDetailScreen, NotFoundScreen, PollDetailScreen, PostScreen } from "./screens-governance";
 import { BloodBankScreen, CvBankScreen, GroupsScreen } from "./screens-hub";
 import { CompaniesScreen, CompanyProfileScreen } from "./screens-companies";
 
@@ -20,7 +20,6 @@ import { ContactsScreen, CardShareScreen } from "./screens-connections";
 import { RewardsScreen } from "./screens-rewards";
 import { GamesScreen, GameDetailScreen } from "./screens-games";
 import { FundraisingScreen } from "./screens-fundraising";
-import { SettingsScreen as MemberSettingsScreen } from "./screens-settings";
 import { WebmailScreen } from "./screens-webmail";
 import { OnboardingScreen } from "./screens-onboarding";
 import { EventDetailScreen, GroupDetailScreen, CommitteeDetailScreen } from "./screens-detail";
@@ -121,13 +120,16 @@ const routes: Route[] = [
   { pattern: /^\/events\/([^/]+)$/, render: ({ id }) => <EventDetailScreen id={id} />, allowVisitor: true },
   { pattern: /^\/events$/, render: () => <EventsScreen />, allowVisitor: true },
   /* fundraising is its own concern — campaigns, donors and targets live here, not on events */
-  { pattern: /^\/fundraising\/([^/]+)\/?$/, render: ({ id }) => <EventDetailScreen id={id} forceFundraising />, allowVisitor: true },
+  { pattern: /^\/fundraising\/campaign\/([^/]+)\/?$/, render: ({ id }) => <EventDetailScreen id={id} forceFundraising />, allowVisitor: true },
   { pattern: /^\/fundraising\/?$/, render: () => <FundraisingScreen />, allowVisitor: true },
   { pattern: /^\/mentorship$/, render: () => <MentorshipScreen />, allowVisitor: true },
   { pattern: /^\/mentorship\/([^/]+)$/, render: ({ id }) => <MentorshipOfferDetailScreen id={id} />, allowVisitor: true },
   { pattern: /^\/governance\/committee\/([^/]+)$/, render: ({ id }) => <CommitteeDetailScreen id={id} />, allowVisitor: true },
-  { pattern: /^\/governance$/, render: () => <GovernanceScreen />, allowVisitor: true },
+  { pattern: /^\/governance\/meeting\/([^/]+)$/, render: ({ id }) => <MeetingDetailScreen id={id} />, allowVisitor: true },
   { pattern: /^\/governance\/election\/([^/]+)$/, render: ({ id }) => <ElectionScreen id={id} />, allowVisitor: true },
+  { pattern: /^\/governance\/motion\/([^/]+)$/, render: ({ id }) => <MotionDetailScreen id={id} />, allowVisitor: true },
+  { pattern: /^\/governance\/poll\/([^/]+)$/, render: ({ id }) => <PollDetailScreen id={id} />, allowVisitor: true },
+  { pattern: /^\/governance$/, render: () => <GovernanceScreen />, allowVisitor: true },
   { pattern: /^\/documents$/, render: () => <DocumentsScreen />, allowVisitor: true },
   { pattern: /^\/documents\/([^/]+)$/, render: ({ id }) => <DocumentDetailScreen id={id} />, allowVisitor: true },
   { pattern: /^\/shop$/, render: () => <ShopScreen />, allowVisitor: true },
@@ -151,12 +153,7 @@ const routes: Route[] = [
   { pattern: /^\/messaging$/, render: () => <MessagingScreen /> },
   { pattern: /^\/topics\/?$/, render: () => <TopicsDirectoryScreen /> },
   { pattern: /^\/webmail\/?$/, render: () => <WebmailScreen /> },
-  /* settings is a standalone page (separate concern from the /me profile workspace) */
-  { pattern: /^\/settings\/?$/, render: () => <MemberSettingsScreen /> },
-  { pattern: /^\/saved\/?$/, render: () => <Redirector to="/me?tab=saved" /> },
   { pattern: /^\/onboarding\/?$/, render: () => <OnboardingScreen /> },
-  /* membership card merged into /me → ID card tab */
-  { pattern: /^\/membership-card\/?$/, render: () => <Redirector to="/me?tab=id" /> },
   { pattern: /^\/me$/, render: () => <MyAccountScreen /> },
   { pattern: /^\/member\/([^/]+)$/, render: ({ id }) => <MemberProfileScreen id={id} />, allowVisitor: true },
   { pattern: /^\/post\/([^/]+)$/, render: ({ id }) => <PostScreen id={id} kind="post" />, allowVisitor: true },
@@ -302,9 +299,7 @@ const TITLE_MAP: [RegExp, string][] = [
   [/^\/messaging/, "Messaging"],
   [/^\/topics/, "Topics directory"],
   [/^\/webmail/, "Webmail"],
-  [/^\/settings/, "Settings"],
   [/^\/onboarding/, "Welcome"],
-  [/^\/membership-card/, "Membership card"],
   [/^\/me(\/|\?|$)/, "My account"],
   [/^\/member\//, "Member profile"],
   [/^\/post\//, "Post"],

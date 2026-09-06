@@ -287,9 +287,10 @@ export function CompaniesScreen() {
 export function CompanyProfileScreen({ id }: { id: string }) {
   const { navigate, memberList, toast, signedIn, openChatWith, startCall, companyList, jobList, currentMember, addCompanyProduct, syncCompany, awardPoints, courseList, persona, query, toggleCompanyFollow, addCompanyPagePost, toggleCompanyPostLike, actingPageId, setActingPage } = useApp();
   const company = companyList.find((c) => c.id === id) ?? companyById(id);
-  const [tab, setTab] = useState<"overview" | "activity" | "people" | "members" | "jobs" | "courses" | "showcase" | "reviews" | "transactions">(
-    query.tab === "activity" ? "activity" : "overview",
-  );
+  type CompanyTab = "overview" | "activity" | "people" | "members" | "jobs" | "courses" | "showcase" | "reviews" | "transactions";
+  const validTabs: CompanyTab[] = ["overview", "activity", "people", "members", "jobs", "courses", "showcase", "reviews", "transactions"];
+  const tab: CompanyTab = validTabs.includes(query.tab as CompanyTab) ? query.tab as CompanyTab : "overview";
+  const setTab = (next: CompanyTab) => navigate(`/companies/${id}?tab=${next}`);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);

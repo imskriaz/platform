@@ -590,7 +590,7 @@ export function MemberProfileScreen({ id }: { id: string }) {
               {isSelf && !member.deceased && <div className="mb-3 flex flex-wrap gap-2">
                 <Btn variant="primary" size="md" icon={<Pencil size={14} aria-hidden />} onClick={() => navigate("/me?tab=profile")}>Edit profile</Btn>
                 <ProfileThemeMenu member={member} />
-                <Btn variant="secondary" size="md" icon={<IdCard size={14} aria-hidden />} onClick={() => navigate("/me?tab=id")}>Membership card</Btn>
+                <Btn variant="secondary" size="md" icon={<IdCard size={14} aria-hidden />} onClick={() => navigate("/me?tab=membership&view=card")}>Membership card</Btn>
               </div>}
               {!signedIn && <div className="mb-3"><Btn variant="primary" size="md" onClick={() => navigate("/login")}>Sign in to connect</Btn></div>}
             </div>
@@ -981,8 +981,8 @@ export function MemberProfileScreen({ id }: { id: string }) {
               <div className="mt-2.5 flex flex-col gap-2">
                 {isSelf ? (
                   <>
-                    <Btn variant="secondary" block icon={<IdCard size={14} aria-hidden />} onClick={() => navigate("/me?tab=id")}>Member ID card</Btn>
-                    <Btn variant="secondary" block icon={<Wallet size={14} aria-hidden />} onClick={() => navigate("/me?tab=payments")}>Payment history</Btn>
+                    <Btn variant="secondary" block icon={<IdCard size={14} aria-hidden />} onClick={() => navigate("/me?tab=membership&view=card")}>Member ID card</Btn>
+                    <Btn variant="secondary" block icon={<Wallet size={14} aria-hidden />} onClick={() => navigate("/me?tab=membership&view=payments")}>Payment history</Btn>
                     <Btn variant="secondary" block icon={<Download size={14} aria-hidden />} onClick={() => navigate("/me?tab=profile")}>Download profile (PDF)</Btn>
                   </>
                 ) : (

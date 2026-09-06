@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import {
-  ArrowLeft, Banknote, Calendar, CalendarCheck, CheckCircle2, ChevronRight, Clock, Download, FolderOpen,
+  ArrowLeft, Banknote, Calendar, CalendarCheck, CheckCircle2, ChevronRight, Clock, Download, FileText, FolderOpen,
   Globe, Heart, Landmark, ListTree, MapPin, MessageSquare, Plus, Share2, Users, Video,
 } from "lucide-react";
 import { useApp } from "./store";
@@ -10,11 +10,11 @@ import { SiteShell, frameShadow } from "./site-shell";
 import { MapPanel } from "./map";
 import {
   Avatar, Banner, Btn, Card, Checkbox, Crumbs, DegreeBadge, EmptyState, Field, KeyValue, Modal, PageHead, Pill,
-  Progress, SectionHead, SegTabs, Textarea, TextInput, money,
+  Progress, SectionHead, SegTabs, StatusPill, Textarea, TextInput, money,
 } from "./ui";
 import { ConnectButton } from "./screens-hub";
 import { ShareWithMemberButton } from "./chat";
-import { committees } from "./data";
+import { budgets, ledger, motions, proposals } from "./data";
 import { ObjectSettingsGear } from "./object-settings";
 import { ConditionPills, conditionBlockCopy, evalConditions } from "./conditions";
 
@@ -23,14 +23,14 @@ import { ConditionPills, conditionBlockCopy, evalConditions } from "./conditions
 export function EventDetailScreen({ id, forceFundraising = false }: { id: string; forceFundraising?: boolean }) {
   const { eventList, memberList, navigate, signedIn, toast, setEventRsvp, openChatWith, myConnectionIds, buyTicket, donateToEvent, eventPaymentsFor, query, patchEvent, addEventQuestion, upvoteEventQuestion, answerEventQuestion, currentMember, persona } = useApp();
   /* deep links (from the fundraising page) open straight on the campaign tab */
-  const [tab, setTab] = useState<"overview" | "agenda" | "attendees" | "fundraising" | "discussion">(
-    forceFundraising || query.tab === "fundraising" ? "fundraising" : "overview",
-  );
+  type EventTab = "overview" | "agenda" | "attendees" | "fundraising" | "discussion";
   const [comment, setComment] = useState("");
   const [donateOpen, setDonateOpen] = useState(false);
   const [donationAmount, setDonationAmount] = useState(5000);
   const [donationAnon, setDonationAnon] = useState(false);
   const [donationMsg, setDonationMsg] = useState("");
+  const [targetOpen, setTargetOpen] = useState(false);
+  const [targetVal, setTargetVal] = useState("");
   const [question, setQuestion] = useState("");
   const [answerFor, setAnswerFor] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
@@ -39,13 +39,18 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
     { author: "Bilal Haque", hue: 150, text: "Is the Dhaka hall watch party carrying the same stream? Last time the audio lagged.", when: "22 h ago" },
   ]);
   const event = eventList.find((e) => e.id === id);
+  const availableTabs: EventTab[] = ["overview", ...(event?.agenda?.length ? ["agenda" as const] : []), ...((event?.attendees?.length ?? 0) > 0 ? ["attendees" as const] : []), ...(event?.fundraising ? ["fundraising" as const] : []), "discussion"];
+  const requestedTab = forceFundraising && !query.tab ? "fundraising" : query.tab;
+  const tab: EventTab = availableTabs.includes(requestedTab as EventTab) ? requestedTab as EventTab : "overview";
+  const basePath = forceFundraising ? "/fundraising/campaign" : "/events";
+  const setTab = (next: EventTab) => navigate(`${basePath}/${id}?tab=${next}`);
 
   if (!event) {
     return (
       <SiteShell>
         <div className="mx-auto max-w-md py-16">
           <EmptyState icon={<Calendar size={22} aria-hidden />} title="Event not found" body="This event may have been removed."
-            action={<Btn variant="primary" onClick={() => navigate("/events")}>All events</Btn>} />
+            action={<Btn variant="primary" onClick={() => navigate(forceFundraising ? "/fundraising" : "/events")}>Back to list</Btn>} />
         </div>
       </SiteShell>
     );
@@ -54,6 +59,11 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
   const organizer = event.organizerId ? memberList.find((m) => m.id === event.organizerId) : undefined;
   const attendees = (event.attendees ?? []).map((mid) => memberList.find((m) => m.id === mid)).filter(Boolean);
   const memberCtx = { member: signedIn ? currentMember : null };
+  const createMeetingLink = () => {
+    const url = `/events/${event.id}?tab=discussion&room=1`;
+    patchEvent(event.id, { meetingUrl: url, status: event.status === "upcoming" ? "live" : event.status });
+    toast("success", "Town hall meeting link created — members can join from Governance");
+  };
 
   const rsvp = (v: "yes" | "no" | "maybe") => {
     if (!signedIn) { navigate("/login"); return; }
@@ -63,7 +73,7 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
 
   return (
     <SiteShell wide>
-      <div className="mb-3"><Crumbs items={[{ label: "Events", to: "/events" }, { label: event.title }]} /></div>
+      <div className="mb-3"><Crumbs items={[{ label: forceFundraising ? "Fundraising" : "Events", to: forceFundraising ? "/fundraising" : "/events" }, { label: event.title }]} /></div>
 
       <Card>
         <div className="flex flex-wrap items-start gap-4">
@@ -183,7 +193,8 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
                       <p className="text-[13.5px] font-semibold" style={{ color: "var(--st-text)" }}>{event.location}</p>
                       <p className="text-[11.5px] text-[var(--st-muted)]">Dhaka Chapter hall watch party runs the same stream</p>
                     </div>
-                    <Btn variant="secondary" size="sm" icon={<Video size={13} aria-hidden />} onClick={() => { patchEvent(event.id, { status: "live" }); toast("success", event.category === "Town hall" ? "Town hall room opened — the live session is ready" : "Online room opened"); }}>{event.status === "live" ? "Join room" : "Open room"}</Btn>
+                    {event.category === "Town hall" && (event.meetingUrl ? <Btn variant="primary" size="sm" icon={<Video size={13} aria-hidden />} onClick={() => navigate(event.meetingUrl!)}>Open meeting link</Btn> : <Btn variant="secondary" size="sm" icon={<Video size={13} aria-hidden />} onClick={createMeetingLink}>Create meeting link</Btn>)}
+                    {event.category !== "Town hall" && <Btn variant="secondary" size="sm" icon={<Video size={13} aria-hidden />} onClick={() => { patchEvent(event.id, { status: "live" }); toast("success", "Online room opened"); }}>{event.status === "live" ? "Join room" : "Open room"}</Btn>}
                   </div>
                 ) : (
                   <MapPanel pins={[{ id: event.id, x: event.map.x, y: event.map.y, lat: event.lat, lng: event.lng, label: event.title, sub: event.location, hue: 25, kind: "event" as const }]} title="Venue" defaultOpen height={220} ariaLabel="Event venue map" />
@@ -282,7 +293,7 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
                       <p className="font-mono-technical text-[28px] font-bold leading-none" style={{ color: "var(--st-accent-strong)" }}>{money(fr.raised)}</p>
                       <p className="mt-1 text-[12.5px] text-[var(--st-text-2)]">of {money(fr.goal)} · {fr.donorCount} donors · ends {fr.ends}</p>
                     </div>
-                    <Btn variant="primary" onClick={() => setDonateOpen(true)}>Donate to {fr.recipient}</Btn>
+                    <div className="flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => { setTargetVal(String(fr.goal)); setTargetOpen(true); }}>Set target</Btn><Btn variant="primary" onClick={() => setDonateOpen(true)}>Donate to {fr.recipient}</Btn></div>
                   </div>
                   <div className="mt-4 h-3 overflow-hidden rounded-full" style={{ background: "var(--st-surface-2)" }}>
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg, var(--st-accent), var(--st-accent-strong))" }} />
@@ -486,6 +497,10 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
           <Banner tone="info" title="Instant confirmation">Donations are processed via bKash and logged straight into the event ledger — you'll earn +10 points and a receipt.</Banner>
         </div>
       </Modal>
+      <Modal open={targetOpen} onClose={() => setTargetOpen(false)} title="Set campaign target" description={event.fundraising ? event.fundraising.recipient : ""} size="sm"
+        footer={<><Btn variant="quiet" onClick={() => setTargetOpen(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { const value = Number(targetVal.replace(/[^\d]/g, "")); if (event.fundraising && value > 0) { patchEvent(event.id, { fundraising: { ...event.fundraising, goal: value } }); toast("success", "Target set to " + money(value)); setTargetOpen(false); } else toast("info", "Enter a target amount first"); }}>Save target</Btn></>}>
+        <Field label="Target amount (BDT)" hint="This target drives this campaign's progress and donor goal."><TextInput value={targetVal} onChange={(e) => setTargetVal(e.target.value)} placeholder="e.g. 1,500,000" /></Field>
+      </Modal>
     </SiteShell>
   );
 }
@@ -493,8 +508,11 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
 /* =================== GROUP DETAIL =================== */
 
 export function GroupDetailScreen({ id }: { id: string }) {
-  const { groupList, memberList, navigate, signedIn, toast, toggleGroupJoin, openChatWith, eventList, myConnectionIds, openGroupChat, conversationList, patchGroup, currentMember, persona } = useApp();
-  const [tab, setTab] = useState<"overview" | "discussions" | "members" | "events">("overview");
+  const { groupList, memberList, navigate, signedIn, toast, toggleGroupJoin, openChatWith, eventList, myConnectionIds, openGroupChat, conversationList, patchGroup, currentMember, persona, query } = useApp();
+  type GroupTab = "overview" | "discussions" | "members" | "events";
+  const validTabs: GroupTab[] = ["overview", "discussions", "members", "events"];
+  const tab: GroupTab = validTabs.includes(query.tab as GroupTab) ? query.tab as GroupTab : "overview";
+  const setTab = (next: GroupTab) => navigate(`/network/groups/${id}?tab=${next}`);
   const [likedPosts, setLikedPosts] = useState<string[]>([]);
   const group = groupList.find((g) => g.id === id);
   const organizerId = group?.organizerId ?? "";
@@ -766,9 +784,12 @@ export function GroupDetailScreen({ id }: { id: string }) {
 /* =================== COMMITTEE DETAIL =================== */
 
 export function CommitteeDetailScreen({ id }: { id: string }) {
-  const { memberList, meetingList, navigate, signedIn, toast, setRsvp, openChatWith, currentMember } = useApp();
-  const [tab, setTab] = useState<"members" | "meetings" | "documents">("members");
-  const committee = committees.find((c) => c.id === id);
+  const { committeeList, memberList, meetingList, navigate, signedIn, toast, setRsvp, openChatWith, currentMember, query } = useApp();
+  type CommitteeTab = "onboarding" | "members" | "meetings" | "attendance" | "reports" | "finance" | "documents";
+  const validTabs: CommitteeTab[] = ["onboarding", "members", "meetings", "attendance", "reports", "finance", "documents"];
+  const tab: CommitteeTab = validTabs.includes(query.tab as CommitteeTab) ? query.tab as CommitteeTab : "onboarding";
+  const setTab = (next: CommitteeTab) => navigate(`/governance/committee/${id}?tab=${next}`);
+  const committee = committeeList.find((c) => c.id === id);
 
   if (!committee) {
     return (
@@ -819,14 +840,32 @@ export function CommitteeDetailScreen({ id }: { id: string }) {
       <div className="mt-5">
         <SegTabs ariaLabel="Committee sections" value={tab} onChange={setTab}
           tabs={[
+            { key: "onboarding", label: "Onboarding & oath" },
             { key: "members", label: `Members (${committee.members.length})` },
             { key: "meetings", label: `Meetings (${meetings.length})` },
+            { key: "attendance", label: "Attendance" },
+            { key: "reports", label: "Reports" },
+            { key: "finance", label: "Finance" },
             { key: "documents", label: "Documents" },
           ]} />
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
+          {tab === "onboarding" && (
+            <div className="flex flex-col gap-4">
+              <Card>
+                <SectionHead title="Committee onboarding" hint="Role acceptance, oath and operating mandate for this term." />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-[var(--st-radius-ctl)] border p-3.5" style={{ borderColor: "var(--st-border)" }}><p className="text-[12px] font-bold" style={{ color: "var(--st-text)" }}>1. Accept the member oath</p><p className="mt-1 text-[12px] leading-relaxed text-[var(--st-text-2)]">Serve the association, disclose conflicts, protect member data and act within the published mandate.</p><Pill tone="success" dot>Required for every seat</Pill></div>
+                  <div className="rounded-[var(--st-radius-ctl)] border p-3.5" style={{ borderColor: "var(--st-border)" }}><p className="text-[12px] font-bold" style={{ color: "var(--st-text)" }}>2. Review the charter</p><p className="mt-1 text-[12px] leading-relaxed text-[var(--st-text-2)]">Term, quorum, reporting line and decision boundaries remain attached to this committee record.</p><Btn variant="quiet" size="sm" onClick={() => toast("success", "Committee charter download started")}>Open charter</Btn></div>
+                  <div className="rounded-[var(--st-radius-ctl)] border p-3.5" style={{ borderColor: "var(--st-border)" }}><p className="text-[12px] font-bold" style={{ color: "var(--st-text)" }}>3. Declare conflicts</p><p className="mt-1 text-[12px] leading-relaxed text-[var(--st-text-2)]">Members record a conflict before discussion, voting or finance approval.</p><Pill tone="muted">No open declaration</Pill></div>
+                  <div className="rounded-[var(--st-radius-ctl)] border p-3.5" style={{ borderColor: "var(--st-border)" }}><p className="text-[12px] font-bold" style={{ color: "var(--st-text)" }}>4. Join the working record</p><p className="mt-1 text-[12px] leading-relaxed text-[var(--st-text-2)]">Meeting packs, attendance sheets, motions, reports and finance records are linked below.</p><Btn variant="secondary" size="sm" onClick={() => setTab("meetings")}>Open meetings</Btn></div>
+                </div>
+              </Card>
+            </div>
+          )}
+
           {tab === "members" && (
             <Card>
               <SectionHead title="Committee members" hint="Positions per the committee structure taxonomy." />
@@ -880,14 +919,37 @@ export function CommitteeDetailScreen({ id }: { id: string }) {
                       )}
                       {mt.status === "concluded" && (
                         <div className="mt-2.5 flex gap-2">
+                          <Btn variant="quiet" size="sm" onClick={() => navigate(`/governance/meeting/${mt.id}`)}>Open meeting</Btn>
                           <Btn variant="quiet" size="sm" icon={<Download size={12} aria-hidden />} onClick={() => toast("success", "Minutes PDF download started")}>Minutes</Btn>
                           <span className="flex items-center text-[11.5px] text-[var(--st-muted)]">{mt.attendees.filter((a) => a.presence === "present").length} present</span>
                         </div>
                       )}
+                      {mt.status !== "concluded" && <div className="mt-2.5"><Btn variant="quiet" size="sm" onClick={() => navigate(`/governance/meeting/${mt.id}`)}>Open meeting</Btn></div>}
                     </div>
                   );
                 })}
               </div>
+            </Card>
+          )}
+
+          {tab === "attendance" && (
+            <Card>
+              <SectionHead title="Committee attendance" hint="Every meeting keeps its own signed attendance sheet and quorum record." />
+              <div className="flex flex-col gap-3">{meetings.map((mt) => <button key={mt.id} type="button" onClick={() => navigate(`/governance/meeting/${mt.id}?tab=attendance`)} className="rounded-[var(--st-radius-ctl)] border p-3.5 text-left hover:bg-[var(--st-surface-2)]" style={{ borderColor: "var(--st-border)" }}><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[13.5px] font-bold" style={{ color: "var(--st-text)" }}>{mt.title}</span><StatusPill status={mt.status} /></div><div className="mt-2 flex flex-wrap gap-3 text-[12px] text-[var(--st-text-2)]"><span>{mt.date}</span><span>{mt.attendees.filter((a) => a.presence === "present").length} present</span><span>{mt.attendees.filter((a) => a.presence === "late").length} late</span><span>quorum {mt.quorum}</span></div></button>)}{meetings.length === 0 && <EmptyState title="No attendance sheets" body="A sheet is created when the first committee meeting is scheduled." />}</div>
+            </Card>
+          )}
+
+          {tab === "reports" && (
+            <Card>
+              <SectionHead title="Committee reports" hint="Minutes and decisions remain linked to the sitting that produced them." />
+              <div className="flex flex-col gap-3">{meetings.filter((mt) => mt.status === "concluded").map((mt) => <div key={mt.id} className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}><FileText size={15} aria-hidden style={{ color: "var(--st-accent)" }} /><span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold" style={{ color: "var(--st-text)" }}>{mt.title}</span><span className="block text-[11.5px] text-[var(--st-muted)]">Approved minutes · {mt.date}</span></span><Btn variant="quiet" size="sm" onClick={() => navigate(`/governance/meeting/${mt.id}?tab=reports`)}>Open report</Btn></div>)}{motions.filter((m) => m.committeeId === committee.id).map((m) => <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}><Landmark size={15} aria-hidden style={{ color: "var(--st-accent)" }} /><span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold" style={{ color: "var(--st-text)" }}>{m.code} · {m.title}</span><span className="block text-[11.5px] text-[var(--st-muted)]">Decision record · {m.stage}</span></span><Btn variant="quiet" size="sm" onClick={() => navigate(`/governance/motion/${m.id}`)}>Open</Btn></div>)}</div>
+            </Card>
+          )}
+
+          {tab === "finance" && (
+            <Card>
+              <SectionHead title="Finance management" hint="Approved authority and finance records linked to this committee's remit." />
+              {committee.type === "Executive" ? <div className="flex flex-col gap-4"><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}><p className="text-[11px] text-[var(--st-muted)]">Proposals</p><p className="font-mono-technical text-[20px] font-bold" style={{ color: "var(--st-text)" }}>{proposals.length}</p></div><div className="rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}><p className="text-[11px] text-[var(--st-muted)]">Allocated</p><p className="font-mono-technical text-[20px] font-bold" style={{ color: "var(--st-text)" }}>{money(budgets.reduce((sum, b) => sum + b.allocated, 0))}</p></div><div className="rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}><p className="text-[11px] text-[var(--st-muted)]">Awaiting approval</p><p className="font-mono-technical text-[20px] font-bold" style={{ color: "var(--st-warning)" }}>{ledger.filter((l) => l.status === "pending-approval").length}</p></div></div><Banner tone="info" title="Finance authority">Detailed proposal, budget, ledger and account controls are available to authorised network officers in the finance workspace. This member view publishes the governance trail.</Banner></div> : <EmptyState title="No direct finance authority" body="Finance records appear here only when a typed budget or approval authority is attached to this committee." />}
             </Card>
           )}
 

@@ -289,7 +289,7 @@ export function MembershipCardScreen() {
             <SectionHead title="Your shared contact page" hint="Exactly what non-members see after scanning." />
             <div className="flex flex-wrap gap-2">
               <Btn variant="secondary" size="sm" onClick={() => navigate(`/card/${currentMember.id}`)}>Preview my page</Btn>
-              <Btn variant="quiet" size="sm" onClick={() => navigate("/settings?sec=visibility")}>Control what's shared</Btn>
+              <Btn variant="quiet" size="sm" onClick={() => navigate("/me?tab=settings&sec=visibility")}>Control what's shared</Btn>
             </div>
             <p className="mt-3 text-[12px] leading-relaxed text-[var(--st-muted)]">
               Privacy settings decide which fields appear: email, phone, city and company are each switchable. Your blood group and address are never shared.

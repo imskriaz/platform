@@ -26,7 +26,7 @@ const CAMPAIGN_TABS = [
 ];
 
 export function FundraisingScreen() {
-  const { eventList, memberList, currentMember, signedIn, navigate, query, txnList, toast } = useApp();
+  const { eventList, memberList, currentMember, signedIn, navigate, query, txnList, toast, patchEvent } = useApp();
   const tab = (query.tab || "campaigns") as "campaigns" | "donors" | "mine";
   const setTab = (k: string) => navigate(k === "campaigns" ? "/fundraising" : `/fundraising?tab=${k}`);
   const [targetOpen, setTargetOpen] = useState<EventItem | null>(null);
@@ -104,7 +104,7 @@ export function FundraisingScreen() {
                       <Pill tone="accent" dot>{c.category ?? "Fundraiser"}</Pill>
                     </div>
                     <p className="mt-1 text-[12.5px] text-[var(--st-text-2)]">
-                      <button type="button" className="font-semibold hover:underline" style={{ color: "var(--st-link)" }} onClick={() => navigate(`/fundraising/${c.id}`)}>{c.title}</button>
+                      <button type="button" className="font-semibold hover:underline" style={{ color: "var(--st-link)" }} onClick={() => navigate(`/fundraising/campaign/${c.id}`)}>{c.title}</button>
                       <span className="text-[var(--st-muted)]"> · by {c.organizer}</span>
                     </p>
                   </div>
@@ -128,9 +128,9 @@ export function FundraisingScreen() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: "var(--st-border)" }}>
-                  <Btn variant="primary" size="sm" onClick={() => navigate(`/fundraising/${c.id}`)}>Donate</Btn>
+                  <Btn variant="primary" size="sm" onClick={() => navigate(`/fundraising/campaign/${c.id}`)}>Donate</Btn>
                   <Btn variant="secondary" size="sm" onClick={() => setTab("donors")}>See donors</Btn>
-                  <Btn variant="ghost-accent" size="sm" className="ml-auto" onClick={() => navigate(`/fundraising/${c.id}`)}>Campaign page →</Btn>
+                  <Btn variant="ghost-accent" size="sm" className="ml-auto" onClick={() => navigate(`/fundraising/campaign/${c.id}`)}>Campaign page →</Btn>
                 </div>
               </Card>
             );
@@ -175,7 +175,7 @@ export function FundraisingScreen() {
                 {campaigns.map((c) => {
                   const fr = c.fundraising!;
                   return (
-                    <button key={c.id} type="button" onClick={() => navigate(`/fundraising/${c.id}`)} className="t-anim text-left">
+                    <button key={c.id} type="button" onClick={() => navigate(`/fundraising/campaign/${c.id}`)} className="t-anim text-left">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-[13px] font-semibold" style={{ color: "var(--st-text)" }}>{fr.recipient}</span>
                         <span className="font-mono-technical text-[12.5px] font-bold" style={{ color: "var(--st-accent)" }}>{money(fr.raised)}</span>
@@ -217,7 +217,7 @@ export function FundraisingScreen() {
           {myDonations.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Pill tone="accent" dot>Total {money(myDonated)}</Pill>
-              <Btn variant="quiet" size="sm" onClick={() => navigate("/me?tab=payments")}>Payment history →</Btn>
+              <Btn variant="quiet" size="sm" onClick={() => navigate("/me?tab=membership&view=payments")}>Payment history →</Btn>
               <Btn variant="quiet" size="sm" icon={<Link2 size={12} aria-hidden />} onClick={() => toast("success", "Tax receipt emailed — see Documents for the PDF")}>Tax receipt</Btn>
             </div>
           )}
@@ -228,7 +228,7 @@ export function FundraisingScreen() {
       <Modal open={!!targetOpen} onClose={() => setTargetOpen(null)} title="Set the campaign target" size="sm"
         description={targetOpen?.fundraising?.recipient ?? ""}
         footer={<><Btn variant="quiet" onClick={() => setTargetOpen(null)}>Cancel</Btn>
-          <Btn variant="primary" onClick={() => { const v = Number(targetVal.replace(/[^\d]/g, "")); toast("success", v ? `Target set to ${money(v)} — progress recalculates for everyone` : "Enter a target amount first"); setTargetOpen(null); }}>Save target</Btn></>}>
+            <Btn variant="primary" onClick={() => { const v = Number(targetVal.replace(/[^\d]/g, "")); if (targetOpen?.fundraising && v > 0) { patchEvent(targetOpen.id, { fundraising: { ...targetOpen.fundraising, goal: v } }); toast("success", `Target set to ${money(v)} — progress recalculates for everyone`); setTargetOpen(null); } else toast("info", "Enter a target amount first"); }}>Save target</Btn></>}>
         <div className="flex flex-col gap-3">
           <Field label="Target amount (BDT)">
             <TextInput value={targetVal} onChange={(e) => setTargetVal(e.target.value)} placeholder="e.g. 1,500,000" />

@@ -751,7 +751,7 @@ export function CvBankScreen() {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
-            <Btn variant="primary" size="sm" onClick={() => navigate("/me?tab=resume")}>Build my resume</Btn>
+            <Btn variant="primary" size="sm" onClick={() => navigate("/me?tab=profile&view=resume")}>Build my resume</Btn>
             <Btn variant="secondary" size="sm" icon={<Plus size={13} aria-hidden />} onClick={() => setUploadOpen(true)}>Upload a PDF</Btn>
           </div>
         </Card>

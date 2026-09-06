@@ -3,12 +3,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Award, Bell, BookOpen, BookUser, Bookmark, Briefcase, Calendar, ChevronDown, Download, Droplet, FileCheck2, FileText, FolderOpen, Gamepad2, Gift, GraduationCap,
+  Award, Bell, BookOpen, BookUser, Bookmark, Briefcase, Calendar, ChevronDown, ChevronRight, Download, Droplet, FileCheck2, FileText, FolderOpen, Gamepad2, Gift, GraduationCap,
   Globe, HandCoins, Handshake, Hash, Home, Landmark, LayoutGrid, LifeBuoy, Lightbulb, Mail, MapPin, MessageSquare, Monitor, Moon, MoreHorizontal, Newspaper, PenSquare, Plus, Search, Settings, SlidersHorizontal, Sparkles,
   Sun, Users, UserRound, Wallet, Building2, IdCard, Newspaper as NewsIcon, X,
 } from "lucide-react";
 import { useApp } from "./store";
-import { Avatar, Btn, Menu, MenuItem, Pill, Rating, Tooltip, cx, inputBase, useClickAway } from "./ui";
+import { Avatar, Btn, Menu, MenuItem, Pill, Tooltip, cx, inputBase, useClickAway } from "./ui";
 import { groupByKind, searchAll, suggestedHits, type HitKind } from "./search";
 import { CallOverlay, FloatingChat } from "./chat";
 import { CreateFlows, openCreate } from "./create-flows";
@@ -186,6 +186,9 @@ export function PersonaMenu({ dark }: { dark?: boolean }) {
   const activeFrame = currentMember?.highlight ?? "none";
   /* pages I run — LinkedIn-style identity switch (profile ↔ page) */
   const myPages = currentMember ? companyList.filter((c) => c.founderId === currentMember.id) : [];
+  if (!signedIn) {
+    return <button type="button" onClick={() => navigate("/login")} className={cx("t-anim rounded-[var(--st-radius-ctl)] px-3 py-2 text-[12.5px] font-bold", dark ? "text-[var(--adm-bar-text)] hover:bg-white/10" : "text-[var(--st-accent-strong)] hover:bg-[var(--st-surface-2)]")}>Sign in</button>;
+  }
   return (
     <Menu width={286} trigger={
       <button type="button" aria-label="Account menu — profile, notifications, appearance" className="t-anim relative flex items-center gap-2 rounded-full p-1 hover:bg-[var(--st-surface-2)]">
@@ -257,10 +260,10 @@ export function PersonaMenu({ dark }: { dark?: boolean }) {
               {/* my workspace — nested group (account-scoped destinations) */}
               <p className="border-t px-3.5 pb-1 pt-2.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]" style={{ borderColor: "var(--st-border)" }}>My workspace</p>
               <MenuItem icon={<UserRound size={14} />} onClick={() => { navigate("/me"); close(); }}>My account</MenuItem>
-              <MenuItem icon={<Bookmark size={14} />} onClick={() => { navigate("/me?tab=saved"); close(); }}>My items (saved)</MenuItem>
-              <MenuItem icon={<IdCard size={14} />} onClick={() => { navigate("/me?tab=id"); close(); }}>Membership card & QR</MenuItem>
-              <MenuItem icon={<Wallet size={14} />} onClick={() => { navigate("/me?tab=payments"); close(); }}>Payments & receipts</MenuItem>
-              <MenuItem icon={<Settings size={14} />} onClick={() => { navigate("/settings"); close(); }}>Settings</MenuItem>
+              <MenuItem icon={<Bookmark size={14} />} onClick={() => { navigate("/me?tab=activity&view=saved"); close(); }}>My items (saved)</MenuItem>
+              <MenuItem icon={<IdCard size={14} />} onClick={() => { navigate("/me?tab=membership&view=card"); close(); }}>Membership card & QR</MenuItem>
+              <MenuItem icon={<Wallet size={14} />} onClick={() => { navigate("/me?tab=membership&view=payments"); close(); }}>Payments & receipts</MenuItem>
+              <MenuItem icon={<Settings size={14} />} onClick={() => { navigate("/me?tab=settings"); close(); }}>Settings</MenuItem>
               <MenuItem icon={<Award size={14} />} onClick={() => { navigate("/rewards"); close(); }}>Points & awards</MenuItem>
               <MenuItem icon={<Gamepad2 size={14} />} onClick={() => { navigate("/games"); close(); }}>Games</MenuItem>
               <MenuItem icon={<LifeBuoy size={14} />} onClick={() => { navigate("/support"); close(); }}>Help & support</MenuItem>
@@ -374,31 +377,21 @@ function HitRow({ hit, onGo }: { hit: ReturnType<typeof searchAll>[number]; onGo
   const Icon = KIND_ICON[hit.kind];
   return (
     <button type="button" onClick={onGo} role="option" aria-selected={false}
-      title={`Match ${hit.match} + standing ${hit.standing}${hit.penalty ? ` − reports ${hit.penalty}` : ""} = ${hit.score}`}
-      className="t-anim flex w-full items-center gap-3 border-b px-3.5 py-2.5 text-left last:border-0 hover:bg-[var(--st-surface-2)]" style={{ borderColor: "var(--st-border)" }}>
+      className="t-anim flex w-full items-center gap-2.5 rounded-[var(--st-radius-ctl)] px-2.5 py-2 text-left hover:bg-[var(--st-surface-2)]">
       {hit.kind === "member" ? (
-        <Avatar name={hit.title} hue={hit.hue} size={38} />
+        <Avatar name={hit.title} hue={hit.hue} size={32} />
       ) : hit.kind === "company" ? (
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--st-radius-ctl)] text-[12px] font-bold text-white" style={{ background: `hsl(${hit.hue} 42% 44%)` }}>{hit.title.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
+        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--st-radius-ctl)] text-[11px] font-bold text-white" style={{ background: `hsl(${hit.hue} 42% 44%)` }}>{hit.title.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
       ) : (
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--st-radius-ctl)]" style={{ background: `hsl(${hit.hue} 30% 90%)`, color: `hsl(${hit.hue} 45% 38%)` }}>
-          <Icon size={15} />
+        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--st-radius-ctl)]" style={{ background: "var(--st-surface-2)", color: "var(--st-accent-strong)" }}>
+          <Icon size={14} />
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="truncate text-[13.5px] font-bold" style={{ color: "var(--st-text)" }}>{hit.title}</span>
-          {hit.kind === "member" && hit.reports ? <Pill tone="danger">{hit.reports} active reports</Pill> : null}
-          {hit.kind === "member" && <span className="font-mono-technical text-[11px] font-bold" style={{ color: "var(--st-accent-strong)" }}>{hit.standing}</span>}
-        </span>
-        <span className="mt-0.5 flex items-center gap-2">
-          <span className="truncate text-[12px] text-[var(--st-text-2)]">{hit.sub}</span>
-        </span>
-        {hit.kind === "member" && hit.rating ? <span className="mt-0.5 block"><Rating value={hit.rating} size={11} /></span> : null}
+        <span className="block truncate text-[13px] font-semibold" style={{ color: "var(--st-text)" }}>{hit.title}</span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-[var(--st-text-2)]">{hit.sub}</span>
       </span>
-      <span aria-hidden className="font-mono-technical shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold" style={{ background: hit.penalty ? "var(--st-danger-subtle, rgba(190,18,60,0.1))" : "var(--st-accent-subtle)", color: hit.penalty ? "var(--st-danger)" : "var(--st-accent-strong)" }}>
-        {hit.score}
-      </span>
+      <ChevronRight size={14} aria-hidden className="shrink-0 text-[var(--st-muted)]" />
     </button>
   );
 }
@@ -410,7 +403,7 @@ function GlobalSearch() {
   const boxRef = useRef<HTMLDivElement>(null);
 
   const trimmed = q.trim();
-  const hits = useMemo(() => (trimmed ? searchAll(trimmed, reportList).slice(0, 22) : suggestedHits(reportList).slice(0, 9)), [trimmed, reportList]);
+  const hits = useMemo(() => (trimmed ? searchAll(trimmed, reportList).slice(0, 8) : suggestedHits(reportList).slice(0, 4)), [trimmed, reportList]);
   const total = useMemo(() => (trimmed ? searchAll(trimmed, reportList).length : 0), [trimmed, reportList]);
 
   /* THE one search is contextual: it inherits the current section (placeholder,
@@ -473,12 +466,12 @@ function GlobalSearch() {
       />
       {open && (
         <div id="global-search-panel" role="listbox" aria-label="Search results"
-          className="anim-pop absolute left-0 top-12 z-50 w-[min(560px,calc(100vw-1rem))] min-w-0 overflow-hidden rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]"
+          className="anim-pop absolute left-0 top-12 z-50 w-[min(440px,calc(100vw-1rem))] min-w-0 overflow-hidden rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]"
           style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
           {!trimmed ? (
-            <div className="p-3">
-              <p className="px-1 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">Browse {section ? sectionLabel.toLowerCase() : "everything"}</p>
-              <div className="grid grid-cols-2 gap-1.5">
+            <div className="p-2.5">
+              <p className="px-1 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">Browse</p>
+              <div className="grid grid-cols-2 gap-1">
                 {([
                   ["People", Users, "/directory"], ["Jobs", Briefcase, "/jobs"],
                   ["Groups", FolderOpen, "/network/groups"], ["Events", Calendar, "/events"],
@@ -486,33 +479,30 @@ function GlobalSearch() {
                   ["Governance", Landmark, "/governance"], ["Shop", Gift, "/shop"],
                 ] as const).map(([label, Icon, to]) => (
                   <button key={label} type="button" onClick={() => { setOpen(false); navigate(to); }}
-                    className="t-anim flex items-center gap-2.5 rounded-[var(--st-radius-ctl)] border px-3 py-2.5 text-left text-[13px] font-semibold text-[var(--st-text-2)] hover:border-[var(--st-border-strong)] hover:text-[var(--st-text)]"
-                    style={{ borderColor: "var(--st-border)" }}>
+                    className="t-anim flex items-center gap-2 rounded-[var(--st-radius-ctl)] px-2.5 py-2 text-left text-[12.5px] font-semibold text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] hover:text-[var(--st-text)]">
                     <Icon size={15} aria-hidden style={{ color: "var(--st-accent)" }} /> {label}
                   </button>
                 ))}
               </div>
-              <p className="px-1 pb-1.5 pt-3 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">Top in the community</p>
-              {grouped.flatMap((g) => g.hits.slice(0, 2)).slice(0, 5).map((h) => (
+              <p className="px-1 pb-1 pt-2.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">Suggested</p>
+              {grouped.flatMap((g) => g.hits.slice(0, 1)).slice(0, 3).map((h) => (
                 <HitRow key={`${h.kind}-${h.id}`} hit={h} onGo={() => { setOpen(false); navigate(h.to); }} />
               ))}
             </div>
           ) : (
-            <div className="max-h-[440px] overflow-y-auto" role="listbox">
-              <div className="flex items-center justify-between gap-2 border-b px-3.5 py-2" style={{ borderColor: "var(--st-border)" }}>
-                <p className="min-w-0 text-[11.5px] text-[var(--st-muted)]">
-                  Ranked by <b>match + community points − active reports</b> · {total} results
-                </p>
+            <div className="max-h-[360px] overflow-y-auto p-2" role="listbox">
+              <div className="flex items-center justify-between gap-2 px-1.5 py-1.5">
+                <p className="min-w-0 text-[11.5px] text-[var(--st-muted)]">{total} results</p>
                 {section && <span className="shrink-0"><Pill tone="accent">In: {sectionLabel}</Pill></span>}
               </div>
               {grouped.map((g) => (
                 <div key={g.kind}>
-                  <p className="bg-[var(--st-surface-2)] px-3.5 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">{g.label} ({g.hits.length})</p>
+                  <p className="px-2.5 pb-0.5 pt-2 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">{g.label}</p>
                   {g.hits.map((h) => <HitRow key={`${h.kind}-${h.id}`} hit={h} onGo={() => { setOpen(false); navigate(h.to); }} />)}
                 </div>
               ))}
               {grouped.length === 0 && <p className="px-3.5 py-6 text-center text-[13px] text-[var(--st-text-2)]">No matches for “{trimmed}”.</p>}
-              <div className="border-t p-2" style={{ borderColor: "var(--st-border)" }}>
+              <div className="mt-1 border-t pt-2" style={{ borderColor: "var(--st-border)" }}>
                 <Btn variant="ghost-accent" size="sm" block onClick={submit}>See all results for “{trimmed}”</Btn>
               </div>
             </div>
@@ -560,8 +550,8 @@ function MobileMenuPicker({ open, onClose }: { open: boolean; onClose: () => voi
       { label: "Messaging", hint: `${unreadMessages ? `${unreadMessages} unread · ` : ""}Chats and channels`, to: "/messaging", icon: MessageSquare, badge: unreadMessages },
       { label: "Notifications", hint: "Updates from your network", to: "/notifications", icon: Bell, badge: noticeList.filter((n) => !n.read).length },
       { label: "My account", hint: currentMember?.headline ?? "Profile, membership and activity", to: "/me", icon: UserRound },
-      { label: "Saved items", hint: "Posts, jobs and documents", to: "/me?tab=saved", icon: Bookmark },
-      { label: "Settings", hint: "Privacy, preferences and access", to: "/settings", icon: Settings },
+      { label: "Saved items", hint: "Posts, jobs and documents", to: "/me?tab=activity&view=saved", icon: Bookmark },
+      { label: "Settings", hint: "Privacy, preferences and access", to: "/me?tab=settings", icon: Settings },
       { label: "Public website", hint: "About the association", to: "/www", icon: Monitor },
       { label: "Help and support", hint: "Support centre and feedback", to: "/support", icon: LifeBuoy },
       { label: "Sign out", hint: "End this session", icon: X, action: () => { signOut(); closeMenu(); } },
@@ -638,7 +628,7 @@ const ASSOCIATION_TABS: PickerTab[] = [
 
 export function sectionFor(path: string): "network" | "association" | null {
   const base = path.split("?")[0];
-  if (base.startsWith("/www") || base.startsWith("/settings") || base.startsWith("/onboarding") || base.startsWith("/card")) return null;
+  if (base.startsWith("/www") || base.startsWith("/onboarding") || base.startsWith("/card")) return null;
   /* personal surfaces are section-free — /me is the single account workspace (its tabs live in-page),
      and "/messaging" / "/member/…" never fall into a section bucket (exact-prefix matching) */
   if (base === "/me" || base.startsWith("/me/") || base === "/messaging" || base.startsWith("/member") || base.startsWith("/topics") || base.startsWith("/notifications") || base.startsWith("/saved") || base.startsWith("/search")) return null;
@@ -957,7 +947,7 @@ function NetworkSubheader() {
     companies: memberAction("Add company", () => openCreate("company")),
     articles: memberAction("Write article", () => navigate("/articles/new")),
     games: memberAction("Suggest a game", () => navigate("/games?idea=1")),
-    "cv-bank": memberAction("Build my resume", () => navigate("/me?tab=resume")),
+    "cv-bank": memberAction("Build my resume", () => navigate("/me?tab=profile&view=resume")),
     "blood-bank": memberAction("Become a donor", () => navigate("/network/blood-bank")),
   };
 
@@ -967,7 +957,7 @@ function NetworkSubheader() {
       <>
         <SubIconAction label="Show job map" icon={<MapPin size={15} aria-hidden />} active={qn.get("map") === "1"}
           onClick={() => qn.set("map", qn.get("map") === "1" ? "" : "1")} />
-        <SubIconAction label="My applications" icon={<FileCheck2 size={15} aria-hidden />} onClick={() => navigate("/me?tab=jobs")} />
+        <SubIconAction label="My applications" icon={<FileCheck2 size={15} aria-hidden />} onClick={() => navigate("/me?tab=activity&view=applications")} />
         <SubIconAction label="HR desk — your posts & applicants" icon={<Briefcase size={15} aria-hidden />} onClick={() => navigate("/jobs?tab=hr")} />
       </>
     ) : null,
@@ -1382,17 +1372,15 @@ function SearchInputInline({ value, onChange, placeholder }: { value: string; on
 
 /* ---------------- footer ---------------- */
 
-/* Member-area footer: compact — a single row. The public website keeps its rich footer. */
+/* Member-area footer: one compact utility row. Primary workspaces live in the shell and contextual sidebars. */
 export function SiteFooter() {
-  const { navigate, site, network } = useApp();
+  const { navigate, site } = useApp();
   const links: [string, string][] = [
-    ["/directory", "People"], ["/jobs", "Jobs"], ["/events", "Events"], ["/articles", "Articles"],
-    ["/governance", "Governance"], ["/rewards", "Rewards"], ["/support", "Support"],
-    ["/www", "Public website"], ["/www/privacy", "Privacy"], ["/www/terms", "Terms"],
+    ["/www/privacy", "Privacy"], ["/www/terms", "Terms"], ["/www/contact", "Contact"], ["/support?tab=feedback", "Feedback"],
   ];
   return (
     <footer className="mt-[var(--st-section-gap)] border-t" style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
-      <div className="mx-auto flex max-w-[var(--st-wide-w)] flex-wrap items-center gap-x-1 gap-y-2 px-[var(--st-gutter)] py-3.5 lg:px-6">
+      <div className="mx-auto flex max-w-[var(--st-wide-w)] items-center gap-x-1 overflow-x-auto whitespace-nowrap px-[var(--st-gutter)] py-3.5 lg:px-6">
         <button type="button" onClick={() => navigate("/")} className="t-anim flex shrink-0 items-center gap-2 pr-2" aria-label={`${site.name} home`}>
           <span aria-hidden className="grid h-6 w-6 place-items-center rounded-[7px] text-white" style={{ background: "linear-gradient(135deg, var(--st-accent), var(--st-accent-strong))" }}>
             <GraduationCap size={12} />
@@ -1400,7 +1388,7 @@ export function SiteFooter() {
           <span className="hidden text-[12.5px] font-bold sm:inline" style={{ color: "var(--st-text)" }}>{site.name}</span>
         </button>
         <span aria-hidden className="hidden h-4 w-px sm:block" style={{ background: "var(--st-border)" }} />
-        <nav aria-label="Footer" className="flex min-w-0 flex-wrap items-center gap-x-1">
+        <nav aria-label="Footer" className="flex min-w-0 shrink-0 items-center gap-x-1">
           {links.map(([to, label]) => (
             <button key={to} type="button" onClick={() => navigate(to)}
               className="t-anim rounded-full px-2.5 py-1 text-[12px] font-medium text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] hover:text-[var(--st-accent)]">
@@ -1408,7 +1396,6 @@ export function SiteFooter() {
             </button>
           ))}
         </nav>
-        <p className="ml-auto hidden shrink-0 text-[11.5px] text-[var(--st-muted)] lg:block">© 2026 {network.name}</p>
       </div>
     </footer>
   );
