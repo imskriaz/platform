@@ -36,6 +36,7 @@ import type {
   Course, CourseEnrollment, GameDef, GamePlayLog, GameLeaderEntry, AdCampaign, AdPlacement, AiChatTurn, AiUsageEntry, CartLine, EventDonation, Meeting, EventQuestion,
 } from "./types";
 import { conditionBlockCopy, evalConditions } from "./conditions";
+import { canManageMeeting, normalizeMeetingUrl, validateMeetingDraft, type MeetingDraft } from "./meeting-contract";
 
 /* ---------------- hash router ---------------- */
 
@@ -245,7 +246,7 @@ interface AppContextValue {
   castVote: (electionId: string, candidateId: string) => void;
   meetingList: typeof seedMeetings;
   setRsvp: (meetingId: string, memberId: string, rsvp: "yes" | "no" | "maybe") => void;
-  createMeeting: (draft: { committeeId: string; title: string; date: string; time: string; location: string; agenda: string[]; quorum: number }) => string;
+  createMeeting: (draft: MeetingDraft) => string;
   patchMeeting: (id: string, patch: Partial<Meeting>) => void;
   patchMeetingAttendee: (meetingId: string, memberId: string, patch: Partial<Meeting["attendees"][number]>) => void;
   eventList: EventItem[];
@@ -529,7 +530,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [feedItems, setFeedItems] = useState(seedFeed);
   const [electionList, setElectionList] = useState<Election[]>(seedElections);
   const [meetingList, setMeetingList] = useState(seedMeetings);
-  const [eventList, setEventList] = useState<EventItem[]>(seedEvents);
+  const [eventRecords, setEventList] = useState<EventItem[]>(seedEvents);
+  const eventList = useMemo(() => {
+    const linkedMeetings = new Map(meetingList.filter((meeting) => meeting.eventId).map((meeting) => [meeting.eventId, meeting]));
+    const memberId = personaMemberId[persona];
+    return eventRecords.map((event) => {
+      const meeting = linkedMeetings.get(event.id);
+      if (!meeting) return event;
+      const rsvp = meeting.attendees.find((attendee) => attendee.memberId === memberId)?.rsvp;
+      return { ...event, meetingUrl: meeting.meetingUrl, rsvp: !rsvp || rsvp === "pending" ? null : rsvp };
+    });
+  }, [eventRecords, meetingList, persona]);
   const [applicationList, setApplicationList] = useState<Application[]>(seedApplications);
   const [cart, setCart] = useState<CartLine[]>([]);
   /* new modules: courses, games, ads, AI */
@@ -736,6 +747,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   /* ---- member-facing create flows (frontend, no admin hop) ---- */
   const addEvent = useCallback((e: Omit<EventItem, "id" | "attendance" | "status" | "rsvp" | "map" | "tickets" | "paymentOptions" | "globalPayment">) => {
+    const meetingUrl = normalizeMeetingUrl(e.meetingUrl ?? "");
+    if (meetingUrl && !e.online) throw new Error("Only online events can have a meeting link.");
     const id = `ev-${Date.now()}`;
     setEventList((list) => [{
       id,
@@ -747,6 +760,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       paymentOptions: ["bKash", "Card", "Bank transfer"],
       globalPayment: true,
       ...e,
+      meetingUrl,
     } as EventItem, ...list]);
     return id;
   }, []);
@@ -1005,36 +1019,85 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const setRsvp = useCallback((meetingId: string, memberId: string, rsvp: "yes" | "no" | "maybe") => {
+  const updateMeetingRsvp = useCallback((meetingId: string, memberId: string, rsvp: Meeting["attendees"][number]["rsvp"]) => {
+    if (!personaMemberId[persona] || memberId !== personaMemberId[persona]) throw new Error("Sign in to update your own attendance.");
+    const meeting = meetingList.find((item) => item.id === meetingId);
+    if (!meeting) throw new Error("Meeting not found.");
+    if (meeting.status === "cancelled" || meeting.status === "concluded") throw new Error("This meeting no longer accepts responses.");
+    if (meeting.committeeId && !meeting.attendees.some((attendee) => attendee.memberId === memberId)) throw new Error("This meeting is for invited committee members.");
     setMeetingList((list) => list.map((m) => {
       if (m.id !== meetingId) return m;
-      const attendees = m.attendees.map((a) => (a.memberId === memberId ? { ...a, rsvp } : a));
+      const attendees = m.attendees.some((attendee) => attendee.memberId === memberId)
+        ? m.attendees.map((a) => (a.memberId === memberId ? { ...a, rsvp } : a))
+        : [...m.attendees, { memberId, rsvp, presence: "—" as const, remarks: "" }];
       return { ...m, attendees };
     }));
-  }, []);
+  }, [meetingList, persona]);
 
-  const createMeeting = useCallback((draft: { committeeId: string; title: string; date: string; time: string; location: string; agenda: string[]; quorum: number }) => {
-    const id = `mt-${Date.now()}`;
-    const committee = committeeList.find((c) => c.id === draft.committeeId);
-    const attendees = (committee?.members ?? []).map((m) => ({ memberId: m.memberId, rsvp: "pending" as const, presence: "—" as const, remarks: "" }));
-    setMeetingList((list) => [{ ...draft, id, status: "upcoming", minutes: "Minutes will be recorded after the sitting and circulated to members.", attendees }, ...list]);
+  const setRsvp = useCallback((meetingId: string, memberId: string, rsvp: "yes" | "no" | "maybe") => {
+    updateMeetingRsvp(meetingId, memberId, rsvp);
+  }, [updateMeetingRsvp]);
+
+  const createMeeting = useCallback((draft: MeetingDraft) => {
+    const memberId = personaMemberId[persona];
+    if (!memberId) throw new Error("Sign in to create a meeting.");
+    const clean = validateMeetingDraft(draft);
+    const committee = committeeList.find((c) => c.id === clean.committeeId);
+    if (clean.committeeId && (!committee || !canManageMeeting({ committeeId: clean.committeeId }, memberId, persona, committeeList))) throw new Error("You cannot schedule a meeting for this committee.");
+    if (clean.eventId) {
+      const event = eventRecords.find((item) => item.id === clean.eventId);
+      if (!event) throw new Error("Select an existing event.");
+      if (meetingList.some((meeting) => meeting.eventId === clean.eventId)) throw new Error("This event already has a meeting.");
+      if (event.organizerId !== memberId && !canManageMeeting({ committeeId: "" }, memberId, persona, committeeList)) throw new Error("Only the event organizer or an administrator can link this event.");
+    }
+    const id = `mt-${crypto.randomUUID()}`;
+    const attendees: Meeting["attendees"] = (committee?.members.filter((member) => member.active) ?? []).map((m) => ({ memberId: m.memberId, rsvp: m.memberId === memberId ? "yes" : "pending", presence: "—", remarks: "" }));
+    if (!attendees.some((attendee) => attendee.memberId === memberId)) attendees.push({ memberId, rsvp: "yes", presence: "—", remarks: "" });
+    setMeetingList((list) => [{ ...clean, id, organizerId: memberId, status: "upcoming", minutes: "", attendees }, ...list]);
+    if (clean.eventId) setEventList((list) => list.map((event) => event.id === clean.eventId ? { ...event, meetingUrl: undefined, rsvp: null } : event));
     return id;
-  }, [committeeList]);
+  }, [committeeList, eventRecords, meetingList, persona]);
 
   const patchMeeting = useCallback((id: string, patch: Partial<Meeting>) => {
-    setMeetingList((list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)));
-  }, []);
+    const meeting = meetingList.find((item) => item.id === id);
+    if (!meeting) throw new Error("Meeting not found.");
+    if (!canManageMeeting(meeting, personaMemberId[persona], persona, committeeList)) throw new Error("You cannot manage this meeting.");
+    if (["id", "eventId", "organizerId", "committeeId"].some((key) => key in patch && patch[key as keyof Meeting] !== meeting[key as keyof Meeting])) throw new Error("Meeting ownership and event links cannot be changed.");
+    const clean = { ...patch };
+    if (["title", "date", "time", "location", "quorum"].some((key) => key in patch)) {
+      const validated = validateMeetingDraft({ ...meeting, ...patch });
+      if ("title" in patch) clean.title = validated.title;
+      if ("date" in patch) clean.date = validated.date;
+      if ("time" in patch) clean.time = validated.time;
+      if ("location" in patch) clean.location = validated.location;
+      if ("quorum" in patch) clean.quorum = validated.quorum;
+    }
+    if ("meetingUrl" in patch) clean.meetingUrl = normalizeMeetingUrl(patch.meetingUrl ?? "");
+    if (patch.minutes !== undefined && patch.minutes.length > 20000) throw new Error("Keep minutes within 20,000 characters.");
+    if (patch.agenda && (patch.agenda.length > 50 || patch.agenda.some((item) => item.length > 1000))) throw new Error("Keep the agenda to 50 items of up to 1,000 characters each.");
+    setMeetingList((list) => list.map((m) => (m.id === id ? { ...m, ...clean } : m)));
+  }, [meetingList, persona, committeeList]);
 
   const patchMeetingAttendee = useCallback((meetingId: string, memberId: string, patch: Partial<Meeting["attendees"][number]>) => {
+    const meeting = meetingList.find((item) => item.id === meetingId);
+    if (!meeting || !canManageMeeting(meeting, personaMemberId[persona], persona, committeeList)) throw new Error("You cannot manage attendance for this meeting.");
+    if (patch.memberId && patch.memberId !== memberId) throw new Error("An attendee identity cannot be changed.");
     setMeetingList((list) => list.map((m) => m.id !== meetingId ? m : {
       ...m,
       attendees: m.attendees.map((a) => a.memberId === memberId ? { ...a, ...patch } : a),
     }));
-  }, []);
+  }, [meetingList, persona, committeeList]);
 
   const setEventRsvp = useCallback((eventId: string, rsvp: "yes" | "no" | "maybe" | null) => {
+    const memberId = personaMemberId[persona];
+    if (!memberId) throw new Error("Sign in to respond to an event.");
+    const meeting = meetingList.find((item) => item.eventId === eventId);
+    if (meeting) {
+      updateMeetingRsvp(meeting.id, memberId, rsvp ?? "pending");
+      return;
+    }
     setEventList((list) => list.map((e) => (e.id === eventId ? { ...e, rsvp } : e)));
-  }, []);
+  }, [meetingList, persona, updateMeetingRsvp]);
 
   const addEventQuestion = useCallback((eventId: string, text: string) => {
     const clean = text.trim();
@@ -2247,14 +2310,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   /* ---------- feed posts ---------- */
 
   const addFeedPost = useCallback((text: string, image?: string) => {
-    const id = `f-${Date.now()}`;
+    if (!personaMemberId[persona]) throw new Error("Sign in to post to the community.");
+    const clean = text.trim();
+    if (!clean || clean.length > 5000) throw new Error("Write a post of up to 5,000 characters.");
+    const id = `f-${crypto.randomUUID()}`;
     setFeedItems((list) => [{
-      id, kind: "post", authorId: meId, date: "Just now", text,
+      id, kind: "post", authorId: meId, date: "Just now", text: clean,
       image, likes: 0, comments: 0,
     }, ...list]);
     awardPoints("post.published", 10, "Published a post");
     return id;
-  }, [meId, awardPoints]);
+  }, [meId, persona, awardPoints]);
 
   /* ---------- articles ---------- */
 

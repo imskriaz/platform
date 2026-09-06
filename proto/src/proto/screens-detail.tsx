@@ -5,6 +5,8 @@ import {
   ArrowLeft, Banknote, Calendar, CalendarCheck, CheckCircle2, ChevronRight, Clock, Download, FileText, FolderOpen,
   Globe, Heart, Landmark, ListTree, MapPin, MessageSquare, Plus, Share2, Users, Video,
 } from "lucide-react";
+import { MeetingLinkControls } from "./meeting-controls";
+import { normalizeMeetingUrl } from "./meeting-contract";
 import { useApp } from "./store";
 import { SiteShell, frameShadow } from "./site-shell";
 import { MapPanel } from "./map";
@@ -21,7 +23,7 @@ import { ConditionPills, conditionBlockCopy, evalConditions } from "./conditions
 /* =================== EVENT DETAIL =================== */
 
 export function EventDetailScreen({ id, forceFundraising = false }: { id: string; forceFundraising?: boolean }) {
-  const { eventList, memberList, navigate, signedIn, toast, setEventRsvp, openChatWith, myConnectionIds, buyTicket, donateToEvent, eventPaymentsFor, query, patchEvent, addEventQuestion, upvoteEventQuestion, answerEventQuestion, currentMember, persona } = useApp();
+  const { eventList, meetingList, memberList, navigate, signedIn, toast, setEventRsvp, openChatWith, myConnectionIds, buyTicket, donateToEvent, eventPaymentsFor, query, patchEvent, addEventQuestion, upvoteEventQuestion, answerEventQuestion, currentMember, persona } = useApp();
   /* deep links (from the fundraising page) open straight on the campaign tab */
   type EventTab = "overview" | "agenda" | "attendees" | "fundraising" | "discussion";
   const [comment, setComment] = useState("");
@@ -59,15 +61,14 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
   const organizer = event.organizerId ? memberList.find((m) => m.id === event.organizerId) : undefined;
   const attendees = (event.attendees ?? []).map((mid) => memberList.find((m) => m.id === mid)).filter(Boolean);
   const memberCtx = { member: signedIn ? currentMember : null };
-  const createMeetingLink = () => {
-    const url = `/events/${event.id}?tab=discussion&room=1`;
-    patchEvent(event.id, { meetingUrl: url, status: event.status === "upcoming" ? "live" : event.status });
-    toast("success", "Town hall meeting link created — members can join from Governance");
-  };
+  const linkedMeeting = meetingList.find((meeting) => meeting.eventId === event.id);
+  const canManageEvent = signedIn && (event.organizerId === currentMember?.id || persona.endsWith("-admin"));
+  let roomUrl: string | undefined;
+  try { roomUrl = normalizeMeetingUrl(event.meetingUrl ?? ""); } catch { roomUrl = undefined; }
 
   const rsvp = (v: "yes" | "no" | "maybe") => {
     if (!signedIn) { navigate("/login"); return; }
-    setEventRsvp(event.id, v);
+    try { setEventRsvp(event.id, v); } catch (error) { toast("info", error instanceof Error ? error.message : "Could not update RSVP"); return; }
     toast("success", v === "yes" ? "You're going — it's on your events and calendar invite" : v === "maybe" ? "Marked as maybe — we'll remind you 24 h before" : "RSVP removed");
   };
 
@@ -185,16 +186,16 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
               )}
 
               <Card>
-                <SectionHead title="Location" hint={event.online ? "Join link becomes active 15 minutes before start." : undefined} />
+                <SectionHead title="Location" hint={undefined} />
                 {event.online ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border border-dashed p-4" style={{ borderColor: "var(--st-border)" }}>
                     <span aria-hidden className="grid h-10 w-10 place-items-center rounded-full" style={{ background: "var(--st-accent-subtle)", color: "var(--st-accent)" }}><Globe size={17} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[13.5px] font-semibold" style={{ color: "var(--st-text)" }}>{event.location}</p>
-                      <p className="text-[11.5px] text-[var(--st-muted)]">Dhaka Chapter hall watch party runs the same stream</p>
+                      <p className="text-[11.5px] text-[var(--st-muted)]">The host provides the online room link</p>
                     </div>
-                    {event.category === "Town hall" && (event.meetingUrl ? <Btn variant="primary" size="sm" icon={<Video size={13} aria-hidden />} onClick={() => navigate(event.meetingUrl!)}>Open meeting link</Btn> : <Btn variant="secondary" size="sm" icon={<Video size={13} aria-hidden />} onClick={createMeetingLink}>Create meeting link</Btn>)}
-                    {event.category !== "Town hall" && <Btn variant="secondary" size="sm" icon={<Video size={13} aria-hidden />} onClick={() => { patchEvent(event.id, { status: "live" }); toast("success", "Online room opened"); }}>{event.status === "live" ? "Join room" : "Open room"}</Btn>}
+                    {linkedMeeting ? <div className="flex flex-col gap-2"><MeetingLinkControls meetingId={linkedMeeting.id} /><Btn variant="quiet" size="sm" onClick={() => navigate(`/governance/meeting/${linkedMeeting.id}`)}>Meeting details</Btn></div> : roomUrl && signedIn ? <a href={roomUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--st-link)]">Open meeting</a> : <span className="text-sm text-[var(--st-muted)]">{signedIn ? "Room link not added yet" : "Sign in to join"}</span>}
+
                   </div>
                 ) : (
                   <MapPanel pins={[{ id: event.id, x: event.map.x, y: event.map.y, lat: event.lat, lng: event.lng, label: event.title, sub: event.location, hue: 25, kind: "event" as const }]} title="Venue" defaultOpen height={220} ariaLabel="Event venue map" />
@@ -293,7 +294,7 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
                       <p className="font-mono-technical text-[28px] font-bold leading-none" style={{ color: "var(--st-accent-strong)" }}>{money(fr.raised)}</p>
                       <p className="mt-1 text-[12.5px] text-[var(--st-text-2)]">of {money(fr.goal)} · {fr.donorCount} donors · ends {fr.ends}</p>
                     </div>
-                    <div className="flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => { setTargetVal(String(fr.goal)); setTargetOpen(true); }}>Set target</Btn><Btn variant="primary" onClick={() => setDonateOpen(true)}>Donate to {fr.recipient}</Btn></div>
+                    <div className="flex flex-wrap gap-2">{canManageEvent && <Btn variant="secondary" onClick={() => { setTargetVal(String(fr.goal)); setTargetOpen(true); }}>Set target</Btn>}<Btn variant="primary" onClick={() => setDonateOpen(true)}>Donate to {fr.recipient}</Btn></div>
                   </div>
                   <div className="mt-4 h-3 overflow-hidden rounded-full" style={{ background: "var(--st-surface-2)" }}>
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg, var(--st-accent), var(--st-accent-strong))" }} />
@@ -497,8 +498,8 @@ export function EventDetailScreen({ id, forceFundraising = false }: { id: string
           <Banner tone="info" title="Instant confirmation">Donations are processed via bKash and logged straight into the event ledger — you'll earn +10 points and a receipt.</Banner>
         </div>
       </Modal>
-      <Modal open={targetOpen} onClose={() => setTargetOpen(false)} title="Set campaign target" description={event.fundraising ? event.fundraising.recipient : ""} size="sm"
-        footer={<><Btn variant="quiet" onClick={() => setTargetOpen(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { const value = Number(targetVal.replace(/[^\d]/g, "")); if (event.fundraising && value > 0) { patchEvent(event.id, { fundraising: { ...event.fundraising, goal: value } }); toast("success", "Target set to " + money(value)); setTargetOpen(false); } else toast("info", "Enter a target amount first"); }}>Save target</Btn></>}>
+      <Modal open={targetOpen && canManageEvent} onClose={() => setTargetOpen(false)} title="Set campaign target" description={event.fundraising ? event.fundraising.recipient : ""} size="sm"
+        footer={<><Btn variant="quiet" onClick={() => setTargetOpen(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { const value = Number(targetVal.replace(/[^\d]/g, "")); if (canManageEvent && event.fundraising && Number.isSafeInteger(value) && value > 0) { patchEvent(event.id, { fundraising: { ...event.fundraising, goal: value } }); toast("success", "Target set to " + money(value)); setTargetOpen(false); } else toast("info", "Enter a target amount first"); }}>Save target</Btn></>}>
         <Field label="Target amount (BDT)" hint="This target drives this campaign's progress and donor goal."><TextInput value={targetVal} onChange={(e) => setTargetVal(e.target.value)} placeholder="e.g. 1,500,000" /></Field>
       </Modal>
     </SiteShell>

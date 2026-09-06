@@ -674,15 +674,78 @@ export function GameDetailScreen({ id }: { id: string }) {
   const [duel, setDuel] = useState<DuelSetup | null>(null);
   const [result, setResult] = useState<{ score: number; points: number; ok: boolean; pcScore?: number; wonDuel?: boolean } | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
+  const [runningSession, setRunningSession] = useState<number | null>(null);
+  const sessionSequence = useRef(0);
+  const playSurface = useRef<HTMLDivElement>(null);
+  const nativeFullScreen = useRef(false);
+
+  const exitFullScreen = useCallback(() => {
+    setFullScreen(false);
+    if (document.fullscreenElement === playSurface.current) {
+      void document.exitFullscreen().catch(() => { /* The browser may already be exiting. */ });
+    }
+  }, []);
+
+  const toggleFullScreen = async () => {
+    if (fullScreen) { exitFullScreen(); return; }
+    setFullScreen(true);
+    try {
+      await playSurface.current?.requestFullscreen?.();
+    } catch {
+      // Keep the same expanded play surface when native fullscreen is unavailable.
+    }
+  };
+
+  useEffect(() => {
+    const onFullScreenChange = () => {
+      const active = document.fullscreenElement === playSurface.current && document.fullscreenElement !== null;
+      if (nativeFullScreen.current && !active) setFullScreen(false);
+      nativeFullScreen.current = active;
+    };
+    document.addEventListener("fullscreenchange", onFullScreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullScreenChange);
+      if (nativeFullScreen.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      sessionSequence.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     if (!fullScreen) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setFullScreen(false); };
+    const surface = playSurface.current;
+    if (!surface) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const siblings: { element: HTMLElement; inert: boolean }[] = [];
+    for (let node: HTMLElement | null = surface; node?.parentElement; node = node.parentElement) {
+      for (const sibling of Array.from(node.parentElement.children)) {
+        if (sibling instanceof HTMLElement && sibling !== node) {
+          siblings.push({ element: sibling, inert: sibling.inert });
+          sibling.inert = true;
+        }
+      }
+    }
+    surface.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); exitFullScreen(); }
+      if (event.key !== "Tab") return;
+      const controls = Array.from(surface.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex='0']"))
+        .filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]"));
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (!first) { event.preventDefault(); surface.focus(); }
+      else if (event.shiftKey && (document.activeElement === first || document.activeElement === surface)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
     document.addEventListener("keydown", onKeyDown);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKeyDown); document.body.style.overflow = previousOverflow; };
-  }, [fullScreen]);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      siblings.forEach(({ element, inert }) => { element.inert = inert; });
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [fullScreen, exitFullScreen]);
 
   if (!game) {
     return (
@@ -700,32 +763,42 @@ export function GameDetailScreen({ id }: { id: string }) {
     setDuel(setup ?? (game.kind === "chess" ? { pcLevel: "casual", pcName: "Practice computer" } : null));
     setPending(false);
     setResult(null);
-    setFullScreen(false);
+    setRunningSession(++sessionSequence.current);
+    exitFullScreen();
+  };
+  const quit = () => {
+    sessionSequence.current += 1;
+    setRunningSession(null);
+    setDuel(null);
+    exitFullScreen();
   };
   const finish = (score: number) => {
+    if (runningSession === null || runningSession !== sessionSequence.current) return;
+    sessionSequence.current += 1;
     const pcScore = duel && game.kind !== "chess" ? pcScoreFor(duel.pcLevel, game) : undefined;
     const res = recordGamePlay(game.id, score);
     setResult({ score, points: res.points, ok: res.ok, pcScore, wonDuel: pcScore !== undefined ? score >= pcScore : undefined });
     setDuel(null);
-    setFullScreen(false);
+    setRunningSession(null);
+    exitFullScreen();
   };
 
-  const gameEngine = duel ? <>
+  const gameEngine = runningSession !== null ? <React.Fragment key={runningSession}>
     {game.kind === "quiz" && <QuizGame game={game} onDone={finish} />}
     {game.kind === "trivia" && <QuizGame game={game} onDone={finish} />}
     {game.kind === "memory" && <MemoryGame game={game} onDone={finish} />}
     {game.kind === "word" && <WordGame onDone={finish} />}
     {game.kind === "reaction" && <ReactionGame onDone={finish} />}
     {game.kind === "typing" && <TypingGame onDone={finish} />}
-    {game.kind === "chess" && <ChessGame pcLevel={duel.pcLevel} pcName={duel.pcName} onDone={finish} />}
-  </> : null;
+    {game.kind === "chess" && duel && <ChessGame pcLevel={duel.pcLevel} pcName={duel.pcName} onDone={finish} />}
+  </React.Fragment> : null;
 
   return (
     <SiteShell wide>
       <div className="mb-3 flex items-center gap-2">
         <Btn variant="quiet" size="sm" icon={<ArrowLeft size={14} aria-hidden />} onClick={() => navigate("/games")}>All games</Btn>
       </div>
-      {!duel && !result && <div className="rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] p-5" style={{ borderColor: "var(--st-border)" }}>
+      {runningSession === null && !result && <div className="rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] p-5" style={{ borderColor: "var(--st-border)" }}>
         <div className="flex flex-wrap items-start gap-3">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white" style={{ background: `hsl(${game.hue} 55% 40%)` }}>
             {React.createElement(KIND_META[game.kind].icon, { size: 22, 'aria-hidden': true })}
@@ -740,13 +813,13 @@ export function GameDetailScreen({ id }: { id: string }) {
         </div>
       </div>}
 
-      {(duel || result) && (
-        <div className={cx("mt-4 grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]", fullScreen && "fixed inset-0 z-[110] overflow-y-auto bg-[var(--st-bg)] p-4 sm:p-6")} role={fullScreen ? "dialog" : undefined} aria-modal={fullScreen ? "true" : undefined} aria-label={fullScreen ? `${game.title} full screen` : undefined}>
+      {(runningSession !== null || result) && (
+        <div ref={playSurface} tabIndex={-1} className={cx("grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]", fullScreen ? "fixed inset-0 z-[110] h-full w-full overflow-y-auto bg-[var(--st-bg)] p-4 sm:p-6" : "mt-4")} role={fullScreen ? "dialog" : undefined} aria-modal={fullScreen ? "true" : undefined} aria-label={fullScreen ? `${game.title} full screen` : undefined}>
           <aside className="min-w-0 rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] p-4" style={{ borderColor: "var(--st-border)" }}>
             <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: `hsl(${game.hue} 55% 40%)` }}>{React.createElement(KIND_META[game.kind].icon, { size: 19, 'aria-hidden': true })}</span><div className="min-w-0"><p className="truncate text-[14px] font-bold" style={{ color: "var(--st-text)" }}>{game.title}</p><p className="text-[11.5px] text-[var(--st-muted)]">{KIND_META[game.kind].label} · {game.difficulty}</p></div></div>
             <p className="mt-3 text-[12px] leading-relaxed text-[var(--st-text-2)]">{game.description}</p>
             <p className="mt-3 text-[11.5px] font-semibold text-[var(--st-muted)]">+{game.pointsPerPlay} points · {game.plays.toLocaleString()} plays</p>
-            <div className="mt-4 flex flex-col gap-2"><Btn variant="quiet" size="sm" icon={<ArrowLeft size={13} aria-hidden />} onClick={() => navigate("/games")}>All games</Btn>{duel && <Btn variant="secondary" size="sm" onClick={() => { setDuel(null); setFullScreen(false); }}>Quit game</Btn>}</div>
+            <div className="mt-4 flex flex-col gap-2"><Btn variant="quiet" size="sm" icon={<ArrowLeft size={13} aria-hidden />} onClick={() => { quit(); navigate("/games"); }}>All games</Btn>{runningSession !== null && <Btn variant="secondary" size="sm" onClick={quit}>Quit game</Btn>}</div>
           </aside>
           <div className="min-w-0 rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] p-5" style={{ borderColor: "var(--st-accent)" }}>
           {result ? (
@@ -759,7 +832,7 @@ export function GameDetailScreen({ id }: { id: string }) {
             </div>
           ) : (
             <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[14.5px] font-bold text-[var(--st-text)]">{game.title}{duel && <span className="ml-2 text-[12px] font-semibold text-[var(--st-muted)]">Duel vs {duel.pcName}</span>}</p><Btn variant="secondary" size="sm" icon={fullScreen ? <Minimize2 size={13} aria-hidden /> : <Maximize2 size={13} aria-hidden />} onClick={() => setFullScreen((open) => !open)}>{fullScreen ? "Exit full screen" : "Full screen"}</Btn></div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[14.5px] font-bold text-[var(--st-text)]">{game.title}{duel && <span className="ml-2 text-[12px] font-semibold text-[var(--st-muted)]">Duel vs {duel.pcName}</span>}</p><Btn variant="secondary" size="sm" icon={fullScreen ? <Minimize2 size={13} aria-hidden /> : <Maximize2 size={13} aria-hidden />} onClick={toggleFullScreen}>{fullScreen ? "Exit full screen" : "Full screen"}</Btn></div>
               {gameEngine}
             </div>
           )}

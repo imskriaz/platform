@@ -616,7 +616,7 @@ const NETWORK_TABS: PickerTab[] = [
 ];
 
 const ASSOCIATION_TABS: PickerTab[] = [
-  { key: "governance", label: "Governance", to: "/governance", match: ["/governance", "/association"], icon: Landmark, hint: "Committees, elections, meetings", group: "Run the association" },
+  { key: "governance", label: "Town hall", to: "/governance", match: ["/governance", "/association"], icon: Landmark, hint: "Community, meetings and association services", group: "Run the association" },
   { key: "documents", label: "Documents", to: "/documents", match: ["/documents"], icon: FileText, hint: "Minutes, accounts, guides", count: "9", group: "Run the association" },
   { key: "rewards", label: "Points & awards", to: "/rewards", match: ["/rewards"], icon: Award, hint: "The central points economy", count: "720", group: "Your standing" },
   { key: "assistant", label: "AI Assistant", to: "/assistant", match: ["/assistant"], icon: Sparkles, hint: "Draft, find, plan — uses points", group: "Your standing" },

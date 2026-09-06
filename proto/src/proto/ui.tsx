@@ -611,24 +611,71 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   open: boolean; onClose: () => void; title: string; description?: string;
   children?: React.ReactNode; footer?: React.ReactNode; size?: "sm" | "md" | "lg" | "xl"; danger?: boolean;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  const descriptionId = React.useId();
+  useLayoutEffect(() => { closeRef.current = onClose; }, [onClose]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    const isTopDialog = () => {
+      const dialogs = document.querySelectorAll('[data-modal-dialog="true"]');
+      return dialogs.item(dialogs.length - 1) === dialog;
+    };
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]',
+    )).filter(element => element.tabIndex >= 0 && !element.matches(':disabled, [hidden], [aria-disabled="true"]') && element.getClientRects().length > 0);
+    const initialFocus = dialog.querySelector<HTMLElement>('[autofocus]');
+    (initialFocus ?? dialog).focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (!isTopDialog()) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeRef.current();
+      }
+      if (e.key !== "Tab") return;
+      const targets = focusable();
+      const first = targets[0];
+      const last = targets[targets.length - 1];
+      if (!first) {
+        e.preventDefault();
+        dialog.focus();
+      } else if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    const onFocus = (e: FocusEvent) => {
+      if (isTopDialog() && e.target instanceof Node && !dialog.contains(e.target)) dialog.focus({ preventScroll: true });
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
     document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
-  }, [open, onClose]);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
+      document.body.style.overflow = previousOverflow;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   if (!open) return null;
   const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close dialog" className="fade-in absolute inset-0 bg-black/45 backdrop-blur-[1px]" onClick={onClose} style={{ height: "100dvh" }} />
-      <div className={cx("anim-pop relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[var(--st-radius-card)] sm:rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] shadow-[var(--st-shadow-md)]", widths[size])} style={{ borderColor: "var(--st-border)" }}>
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center">
+      <button type="button" tabIndex={-1} aria-label="Close dialog" className="fade-in absolute inset-0 bg-black/45 backdrop-blur-[1px]" onClick={onClose} style={{ height: "100dvh" }} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} aria-describedby={description ? descriptionId : undefined} data-modal-dialog="true" tabIndex={-1} className={cx("anim-pop relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[var(--st-radius-card)] sm:rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] shadow-[var(--st-shadow-md)]", widths[size])} style={{ borderColor: "var(--st-border)" }}>
         <div className="flex items-start justify-between gap-4 border-b p-5" style={{ borderColor: "var(--st-border)" }}>
           <div>
             <h2 className={cx("text-[16px] font-bold", danger && "text-[var(--st-danger)]")} style={{ color: danger ? undefined : "var(--st-text)" }}>{title}</h2>
-            {description && <p className="mt-1 text-[13px] text-[var(--st-text-2)]">{description}</p>}
+            {description && <p id={descriptionId} className="mt-1 text-[13px] text-[var(--st-text-2)]">{description}</p>}
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--st-radius-ctl)] text-[var(--st-muted)] hover:bg-[var(--st-surface-2)] hover:text-[var(--st-text)]">
             <X size={16} />

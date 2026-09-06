@@ -462,9 +462,12 @@ export interface CommitteeMember {
 
 export interface Meeting {
   id: string;
+  /** Empty for an open community meeting. */
   committeeId: string;
-  /** Optional event integration for town halls and other public sittings. */
+  organizerId?: string;
+  /** Optional event integration; the meeting owns attendance and its room link. */
   eventId?: string;
+  meetingUrl?: string;
   title: string;
   date: string;
   time: string;
@@ -578,8 +581,6 @@ export interface Motion {
   committeeId: string;
   stage: MotionStage;
   meetingId?: string;
-  /** Shared community room link for a town hall or online event. */
-  meetingUrl?: string;
   date: string;
   vote?: { yes: number; no: number; abstain: number; yourVote?: "yes" | "no" | "abstain" };
   discussion?: { id: string; memberId: string; date: string; text: string }[];
@@ -787,9 +788,7 @@ export interface EventItem {
   agenda?: { time: string; title: string; note?: string }[];
   attendees?: string[];
   organizerId?: string;
-  /** Governance meeting authority when this event is a town hall or public sitting. */
-  meetingId?: string;
-  /** Shared community room link for a town hall or online event. */
+  /** Room link for an unlinked online event; linked events use Meeting.meetingUrl. */
   meetingUrl?: string;
   whatToBring?: string[];
   /** live town-hall questions and answers; kept on the canonical event record */
