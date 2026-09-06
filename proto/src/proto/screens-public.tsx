@@ -1157,7 +1157,13 @@ function rememberLogin(entry: Omit<SavedLogin, "at">) {
   } catch { /* private mode — remember nothing */ }
 }
 
-export function LoginScreen() {
+function LoginSurface({ modal, onClose, children }: { modal: boolean; onClose: () => void; children: React.ReactNode }) {
+  return modal
+    ? <Modal open onClose={onClose} title="Sign in" description="Use your member account to continue." size="md">{children}</Modal>
+    : <>{children}</>;
+}
+
+export function LoginScreen({ modal = false }: { modal?: boolean } = {}) {
   const { setPersona, toast, navigate, memberList } = useApp();
   const [tab, setTab] = useState<"email" | "phone">("email");
   const [method, setMethod] = useState<"password" | "otp">("password");
@@ -1214,7 +1220,8 @@ export function LoginScreen() {
 
   return (
     <SiteShell>
-      <div className="mx-auto flex max-w-md flex-col gap-5">
+      <LoginSurface modal={modal} onClose={() => navigate("/")}>
+      <div className={modal ? "mx-auto flex w-full max-w-md flex-col gap-5" : "mx-auto flex max-w-md flex-col gap-5"}>
         <div className="text-center">
           <span aria-hidden className="mx-auto grid h-14 w-14 place-items-center rounded-2xl text-white shadow-lg" style={{ background: "linear-gradient(135deg, var(--st-accent), var(--st-accent-strong))" }}>
             <GraduationCap size={26} />
@@ -1320,7 +1327,7 @@ export function LoginScreen() {
           )}
         </Card>
 
-        <Card>
+        {!modal && <Card>
           <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Important instructions</p>
           <ul className="mt-2 flex flex-col gap-1.5 text-[12.5px] leading-relaxed text-[var(--st-text-2)]">
             <li className="flex gap-2"><span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--st-accent)" }} />Make sure you use the email or phone number associated with your account.</li>
@@ -1329,9 +1336,10 @@ export function LoginScreen() {
             <li className="flex gap-2"><span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--st-accent)" }} />Haven&apos;t created an account yet? Use Create an account - your roll is verified against the campus database.</li>
           </ul>
           <Btn variant="primary" block className="mt-3" icon={<UserPlus size={14} aria-hidden />} onClick={() => navigate("/register")}>Create an Account</Btn>
-        </Card>
+        </Card>}
+        {modal && <p className="text-center text-[12.5px] text-[var(--st-text-2)]">New here? <button type="button" className="font-semibold text-[var(--st-link)] hover:underline" onClick={() => navigate("/register")}>Create an account</button></p>}
 
-        <Card>
+        {!modal && <Card>
           <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Quick access</p>
           <p className="mt-1.5 text-[12.5px] text-[var(--st-text-2)]">Demo shortcuts — each is remembered on this device so it shows above next time.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -1344,8 +1352,9 @@ export function LoginScreen() {
               setPersona("site-admin");
             }}>Enter as site admin</Btn>
           </div>
-        </Card>
+        </Card>}
       </div>
+      </LoginSurface>
     </SiteShell>
   );
 }

@@ -98,7 +98,7 @@ const routes: Route[] = [
   { pattern: /^\/www\/insights\/?$/, render: () => <WebsiteInsights />, allowVisitor: true },
   { pattern: /^\/www\/privacy\/?$/, render: () => <WebsiteLegalPage kind="privacy" />, allowVisitor: true },
   { pattern: /^\/www\/terms\/?$/, render: () => <WebsiteLegalPage kind="terms" />, allowVisitor: true },
-  { pattern: /^\/login$/, render: () => <LoginScreen />, allowVisitor: true },
+  { pattern: /^\/login$/, render: () => <LoginScreen modal />, allowVisitor: true },
   { pattern: /^\/register$/, render: () => <RegisterScreen />, allowVisitor: true },
   { pattern: /^\/directory$/, render: () => <DirectoryScreen />, allowVisitor: true },
   { pattern: /^\/network\/contacts$/, render: () => <ContactsScreen />, allowVisitor: true },
