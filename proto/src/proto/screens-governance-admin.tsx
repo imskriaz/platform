@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, ChevronRight, ClipboardList, Download, Gavel, Landmark, MoreHorizontal, Pencil, Plus, Trash2, Users, Vote, X } from "lucide-react";
+import { Calendar, CheckCircle2, ChevronRight, ClipboardList, Download, Gavel, Landmark, MoreHorizontal, Pencil, Plus, Trash2, Users, Vote, X } from "lucide-react";
 import { useApp } from "./store";
 import { AdminPage, AdminShell } from "./admin-shell";
 import { DataTable, type Column } from "./table";
@@ -9,7 +9,7 @@ import {
   Avatar, Banner, Btn, Card, ConfirmDialog, EmptyState, Field, IconButton, KeyValue, Menu, MenuItem,
   Modal, Pill, Progress, SegTabs, Select, StatusPill, TextInput, Textarea, Toggle, cx,
 } from "./ui";
-import { committees, committeePositions, companyById, elections as seedElections, jobs, meetings, memberById } from "./data";
+import { committeePositions, companyById, jobs, meetings, memberById } from "./data";
 import { EntityEditModal } from "./entity-edit";
 import type { Committee, Election, Job, Meeting } from "./types";
 
@@ -44,6 +44,7 @@ export function CommitteesAdminScreen() {
           rowActions={(r) => (
             <Menu trigger={<IconButton label="Row actions"><MoreHorizontal size={15} aria-hidden /></IconButton>}>
               {(close) => (<>
+                <MenuItem icon={<Landmark size={14} />} onClick={() => { navigate(`/governance/committee/${r.id}`); close(); }}>Open details</MenuItem>
                 <MenuItem icon={<Pencil size={14} />} onClick={() => { openEdit(r); close(); }}>Edit composition</MenuItem>
                 <MenuItem icon={<Users size={14} />} onClick={() => { navigate("/admin/network/meetings"); close(); }}>Meetings</MenuItem>
                 <MenuItem danger icon={<Trash2 size={14} />} onClick={() => { close(); patchCommittee(r.id, { status: "concluded" }); toast("info", `${r.title} archived`); }}>Archive committee</MenuItem>
@@ -108,16 +109,16 @@ export function CommitteesAdminScreen() {
 /* =================== MEETINGS ADMIN =================== */
 
 export function MeetingsAdminScreen() {
-  const { meetingList, toast, createMeeting, patchMeeting, patchMeetingAttendee } = useApp();
+  const { meetingList, committeeList, toast, createMeeting, patchMeeting, patchMeetingAttendee, navigate } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const [newMeeting, setNewMeeting] = useState({ committeeId: committees[0]?.id ?? "", title: "", date: "", time: "19:00–21:00", location: "Secretariat + VC", agenda: "", quorum: 7 });
+  const [newMeeting, setNewMeeting] = useState({ committeeId: committeeList[0]?.id ?? "", title: "", date: "", time: "19:00–21:00", location: "Secretariat + VC", agenda: "", quorum: 7 });
   const mt = sel ? meetingList.find((m) => m.id === sel) : null;
   const columns: Column<Meeting>[] = [
     { key: "title", label: "Meeting", sortable: true, sortValue: (r) => r.title, render: (r) => (
       <div className="min-w-0">
         <span className="block font-semibold" style={{ color: "var(--st-text)" }}>{r.title}</span>
-        <span className="block text-[11.5px] text-[var(--st-muted)]">{committees.find((c) => c.id === r.committeeId)?.title}</span>
+        <span className="block text-[11.5px] text-[var(--st-muted)]">{committeeList.find((c) => c.id === r.committeeId)?.title}</span>
       </div>
     ) },
     { key: "date", label: "Date & time", sortable: true, sortValue: (r) => r.date, render: (r) => <span className="text-[12.5px]">{r.date}<br /><span className="text-[11.5px] text-[var(--st-muted)]">{r.time}</span></span> },
@@ -132,7 +133,8 @@ export function MeetingsAdminScreen() {
         <DataTable ariaLabel="Meetings" rows={meetingList} columns={columns} getRowId={(r) => r.id}
           search={(r, q) => r.title.toLowerCase().includes(q)}
           filters={[{ key: "status", label: "Status", options: ["upcoming", "live", "concluded", "cancelled"].map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) })), predicate: (r, v) => r.status === v }]}
-          onRowClick={(r) => setSel(r.id)} />
+          onRowClick={(r) => setSel(r.id)}
+          rowActions={(r) => <Menu trigger={<IconButton label="Row actions"><MoreHorizontal size={15} aria-hidden /></IconButton>}>{(close) => (<><MenuItem icon={<Calendar size={14} />} onClick={() => { navigate(`/governance/meeting/${r.id}`); close(); }}>Open details</MenuItem><MenuItem icon={<Pencil size={14} />} onClick={() => { setSel(r.id); close(); }}>Manage meeting</MenuItem></>)}</Menu>} />
 
         <Modal open={!!mt} onClose={() => setSel(null)} title={mt?.title ?? ""} description={mt ? `${mt.date} · ${mt.time} · ${mt.location}` : ""} size="lg"
           footer={<><Btn variant="quiet" onClick={() => setSel(null)}>Close</Btn><Btn variant="secondary" icon={<Download size={13} aria-hidden />} onClick={() => toast("success", "Minutes PDF downloaded")}>Minutes PDF</Btn><Btn variant="primary" onClick={() => { setSel(null); toast("success", "Minutes saved and circulated"); }}>Save minutes</Btn></>}>
@@ -184,10 +186,10 @@ export function MeetingsAdminScreen() {
         </Modal>
 
         <Modal open={newOpen} onClose={() => setNewOpen(false)} title="Schedule meeting" size="md"
-          footer={<><Btn variant="quiet" onClick={() => setNewOpen(false)}>Cancel</Btn><Btn variant="primary" disabled={!newMeeting.title.trim() || !newMeeting.date || !newMeeting.committeeId} onClick={() => { const id = createMeeting({ committeeId: newMeeting.committeeId, title: newMeeting.title.trim(), date: newMeeting.date, time: newMeeting.time.trim() || "TBC", location: newMeeting.location.trim() || "TBC", agenda: newMeeting.agenda.split("\n").map((x) => x.trim()).filter(Boolean), quorum: Math.max(1, Number(newMeeting.quorum) || 1) }); setNewOpen(false); setSel(id); setNewMeeting({ committeeId: committees[0]?.id ?? "", title: "", date: "", time: "19:00–21:00", location: "Secretariat + VC", agenda: "", quorum: 7 }); toast("success", "Meeting scheduled — committee members can now RSVP"); }}>Schedule</Btn></>}>
+          footer={<><Btn variant="quiet" onClick={() => setNewOpen(false)}>Cancel</Btn><Btn variant="primary" disabled={!newMeeting.title.trim() || !newMeeting.date || !newMeeting.committeeId} onClick={() => { const id = createMeeting({ committeeId: newMeeting.committeeId, title: newMeeting.title.trim(), date: newMeeting.date, time: newMeeting.time.trim() || "TBC", location: newMeeting.location.trim() || "TBC", agenda: newMeeting.agenda.split("\n").map((x) => x.trim()).filter(Boolean), quorum: Math.max(1, Number(newMeeting.quorum) || 1) }); setNewOpen(false); setSel(id); setNewMeeting({ committeeId: committeeList[0]?.id ?? "", title: "", date: "", time: "19:00–21:00", location: "Secretariat + VC", agenda: "", quorum: 7 }); toast("success", "Meeting scheduled — committee members can now RSVP"); }}>Schedule</Btn></>}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Title" required className="sm:col-span-2" htmlFor="nm-title"><TextInput id="nm-title" value={newMeeting.title} onChange={(e) => setNewMeeting((d) => ({ ...d, title: e.target.value }))} placeholder="e.g. Monthly Executive Meeting — October" /></Field>
-            <Field label="Committee" required htmlFor="nm-committee"><Select id="nm-committee" value={newMeeting.committeeId} onChange={(e) => setNewMeeting((d) => ({ ...d, committeeId: e.target.value }))}>{committees.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</Select></Field>
+            <Field label="Committee" required htmlFor="nm-committee"><Select id="nm-committee" value={newMeeting.committeeId} onChange={(e) => setNewMeeting((d) => ({ ...d, committeeId: e.target.value }))}>{committeeList.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</Select></Field>
             <Field label="Date" required htmlFor="nm-date"><TextInput id="nm-date" type="date" value={newMeeting.date} onChange={(e) => setNewMeeting((d) => ({ ...d, date: e.target.value }))} /></Field>
             <Field label="Time" htmlFor="nm-time"><TextInput id="nm-time" value={newMeeting.time} onChange={(e) => setNewMeeting((d) => ({ ...d, time: e.target.value }))} placeholder="19:00–21:00" /></Field>
             <Field label="Location" htmlFor="nm-loc"><TextInput id="nm-loc" value={newMeeting.location} onChange={(e) => setNewMeeting((d) => ({ ...d, location: e.target.value }))} placeholder="Secretariat + VC" /></Field>
@@ -203,10 +205,10 @@ export function MeetingsAdminScreen() {
 /* =================== ELECTIONS ADMIN =================== */
 
 export function ElectionsAdminScreen() {
-  const { toast, navigate } = useApp();
+  const { toast, navigate, electionList } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const el = sel ? seedElections.find((e) => e.id === sel) : null;
+  const el = sel ? electionList.find((e) => e.id === sel) : null;
   const columns: Column<Election>[] = [
     { key: "title", label: "Ballot", sortable: true, sortValue: (r) => r.title, render: (r) => (
       <div className="min-w-0">
@@ -224,7 +226,7 @@ export function ElectionsAdminScreen() {
     <AdminShell scope="network">
       <AdminPage title="Elections & votes" description="Elections, policy ballots and surveys with candidates, vote records and results."
         actions={<Btn variant="primary" icon={<Plus size={14} aria-hidden />} onClick={() => setNewOpen(true)}>New ballot</Btn>}>
-        <DataTable ariaLabel="Elections" rows={seedElections} columns={columns} getRowId={(r) => r.id}
+        <DataTable ariaLabel="Elections" rows={electionList} columns={columns} getRowId={(r) => r.id}
           search={(r, q) => `${r.title} ${r.subject}`.toLowerCase().includes(q)}
           filters={[
             { key: "type", label: "Type", options: ["Election", "Policy", "Survey"].map((t) => ({ value: t, label: t })), predicate: (r, v) => r.type === v },

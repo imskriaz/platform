@@ -55,7 +55,11 @@ export function SettingsBody({ initialSection }: { initialSection?: string }) {
   const [sec, setSec] = useState<string>(
     SECTIONS.some((s) => s.key === initialSection) ? (initialSection as (typeof SECTIONS)[number]["key"]) : "profile",
   );
-  const toggle = (k: string) => setSec((cur) => (cur === k ? "" : k));
+  const toggle = (k: string) => setSec((cur) => {
+    const next = cur === k ? "" : k;
+    navigate(next ? `/me?tab=settings&sec=${next}` : "/me?tab=settings");
+    return next;
+  });
   const [pwOpen, setPwOpen] = useState(false);
   const [pwForm, setPwForm] = useState({ current: "", next: "", repeat: "" });
   const [twoFa, setTwoFa] = useState(false);
@@ -298,7 +302,7 @@ function ProfileSection() {
         <SectionHead title="Profile tools" />
         <div className="flex flex-wrap gap-2">
           <Btn variant="secondary" onClick={() => navigate(`/member/${m.id}`)}>Preview public profile</Btn>
-          <Btn variant="secondary" onClick={() => navigate("/me?tab=id")}>Membership card & QR</Btn>
+          <Btn variant="secondary" onClick={() => navigate("/me?tab=membership&view=card")}>Membership card & QR</Btn>
           <Btn variant="secondary" onClick={() => navigate("/rewards")}>Rewards & achievements</Btn>
         </div>
       </Card>
@@ -355,11 +359,8 @@ function VisibilitySection() {
   );
 }
 
-/* =================== SETTINGS SCREEN (standalone page — separate concern) =================== */
-
-/** Settings is its own concern (not a /me tab): account preferences, security,
- *  privacy and channels live here so the /me workspace stays about "me".
- *  Deep links /settings?sec=… land on the right section (remount via key). */
+/* Standalone wrapper retained for isolated component previews; product navigation
+ * uses the canonical /me?tab=settings workspace. */
 export function SettingsScreen() {
   const { query, navigate, currentMember } = useApp();
   const sec = typeof query.sec === "string" ? query.sec : undefined;

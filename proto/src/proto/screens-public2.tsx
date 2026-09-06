@@ -25,6 +25,7 @@ import { useAccess } from "./access";
 import { ResumeTab } from "./resume";
 import { ObjectSettingsGear } from "./object-settings";
 import { ConditionPills, conditionBlockCopy, evalConditions } from "./conditions";
+import { SettingsBody } from "./screens-settings";
 
 /* =================== JOBS BOARD =================== */
 
@@ -1167,7 +1168,7 @@ function CartSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Btn variant="secondary" size="sm" onClick={close}>Keep shopping</Btn>
-            <Btn variant="primary" size="sm" onClick={() => { close(); navigate("/me?tab=payments"); }}>View payment history</Btn>
+            <Btn variant="primary" size="sm" onClick={() => { close(); navigate("/me?tab=membership&view=payments"); }}>View payment history</Btn>
           </div>
         </div>
       ) : lines.length === 0 ? (
@@ -1401,55 +1402,36 @@ export function NotificationsScreen() {
 
 /* =================== MY ACCOUNT — the single account workspace =================== */
 
-/** /me is the ONE personal workspace: profile, membership, payments, applications,
- *  saved items, ID card and activity (query-driven tabs so deep links land right).
- *  Settings is a separate page (/settings) — its own concern, not mixed in here. */
+/** /me is the single personal workspace. Top-level modes stay compact; each mode
+ * exposes its related pages through URL-backed side navigation. */
 export function MyAccountScreen() {
   const { currentMember, navigate, noticeList, query, applicationList, txnList, savedList } = useApp();
-  const tab = query.tab || "profile";
-  const setTab = (k: string) => navigate(`/me?tab=${k}`);
   const m = currentMember;
-
-  /* settings is a separate concern now — legacy deep links land on the standalone page */
-  React.useEffect(() => {
-    if (tab === "settings") navigate(query.sec ? `/settings?sec=${encodeURIComponent(query.sec)}` : "/settings");
-  }, [tab, query.sec, navigate]);
 
   if (!m) return <SiteShell><EmptyState title="Sign in first" body="The account workspace is for signed-in members." action={<Btn variant="primary" size="sm" onClick={() => navigate("/login")}>Sign in</Btn>} /></SiteShell>;
 
-  /* the /me workspace is about “me”: profile, membership, money, activity — settings lives at /settings.
-     Zero-count tabs never render (they're noise): Applications/Saved/Payments appear with data. */
   const myAppCount = applicationList.filter((a) => a.applicantId === (m?.id ?? "m-009")).length;
   const mySavedCount = savedList.filter((s) => s.memberId === (m?.id ?? "m-009")).length;
   const myTxnCount = txnList.filter((t) => t.memberId === (m?.id ?? "m-009")).length;
-  const tabs = [
-    { key: "profile", label: "Profile" },
-    { key: "resume", label: "Resume" },
-    { key: "membership", label: "Membership" },
-    ...(myTxnCount > 0 ? [{ key: "payments", label: "Payments" }] : []),
-    ...(myAppCount > 0 ? [{ key: "jobs", label: `Applications (${myAppCount})` }] : []),
-    ...(mySavedCount > 0 ? [{ key: "saved", label: `Saved (${mySavedCount})` }] : []),
-    { key: "id", label: "ID card" },
-    { key: "activity", label: "Activity" },
-  ];
+  type AccountTab = "profile" | "membership" | "activity" | "settings";
+  type AccountView = "overview" | "resume" | "card" | "payments" | "applications" | "saved" | "timeline";
+  const tab: AccountTab = (["profile", "membership", "activity", "settings"] as AccountTab[]).includes(query.tab as AccountTab) ? query.tab as AccountTab : "profile";
+  const defaults: Record<AccountTab, AccountView | "settings"> = { profile: "overview", membership: "overview", activity: "timeline", settings: "settings" };
+  const allowed: Record<AccountTab, string[]> = { profile: ["overview", "resume"], membership: ["overview", "card", "payments"], activity: ["applications", "saved", "timeline"], settings: ["settings"] };
+  const view = allowed[tab].includes(query.view) ? query.view as AccountView : defaults[tab];
+  const setTab = (next: AccountTab) => navigate(next === "settings" ? "/me?tab=settings" : `/me?tab=${next}&view=${defaults[next]}`);
+  const sideItems = tab === "profile" ? [{ key: "overview", label: "Profile" }, { key: "resume", label: "Resume" }]
+    : tab === "membership" ? [{ key: "overview", label: "Membership" }, { key: "card", label: "Member card" }, { key: "payments", label: `Payments (${myTxnCount})` }]
+    : tab === "activity" ? [{ key: "timeline", label: "Activity" }, { key: "applications", label: `Applications (${myAppCount})` }, { key: "saved", label: `Saved (${mySavedCount})` }]
+    : [];
 
   return (
     <SiteShell wide>
-      {/* subheader (Association picker) owns the section context — start on the tabs */}
       <p className="text-[13px] text-[var(--st-text-2)]" role="status"><span className="font-semibold" style={{ color: "var(--st-text)" }}>{m.name}</span> · {m.memberType} · {m.points} points ({m.level})</p>
-      <Tabs ariaLabel="Account sections" value={tab} onChange={setTab} tabs={tabs} />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex min-w-0 flex-col gap-4">
-          {tab === "profile" && <ProfileTab />}
-          {tab === "resume" && <ResumeTab />}
-          {tab === "membership" && <MembershipTab />}
-          {tab === "payments" && <PaymentsTab />}
-          {tab === "id" && <IdCardTab />}
-          {tab === "activity" && <ActivityTab />}
-          {tab === "jobs" && <MyApplicationsTab />}
-          {tab === "saved" && <SavedBody />}
-        </div>
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-[calc(var(--st-header-h)+72px)] lg:max-h-[calc(100dvh-var(--st-header-h)-88px)] lg:self-start lg:overflow-y-auto no-scrollbar">
+      <Tabs ariaLabel="Account sections" value={tab} onChange={setTab} tabs={[{ key: "profile", label: "Profile" }, { key: "membership", label: "Membership" }, { key: "activity", label: "My activity" }, { key: "settings", label: "Settings" }]} />
+      <div className={cx("mt-4 grid grid-cols-1 gap-5", tab === "settings" ? "lg:grid-cols-1" : "lg:grid-cols-[220px_minmax(0,1fr)]")}>
+        {tab !== "settings" && <aside className="flex flex-col gap-4 lg:sticky lg:top-[calc(var(--st-header-h)+72px)] lg:max-h-[calc(100dvh-var(--st-header-h)-88px)] lg:self-start lg:overflow-y-auto no-scrollbar">
+          <Card><nav aria-label={`${tab} pages`} className="flex gap-1 overflow-x-auto lg:flex-col">{sideItems.map((item) => <button key={item.key} type="button" aria-current={view === item.key ? "page" : undefined} onClick={() => navigate(`/me?tab=${tab}&view=${item.key}`)} className={cx("flex shrink-0 items-center justify-between rounded-[var(--st-radius-ctl)] px-3 py-2 text-left text-[13px] font-semibold", view === item.key ? "bg-[var(--st-accent-subtle)] text-[var(--st-accent-strong)]" : "text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)]")}>{item.label}</button>)}</nav></Card>
           <Card>
             <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Notifications</p>
             <div className="mt-2.5 flex flex-col gap-2.5">
@@ -1470,7 +1452,18 @@ export function MyAccountScreen() {
             <p className="mt-1.5 text-[11.5px] text-[var(--st-muted)]">{Math.max(0, 1000 - (m.points % 1000))} points to the next milestone</p>
             <Btn variant="ghost-accent" size="sm" className="mt-2.5" onClick={() => navigate("/rewards")}>Open Points & awards</Btn>
           </Card>
-        </aside>
+        </aside>}
+        <div className="flex min-w-0 flex-col gap-4">
+          {tab === "profile" && view === "overview" && <ProfileTab />}
+          {tab === "profile" && view === "resume" && <ResumeTab />}
+          {tab === "membership" && view === "overview" && <MembershipTab />}
+          {tab === "membership" && view === "card" && <IdCardTab />}
+          {tab === "membership" && view === "payments" && <PaymentsTab />}
+          {tab === "activity" && view === "timeline" && <ActivityTab />}
+          {tab === "activity" && view === "applications" && <MyApplicationsTab />}
+          {tab === "activity" && view === "saved" && <SavedBody />}
+          {tab === "settings" && <SettingsBody key={query.sec ?? "settings"} initialSection={query.sec} />}
+        </div>
       </div>
     </SiteShell>
   );
@@ -1532,7 +1525,7 @@ function ProfileTab() {
           <Btn variant="primary" loading={saving} disabled={!dirty} onClick={save}>Save changes</Btn>
           {dirty && <Btn variant="quiet" onClick={() => { setForm({ name: m.name, headline: m.headline, bio: m.bio ?? "", phone: m.phone, pronouns: m.pronouns ?? "", city: m.city, skills: (m.skills ?? []).join(", ") }); setDirty(false); }}>Discard</Btn>}
           <Btn variant="secondary" size="sm" onClick={() => navigate(`/member/${m.id}`)}>View public profile</Btn>
-          <Btn variant="ghost-accent" size="sm" onClick={() => navigate("/me?tab=resume")}>Build resume from this</Btn>
+          <Btn variant="ghost-accent" size="sm" onClick={() => navigate("/me?tab=profile&view=resume")}>Build resume from this</Btn>
         </div>
       </Card>
 

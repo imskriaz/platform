@@ -97,7 +97,7 @@ export function downloadResume(data: ResumeData, template: ResumeTemplate) {
   return true;
 }
 
-/* ---------------- the /me?tab=resume workspace ---------------- */
+/* ---------------- the /me?tab=profile&view=resume workspace ---------------- */
 
 export function ResumeTab() {
   const { currentMember, patchMember, toast, experienceList } = useApp();
