@@ -48,7 +48,7 @@ export function useSitePresentation() {
   const surface: ThemeSurface = session.data?.authenticated
     ? "member"
     : "public";
-  const site: ThemeSite | undefined = info.data
+  const site = useMemo<ThemeSite | undefined>(() => info.data
     ? {
         iconUrl: info.data.design_system?.logo_asset_id
           ? siteApplicationURL(info.data.url, `/api/v1/assets/${info.data.design_system.logo_asset_id}/content`)
@@ -56,7 +56,7 @@ export function useSitePresentation() {
         networkName: info.data.network_name,
         siteName: info.data.site_name,
       }
-    : undefined;
+    : undefined, [info.data]);
   const sites = useMemo<readonly ThemeSiteOption[]>(
     () => accessibleNetworks.data?.items.flatMap((network) =>
       network.sites.map((candidate) => ({
@@ -81,7 +81,7 @@ export function useSitePresentation() {
           },
         ]
       : []),
-    [accessibleNetworks.data?.items, info.data?.network_name, info.data?.site_id, info.data?.site_name, info.data?.url],
+    [accessibleNetworks.data?.items, info.data],
   );
   const postsNavigation = useMemo(() => postsPageNavigation(presentation.data), [presentation.data]);
   const extensionRegistry = useMemo(

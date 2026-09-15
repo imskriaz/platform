@@ -5,6 +5,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "0 members"
+msgstr ""
+
 msgid "1 comment permanently deleted."
 msgstr ""
 
@@ -69,6 +72,9 @@ msgid "Activate, deactivate, update, and inspect Plugins from this screen."
 msgstr ""
 
 msgid "Active"
+msgstr ""
+
+msgid "Active Network members will appear here."
 msgstr ""
 
 msgid "Active Theme"
@@ -279,6 +285,9 @@ msgid "Back"
 msgstr ""
 
 msgid "Back to builder"
+msgstr ""
+
+msgid "Back to members"
 msgstr ""
 
 msgid "Back to posts"
@@ -1010,6 +1019,9 @@ msgstr ""
 msgid "Find a table…"
 msgstr ""
 
+msgid "Find people in this Network."
+msgstr ""
+
 msgid "Find people. Share knowledge. Stay connected."
 msgstr ""
 
@@ -1370,6 +1382,12 @@ msgstr ""
 msgid "Loading form…"
 msgstr ""
 
+msgid "Loading member profile..."
+msgstr ""
+
+msgid "Loading members..."
+msgstr ""
+
 msgid "Loading notifications"
 msgstr ""
 
@@ -1523,7 +1541,22 @@ msgstr ""
 msgid "Media uses the Site Media Library’s safe upload rules."
 msgstr ""
 
+msgid "Member directory unavailable"
+msgstr ""
+
+msgid "Member profile"
+msgstr ""
+
+msgid "Member profile unavailable"
+msgstr ""
+
 msgid "Member sign in"
+msgstr ""
+
+msgid "Members"
+msgstr ""
+
+msgid "Members unavailable"
 msgstr ""
 
 msgid "Membership"
@@ -1614,6 +1647,9 @@ msgid "Network Settings unavailable"
 msgstr ""
 
 msgid "Network administration"
+msgstr ""
+
+msgid "Network members"
 msgstr ""
 
 msgid "Network name"
@@ -1748,6 +1784,12 @@ msgstr ""
 msgid "No media found"
 msgstr ""
 
+msgid "No members match this search"
+msgstr ""
+
+msgid "No members yet"
+msgstr ""
+
 msgid "No navigation items are available for this location."
 msgstr ""
 
@@ -1755,6 +1797,9 @@ msgid "No other Sites are available."
 msgstr ""
 
 msgid "No posts found"
+msgstr ""
+
+msgid "No profile details shared"
 msgstr ""
 
 msgid "No published content matches this archive."
@@ -2137,6 +2182,9 @@ msgstr ""
 msgid "Profiles"
 msgstr ""
 
+msgid "Profiles are not active for this Network."
+msgstr ""
+
 msgid "Profiles unavailable"
 msgstr ""
 
@@ -2414,6 +2462,9 @@ msgid "Search loaded rows"
 msgstr ""
 
 msgid "Search loaded rows…"
+msgstr ""
+
+msgid "Search members"
 msgstr ""
 
 msgid "Search results for {query}"
@@ -2881,6 +2932,12 @@ msgstr ""
 msgid "This destination does not belong to Site administration."
 msgstr ""
 
+msgid "This member has not shared any additional details with this Network."
+msgstr ""
+
+msgid "This member is no longer active in this Network."
+msgstr ""
+
 msgid "This page cannot be edited here."
 msgstr ""
 
@@ -2936,6 +2993,9 @@ msgid "Trial"
 msgstr ""
 
 msgid "True"
+msgstr ""
+
+msgid "Try a different name or member ID."
 msgstr ""
 
 msgid "Try a different search."
@@ -3211,6 +3271,12 @@ msgstr ""
 msgid "Your account cannot manage membership settings for this {scope}."
 msgstr ""
 
+msgid "Your account cannot view this directory."
+msgstr ""
+
+msgid "Your account cannot view this profile."
+msgstr ""
+
 msgid "Your comment is awaiting moderation."
 msgstr ""
 
@@ -3401,6 +3467,9 @@ msgid "{count} rows"
 msgstr ""
 
 msgid "{count} selected"
+msgstr ""
+
+msgid "{first}-{last} of {total}"
 msgstr ""
 
 msgid "{forced} of {total} tables forced"
