@@ -8,7 +8,6 @@
     "platform": "node tools/platform.mjs",
     "extension": "node tools/extension.mjs",
     "dev": "node tools/platform.mjs dev",
-    "proto": "corepack pnpm --dir proto dev",
     "marketplace:start": "pnpm --filter @platform/marketplace start",
     "marketplace:dev": "pnpm --filter @platform/marketplace dev",
     "build": "turbo build",
