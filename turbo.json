@@ -5,6 +5,11 @@
       "dependsOn": ["^build", "check-types"],
       "outputs": ["dist/**", ".next/**"]
     },
+    "web#build": {
+      "dependsOn": ["^build", "check-types"],
+      "cache": false,
+      "outputs": []
+    },
     "lint": {
       "dependsOn": ["^lint"]
     },
