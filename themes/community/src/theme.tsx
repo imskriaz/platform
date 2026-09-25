@@ -827,36 +827,62 @@ function Auth({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-screen bg-[var(--site-primary)] lg:grid-cols-[minmax(var(--site-navigation-width),0.9fr)_minmax(0,1.1fr)]">
-      <section className="hidden place-items-center p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:grid">
-        <div className="max-w-[var(--site-form-width)]">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--site-secondary)]">Member access</p>
-          <h1 className="mt-4 text-4xl font-black tracking-tight">
-            Sign in to your community
-          </h1>
-          <p className="mt-5 leading-7 text-[var(--site-on-primary)]/70">
-            Use the phone number or email connected to your member account.
-          </p>
-          <ol className="mt-8 space-y-4 text-sm text-[var(--site-on-primary)]/85"><li>1. Choose phone or email</li><li>2. Enter your account detail</li><li>3. Use your password or one-time code</li></ol>
+    <main className="relative grid min-h-screen overflow-hidden bg-[var(--site-background)] lg:grid-cols-[minmax(var(--site-navigation-width),0.9fr)_minmax(0,1.1fr)]">
+      <section className="relative hidden place-items-center p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:grid overflow-hidden bg-[var(--site-primary)]">
+        <div className="pointer-events-none absolute -inset-24 opacity-20" aria-hidden="true">
+          <span className="absolute -start-16 -top-16 size-[28rem] rounded-full border border-[var(--site-on-primary)]" />
+          <span className="absolute -bottom-40 -end-24 size-[34rem] rounded-full border border-[var(--site-on-primary)]" />
+          <span className="absolute bottom-16 start-12 size-24 rounded-full border border-[var(--site-secondary)]" />
+        </div>
+        <div className="relative flex h-full w-full max-w-[var(--site-form-width)] flex-col justify-between">
+          <div className="flex items-center gap-3">
+            {siteIconUrl ? <img src={siteIconUrl} alt="" className="size-11 shrink-0 rounded-[var(--site-card-radius)] object-contain ring-1 ring-[var(--site-on-primary)]/20" /> : <span className="grid size-11 shrink-0 place-items-center rounded-[var(--site-card-radius)] bg-[var(--site-on-primary)] text-sm font-black text-[var(--site-primary)]">{initials(siteName)}</span>}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{siteName}</p>
+              <p className="mt-0.5 text-xs uppercase tracking-[0.14em] text-[var(--site-on-primary)]/60">Member access</p>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--site-secondary)]">Member access</p>
+            <h1 className="mt-4 text-4xl font-black tracking-tight">
+              Sign in to your community
+            </h1>
+            <p className="mt-5 max-w-md leading-7 text-[var(--site-on-primary)]/70">
+              Use the phone number or email connected to your member account.
+            </p>
+            <ol className="mt-8 space-y-3 text-sm text-[var(--site-on-primary)]/85">
+              <li className="flex items-center gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full border border-[var(--site-on-primary)]/30 text-[11px] font-bold text-[var(--site-secondary)]">01</span><span>Choose phone or email</span></li>
+              <li className="flex items-center gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full border border-[var(--site-on-primary)]/30 text-[11px] font-bold text-[var(--site-secondary)]">02</span><span>Enter your account detail</span></li>
+              <li className="flex items-center gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full border border-[var(--site-on-primary)]/30 text-[11px] font-bold text-[var(--site-secondary)]">03</span><span>Use your password or one-time code</span></li>
+            </ol>
+          </div>
+          <div className="flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-[var(--site-on-primary)]/60">
+            <span className="h-px w-8 bg-[var(--site-secondary)]" aria-hidden="true" />
+            <span>Secure Site access</span>
+          </div>
         </div>
       </section>
       <section
-        className="flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center"
+        className="relative flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center"
         aria-label={`Sign in to ${siteName}`}
       >
+        <span className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--site-secondary)] lg:hidden" aria-hidden="true" />
         <div className="w-full max-w-[var(--site-form-width)]">
-          <div className="mb-6 flex items-center gap-3 border-b border-[var(--site-border)] pb-5">
-            {siteIconUrl ? <img src={siteIconUrl} alt="" className="size-11 shrink-0 rounded-[var(--site-card-radius)] object-contain" /> : <span className="grid size-11 shrink-0 place-items-center rounded-[var(--site-card-radius)] bg-[var(--site-primary)] text-sm font-black text-[var(--site-on-primary)]">{initials(siteName)}</span>}
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--site-muted-text)]">
-                Member sign in
-              </p>
-              <p className="mt-0.5 truncate text-base font-semibold">
-                {siteName}
-              </p>
+          <div className="site-card relative overflow-hidden p-[var(--site-card-padding)]">
+            <span className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--site-primary)]" aria-hidden="true" />
+            <div className="mb-6 flex items-center gap-3 border-b border-[var(--site-border)] pb-5">
+              {siteIconUrl ? <img src={siteIconUrl} alt="" className="size-11 shrink-0 rounded-[var(--site-card-radius)] object-contain ring-1 ring-[var(--site-border)]" /> : <span className="grid size-11 shrink-0 place-items-center rounded-[var(--site-card-radius)] bg-[var(--site-primary)] text-sm font-black text-[var(--site-on-primary)]">{initials(siteName)}</span>}
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--site-muted-text)]">
+                  Member sign in
+                </p>
+                <p className="mt-0.5 truncate text-base font-semibold">
+                  {siteName}
+                </p>
+              </div>
             </div>
+            {children}
           </div>
-          {children}
         </div>
       </section>
     </main>

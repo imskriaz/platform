@@ -263,9 +263,17 @@ const Card: SiteThemeDefinition['Card'] = ({ eyebrow, title, description, metada
 const Pagination: SiteThemeDefinition['Pagination'] = ({ label, previous, next }) => templates.render('pagination', { slots: { label, previous, next } });
 
 const Auth: SiteThemeDefinition['Auth'] = ({ siteName, siteIconUrl, children }) => (
-  <main className="grid min-h-screen bg-[var(--site-background)] lg:grid-cols-[minmax(var(--site-navigation-width),0.8fr)_minmax(0,1.2fr)]">
-    <section className="hidden bg-[var(--site-primary)] p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:flex lg:flex-col lg:justify-between"><div className="flex items-center gap-3">{siteIconUrl ? <img alt="" src={siteIconUrl} className="size-12 object-cover" /> : <span className="grid size-12 place-items-center border border-current text-sm font-semibold">{initials(siteName)}</span>}<strong className="text-lg">{siteName}</strong></div><div><p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-75">Member access</p><h1 className="mt-4 max-w-md text-4xl font-semibold leading-tight">Welcome back</h1><p className="mt-4 max-w-md leading-7 opacity-80">Sign in with the account connected to this Site.</p></div><span className="text-sm opacity-70">Secure Site access</span></section>
-    <section className="flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center" aria-label={`Sign in to ${siteName}`}><div className="w-full max-w-[var(--site-form-width)]">{children}</div></section>
+  <main className="relative grid min-h-screen overflow-hidden bg-[var(--site-background)] lg:grid-cols-[minmax(var(--site-navigation-width),0.8fr)_minmax(0,1.2fr)]">
+    <section className="relative hidden overflow-hidden bg-[var(--site-primary)] p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:flex lg:flex-col lg:justify-between">
+      <div className="pointer-events-none absolute -inset-24 opacity-20" aria-hidden="true"><span className="absolute -start-16 -top-16 size-[28rem] rounded-full border border-[var(--site-on-primary)]" /><span className="absolute -bottom-40 -end-24 size-[34rem] rounded-full border border-[var(--site-on-primary)]" /></div>
+      <div className="relative flex items-center gap-3">{siteIconUrl ? <img alt="" src={siteIconUrl} className="size-12 rounded-[var(--site-card-radius)] object-cover ring-1 ring-[var(--site-on-primary)]/20" /> : <span className="grid size-12 place-items-center rounded-[var(--site-card-radius)] bg-[var(--site-on-primary)] text-sm font-semibold text-[var(--site-primary)]">{initials(siteName)}</span>}<div><strong className="block text-lg">{siteName}</strong><span className="text-xs uppercase tracking-[0.14em] text-[var(--site-on-primary)]/60">Member access</span></div></div>
+      <div className="relative"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--site-secondary)]">Member access</p><h1 className="mt-4 max-w-md text-4xl font-semibold leading-tight">Welcome back</h1><p className="mt-4 max-w-md leading-7 text-[var(--site-on-primary)]/80">Sign in with the account connected to this Site.</p><div className="mt-8 h-px w-12 bg-[var(--site-secondary)]" aria-hidden="true" /></div>
+      <span className="relative text-xs uppercase tracking-[0.14em] text-[var(--site-on-primary)]/60">Secure Site access</span>
+    </section>
+    <section className="relative flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center" aria-label={`Sign in to ${siteName}`}>
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--site-secondary)] lg:hidden" aria-hidden="true" />
+      <div className="w-full max-w-[var(--site-form-width)]"><div className="site-card relative overflow-hidden p-[var(--site-card-padding)]"><span className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--site-primary)]" aria-hidden="true" />{children}</div></div>
+    </section>
   </main>
 );
 

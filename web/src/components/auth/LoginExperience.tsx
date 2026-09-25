@@ -158,7 +158,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md bg-[var(--border)]" aria-label="Sign-in identity">
+      <div className="grid grid-cols-2 gap-1 rounded-[var(--site-control-radius)] border border-[var(--site-border)] bg-[var(--site-background)] p-1" aria-label="Sign-in identity">
         <IdentityTab
           active={identityType === 'phone'}
           disabled={busy || Boolean(authMethods.data && !isIdentityAvailable('phone', authMethods.data))}
@@ -391,10 +391,10 @@ function IdentityTab({ active, disabled, label, onClick }: {
   return (
     <button
       aria-pressed={active}
-      className={`flex h-11 items-center justify-center gap-2 text-sm font-semibold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)] ${
+      className={`flex min-h-11 items-center justify-center gap-2 rounded-[var(--site-control-radius)] border px-3 text-sm font-semibold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] ${
         active
-          ? 'bg-[var(--surface)] text-[var(--text-primary)] ring-1 ring-inset ring-[var(--border-strong)]'
-          : 'bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)]'
+          ? 'border-[var(--site-primary)] bg-[var(--site-surface)] text-[var(--site-text)] shadow-sm'
+          : 'border-transparent text-[var(--site-muted-text)] hover:border-[var(--site-border)] hover:bg-[var(--site-surface)] hover:text-[var(--site-text)]'
       }`}
       disabled={disabled}
       type="button"
