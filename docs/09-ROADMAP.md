@@ -1,5 +1,51 @@
 # Remaining work
 
+## Developer onboarding priority
+
+The immediate audience is developers installing and extending the platform.
+The evidence, gaps, dependency order, and conditional effort estimates are in
+[the project readiness audit](24-PROJECT_READINESS_AUDIT.md). Deliver a reproducible
+local installation and the currently supported Plugin/Theme/Language workflows
+before advertising a complete general-purpose SDK or community product.
+
+1. Repair fresh-shell environment loading, disposable PostgreSQL provisioning,
+   least-privilege roles, initial Site/admin setup, local authentication, and
+   actionable diagnostics. Installation and retries must not require resetting
+   an existing database.
+2. Restore trustworthy verification: reconcile the owned Profile type failure,
+   include all intended test files and workspace suites, correct token drift
+   checks, gate extension releases, and wait for readiness before runtime smoke.
+3. Make scaffolding/packaging failure-safe and demonstrate one supported Plugin,
+   Theme, and Language through validation, install, activation, use, upgrade,
+   failure/recovery, deactivation, and documented cleanup boundaries.
+4. Measure a fresh developer walkthrough on Windows and Linux, including
+   authenticated Playwright acceptance. Publish measured setup time only after
+   that gate passes. Broader extension capabilities and community modules follow
+   the separate milestones in the audit and the community ownership document.
+
+## Complete-feature acceptance workflow
+
+This is the delivery workflow authority paired with `AGENTS.md`. For every module
+or feature, write a short acceptance record before implementation:
+
+| Record | Required content |
+|---|---|
+| Outcome and boundary | The developer/user can finish a named journey; define roles, scopes, dependencies, owner, and explicit exclusions. Bound the slice without presenting an unfinished larger feature as complete. |
+| Authority and impact | Identify canonical migrations, OpenAPI/generated clients, registries, typed configuration, shared primitives, translations, operations, and affected consumers. Resolve shared causes once. |
+| State/recovery matrix | Normal, offline, stale, missing, partial, reconnect, retry, duplicate/concurrent, queue-full, storage-full, reboot, timeout, and dependency-failure cases; specify observable result, data safety, recovery, cleanup, and a reason for each not-applicable case. Include malformed input, denied access, tenancy isolation, expiry, and cancellation. |
+| Implementation audit | Finish the entire agreed slice and its applicable state handling before starting test commands. No placeholders, abandoned paths, unowned cleanup, or silently deferred in-scope dependencies. |
+| Evidence | Focused checks first, then root plus full workspace regression, required lint/types/build/drift, database/RLS/query-plan, security/resource/recovery, and rendered Playwright gates. State tested revision/environment and distinguish passed, failed, skipped, and not run. Repair failures and rerun affected gates; tests verify the audited design rather than repeatedly discover foreseeable missing behavior. |
+| Closure | No known in-scope gaps or required skipped checks; documentation and coordination updated; coherent change committed and pushed. A blocked gate leaves the feature open with an owner and exact recovery action. |
+
+For rendered journeys use the repository's four viewport sizes and role/state,
+keyboard, overflow, console, and request checks. For non-rendered changes record
+why browser acceptance is not applicable. Do not use a partial test pass, an
+API-only implementation, or artifact creation as evidence of a whole feature.
+Completion is against the agreed acceptance record; it reduces avoidable rework
+and does not guarantee perfection or remove the need to handle new requirements.
+
+## Existing platform foundations and remaining work
+
 The Node/Next monolith has one PostgreSQL-backed orchestration queue for background
 tasks (`background_tasks`). It provides bounded JSON payloads, tenant scope/RLS,
 idempotent enqueue keys, leases with `FOR UPDATE SKIP LOCKED`, priority ordering,
@@ -53,11 +99,13 @@ Remaining product work:
   `docs/23-COMMUNITY_PLATFORM.md`: Profile, Moderation, Community, Forums, then
   Messaging. The Profile-owned member directory foundation is complete;
   connections ship with Profile and Memberships remains independent.
-- Finish Profile self-owned typed-value editing and privacy export/erasure; member
-  detail, typed values, server-enforced audiences, export, and Profile-owned erasure
-  are now shipped. Continue with global member/community search,
-  notification preferences, privacy export/erasure, push delivery through the
-  existing channels, and operator health surfaces.
+- Finish the browser journey for Profile self-owned typed-value editing and
+  privacy export/erasure. API/client support and social-connection code exist;
+  end-to-end acceptance remains separate from source presence. Coordinate this
+  work with the active Profile owner. Continue with global member/community
+  search, notification preferences, cross-owner privacy export/erasure, client
+  push registration/delivery acceptance, and operator health surfaces; reuse the
+  existing push transport and shared notification authorities.
 - Build the mobile application only after those browser/API slices are accepted.
   Mobile consumes the same OpenAPI-generated client and does not own backend
   behavior or a parallel API.
