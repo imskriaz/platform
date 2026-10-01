@@ -2,23 +2,19 @@
 
 ## Node architecture decision
 
-The planned implementation target is Node.js/TypeScript with a single Fastify
-listener, React/Vite with React Router Data Mode, independently packaged
-extensions, and Socket.IO for authorized live updates. React preserves the
-existing editor and UI ecosystem while removing the Next.js build/runtime
-boundary. The frontend selection gate remains mandatory: compare the complete
-React journey with Vue and Svelte under the same Plugin/Theme/editor/SSR/live
-recovery workload before deleting Next.js or calling performance parity proven.
-Preserve PostgreSQL/direct `pg`, forced RLS, OpenAPI/generated clients, the
-existing task queue/outbox, semantic design system, and bounded declarative
-templates. These are architecture-fit recommendations, not measured winners or
-an implemented replacement.
-See [the full architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md)
-for evidence, alternatives, trust boundaries, and comparative gates, and see the
-[Node and React cutover plan](26-NODE_REACT_CUTOVER_PLAN.md) for the ordered
-implementation, recovery, testing, and production cutover work. The developer
-onboarding and existing product gaps below remain open independently of framework
-migration.
+Planned target: Node.js/TypeScript, one Fastify listener, React/Vite with React
+Router Data Mode, independently packaged extensions, Socket.IO, and the existing
+PostgreSQL/direct `pg`, forced RLS, OpenAPI, task/outbox, design-system, and
+declarative-template authorities. React keeps the editor/UI ecosystem while
+removing the Next.js build/runtime boundary.
+
+Status: this is an architecture-fit plan, not measured parity or an implemented
+replacement. Before deleting Next.js, run the equal complete-journey comparison
+against Vue and Svelte for Plugin, Theme, editor, SSR, live recovery, and resource
+usage. Use the [architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md) for
+evidence and alternatives, and the [cutover plan](26-NODE_REACT_CUTOVER_PLAN.md)
+for the ordered implementation and acceptance gates. Existing product and
+developer-onboarding work remains independent.
 
 ## Developer onboarding priority
 

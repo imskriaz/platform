@@ -6,6 +6,11 @@ framework research. This is a stack recommendation and migration acceptance
 record, not a runtime rewrite, security certification, fresh rendered acceptance,
 or measured comparison with a replacement application.
 
+Document map: this file owns evidence, alternatives, current coupling, trust
+boundaries, and comparison criteria; [`09-ROADMAP.md`](09-ROADMAP.md) is the
+short project summary; [`26-NODE_REACT_CUTOVER_PLAN.md`](26-NODE_REACT_CUTOVER_PLAN.md)
+is the ordered implementation and resource-acceptance plan.
+
 ## Decision and bounded outcome
 
 The ordered implementation authority for this audit is the
@@ -36,11 +41,11 @@ across disconnect, permission changes, overload, and reboot. Full flexibility
 means published generic contribution seams, not bypassing authorization or
 allowing arbitrary installed code to escape its declared trust level.
 
-Node and WordPress-style extensibility are requirements; the complete stack is
-not finalized. React is one viable candidate, not a winner established by the
-source audit. Production adoption remains conditional on the comparative gates
-below. No replacement benchmark exists and no performance parity, improved
-uptime, or zero-downtime upgrade is claimed.
+Node and WordPress-style extensibility are requirements. React/Vite is the
+planned frontend target because it preserves the editor/UI ecosystem and fits
+the extension model; final adoption remains conditional on the equal complete-
+journey comparison below. No replacement benchmark exists, so this audit claims
+no performance parity, improved uptime, or zero-downtime upgrade.
 
 Exclusions from this audit change: implementing the replacement, changing schema
 or OpenAPI, fixing the actively owned Profile slice, adding absent community

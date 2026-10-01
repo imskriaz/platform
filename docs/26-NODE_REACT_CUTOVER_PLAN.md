@@ -65,6 +65,39 @@ performance or reliability advantage is claimed until the comparison passes.
 The baseline is a comparison control point. It is not a promise that the current
 implementation already meets the target gates.
 
+## Resource budget and measurement
+
+Resource use is part of correctness and is measured at idle, normal, peak, and
+degraded workloads. A faster request that leaks memory, exhausts the database
+pool, grows an unbounded queue, or makes the browser unusable does not pass.
+
+Capture steady-state, p95/p99, maximum, and recovery values for:
+
+| Resource | Required measurements and bounds |
+|---|---|
+| Node process | CPU user/system, RSS, V8 heap, external/native memory, GC pause, event-loop delay, active handles, worker count, startup, and graceful-drain time |
+| HTTP/API | Concurrent requests, response/request bytes, allocations where available, open connections, timeout rate, pool wait, query count, rows, locks, spills, and temporary-file use |
+| PostgreSQL | Pool occupancy, transaction duration, connection churn, WAL/storage growth, cache hit rate, slow queries, RLS plan shape, and queue/outbox retention |
+| Browser | Compressed and uncompressed JS/CSS/HTML, chunk count, transfer requests, hydration/interaction time, long tasks, tab memory, active subscriptions, and duplicate fetches |
+| Plugins and Themes | Artifact size, install/activation time, per-extension CPU/RSS, worker/IPC count, synchronous hook time, open handles, generated assets, and cleanup time |
+| Live transport | Connection count, rooms, event rate, bandwidth, queued bytes, slow-consumer disconnects, reconnect storms, and resync cost |
+| Storage and logs | Staged artifact bytes, temporary upload bytes, orphan cleanup, cache growth, task/outbox growth, log volume, and retention enforcement |
+
+Run the same measurements with no extensions, the supported reference Plugin and
+Theme, the expected enabled set, and a deliberately failing extension. Define
+typed ceilings for request bodies, batches, queues, rooms, socket payloads,
+workers, memory, retries, artifact size, staging space, and log retention.
+Admission control must reject or shed work before those ceilings are exceeded;
+cleanup must return resources after cancellation, timeout, disconnect, failed
+activation, restart, and rollback. Measurements must not include secrets,
+personal data, or unbounded diagnostic payloads.
+
+The comparison report must show both absolute usage and the delta from the
+Next.js baseline under the same workload. Accept the replacement only when no
+material unexplained regression appears in latency, throughput, CPU, memory,
+database pressure, browser memory/bytes, storage growth, bandwidth, or recovery
+time. Resource limits and observed variance belong in the release runbook.
+
 ## Phase 1: contracts and extension SDK
 
 Define and validate the versioned contracts before moving feature code:
@@ -181,10 +214,13 @@ Run checks only after the complete slice is implemented:
    including keyboard access, loading/empty/error/conflict states, console
    errors, failed requests, and overflow.
 5. Load and soak tests for authenticated mixed reads/writes, enabled Plugins,
-   editors, live fanout, slow clients, queues, and restarts.
+   editors, live fanout, slow clients, queues, restarts, and resource ceilings.
 6. Fault tests for worker death, database/provider outage, partial install,
    incompatible release, stale client, queue-full, storage-full, timeout,
    reconnect, and restore.
+7. Resource tests at idle, normal, peak, degraded, reconnect, upgrade, rollback,
+   and recovery workloads, including process RSS/CPU, pool pressure, browser
+   memory/bytes, extension overhead, queue/storage growth, and cleanup.
 
 Accept only results with no material unexplained regression against the baseline
 for latency, throughput, resource use, errors, or recovery. Report variance,
