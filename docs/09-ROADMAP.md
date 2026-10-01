@@ -2,21 +2,23 @@
 
 ## Node architecture decision
 
-The backend architecture recommendation is Node.js/TypeScript with a single
-Fastify listener, independently packaged extensions, and Socket.IO for authorized
-live updates. Vite is the proposed asset build layer. The frontend is not finalized:
-compare React/Data Mode, Vue and Svelte against complete product/extension journeys
-without giving existing React components or migration effort a selection advantage.
-Preserve PostgreSQL/direct `pg`,
-forced RLS, OpenAPI/generated clients, the existing task queue/outbox, semantic
-design system, and bounded declarative templates. These are architecture-fit
-recommendations for WordPress-style flexibility, not proven comparative winners
-or an implemented/performance-validated replacement. Complete the frontend
-selection gate before frontend-specific SDK/cutover work.
+The planned implementation target is Node.js/TypeScript with a single Fastify
+listener, React/Vite with React Router Data Mode, independently packaged
+extensions, and Socket.IO for authorized live updates. React preserves the
+existing editor and UI ecosystem while removing the Next.js build/runtime
+boundary. The frontend selection gate remains mandatory: compare the complete
+React journey with Vue and Svelte under the same Plugin/Theme/editor/SSR/live
+recovery workload before deleting Next.js or calling performance parity proven.
+Preserve PostgreSQL/direct `pg`, forced RLS, OpenAPI/generated clients, the
+existing task queue/outbox, semantic design system, and bounded declarative
+templates. These are architecture-fit recommendations, not measured winners or
+an implemented replacement.
 See [the full architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md)
-for evidence, alternatives, trust boundaries, migration slices, and the required
-comparative performance/reliability gate. The developer onboarding and existing
-product gaps below remain open independently of framework migration.
+for evidence, alternatives, trust boundaries, and comparative gates, and see the
+[Node and React cutover plan](26-NODE_REACT_CUTOVER_PLAN.md) for the ordered
+implementation, recovery, testing, and production cutover work. The developer
+onboarding and existing product gaps below remain open independently of framework
+migration.
 
 ## Developer onboarding priority
 

@@ -8,6 +8,12 @@ or measured comparison with a replacement application.
 
 ## Decision and bounded outcome
 
+The ordered implementation authority for this audit is the
+[Node and React cutover plan](26-NODE_REACT_CUTOVER_PLAN.md). It defines the
+milestones, ownership boundaries, recovery matrix, verification gates, and
+production cutover sequence; this audit remains the evidence and alternatives
+authority.
+
 Recommend **Node.js/TypeScript + Fastify + Socket.IO + PostgreSQL**, implemented
 as one modular application with independently released Plugins, Themes, and
 Languages, with Vite as the proposed browser build layer. These are architecture-
