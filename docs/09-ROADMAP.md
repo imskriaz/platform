@@ -1,5 +1,18 @@
 # Remaining work
 
+## Node architecture decision
+
+The whole-platform recommendation is Node.js/TypeScript with a single Fastify
+listener, React/Vite/React Router Data Mode, independently packaged extensions,
+and Socket.IO for authorized live updates. Preserve PostgreSQL/direct `pg`,
+forced RLS, OpenAPI/generated clients, the existing task queue/outbox, semantic
+design system, and bounded declarative templates. This is the selected planning
+target for WordPress-style flexibility; it is not implemented or performance
+validated. See [the full architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md)
+for evidence, alternatives, trust boundaries, migration slices, and the required
+comparative performance/reliability gate. The developer onboarding and existing
+product gaps below remain open independently of framework migration.
+
 ## Developer onboarding priority
 
 The immediate audience is developers installing and extending the platform.

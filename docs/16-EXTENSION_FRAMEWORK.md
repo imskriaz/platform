@@ -2,6 +2,19 @@
 
 Platform has three independent extension authorities. A developer chooses exactly one family and follows its manifest and lifecycle contract:
 
+## Target extension requirement
+
+The whole-platform architecture target retains Node.js and prioritizes
+WordPress-style flexibility: independently released Plugins and Themes can
+contribute published behavior and presentation without routine Core edits or
+host rebuilds. Real-time interaction, performance parity, recovery, ownership,
+and explicit executable-code trust are part of that target. The source audit,
+recommended stack, packaging design, and cutover gates are in
+[the Node architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md).
+This is a target requirement, not an expansion of today's supported Marketplace
+capabilities. The implemented contracts below remain authoritative until the
+complete cutover is accepted.
+
 ## Plugins
 
 Plugins extend Core behavior. Their `manifest.json` declares a stable key, display name, summary, public author/publisher, semantic version, supported scopes, exact dependencies, and one `server.mjs` entry. Trusted, compiled Plugins are loaded only through Core’s activation boundary and receive typed registration contexts for actions/filters, post types, blocks, capabilities, settings, notifications, and other published Core seams. Marketplace Plugin archives are downloaded, verified, and activated only through the isolated Plugin supervisor: the bundle runs in a separate Node process with a secret-free environment, permission-limited read access, bounded startup/heartbeat/invocation/shutdown, and a versioned descriptor/RPC protocol. Core mediates every transaction through invocation-derived RLS context; the worker never receives a pool, credentials, or a database connection. A Plugin does not access another extension’s private state directly.
