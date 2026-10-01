@@ -8,13 +8,20 @@ or measured comparison with a replacement application.
 
 ## Decision and bounded outcome
 
-Recommend **Node.js/TypeScript + Fastify + React/Vite + React Router Data Mode +
-Socket.IO + PostgreSQL**, implemented as one modular application with independently
-released Plugins, Themes, and Languages. Keep the existing direct `pg` SQL,
-OpenAPI-generated clients, auth/tenancy/capabilities, task queue, notification
-outbox, translation identities, shared semantic UI, and bounded template engine.
-Replace the Next-specific web adapter/build/router and complete the extension
-runtime. Rewriting working business services is unnecessary for this decision.
+Recommend **Node.js/TypeScript + Fastify + Socket.IO + PostgreSQL**, implemented
+as one modular application with independently released Plugins, Themes, and
+Languages, with Vite as the proposed browser build layer. These are architecture-
+fit recommendations, not benchmark-proven comparative winners. The frontend
+selection is open: React with Data Mode, Vue, and Svelte must be compared against
+the same whole-product and extension journeys. Existing React components and
+rewrite effort do not decide that comparison.
+
+Preserve the schema/HTTP/authorization/translation/design authorities and their
+behavioral contracts. Implementations may be rewritten where the chosen stack
+requires it. Node-specific services do not inherently require rewriting to leave
+Next; this is an implementation fact, not a selection advantage over other UI
+stacks. Replace the Next-specific adapter/build/router and complete the extension
+runtime only after the required selection and acceptance gates.
 
 The developer outcome is a complete business Plugin or presentation Theme that
 can be built once, installed, activated, used, updated, disabled, and removed
@@ -23,10 +30,11 @@ across disconnect, permission changes, overload, and reboot. Full flexibility
 means published generic contribution seams, not bypassing authorization or
 allowing arbitrary installed code to escape its declared trust level.
 
-The planning decision is finalized against the Node requirement and WordPress-
-style extensibility objective. Production adoption remains conditional on the
-comparative gates below. No replacement benchmark exists and no performance
-parity, improved uptime, or zero-downtime upgrade is claimed.
+Node and WordPress-style extensibility are requirements; the complete stack is
+not finalized. React is one viable candidate, not a winner established by the
+source audit. Production adoption remains conditional on the comparative gates
+below. No replacement benchmark exists and no performance parity, improved
+uptime, or zero-downtime upgrade is claimed.
 
 Exclusions from this audit change: implementing the replacement, changing schema
 or OpenAPI, fixing the actively owned Profile slice, adding absent community
@@ -57,7 +65,7 @@ dependencies. Raw inventory is local-only under ignored `output/audits/`.
 | HTTP and mobile | `api/openapi/openapi.yaml`, `core/api-client/src/generated/openapi.ts`, `api/src/http/router.ts`; native Fetch Request/Response dispatched by `web/src/app/api/v1/[[...route]]/route.ts` | Rehost the existing operations; preserve IDs, status/error/body/cookie/header semantics. Mobile keeps the same HTTP authority. |
 | Database and tenancy | `api/db/migrations/`, `api/src/database/pool.ts`, `api/src/core/tenancy/resolver.ts`; transaction-local context, bounded pool/timeouts, coalesced resolution | Retain PostgreSQL and direct `pg`; preserve restricted role, forced RLS, locks, deterministic queries, and migration identities. No ORM or second schema authority. |
 | Authentication and capabilities | `api/src/core/auth/`, `api/src/core/roles/`, `api/src/http/auth-routes.ts`; hashed opaque tokens, Node scrypt, expiring one-use browser handoffs, origin checks | Retain; adapt transport and middleware without moving authorization into routing/UI. |
-| Content and editing | `api/src/core/admin-content/`, `posts/`, `blocks/`, `comments/`, `featured-media/`, `core/ui/src/block-editor*`; publication, revisions and autosave | Retain services and React editor; preserve conflict behavior, identities, authorized preview, and deep links. |
+| Content and editing | `api/src/core/admin-content/`, `posts/`, `blocks/`, `comments/`, `featured-media/`, `core/ui/src/block-editor*`; publication, revisions and autosave | Preserve conflict behavior, identities, authorized preview, and deep links; choose the editor/UI implementation through the frontend evaluation. |
 | Forms/Profile/Memberships | `api/src/plugins/`, `api/src/core/public-runtime.ts`, `web/src/features/` | Keep Plugin ownership; eventually register through the general SDK. Source presence does not close current Profile acceptance. |
 | Community/Forums/Messaging/Moderation | Not registered as built-in product modules in `api/src/core/plugins/registry.ts` | Remain separate future Plugins; a new stack does not deliver these products. |
 | Media and search | `api/src/core/admin-assets-network/assets.ts`, `posts/repository.ts`, migration `00055_public_post_search.sql` | Retain scope, storage lifecycle and PostgreSQL search; audit streaming, file/metadata recovery and real query plans independently. |
@@ -73,23 +81,26 @@ dependencies. Raw inventory is local-only under ignored `output/audits/`.
 
 Fastify supplies a Node HTTP lifecycle, encapsulated composition, and schema
 validation/serialization. It can host the existing Fetch-based API adapter,
-public React renderer, static assets, and live transport on `WEB_HOST:WEB_PORT`.
+selected UI renderer, static assets, and live transport on `WEB_HOST:WEB_PORT`.
 Request-scoped typed Site/actor context can replace the current proxy's loopback
 Site/auth/admin resolution. Fewer internal round trips are a plausible benefit,
 not a measured result. Fastify does not provide this platform's Marketplace,
 RLS, hot installation, or plugin sandbox. See its
 [plugin guide](https://fastify.dev/docs/latest/Guides/Plugins-Guide/).
 
-React preserves the existing editor, shared UI, typed Theme slots and ecosystem.
 Vite is a build tool for the host and independently prebuilt browser extension
-packages. React Router **Data Mode** leaves bundling and server ownership with
-Core; it supports custom SSR and route data/error boundaries. Framework Mode
-also supports SSR but its normal route modules belong to the host build graph.
-For independently installed route implementations, Data Mode gives a more direct
-fit. See [modes](https://reactrouter.com/start/modes) and
-[custom SSR](https://reactrouter.com/start/data/custom). This choice makes Core
-responsible for asset manifests, streaming, status/headers, hydration and abort
-cleanup; it trades framework automation for explicit extension control.
+packages. React, Vue and Svelte all have rendering and independently built-module
+approaches; none supplies the complete Marketplace SDK automatically. Component
+reuse establishes lower migration effort, not better product suitability.
+
+For the React candidate, React Router **Data Mode** leaves bundling and server
+ownership with Core; it supports custom SSR and route data/error boundaries.
+Framework Mode also supports SSR but its normal route modules belong to the host
+build graph. For independently installed route implementations, Data Mode gives
+a more direct React integration. See [modes](https://reactrouter.com/start/modes)
+and [custom SSR](https://reactrouter.com/start/data/custom). This is not evidence
+React outperforms another UI stack. Core owns asset manifests, response semantics,
+hydration and abort cleanup in any custom renderer integration.
 
 Socket.IO is the recommended single browser push transport for rooms,
 connection lifecycle and reconnect handling. Keep business reads/writes under
@@ -108,14 +119,50 @@ history, replay/resynchronization operations, privacy and retention.
 
 | Candidate | Assessment for the complete platform |
 |---|---|
-| Recommended Fastify + React/Vite/Data Mode | Fits explicit runtime extension registries, existing Node services and React workspaces. Requires real SDK/loader/SSR engineering and comparative validation. |
+| Fastify + React/Vite/Data Mode candidate | Supports custom routing/SSR and lazy UI implementation loading. Requires SDK/loader engineering and full editor/Theme/live-state evaluation; current React code is not a winning criterion. |
 | Keep Next + custom extension loader | Technically possible, particularly for current declarative Themes. A catch-all can delegate to a runtime renderer; Next is not inherently incapable. Retains Next build/server conventions while still requiring the same loader, so offers less architectural simplification for the stated target. |
 | React Router Framework Mode / TanStack Start | Useful application conventions; changing full-stack frameworks alone does not remove compiled route/browser dependency coupling. No evidence of an advantage over the explicitly owned runtime route design here. |
 | Hono on Node | A credible simpler Fetch-native adapter matching the existing API. It still needs the identical Marketplace/SSR/live lifecycle work. Fastify is preferred for explicit server composition and schemas, not because a benchmark proves Hono slower. [Node adapter](https://hono.dev/docs/getting-started/nodejs). |
 | NestJS with Fastify | Can use Fastify but adds another module/DI/application abstraction over the existing separated service architecture. No established need for that extra layer or evidence it improves installed extension flexibility. [Adapter](https://docs.nestjs.com/techniques/performance). |
 | Express | Viable HTTP host; no automatic extension loader or reliability benefit. The current project has no Express dependency or demonstrated migration advantage. |
-| Nuxt/Vue, SvelteKit, Astro | Additional UI/extension rewrite or composition work; retain compiled assets and require a custom extension runtime. No measured whole-platform advantage over retaining React. |
+| Vue + Vite/custom Node SSR candidate | Supports async component loaders, slots, SSR and explicit loading/error handling. Evaluate complete editor/Theme/live-state behavior, module sharing/disposal and runtime routes against the same contracts. Rewriting React is acceptable, not grounds for rejection. |
+| Svelte + Vite/custom Node rendering candidate | Supports compiled client/server components and custom elements. Evaluate compiler/runtime version compatibility, independent release loading, SSR/hydration, complete editor/Theme behavior and disposal; no smaller/faster claim without equivalent workloads. |
+| Nuxt, SvelteKit, Astro | Evaluate full-stack conventions or islands against runtime installation, interactive authoring, SSR and one-listener requirements. Their normal application build model is not the general extension loader; no rejection based solely on rewrite effort. |
 | Bun/Deno; PHP/Elixir/Go | Runtime/language changes are unnecessary for independent Node packaging and fall outside the retained Node requirement. Do not attribute dependency or reliability guarantees to a runtime switch. |
+
+## Frontend selection gate
+
+Capability evidence: React supports [lazy components](https://react.dev/reference/react/lazy)
+and [Node streaming SSR](https://react.dev/reference/react-dom/server/renderToPipeableStream).
+Vue supports [async components with loading/error states](https://vuejs.org/guide/components/async.html)
+and [custom Node SSR](https://vuejs.org/guide/scaling-up/ssr.html).
+Svelte documents [server rendering](https://svelte.dev/docs/svelte/svelte-server)
+and [compiled custom elements](https://svelte.dev/docs/svelte/custom-elements).
+These show feasibility, not comparative latency, ecosystem completeness, or
+plugin isolation. A Web Component boundary alone does not solve public SSR,
+authorization, release compatibility or shared runtime ownership.
+
+Use separate evaluation checkouts with the same product contracts, dataset,
+visual/accessibility requirements and backend. Implement a complete representative
+slice per candidate: public SSR/locale/Theme, paginated admin editing with autosave
+and rich text/blocks, live updates/reconnect, and an independently built Plugin
+and Theme through load/update/disable/recovery. Do not compare an optimized
+candidate's empty demo against the current full editor/application.
+
+| Criterion | Required evidence |
+|---|---|
+| Extension flexibility | Install owner-scoped UI/routes/Theme without host rebuild; validate shared runtime and contract versions, stale assets, collisions, update rollback and disposal. |
+| Authoring completeness | Equivalent block/rich-text editor, uploads, forms, revision conflicts, semantic design, translations, keyboard access and four responsive viewports. |
+| Public rendering | Published authorized content, correct locale/metadata/status, request-isolated SSR and generation-consistent hydration. |
+| Live behavior | Same event rate and visible UI updates; reconnect/permission loss/duplicate events, slow consumers and bounded subscriptions/queues. |
+| Resource/performance | Equivalent browser payload/dependency footprint, build/start time, p50/p95/p99 interaction/navigation, server throughput/CPU/RSS and repeated mount/update cleanup. |
+| Reliability/developer contract | Fault/reboot/stale-generation recovery, portable releases, debugging and reference extension creation using only documented APIs. |
+
+Predeclare criteria and acceptance thresholds before measurements. Require
+correctness and supported flexibility first, then compare performance/resources
+under complete equivalent behavior. Report tradeoffs and inconclusive results;
+do not invent scores or call a candidate superior because it already exists in
+the repository. Lock the frontend-specific SDK and renderer only after this gate.
 
 ## Actual extension blockers and recovery findings
 
@@ -163,8 +210,10 @@ release. The platform still has development and some server runtime dependencies
 the target is no routine per-plugin production npm install, not zero dependencies.
 Bundling limitations are documented by [esbuild](https://esbuild.github.io/api/).
 
-Externalize React, React DOM, JSX runtime, router and shared UI/SDK contexts to
-one host-owned browser module identity and a strict API-version contract.
+Externalize the selected UI runtime, router and shared UI/SDK contexts to one
+host-owned browser module identity and a strict API-version contract. For the
+React candidate this includes React, React DOM and JSX runtime; other candidates
+must specify their equivalent runtime/compiler sharing and compatibility rules.
 Externalization alone is insufficient: the loader/import mapping must resolve
 the identical instances in host and extension. Prebuilt CSS remains semantic and
 scoped; arbitrary imported styles must not bypass the Site Design System.
@@ -174,8 +223,8 @@ loader.
 
 Use a lightweight complete authorized route/slot descriptor snapshot, then
 lazy-load implementations. Server rendering and browser hydration pin identical
-generation, route IDs, Theme release and asset hashes. React Router supports
-runtime route discovery, but complete descriptors avoid routine discovery
+generation, route IDs, Theme release and asset hashes. For React, React Router
+supports runtime route discovery; complete descriptors avoid routine discovery
 round trips and ranking ambiguity. On incompatible updates or stale modules,
 preserve drafts and perform a controlled fresh-snapshot/reload flow. Loaded ESM
 is not generally unloadable; explicit dispose hooks release timers, listeners,
@@ -220,7 +269,7 @@ network, credentials, CPU/RSS and process access. Node's own
 [permission documentation](https://nodejs.org/download/release/v24.20.0/docs/api/permissions.html)
 states that permissions do not protect against malicious code. Same-origin
 browser JS and executable SSR are also trusted application code; a Node child
-cannot safely transmit arbitrary React functions over RPC. Less-trusted UI uses
+cannot safely transmit arbitrary executable UI functions over RPC. Less-trusted UI uses
 bounded declarative host components or a separately isolated origin, with an
 explicit reduced contract.
 
@@ -267,8 +316,10 @@ starts, large media, installed plugin overhead, sustained queues or socket fanou
 Bounded process metrics retain counts/total/max durations, not comparative
 percentiles. Historical readiness evidence is not a new benchmark.
 
-Comparable performance is plausible because Node/V8, database/query plans,
-business services, React components and client cache can remain the same.
+Retaining Node/V8 and database/query semantics can preserve those parts of the
+execution path, but does not establish frontend or end-to-end parity. A rewritten
+UI may have different rendering, hydration, editor and live-update costs. Reusing
+React components or client code is not a comparative performance finding.
 Removing Next build participation from extension installation and removing
 internal proxy round trips create concrete optimization opportunities. Custom
 SSR, dynamic routing, Socket.IO, isolated workers and extra SDK validation can
@@ -293,11 +344,12 @@ extensions still require author conformance and operator resource management.
 
 1. Restore reproducible baseline gates and capture representative measurements.
    Reconcile active ownership and the existing Profile type blocker first.
+   Complete the frontend selection gate without favoring component reuse.
 2. Complete a versioned generic SDK/artifact contract and an independently built
    business Plugin plus full Theme reference. Exercise every advertised seam,
    trusted/isolated boundaries, migrations, recovery and cleanup.
 3. Implement the Fastify adapter and shared request context, preserving current
-   API operations/auth/RLS. Implement public SSR and React Router Data Mode/Vite
+   API operations/auth/RLS. Implement public SSR and the selected Vite/frontend
    host, metadata, locale, asset delivery and lazy workspace navigation.
 4. Implement generation-pinned extension route/UI loading and bounded update
    lifecycle; finish recovery/resource gaps and the one live transport.
@@ -351,6 +403,15 @@ current code, not acceptance of the proposed architecture.
 | Production build | Not run: root build depends on the failing type prerequisite; no executable code or build configuration changed in this slice. Migration baseline must resolve that gate first. |
 | DB/RLS/live/browser/performance | Not run for this documentation-only slice. Eight existing DB regression skips are disclosed, not accepted as production evidence. No replacement application exists for comparative measurements; required cutover gates remain open. |
 
-The architecture audit and recommendation are complete. Product readiness,
-performance parity, real-time delivery and migration acceptance remain separate
-open implementation outcomes; this commit does not close them.
+Selection-rule correction verification used baseline `fa7ecec` plus only four
+documentation/rule files: local links and `git diff --check` passed, root tests
+passed 47/47, and the full configured workspace regression again passed 1,127
+tests with eight database-dependent API skips. No runtime code changed; types,
+build/database/browser and comparative prototypes were not rerun, and the
+previously recorded Profile type blocker remains open.
+
+The source audit is complete; the complete stack remains provisional until the
+frontend selection and comparative gates pass. The backend proposals remain
+architecture-fit recommendations. Product readiness, performance parity,
+real-time delivery and migration acceptance remain open implementation outcomes;
+documentation acceptance does not close them.

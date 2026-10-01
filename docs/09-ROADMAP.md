@@ -2,13 +2,18 @@
 
 ## Node architecture decision
 
-The whole-platform recommendation is Node.js/TypeScript with a single Fastify
-listener, React/Vite/React Router Data Mode, independently packaged extensions,
-and Socket.IO for authorized live updates. Preserve PostgreSQL/direct `pg`,
+The backend architecture recommendation is Node.js/TypeScript with a single
+Fastify listener, independently packaged extensions, and Socket.IO for authorized
+live updates. Vite is the proposed asset build layer. The frontend is not finalized:
+compare React/Data Mode, Vue and Svelte against complete product/extension journeys
+without giving existing React components or migration effort a selection advantage.
+Preserve PostgreSQL/direct `pg`,
 forced RLS, OpenAPI/generated clients, the existing task queue/outbox, semantic
-design system, and bounded declarative templates. This is the selected planning
-target for WordPress-style flexibility; it is not implemented or performance
-validated. See [the full architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md)
+design system, and bounded declarative templates. These are architecture-fit
+recommendations for WordPress-style flexibility, not proven comparative winners
+or an implemented/performance-validated replacement. Complete the frontend
+selection gate before frontend-specific SDK/cutover work.
+See [the full architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md)
 for evidence, alternatives, trust boundaries, migration slices, and the required
 comparative performance/reliability gate. The developer onboarding and existing
 product gaps below remain open independently of framework migration.
