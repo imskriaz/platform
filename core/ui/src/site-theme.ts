@@ -72,6 +72,8 @@ export type ThemePostSummary = {
   type: string;
   status: string;
   slug: string;
+  /** Canonical API permalink, prepared by the content controller. */
+  permalinkPath: string;
   publishedLabel: string;
 };
 
@@ -111,6 +113,8 @@ export type SiteThemeDefinition = Readonly<{
     onLogout: () => void;
     Link: ThemeLink;
     areas?: ThemeAreaNodes;
+    translate?: (message: string) => string;
+    siteHref?: (path: string) => string;
   }>;
   Footer: ComponentType<{
     site: ThemeSite;
@@ -287,7 +291,9 @@ export type ThemeWidgetContribution = Readonly<{
   key: string;
   sidebarId: string;
   priority?: number;
-  render: ComponentType<{ context: ThemeExtensionContext }>;
+  /** A configured instance references canonical Site/Post content, never copied widget data. */
+  placement?: import('@platform/api-client').SiteWidgetPlacement;
+  render: ComponentType<{ context: ThemeExtensionContext; placement?: import('@platform/api-client').SiteWidgetPlacement }>;
 }>;
 
 export type AdminMenuContribution = Readonly<{

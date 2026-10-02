@@ -42,7 +42,8 @@ test('scaffolds and packs a complete catalog Language by default', async () => {
     await runExtensionTool(['check', '--family', 'language', '--root', root]);
     const packed = await runExtensionTool(['pack', '--family', 'language', '--root', root]);
     const inspected = await runExtensionTool(['inspect', '--family', 'language', '--archive', packed.outputPath]);
-    assert.equal(inspected.manifest.textDomain, 'catalog-language');
+    assert.deepEqual(inspected.manifest.catalogs, [{ textDomain: 'catalog-language', templateEntry: 'catalog-language.pot',
+      sourceEntry: 'catalog-language-bn.po', translationEntry: 'catalog-language-bn.mo' }]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

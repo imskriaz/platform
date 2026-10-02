@@ -9,6 +9,7 @@
     ".": "./src/manifest.ts",
     "./theme-template-parser": "./src/theme-template-parser.ts",
     "./declarative-theme": "./src/declarative-theme.ts",
+    "./live-events": "./src/live-events.ts",
     "./build-plugin-marketplace": "./scripts/build-plugin-marketplace.mjs",
     "./build-extension-marketplace": "./scripts/build-extension-marketplace.mjs"
   },

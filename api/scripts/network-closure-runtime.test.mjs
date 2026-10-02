@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import pg from 'pg';
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 
 test('Network closure matches authoritative recursion beyond 64 levels and after reparent', {
-  skip: connectionString ? false : 'DATABASE_URL is not configured for PostgreSQL integration testing.',
+  skip: connectionString ? false : 'DATABASE_URL or MIGRATION_DATABASE_URL is not configured for PostgreSQL integration testing.',
 }, async () => {
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 30_000 });
   await client.connect();
@@ -33,6 +33,7 @@ test('Network closure matches authoritative recursion beyond 64 levels and after
     ids.push(secondRootId);
 
     const ancestorChain = await client.query(`
+      -- Raw recursive authority is an owner-only migration diagnostic.
       SELECT network_id::TEXT AS network_id, distance_from_candidate
       FROM network_ancestor_chain_raw($1::BIGINT)
       ORDER BY distance_from_candidate

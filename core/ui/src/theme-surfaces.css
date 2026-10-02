@@ -1,0 +1,14 @@
+/* Runtime Theme assets use these published classes; no extension build scan. */
+.theme-root { display: flex; min-height: 100vh; flex-direction: column; }
+.theme-canvas { margin-inline: auto; width: 100%; max-width: var(--site-wide-width); padding-inline: var(--site-page-gutter); }
+.theme-flow { display: grid; gap: var(--site-component-gap); padding-block: var(--site-section-gap); }
+.theme-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--site-component-gap); }
+.theme-header { border-bottom: var(--site-border-width) solid var(--site-border); background: var(--site-background); min-height: var(--site-header-height); }
+.theme-footer { margin-top: auto; border-top: var(--site-border-width) solid var(--site-border); padding-block: var(--site-component-gap); }
+.theme-heading { font-size: calc(var(--site-font-size) * var(--site-heading-scale)); font-family: var(--site-font-heading); font-weight: var(--site-heading-weight); color: var(--site-text); }
+.theme-title { font-size: calc(var(--site-font-size) * var(--site-heading-scale) * var(--site-heading-scale)); font-family: var(--site-font-heading); font-weight: var(--site-heading-weight); color: var(--site-text); }
+.theme-muted, .theme-meta { color: var(--site-muted-text); }
+.theme-card { border: var(--site-border-width) solid var(--site-border); border-radius: var(--site-card-radius); background: var(--site-theme-surface, var(--site-surface)); padding: var(--site-card-padding); overflow-wrap: anywhere; }
+.theme-grid { display: grid; gap: var(--site-component-gap); }
+.theme-auth { padding-block: var(--site-section-gap); }
+.theme-content, .contents { display: contents; }

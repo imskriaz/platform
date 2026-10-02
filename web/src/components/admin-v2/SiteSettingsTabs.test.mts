@@ -10,5 +10,5 @@ test('covers the WordPress-parity Site settings inventory in one accessible tab 
     assert.match(source, new RegExp(`key: '${section}'`, 'u'));
   }
   assert.match(source, /TabsList aria-label=\{__\('Site settings sections'\)\}/u);
-  assert.match(source, /router\.push\(siteHref\(section\.path\)\)/u);
+  assert.match(source, /navigate\(siteHref\(section\.path\)\)/u);
 });

@@ -27,7 +27,7 @@ test('uses secure cross-Site handoff targets and canonical Site icon resolution'
 
   assert.match(source, /adminSiteTarget\(site\.url, environment\.data\.site_url, '\/admin'\)/);
   assert.match(source, /siteIconTarget\(site\.url, site\.icon_url\)/);
-  assert.match(source, /<Image alt=""/);
+  assert.match(source, /<img alt=""/);
   assert.doesNotMatch(source, /backgroundImage/);
 });
 

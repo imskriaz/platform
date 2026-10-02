@@ -1,3 +1,4 @@
+export { createPostCommandKey, postCreationCommandPolicy } from './post-creation-command.ts';
 import {
   useMutation,
   useQuery,
@@ -6,13 +7,31 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import type { components, operations } from './generated/openapi';
-export { ApiClient, ApiError, type ApiClientOptions } from './transport.ts';
+export { ApiClient, ApiError, MAX_API_RESPONSE_BYTES, type ApiClientOptions } from './transport.ts';
 import { ApiClient, ApiError } from './transport.ts';
+import { DEFAULT_LANGUAGE_TEXT_DOMAIN } from '@platform/extensions';
 
 type Schemas = components['schemas'];
 
 export type ApiOperationId = keyof operations;
 export type ApiInfo = Schemas['ApiInfo'];
+export type PublicBlockTree = Schemas['PublicBlockTree'];
+export type PluginRecordSnapshot = Schemas['PluginRecordSnapshot'];
+export type PluginRecordDescriptor = Schemas['PluginRecordDescriptor'];
+export type PluginRecordPage = Schemas['PluginRecordPage'];
+export type PluginRecordDeletion = Schemas['PluginRecordDeletion'];
+export type CreatePluginRecordInput = operations['createPluginRecord']['requestBody']['content']['application/json'];
+export type ReplacePluginRecordInput = operations['replacePluginRecord']['requestBody']['content']['application/json'];
+export type TranslatePluginRecordInput = operations['translatePluginRecord']['requestBody']['content']['application/json'];
+export type PluginApplicationDescriptor = Schemas['PluginApplicationDescriptor'];
+export type PluginUiDescriptor = Schemas['PluginUiDescriptor'];
+export type PluginApplicationPage = Schemas['PluginApplicationPage'];
+export type PluginApplicationSettings = Schemas['PluginApplicationSettings'];
+export type ReplacePluginApplicationSettingsInput = Schemas['ReplacePluginApplicationSettingsInput'];
+export type MutatePluginApplicationSettingInput = Schemas['MutatePluginApplicationSettingInput'];
+export type InvokePluginApplicationInput = Schemas['InvokePluginApplicationInput'];
+export type PluginApplicationResult = Schemas['PluginApplicationResult'];
+export type PluginApplicationRemoval = Schemas['PluginApplicationRemoval'];
 export type ThemeAssetSnapshot = Schemas['ThemeAssetSnapshot'];
 export type AuthMethods = Schemas['AuthMethods'];
 export type AuthUser = Schemas['AuthUser'];
@@ -286,11 +305,7 @@ export type LanguageMarketplaceListQuery = NonNullable<operations['searchLanguag
 const MAX_ACCESSIBLE_NETWORKS = 5_000;
 
 const browserApi = new ApiClient({
-  baseUrl:
-    typeof window === 'undefined'
-      ? process.env.API_INTERNAL_URL
-        || `http://127.0.0.1:${process.env.WEB_PORT || process.env.PORT || '3000'}`
-      : '',
+  baseUrl: '',
   credentials: 'include',
   sitePath: () => (typeof window === 'undefined' ? undefined : window.location.pathname),
 });
@@ -322,7 +337,7 @@ export const queryKeys = {
   ] as const,
   activeLanguages: ['api', 'languages'] as const,
   sitePresentation: ['api', 'presentation'] as const,
-  languageCatalog: (locale: string) => ['api', 'languages', locale, 'catalog'] as const,
+  languageCatalog: (locale: string, textDomain: string = DEFAULT_LANGUAGE_TEXT_DOMAIN) => ['api', 'languages', locale, 'catalog', textDomain] as const,
   adminPosts: ['api', 'admin', 'posts'] as const,
   adminPostTypes: ['api', 'admin', 'post-types'] as const,
   sitePostTypes: ['api', 'admin', 'site', 'post-types'] as const,
@@ -991,7 +1006,7 @@ export function useActiveLanguages(
 ) {
   return useQuery({
     queryKey: queryKeys.activeLanguages,
-    queryFn: () => browserApi.request<ActiveLanguage[]>('/api/v1/languages'),
+    queryFn: ({ signal }) => browserApi.request<ActiveLanguage[]>('/api/v1/languages', { signal }),
     staleTime: 5 * 60 * 1000,
     ...options,
   });
@@ -999,15 +1014,16 @@ export function useActiveLanguages(
 
 export function useLanguageCatalog(
   locale: string,
-  options?: Omit<UseQueryOptions<LanguageMessageCatalog, ApiError>, 'queryKey' | 'queryFn'>,
+  options?: Omit<UseQueryOptions<LanguageMessageCatalog, ApiError>, 'queryKey' | 'queryFn'> & { textDomain?: string },
 ) {
+  const { textDomain = DEFAULT_LANGUAGE_TEXT_DOMAIN, ...queryOptions } = options ?? {};
   return useQuery({
-    queryKey: queryKeys.languageCatalog(locale),
-    queryFn: () => browserApi.request<LanguageMessageCatalog>(`/api/v1/languages/${encodeURIComponent(locale)}/catalog`),
-    enabled: Boolean(locale) && options?.enabled !== false,
+    queryKey: queryKeys.languageCatalog(locale, textDomain),
+    queryFn: ({ signal }) => browserApi.request<LanguageMessageCatalog>(`/api/v1/languages/${encodeURIComponent(locale)}/catalog?text_domain=${encodeURIComponent(textDomain)}`, { signal }),
+    enabled: Boolean(locale) && queryOptions.enabled !== false,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
-    ...options,
+    ...queryOptions,
   });
 }
 
@@ -1123,6 +1139,7 @@ export function useCreatePost(
       browserApi.request<Post>('/api/v1/admin/posts', { method: 'POST', body: JSON.stringify(input) }),
     ...options,
     onSuccess: (...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminPost(arguments_[0].id), arguments_[0]);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
       options?.onSuccess?.(...arguments_);
     },
@@ -1142,7 +1159,7 @@ export function useAdminPosts(
   parameters.set('offset', String(normalized.offset ?? 0));
   return useQuery({
     queryKey: queryKeys.adminPostList(normalized),
-    queryFn: () => browserApi.request<PostPage>(`/api/v1/admin/posts?${parameters}`),
+    queryFn: ({ signal }) => browserApi.request<PostPage>(`/api/v1/admin/posts?${parameters}`, { signal }),
     ...options,
   });
 }
@@ -1268,7 +1285,7 @@ export function useAdminPost(
 ) {
   return useQuery({
     queryKey: queryKeys.adminPost(postId),
-    queryFn: () => browserApi.request<Post>(`/api/v1/admin/posts/${encodeURIComponent(postId)}`),
+    queryFn: ({ signal }) => browserApi.request<Post>(`/api/v1/admin/posts/${encodeURIComponent(postId)}`, { signal }),
     enabled: Boolean(postId),
     ...options,
   });
@@ -1320,11 +1337,11 @@ export function useBlockTypes(
 
 export function usePublicPostBlocks(
   postId: string,
-  options?: Omit<UseQueryOptions<BlockTree, ApiError>, 'queryKey' | 'queryFn'>,
+  options?: Omit<UseQueryOptions<PublicBlockTree, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
   return useQuery({
     queryKey: queryKeys.publicPostBlocks(postId),
-    queryFn: () => browserApi.request<BlockTree>(`/api/v1/posts/${encodeURIComponent(postId)}/blocks`),
+    queryFn: ({ signal }) => browserApi.request<PublicBlockTree>(`/api/v1/posts/${encodeURIComponent(postId)}/blocks`, { signal }),
     enabled: Boolean(postId),
     ...options,
   });
@@ -2892,6 +2909,7 @@ export function useInstallLanguageMarketplaceRelease() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.languageMarketplace });
       queryClient.invalidateQueries({ queryKey: queryKeys.adminLanguages });
+      queryClient.invalidateQueries({ queryKey: queryKeys.activeLanguages });
     },
   });
 }
@@ -2900,7 +2918,7 @@ export function useUpdateLanguageUpdatePolicy() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ languageKey, input }: { languageKey: string; input: ExtensionUpdatePolicyInput }) => browserApi.request<ExtensionUpdatePolicy>(`/api/v1/admin/platform/languages/${encodeURIComponent(languageKey)}/update-policy`, { method: 'PUT', body: JSON.stringify(input) }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.languageMarketplace }); queryClient.invalidateQueries({ queryKey: queryKeys.adminLanguages }); },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.languageMarketplace }); queryClient.invalidateQueries({ queryKey: queryKeys.adminLanguages }); queryClient.invalidateQueries({ queryKey: queryKeys.activeLanguages }); },
   });
 }
 

@@ -56,7 +56,7 @@ export async function routeMarketplaceOperation(
     if (error instanceof MarketplaceInstallationConflictError) return apiError(409, 'extension_installation_changed', 'The installed extension changed. Refresh and try again.');
     if (error instanceof MarketplaceClientIntegrityError) return apiError(409, 'extension_release_invalid', 'The selected release could not be verified.');
     if (error instanceof MarketplaceInstallBusyError || error instanceof MarketplaceClientUnavailableError) return apiError(503, 'marketplace_unavailable', 'The Marketplace is temporarily unavailable.');
-    console.error(`Marketplace operation ${operationId} failed.`, error);
+    console.error('Marketplace operation failed.', { operation: operationId, code: 'marketplace_operation_failed' });
     return apiError(503, 'marketplace_unavailable', 'The Marketplace is temporarily unavailable.');
   }
 }

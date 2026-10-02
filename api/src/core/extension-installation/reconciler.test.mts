@@ -47,6 +47,38 @@ test('quarantines a staged load failure without replacing the active release', a
   assert.deepEqual(result.map(({ release }) => release.version), ['1.0.0']);
 });
 
+test('transient worker failures preserve active and staged releases for reconciliation retry', async () => {
+  for (const failingState of ['active', 'staged'] as const) {
+    const database = new MemoryReleaseDatabase([
+      release('1', languageManifest('sample', '1.0.0'), 'active'),
+      release('2', languageManifest('sample', '2.0.0'), 'staged'),
+    ]);
+    const transient = Object.assign(new Error('Resource admission is full.'), { retryable: true });
+    await assert.rejects(reconcileExtensionReleases({
+      family: 'language', baseManifests: [], runTransaction: database.runTransaction,
+      load: async ({ state, version }) => {
+        if (state === failingState) throw new ExtensionReleaseLoadError('worker.overloaded', 'Temporarily unavailable.', { cause: transient });
+        return version;
+      },
+    }), /Temporarily unavailable/u);
+    assert.deepEqual(database.rows.map(({ state }) => state), ['active', 'staged']);
+    assert.deepEqual(database.activations, []);
+    const recovered = await reconcileExtensionReleases({ family: 'language', baseManifests: [],
+      runTransaction: database.runTransaction, load: async ({ version }) => version });
+    assert.deepEqual(recovered.map(({ release }) => release.version), ['2.0.0']);
+  }
+});
+
+test('storage and database outages defer reconciliation rather than quarantine signed releases', async () => {
+  for (const code of ['ENOSPC', 'ENOENT', 'EIO', '53300', '08006', '55P03']) {
+    const database = new MemoryReleaseDatabase([release('1', languageManifest('sample', '1.0.0'), 'active')]);
+    await assert.rejects(reconcileExtensionReleases({ family: 'language', baseManifests: [], runTransaction: database.runTransaction,
+      load: async () => { throw new ExtensionReleaseLoadError('catalog.unavailable', 'Unavailable.', { cause: Object.assign(new Error(), { code }) }); },
+    }), /Unavailable/u);
+    assert.equal(database.rows[0]?.state, 'active');
+  }
+});
+
 test('restores the newest loadable retired release after active artifact corruption', async () => {
   const database = new MemoryReleaseDatabase([
     release('1', languageManifest('sample', '1.0.0'), 'retired'),
@@ -221,6 +253,7 @@ function languageManifest(key: string, version: string, dependencies: LanguageMa
     hostApi: 1,
     allowedScopes: ['platform'],
     dependencies,
+    catalogs: [],
     locale: key === 'dependency' ? 'de' : key === 'application' ? 'fr' : 'es',
     flagEmoji: key === 'dependency' ? '🇩🇪' : key === 'application' ? '🇫🇷' : '🇪🇸',
     pathSegment: key === 'dependency' ? 'de' : key === 'application' ? 'fr' : 'es',

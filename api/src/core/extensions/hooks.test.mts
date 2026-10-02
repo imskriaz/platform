@@ -20,6 +20,33 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve };
 }
 
+test('aggregate invocation budget is shared across nested callbacks and resets for independent requests', async () => {
+  const hooks = new Hooks<TestActions, TestFilters>({ maxInvocations: 2, invocationTimeoutMs: 100 });
+  const consumed: boolean[] = [];
+  const deadlines: number[] = [];
+  hooks.addAction('published', (_id, context) => { deadlines.push(context.invocation.deadlineAt); consumed.push(context.invocation.consume()); });
+  hooks.addAction('saved', async (id, _revision, context) => {
+    deadlines.push(context.invocation.deadlineAt); consumed.push(context.invocation.consume());
+    await hooks.doAction('published', id); consumed.push(context.invocation.consume());
+  });
+  hooks.freeze();
+  await hooks.doAction('saved', '1', 1);
+  await hooks.doAction('saved', '1', 2);
+  assert.deepEqual(consumed, [true, true, false, true, true, false]);
+  assert.equal(deadlines[0], deadlines[1]); assert.equal(deadlines[2], deadlines[3]);
+});
+
+test('invocation deadline rejects further budget admission and validates configured ceilings', async () => {
+  assert.throws(() => new Hooks({ maxInvocations: 1001 }), /between/u);
+  assert.throws(() => new Hooks({ invocationTimeoutMs: 0 }), /between/u);
+  const hooks = new Hooks<TestActions, TestFilters>({ invocationTimeoutMs: 1 });
+  let consume: (() => boolean) | undefined;
+  hooks.addAction('published', (_id, context) => { consume = context.invocation.consume; }); hooks.freeze();
+  await hooks.doAction('published', '1');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(consume!(), false);
+});
+
 test('runs actions by priority and then registration order with their arguments', async () => {
   const hooks = new Hooks<TestActions, TestFilters>();
   const calls: string[] = [];

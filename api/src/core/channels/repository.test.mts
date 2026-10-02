@@ -4,6 +4,26 @@ import type { PoolClient, QueryResult } from 'pg';
 import { DeliveryPayloadVault } from './payload-vault.ts';
 import { NotificationDeliveryRepository } from './repository.ts';
 
+test('terminal payload cleanup locks its authorized notification owner, remains bounded and retries dependency failure', async () => {
+  const calls: { sql: string; values: unknown[] }[] = []; let failing = true;
+  const repository = new NotificationDeliveryRepository(async (networkId, operation) => {
+    assert.equal(networkId, '3');
+    return operation({ query: async (sql: string, values: unknown[]) => {
+      calls.push({ sql, values }); if (failing) throw new Error('lock timeout');
+      return { rows: [], rowCount: sql.includes('DELETE FROM notifications') ? 2 : 1 };
+    } } as unknown as PoolClient);
+  });
+  await assert.rejects(repository.cleanupTerminal('3', 4), /lock timeout/u);
+  assert.equal(calls.length, 1);
+  failing = false; calls.length = 0;
+  assert.equal(await repository.cleanupTerminal('3', 4), 2);
+  assert.equal(calls.length, 2); assert.deepEqual(calls.map(({ values }) => values), [['3', 4], ['3', 4]]);
+  assert.match(calls[0]!.sql, /notification.delivery_status IN \('sent', 'delivered', 'failed'\)/u);
+  assert.match(calls[0]!.sql, /LIMIT \$2 FOR UPDATE OF notification SKIP LOCKED/u);
+  assert.doesNotMatch(calls[0]!.sql, /FOR UPDATE OF meta|UPDATE notification_meta/u);
+  assert.match(calls[1]!.sql, /updated_at <= NOW\(\) - INTERVAL '30 days'/u);
+});
+
 test('resolves an exact Network override before its inherited Platform channel', async () => {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const responses = [
@@ -86,6 +106,7 @@ test('persists only redacted sensitive content before claiming delivery', async 
       request_hash: 'a'.repeat(64), idempotency_key: 'otp.keyed-hash',
       delivery_status: 'sending', attempt_count: 1,
       delivery_lease_token: '00000000-0000-4000-8000-000000000044',
+      delivery_lease_expires_at: new Date(Date.now() + 120_000),
       provider_message_id: null, encrypted_payload: 'sealed',
     }] },
   ];
@@ -93,6 +114,9 @@ test('persists only redacted sensitive content before claiming delivery', async 
   const repository = new NotificationDeliveryRepository(async (_networkId, operation) => operation({
     query: async (sql: string, values: unknown[]) => {
       calls.push({ sql, values });
+      if (values?.[0] === 'notification-outbox:3') return { rows: [] } as unknown as QueryResult;
+      if (sql.includes('bounded_active')) return { rows: [{ active: '0', payloads: '0' }] } as unknown as QueryResult;
+      if (sql.includes('attempt_count >= 10') && sql.includes('DELETE FROM notification_meta')) return { rows: [] } as unknown as QueryResult;
       return responses.shift() as QueryResult;
     },
   } as unknown as PoolClient), {
@@ -143,8 +167,10 @@ test('terminalizes only older pending deliveries in the exact supersession key',
     { rows: [] },
   ];
   const repository = new NotificationDeliveryRepository(async (_networkId, operation) => operation({
-    query: async (sql: string) => {
+    query: async (sql: string, values: unknown[]) => {
       calls.push(sql);
+      if (values?.[0] === 'notification-outbox:3') return { rows: [] } as unknown as QueryResult;
+      if (sql.includes('bounded_active')) return { rows: [{ active: '0', payloads: '0' }] } as unknown as QueryResult;
       return responses.shift() as QueryResult;
     },
   } as unknown as PoolClient), {
@@ -179,8 +205,9 @@ test('an idempotent replay waiting on supersession does not cancel its matching 
   };
   const responses = [{ rows: [] }, { rows: [] }, { rows: [existing] }];
   const repository = new NotificationDeliveryRepository(async (_networkId, operation) => operation({
-    query: async (sql: string) => {
+    query: async (sql: string, values: unknown[]) => {
       calls.push(sql);
+      if (values?.[0] === 'notification-outbox:3') return { rows: [] } as unknown as QueryResult;
       return responses.shift() as QueryResult;
     },
   } as unknown as PoolClient));
@@ -294,6 +321,7 @@ test('returns only claims whose immutable channel authority still matches and te
       id, network_id: '3', site_id: '31', channel_id: '9', request_hash: binding.requestHash,
       idempotency_key: `delivery.${id}`, delivery_status: 'sending' as const, attempt_count: 1,
       delivery_lease_token: `00000000-0000-4000-8000-${id.padStart(12, '0')}`,
+      delivery_lease_expires_at: new Date(Date.now() + 120_000),
       provider_message_id: null,
       encrypted_payload: vault.seal(binding, {
         channel, message: { type: 'mail', to: 'member@example.com', body: 'Hello' },
@@ -350,6 +378,7 @@ test('preserves retry semantics when a claimed payload key is temporarily unavai
     id: '47', network_id: '3', site_id: '31', channel_id: '9', request_hash: binding.requestHash,
     idempotency_key: 'rotation.47', delivery_status: 'sending', attempt_count: 1,
     delivery_lease_token: '00000000-0000-4000-8000-000000000047', provider_message_id: null,
+    delivery_lease_expires_at: new Date(Date.now() + 120_000),
     encrypted_payload: encryptedPayload, current_channel_revision: '4', current_driver_key: 'test.mail',
     current_credential_authority: null,
   }] }];

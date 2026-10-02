@@ -9,7 +9,7 @@ import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { sessionCredential } from '../core/auth/credentials.ts';
 import type { FieldGroupsService } from '../core/field/service.ts';
 import type { ActiveLanguagesService } from '../core/languages/service.ts';
-import { LanguageCatalogNotFoundError, type LanguageCatalogService } from '../core/languages/catalog-service.ts';
+import { LanguageCatalogInputError, LanguageCatalogNotFoundError, type LanguageCatalogService } from '../core/languages/catalog-service.ts';
 import type { AccessibleNetworksService } from '../core/networks/service.ts';
 import {
   InvalidNotificationInputError,
@@ -247,7 +247,7 @@ export async function routePublicOperation(
       }
       case 'listBlockTypes':
         assertNoQuery(request);
-        return jsonResponse(await services.blocks.types());
+        return jsonResponse(await services.blocks.types(tenant));
       case 'getPublicPostBlocks': {
         assertNoQuery(request);
         const tree = await services.blocks.getPublic(tenant, pathParameters.postId ?? '');
@@ -256,9 +256,10 @@ export async function routePublicOperation(
       case 'listActiveLanguages':
         assertNoQuery(request);
         return jsonResponse(await services.languages.list(tenant));
-      case 'getLanguageCatalog':
-        assertNoQuery(request);
-        return jsonResponse(await services.languageCatalogs.get(tenant, pathParameters.locale ?? ''));
+      case 'getLanguageCatalog': {
+        const query = readKnownQuery(request, ['text_domain']);
+        return jsonResponse(await services.languageCatalogs.get(tenant, pathParameters.locale ?? '', query.get('text_domain') ?? undefined));
+      }
       case 'getSitePresentation': {
         assertNoQuery(request);
         const presentation = await services.settings.getPresentation({ network_id: tenant.network_id, site_id: tenant.site_id });
@@ -370,6 +371,7 @@ export async function routePublicOperation(
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
     if (error instanceof BlockNotFoundError) return apiError(404, 'post_not_found', 'This content is not available.');
+    if (error instanceof LanguageCatalogInputError) return apiError(400, 'language_catalog_invalid', 'The request is invalid.');
     if (error instanceof LanguageCatalogNotFoundError) return apiError(404, 'language_catalog_not_found', 'This Language is not available.');
     if (error instanceof NotificationNotFoundError) {
       return apiError(404, 'notification_not_found', 'This notification is no longer available.');

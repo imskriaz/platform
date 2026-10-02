@@ -74,23 +74,40 @@ type MarketplaceVerifiedRelease = MarketplaceReleaseAttestation & {
   artifact_size: number;
 };
 
+export interface ArchiveExtractionBudget {
+  reserveExpandedBytes(identity: string, bytes: number): void;
+}
+
+/** Host infrastructure only; downloaded packages never receive this control. */
+export interface ArtifactStorageControl {
+  retainRuntimeRelease?(releasePath: string): Promise<void>;
+  withReservation<T>(bytes: number, entries: number, operation: (assertActive: () => void) => Promise<T>): Promise<T>;
+  withPin<T>(operation: () => Promise<T>): Promise<T>;
+}
+
 export interface PluginArtifactStore {
+  retainRuntimeRelease?(releasePath: string): Promise<void>;
+  withPin?<T>(operation: () => Promise<T>): Promise<T>;
   put(content: Buffer): Promise<StoredMarketplaceArtifact>;
   read(objectKey: string): Promise<Buffer>;
   remove(objectKey: string): Promise<void>;
-  prepareInstallation(candidate: PluginArtifactInstallCandidate): Promise<{ release_path: string }>;
+  prepareInstallation(candidate: PluginArtifactInstallCandidate, budget?: ArchiveExtractionBudget): Promise<{ release_path: string }>;
 }
 
 export interface ThemeArtifactStore {
+  retainRuntimeRelease?(releasePath: string): Promise<void>;
+  withPin?<T>(operation: () => Promise<T>): Promise<T>;
   put(content: Buffer): Promise<StoredMarketplaceArtifact>;
   read(objectKey: string): Promise<Buffer>;
   remove(objectKey: string): Promise<void>;
-  prepareInstallation(candidate: ThemeArtifactInstallCandidate): Promise<{ release_path: string }>;
+  prepareInstallation(candidate: ThemeArtifactInstallCandidate, budget?: ArchiveExtractionBudget): Promise<{ release_path: string }>;
 }
 
 export interface LanguageArtifactStore {
+  retainRuntimeRelease?(releasePath: string): Promise<void>;
+  withPin?<T>(operation: () => Promise<T>): Promise<T>;
   put(content: Buffer): Promise<StoredMarketplaceArtifact>;
   read(objectKey: string): Promise<Buffer>;
   remove(objectKey: string): Promise<void>;
-  prepareInstallation(candidate: LanguageArtifactInstallCandidate): Promise<{ release_path: string }>;
+  prepareInstallation(candidate: LanguageArtifactInstallCandidate, budget?: ArchiveExtractionBudget): Promise<{ release_path: string }>;
 }

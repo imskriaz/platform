@@ -4,7 +4,6 @@ import {
   appendFileSync,
   chmodSync,
   closeSync,
-  cpSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -21,8 +20,10 @@ import net from 'node:net';
 import { request as httpRequest } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { validateStorageRoots } from '@platform/marketplace-client/storage';
 import { fileURLToPath } from 'node:url';
-import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
+import { webLaunchConfiguration } from '../web/scripts/run-web.mjs';
+import { productionBuildIntegrity as checkProductionBuildIntegrity } from './web-build-integrity.mjs';
 import { notificationWorkerHealthy } from '../api/src/core/platform/notification-worker-health.ts';
 import { notificationWorkerConfiguration } from '../api/src/workers/notification-delivery.ts';
 import { resolveResourceProfile } from './resource-profile.mjs';
@@ -41,6 +42,7 @@ const webFingerprintPath = path.join(stateRoot, 'web-build.fingerprint');
 const startLockPath = path.join(stateRoot, 'start.lock');
 const notificationWorkerReadyPath = path.join(stateRoot, 'notification-worker.ready.json');
 const notificationWorkerShutdownPath = path.join(stateRoot, 'notification-worker.shutdown');
+const webShutdownPath = path.join(stateRoot, 'web.shutdown');
 const notificationWorkerPath = path.join(
   repositoryRoot,
   'api',
@@ -308,7 +310,7 @@ function stopSpawnedProcessTree(pid) {
 }
 
 export function validateRuntimeEnvironment(env) {
-  for (const name of ['DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL', 'ASSET_STORAGE_ROOT', 'MARKETPLACE_STORAGE_ROOT']) {
+  for (const name of ['DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL']) {
     if (!env[name]) throw new Error(`${name} is required.`);
   }
   let platformURL;
@@ -338,11 +340,7 @@ export function validateRuntimeEnvironment(env) {
       throw new Error(`${name} has an invalid port.`);
     }
   }
-  const assetRoot = path.resolve(env.ASSET_STORAGE_ROOT);
-  if (assetRoot === path.parse(assetRoot).root) throw new Error('ASSET_STORAGE_ROOT must not be a filesystem root.');
-  const marketplaceRoot = path.resolve(env.MARKETPLACE_STORAGE_ROOT);
-  if (marketplaceRoot === path.parse(marketplaceRoot).root) throw new Error('MARKETPLACE_STORAGE_ROOT must not be a filesystem root.');
-  if (assetRoot === marketplaceRoot) throw new Error('ASSET_STORAGE_ROOT and MARKETPLACE_STORAGE_ROOT must be separate directories.');
+  validateStorageRoots(env);
 }
 
 export function databaseEndpoint(connectionString) {
@@ -509,8 +507,9 @@ function acquireStartLock(operation) {
 function stopProcess(record) {
   if (!processMatchesRecord(record)) return;
   const isNotificationWorker = record.args?.includes(notificationWorkerPath) ?? false;
-  if (isNotificationWorker) {
-    writeFileSync(notificationWorkerShutdownPath, `${record.identity || ''}\n`, { encoding: 'utf8', mode: 0o600 });
+  const isWeb = record.identity?.startsWith('web:') ?? false;
+  if (isNotificationWorker || isWeb) {
+    writeFileSync(isWeb ? webShutdownPath : notificationWorkerShutdownPath, `${record.identity || ''}\n`, { encoding: 'utf8', mode: 0o600 });
     if (!isWindows) process.kill(-record.pid, 'SIGTERM');
     const deadline = Date.now() + 20_000;
     const waiter = new Int32Array(new SharedArrayBuffer(4));
@@ -530,7 +529,7 @@ function stopProcess(record) {
     }
     return;
   }
-  process.kill(-record.pid, isNotificationWorker ? 'SIGKILL' : 'SIGTERM');
+  process.kill(-record.pid, isNotificationWorker || isWeb ? 'SIGKILL' : 'SIGTERM');
   const deadline = Date.now() + 20_000;
   while (processMatchesRecord(record) && Date.now() < deadline) waitSynchronously(100);
   if (processMatchesRecord(record)) {
@@ -641,8 +640,8 @@ async function waitForPortToClose(host, port, timeoutMs = 20_000) {
 function walkFiles(directory, matcher, files = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (
-      ['node_modules', '.git', '.next', '.next-dev', '.next-node-dev', '.turbo', 'coverage', 'dist'].includes(entry.name)
-      || entry.name.startsWith('.next-production-')
+      ['node_modules', '.git', '.turbo', 'coverage', 'dist'].includes(entry.name)
+      || entry.name.startsWith('.web-')
     ) continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) walkFiles(fullPath, matcher, files);
@@ -657,7 +656,12 @@ function productionWebFiles(repositoryRootInput = repositoryRoot) {
     'marketplace/server',
     'core/field',
     'core/notification-contracts',
+    'core/extensions',
+    'core/plugin-ui-sdk',
+    'core/i18n',
     'themes/community',
+    'themes/twentytwentyfive',
+    'themes/folio',
     'core/api-client',
     'core/ui',
     'languages/bangla',
@@ -672,7 +676,7 @@ function productionWebFiles(repositoryRootInput = repositoryRoot) {
   ].filter(existsSync);
   const files = sourceRoots.flatMap((root) => walkFiles(root, (file) => {
     const name = path.basename(file);
-    return !file.endsWith('.tsbuildinfo') && name !== 'next-env.d.ts';
+    return !file.endsWith('.tsbuildinfo') && !/\.test\.[cm]?[jt]sx?$/u.test(name);
   }));
   // Runtime secrets and credentials are deliberately excluded from the build
   // fingerprint. Rotating a secret must not force a web rebuild or persist a
@@ -686,10 +690,14 @@ function productionWebFiles(repositoryRootInput = repositoryRoot) {
     'api/package.json',
     'api/tsconfig.json',
     'web/package.json',
-    'web/next.config.mjs',
+    'web/vite.config.ts',
+    'web/index.html',
+    'tools/web-build-integrity.mjs',
+    'tools/resource-profile.mjs',
     'web/postcss.config.mjs',
     'web/tsconfig.json',
-    'web/scripts/build-next.mjs',
+    'web/scripts/build.mjs',
+    'web/scripts/run-web.mjs',
     ...workspacePaths.flatMap((workspacePath) => [
       `${workspacePath}/package.json`,
       `${workspacePath}/tsconfig.json`,
@@ -728,83 +736,17 @@ function newestProductionWebSourceTime() {
   return Math.max(...productionWebFiles().map((file) => statSync(file).mtimeMs));
 }
 
-export function productionBuildIntegrity(nextRoot = path.join(repositoryRoot, 'web', '.next')) {
-  const serverRoot = path.join(nextRoot, 'server');
-  const buildIDPath = path.join(nextRoot, 'BUILD_ID');
-  const requiredFiles = [
-    buildIDPath,
-    path.join(nextRoot, 'build-manifest.json'),
-    path.join(nextRoot, 'prerender-manifest.json'),
-    path.join(nextRoot, 'required-server-files.json'),
-    path.join(nextRoot, 'routes-manifest.json'),
-    path.join(serverRoot, 'app-paths-manifest.json'),
-  ];
-  if (requiredFiles.some((file) => !existsSync(file))) return false;
-  try {
-    for (const file of requiredFiles.filter((candidate) => candidate.endsWith('.json'))) {
-      JSON.parse(readFileSync(file, 'utf8'));
-    }
-  } catch {
-    return false;
-  }
-
-  const referencedChunks = new Set();
-  const visit = (directory) => {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      const fullPath = path.join(directory, entry.name);
-      if (entry.isDirectory()) visit(fullPath);
-      else if (/\.(?:js|json)$/u.test(entry.name)) {
-        const source = readFileSync(fullPath, 'utf8');
-        for (const match of source.matchAll(/(?:^|["'`])((?:static\/chunks|\/_next\/static\/chunks)\/[^"'`\\]+\.js)/gu)) {
-          referencedChunks.add(match[1].replace(/^\/_next\//u, ''));
-        }
-      }
-    }
-  };
-  visit(serverRoot);
-  return referencedChunks.size > 0
-    && [...referencedChunks].every((chunk) => existsSync(path.join(nextRoot, chunk)));
+export function productionBuildIntegrity(buildRoot = path.join(repositoryRoot, 'web', 'dist')) {
+  return checkProductionBuildIntegrity(buildRoot);
 }
 
 export function productionWebBuildDirectory(fingerprint, webRoot = path.join(repositoryRoot, 'web')) {
   if (!/^[a-f0-9]{64}$/u.test(fingerprint)) throw new Error('Production web fingerprint must be a SHA-256 digest.');
-  return path.join(webRoot, `.next-production-${fingerprint.slice(0, 16)}`);
+  return path.join(webRoot, `.web-production-${fingerprint.slice(0, 16)}`);
 }
 
 export function productionWebStagingDirectory(webRoot = path.join(repositoryRoot, 'web')) {
-  return path.join(webRoot, '.next-production-build');
-}
-
-export function prepareProductionBuildCache(stagingRoot, webRoot = path.join(repositoryRoot, 'web')) {
-  const targetCache = path.join(stagingRoot, 'cache');
-  const sharedCache = path.join(webRoot, '.next-production-cache');
-  mkdirSync(stagingRoot, { recursive: true });
-  if (existsSync(sharedCache)) {
-    renameSync(sharedCache, targetCache);
-    return true;
-  }
-
-  const buildPattern = /^\.next-production-[a-f0-9]{16}$/u;
-  const reusableBuild = readdirSync(webRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && buildPattern.test(entry.name))
-    .map((entry) => ({
-      cache: path.join(webRoot, entry.name, 'cache'),
-      modifiedAt: statSync(path.join(webRoot, entry.name)).mtimeMs,
-    }))
-    .filter((entry) => existsSync(entry.cache))
-    .sort((left, right) => right.modifiedAt - left.modifiedAt)[0];
-  if (!reusableBuild) return false;
-  cpSync(reusableBuild.cache, targetCache, { recursive: true });
-  return true;
-}
-
-export function retainProductionBuildCache(buildRoot, webRoot = path.join(repositoryRoot, 'web')) {
-  const sourceCache = path.join(buildRoot, 'cache');
-  if (!existsSync(sourceCache)) return false;
-  const sharedCache = path.join(webRoot, '.next-production-cache');
-  rmSync(sharedCache, { recursive: true, force: true });
-  renameSync(sourceCache, sharedCache);
-  return true;
+  return path.join(webRoot, '.web-production-build');
 }
 
 export function pruneProductionWebBuilds(
@@ -812,7 +754,9 @@ export function pruneProductionWebBuilds(
   webRoot = path.join(repositoryRoot, 'web'),
   retainedBuilds = 2,
 ) {
-  const buildPattern = /^\.next-production-[a-f0-9]{16}$/u;
+  if (!Number.isInteger(retainedBuilds) || retainedBuilds < 1 || retainedBuilds > 10) throw new Error('Retained builds must be between one and ten.');
+  if (path.dirname(path.resolve(activeDirectory)) !== path.resolve(webRoot)) throw new Error('The active build must be directly inside the web workspace.');
+  const buildPattern = /^\.web-production-[a-f0-9]{16}$/u;
   const candidates = readdirSync(webRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && buildPattern.test(entry.name))
     .map((entry) => ({
@@ -837,81 +781,54 @@ export function pruneProductionWebBuilds(
 }
 
 async function ensureProductionWebBuild(env, fingerprint) {
-  const nextRoot = productionWebBuildDirectory(fingerprint);
-  const buildIDPath = path.join(nextRoot, 'BUILD_ID');
+  const buildRoot = productionWebBuildDirectory(fingerprint);
+  const buildRecordPath = path.join(buildRoot, 'build.json');
   const stored = existsSync(webFingerprintPath) ? readFileSync(webFingerprintPath, 'utf8').trim() : '';
-  const expected = `production-v2:${fingerprint}`;
-  const healthy = productionBuildIntegrity(nextRoot);
-  if (existsSync(buildIDPath) && healthy && stored === expected) return;
-  if (existsSync(buildIDPath) && healthy && statSync(buildIDPath).mtimeMs >= newestProductionWebSourceTime()) {
+  const expected = `production-v3:${fingerprint}`;
+  const healthy = productionBuildIntegrity(buildRoot);
+  if (healthy && stored === expected) return;
+  if (healthy && statSync(buildRecordPath).mtimeMs >= newestProductionWebSourceTime()) {
     writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
     return;
   }
-
   console.log('Building the production web application...');
   const stagingRoot = productionWebStagingDirectory();
-  const buildLock = acquireWebBuildLock({
-    environment: env,
-    operation: 'platform production web build',
-    targetDirectory: path.basename(nextRoot),
-  });
-  let cacheRetained = false;
-  let cachePrepared = false;
+  const buildLock = acquireWebBuildLock({ environment: env, operation: 'platform production web build', targetDirectory: path.basename(buildRoot) });
   try {
     rmSync(stagingRoot, { recursive: true, force: true });
-    cachePrepared = prepareProductionBuildCache(stagingRoot);
-    const buildEnvironment = {
-      ...env,
-      ...webBuildLockEnvironment(buildLock.token),
-      NEXT_DIST_DIR: path.basename(stagingRoot),
-    };
-    const buildArguments = ['--filter', 'web', 'build'];
-    try {
-      await runPackageManagerWithTimeout(buildArguments, {
-        env: buildEnvironment,
-        timeoutMs: 15 * 60_000,
-      });
-    } catch (error) {
-      if (!cachePrepared) throw error;
-      console.warn('The reusable production compiler cache failed; retrying with a clean cache.');
-      rmSync(stagingRoot, { recursive: true, force: true });
-      mkdirSync(stagingRoot, { recursive: true });
-      cachePrepared = false;
-      await runPackageManagerWithTimeout(buildArguments, {
-        env: buildEnvironment,
-        timeoutMs: 15 * 60_000,
-      });
+    await runPackageManagerWithTimeout(['--filter', 'web', 'build'], {
+      env: { ...env, ...webBuildLockEnvironment(buildLock.token), WEB_BUILD_DIR: path.basename(stagingRoot) },
+      timeoutMs: 15 * 60_000,
+    });
+    if (!productionBuildIntegrity(stagingRoot)) throw new Error('Production web build is incomplete or corrupt.');
+    if (webFingerprint() !== fingerprint) throw new Error('Production sources changed during the build. Run platform start again.');
+    const backupRoot = `${buildRoot}-backup`;
+    // All fixed paths are confined to the workspace and protected by the build lock.
+    if (existsSync(backupRoot)) {
+      if (!existsSync(buildRoot)) renameSync(backupRoot, buildRoot);
+      else rmSync(backupRoot, { recursive: true, force: true });
     }
-    if (!productionBuildIntegrity(stagingRoot)) {
-      throw new Error('Production web build is incomplete or has invalid manifests.');
+    if (existsSync(buildRoot)) renameSync(buildRoot, backupRoot);
+    try { renameSync(stagingRoot, buildRoot); }
+    catch (error) {
+      if (existsSync(backupRoot)) renameSync(backupRoot, buildRoot);
+      throw error;
     }
-    if (webFingerprint() !== fingerprint) {
-      throw new Error('Production sources changed during the build. Run platform start again.');
-    }
-    cacheRetained = retainProductionBuildCache(stagingRoot);
-    rmSync(nextRoot, { recursive: true, force: true });
-    renameSync(stagingRoot, nextRoot);
+    rmSync(backupRoot, { recursive: true, force: true });
   } finally {
-    if (!cacheRetained) {
-      try {
-        retainProductionBuildCache(stagingRoot);
-      } catch (error) {
-        console.warn(`Could not retain the production compiler cache: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    }
-    rmSync(stagingRoot, { recursive: true, force: true });
-    buildLock.release();
+    try { rmSync(stagingRoot, { recursive: true, force: true }); }
+    finally { buildLock.release(); }
   }
   writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
 }
 
 export function resetDevelopmentBundlerCache(webRoot = path.join(repositoryRoot, 'web')) {
-  const cachePath = path.join(webRoot, '.next-node-dev', 'dev', 'cache', 'turbopack');
+  const cachePath = path.join(webRoot, 'node_modules', '.vite');
   rmSync(cachePath, { recursive: true, force: true });
 }
 
 function webProcessIdentity(mode, env, profile, fingerprint = '') {
-  const distDir = mode === 'dev' ? '.next-node-dev' : env.NEXT_DIST_DIR || '.next';
+  const distDir = mode === 'dev' ? 'vite-development' : env.WEB_BUILD_DIR || 'dist';
   const memoryMB = mode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
   return [
     'web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, memoryMB,
@@ -1042,7 +959,10 @@ async function ensureWebRuntime(state, env, mode, identity) {
   }
 
   const webRoot = path.join(repositoryRoot, 'web');
-  const launch = nextLaunchConfiguration(mode, runtimeNodeEnvironment(env, mode));
+  const launch = webLaunchConfiguration(mode, runtimeNodeEnvironment(env, mode));
+  if (existsSync(webShutdownPath)) unlinkSync(webShutdownPath);
+  launch.env.WEB_SHUTDOWN_PATH = webShutdownPath;
+  launch.env.WEB_RUNTIME_IDENTITY = identity;
   if (mode === 'dev') resetDevelopmentBundlerCache(webRoot);
   const record = startOwnedProcess(
     state,
@@ -1119,9 +1039,11 @@ export function nodeDevelopmentEnvironment(environment) {
 }
 
 export function runtimeNodeEnvironment(environment, mode = 'start') {
+  const currentEnvironment = { ...environment };
+  delete currentEnvironment.API_INTERNAL_URL;
+  delete currentEnvironment.API_UPSTREAM;
   return {
-    ...environment,
-    API_INTERNAL_URL: `http://${environment.WEB_HOST}:${environment.WEB_PORT}`,
+    ...currentEnvironment,
     NODE_ENV: mode === 'dev' ? 'development' : 'production',
   };
 }
@@ -1199,7 +1121,7 @@ async function start(command = 'start') {
       return;
     }
 
-    env.NEXT_DIST_DIR = path.basename(productionWebBuildDirectory(fingerprint));
+    env.WEB_BUILD_DIR = path.basename(productionWebBuildDirectory(fingerprint));
     const workerLaunch = notificationWorkerLaunchConfiguration(webMode, env, fingerprint);
     applyNotificationWorkerHealthEnvironment(env, workerLaunch.env);
     const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);

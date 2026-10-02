@@ -36,6 +36,7 @@ export class NetworkManagementService {
     const root = normalizeSite(input.root_site, true);
     const network = normalizeNetwork(input);
     return this.runTransaction(context(tenant, actor), async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('plugin-task-policy',0))");
       await lockNetworkHierarchy(client);
       await validateParentNetwork(client, null, network.parent_network_id);
       const created = await client.query<{ id: string }>(`
@@ -61,6 +62,7 @@ export class NetworkManagementService {
     const network = { ...normalizeNetwork(input), revision: requireRevision(input.revision) };
     requireNetworkStatus(input.status);
     return this.runTransaction(context(tenant, actor), async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('plugin-task-policy',0))");
       await lockNetworkHierarchy(client);
       const current = await client.query<{ id: string; parent_network_id: string | null; revision: string }>(`
         SELECT id::TEXT AS id, parent_network_id::TEXT AS parent_network_id, revision::TEXT AS revision

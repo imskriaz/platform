@@ -13,7 +13,7 @@ import {
   Input,
 } from '@platform/ui';
 import { FileText, Plus } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router';
 import { useState } from 'react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { buildCSV } from '../../lib/csv.ts';
@@ -44,7 +44,7 @@ type StatusFilter = 'all' | FormStatus;
 
 export function FormsWorkspace() {
   const __ = useAdminTranslations();
-  const router = useRouter();
+  const navigate = useNavigate();
   const siteHref = useSiteHref();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [searchInput, setSearchInput] = useState('');
@@ -107,7 +107,7 @@ export function FormsWorkspace() {
       <CreateFormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={(formId) => router.push(siteHref(`/admin/forms/${encodeURIComponent(formId)}`))}
+        onCreated={(formId) => navigate(siteHref(`/admin/forms/${encodeURIComponent(formId)}`))}
       />
     </AdminWorkspace>
   );

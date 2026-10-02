@@ -51,6 +51,7 @@ export type AssetStateInput = {
 
 export type AssetMutationRepository = AssetListRepository & {
   create(client: PoolClient, tenant: TenantContext, actor: AssetActor, input: AssetUploadInput, metadata: StoredAsset): Promise<AssetMetadata>;
+  finalizeUpload(client: PoolClient, tenant: TenantContext, assetId: string, objectKey: string): Promise<AssetMetadata>;
   get(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined>;
   updateMetadata(client: PoolClient, tenant: TenantContext, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata>;
   changeState(client: PoolClient, tenant: TenantContext, input: AssetStateInput, validate: (items: AssetMetadata[]) => Promise<void>): Promise<{ updated: number }>;
@@ -75,10 +76,11 @@ export type AssetObjectStore = {
   open(objectKey: string): Promise<Buffer>;
   openStream?: (objectKey: string, range?: { start: number; end: number }) => Promise<NodeJS.ReadableStream>;
   stat?: (objectKey: string) => Promise<{ size: number }>;
+  verify?: (objectKey: string, size: number, checksum: string) => Promise<boolean>;
 };
 
 export type AssetMutationObjectStore = AssetObjectStore & {
-  put(networkId: string, siteId: string, content: Buffer): Promise<{ object_key: string; size_bytes: number; checksum_sha256: string }>;
+  put(networkId: string, siteId: string, content: Buffer, objectKey?: string, signal?: AbortSignal): Promise<{ object_key: string; size_bytes: number; checksum_sha256: string }>;
   exists(objectKey: string): Promise<boolean>;
   remove(objectKey: string): Promise<void>;
 };

@@ -119,17 +119,14 @@ async function scaffoldLanguage(root, identity, options) {
   const sourceOnly = options.get('source-only') === 'true';
   const textDomain = options.get('text-domain') ?? identity.key;
   const manifest = sourceOnly
-    ? { ...identity, allowedScopes: ['platform', 'network', 'site'], locale, flagEmoji, pathSegment }
+    ? { ...identity, allowedScopes: ['platform', 'network', 'site'], locale, flagEmoji, pathSegment, catalogs: [] }
     : {
         ...identity,
         allowedScopes: ['platform', 'network', 'site'],
         locale,
         flagEmoji,
         pathSegment,
-        textDomain,
-        templateEntry: `${textDomain}.pot`,
-        sourceEntry: `${textDomain}-${locale}.po`,
-        translationEntry: `${textDomain}-${locale}.mo`,
+        catalogs: [{ textDomain, templateEntry: `${textDomain}.pot`, sourceEntry: `${textDomain}-${locale}.po`, translationEntry: `${textDomain}-${locale}.mo` }],
       };
   const scripts = sourceOnly
     ? {
@@ -138,8 +135,8 @@ async function scaffoldLanguage(root, identity, options) {
         test: 'pnpm check:manifest',
       }
     : {
-        'generate:gettext': `node ../../core/i18n/scripts/generate-gettext.mjs --po ${textDomain}-${locale}.po --pot ${textDomain}.pot --mo ${textDomain}-${locale}.mo --locale ${locale}`,
-        'check:gettext': `node ../../core/i18n/scripts/generate-gettext.mjs --po ${textDomain}-${locale}.po --pot ${textDomain}.pot --mo ${textDomain}-${locale}.mo --locale ${locale} --check`,
+        'generate:gettext': 'node ../../core/extensions/scripts/generate-language-catalogs.mjs --root .',
+        'check:gettext': 'node ../../core/extensions/scripts/generate-language-catalogs.mjs --root . --check',
         'check:manifest': 'node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest manifest.json',
         'build:marketplace': 'node ../../core/extensions/scripts/build-extension-marketplace.mjs --family language --root .',
         'check:release': 'pnpm check:gettext && pnpm check:manifest && pnpm build:marketplace',

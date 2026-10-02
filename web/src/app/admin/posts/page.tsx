@@ -1,6 +1,8 @@
 import { AdminEntry } from '@/components/admin-v2/AdminEntry';
 
-export default async function SitePostsPage({ searchParams }: { searchParams: Promise<{ post_type?: string }> }) {
-  const params = await searchParams;
-  return <AdminEntry destination="posts" postType={params.post_type} />;
+import { useSearchParams } from 'react-router';
+
+export default function SitePostsPage() {
+  const [params] = useSearchParams();
+  return <AdminEntry destination="posts" postType={params.get('post_type') ?? undefined} />;
 }

@@ -2,12 +2,16 @@ import { createHash } from 'node:crypto';
 import type { PostTypeDefinition } from '@platform/api-client';
 import { validateFieldSchemaDefinition, type FieldGroupDefinition } from '@platform/field';
 import type { PoolClient } from 'pg';
-import { withReadOnlyTransaction, withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { SiteFieldSchemaRepository } from '../field/schema-repository.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { createPostTypeRegistry } from './registry.ts';
 import { configurationFromRow, SitePostTypeRepository } from './site-repository.ts';
 import type { PostFieldSchema, PutSitePostTypeInput, SitePostTypeConfiguration, SitePostTypeConfigurationPage } from './site-types.ts';
+import type { InstalledPluginContributions } from '../plugins/contributions.ts';
+import { currentPostRequester } from '../admin-content/current-post-authorization.ts';
+import { RoleAuthorizationService, RoleCapabilityRegistry, PostgreSQLRolePolicyStore, type RoleActor } from '../roles/index.ts';
+import { AdminPolicyForbiddenError } from '../admin-control/errors.ts';
 
 const POST_TYPE_KEY = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
 const FEATURE_KEY = /^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$/u;
@@ -23,44 +27,63 @@ export class SitePostTypeService {
   readonly #compiled: CompiledPostTypeCatalog;
   readonly #repository: SitePostTypeRepository;
   readonly #schemas: SiteFieldSchemaRepository;
+  readonly #contributions?: InstalledPluginContributions;
+  readonly #authorization: Pick<RoleAuthorizationService,'allowed'>;
+  readonly #runTransaction: typeof withTransaction;
 
-  constructor(compiled: CompiledPostTypeCatalog, repository = new SitePostTypeRepository(), schemas = new SiteFieldSchemaRepository('post', 'Post fields')) {
+  constructor(compiled: CompiledPostTypeCatalog, repository = new SitePostTypeRepository(), schemas = new SiteFieldSchemaRepository('post', 'Post fields'), contributions?: InstalledPluginContributions, authorization?: Pick<RoleAuthorizationService,'allowed'>, runTransaction: typeof withTransaction = withTransaction) {
     this.#compiled = compiled;
     this.#repository = repository;
     this.#schemas = schemas;
+    this.#contributions = contributions;
+    this.#authorization = authorization ?? new RoleAuthorizationService(new RoleCapabilityRegistry(), new PostgreSQLRolePolicyStore(undefined, contributions));
+    this.#runTransaction = runTransaction;
   }
 
-  async effectiveTypes(tenant: TenantContext): Promise<readonly PostTypeDefinition[]> {
-    return (await this.list(tenant)).items.filter((item) => item.active).map((item) => item.definition);
+  async effectiveTypes(tenant: TenantContext, client?: PoolClient): Promise<readonly PostTypeDefinition[]> {
+    return (await this.list(tenant, client)).items.filter((item) => item.active).map((item) => item.definition);
   }
 
-  async list(tenant: TenantContext): Promise<SitePostTypeConfigurationPage> {
-    return withReadOnlyTransaction(transactionContext(tenant), async (client) => {
+  async list(tenant: TenantContext, suppliedClient?: PoolClient): Promise<SitePostTypeConfigurationPage> {
+    const operation = async (client: PoolClient) => {
+      const live = this.#contributions ? await this.#contributions.available({ scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id }, client) : new Map();
+      const installed = new Set(this.#contributions?.manifests.map(({ key }) => key) ?? []);
       const rows = await this.#repository.list(client, tenant);
       const overrides = new Map(rows.map((row) => [row.post_type, configurationFromRow(row)]));
       const items: SitePostTypeConfiguration[] = [];
       for (const definition of this.#compiled.types()) {
-        items.push(overrides.get(definition.key) ?? { definition, source: 'code', overridden: false, active: true, revision: null });
+        if (installed.has(definition.owner) && !live.has(definition.owner)) { overrides.delete(definition.key); continue; }
+        const override = overrides.get(definition.key);
+        if (override && (override.definition.owner !== definition.owner || override.definition.capability_key !== definition.capability_key)) throw new SitePostTypeNotFoundError();
+        items.push(override ?? { definition, source: 'code', overridden: false, active: true, revision: null });
         overrides.delete(definition.key);
       }
-      items.push(...overrides.values());
+      items.push(...[...overrides.values()].filter((item) => item.definition.owner === 'site'));
       items.sort((left, right) => left.definition.menu_order - right.definition.menu_order || left.definition.labels.name.localeCompare(right.definition.labels.name));
       return { items };
-    });
+    };
+    return suppliedClient ? operation(suppliedClient) : withTransaction(transactionContext(tenant), operation);
   }
 
-  async put(tenant: TenantContext, postType: string, input: PutSitePostTypeInput): Promise<SitePostTypeConfiguration> {
+  async put(tenant: TenantContext, actor: RoleActor, postType: string, input: PutSitePostTypeInput): Promise<SitePostTypeConfiguration> {
     assertPostTypeKey(postType);
     const normalized = normalizeSitePostTypeInput(postType, input);
     const compiled = this.#compiled.types().find((candidate) => candidate.key === postType);
-    return withTransaction(transactionContext(tenant), async (client) => configurationFromRow(await this.#repository.put(client, tenant, postType, compiled, normalized)));
+    return this.#runTransaction(transactionContext(tenant, actor), async (client) => {
+      await this.authorizeMutation(client, tenant, actor);
+      await this.guardDefinition(tenant, postType, compiled, client);
+      return configurationFromRow(await this.#repository.put(client, tenant, postType, compiled, normalized));
+    });
   }
 
-  async reset(tenant: TenantContext, postType: string, revision: string): Promise<void> {
+  async reset(tenant: TenantContext, actor: RoleActor, postType: string, revision: string): Promise<void> {
     assertPostTypeKey(postType);
     if (!revision) throw new InvalidSitePostTypeInputError();
     const compiled = this.#compiled.types().find((candidate) => candidate.key === postType);
-    await withTransaction(transactionContext(tenant), async (client) => {
+    await this.#runTransaction(transactionContext(tenant, actor), async (client) => {
+      await this.authorizeMutation(client, tenant, actor);
+      await this.guardDefinition(tenant, postType, compiled, client);
+      await lockSchemaIdentity(client, tenant, postType, false);
       if (!compiled) {
         const posts = await client.query<{ exists: boolean }>(`SELECT EXISTS (SELECT 1 FROM post WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND post_type = $3) AS exists`, [tenant.network_id, tenant.site_id, postType]);
         if (posts.rows[0]?.exists) throw new SitePostTypeInUseError();
@@ -70,21 +93,28 @@ export class SitePostTypeService {
     });
   }
 
-  async fieldSchema(tenant: TenantContext, postType: string): Promise<PostFieldSchema> {
+  async fieldSchema(tenant: TenantContext, postType: string, suppliedClient?: PoolClient): Promise<PostFieldSchema> {
     assertPostTypeKey(postType);
-    await this.requireEffectiveType(tenant, postType);
-    return withReadOnlyTransaction(transactionContext(tenant), async (client) => {
+    const operation = async (client: PoolClient) => {
+      await this.requireEffectiveType(tenant, postType, client);
+      await lockSchemaIdentity(client, tenant, postType, true);
       const rootId = await schemaRootId(client, tenant, postType);
-      if (rootId) return this.#schemas.read(client, rootId) as Promise<PostFieldSchema>;
+      if (rootId) {
+        await this.#schemas.lockForRead(client, rootId);
+        return this.#schemas.read(client, rootId) as Promise<PostFieldSchema>;
+      }
       return emptySchema(postType);
-    });
+    };
+    return suppliedClient ? operation(suppliedClient) : withTransaction(transactionContext(tenant), operation);
   }
 
-  async replaceFieldSchema(tenant: TenantContext, postType: string, revision: string, groups: readonly FieldGroupDefinition[]): Promise<PostFieldSchema> {
+  async replaceFieldSchema(tenant: TenantContext, actor: RoleActor, postType: string, revision: string, groups: readonly FieldGroupDefinition[]): Promise<PostFieldSchema> {
     assertPostTypeKey(postType);
-    await this.requireEffectiveType(tenant, postType);
     const candidate = validateFieldSchemaDefinition({ context_key: 'post', schema_key: postType, revision, groups }, { contextKey: 'post', schemaKey: postType });
-    return withTransaction(transactionContext(tenant), async (client) => {
+    return this.#runTransaction(transactionContext(tenant, actor), async (client) => {
+      await this.authorizeMutation(client, tenant, actor);
+      await this.requireEffectiveType(tenant, postType, client);
+      await lockSchemaIdentity(client, tenant, postType, false);
       const rootId = await schemaRootId(client, tenant, postType);
       if (!rootId) {
         if (revision !== emptySchema(postType).revision) throw new SitePostFieldConflictError();
@@ -108,8 +138,23 @@ export class SitePostTypeService {
     });
   }
 
-  private async requireEffectiveType(tenant: TenantContext, postType: string): Promise<void> {
-    if (!(await this.effectiveTypes(tenant)).some((definition) => definition.key === postType)) throw new SitePostTypeNotFoundError();
+  private async requireEffectiveType(tenant: TenantContext, postType: string, client?: PoolClient): Promise<void> {
+    if (!(await this.effectiveTypes(tenant, client)).some((definition) => definition.key === postType)) throw new SitePostTypeNotFoundError();
+  }
+  private async authorizeMutation(client: PoolClient, tenant: TenantContext, actor: RoleActor): Promise<void> {
+    const { current, context } = await currentPostRequester(client, tenant, actor, () => new AdminPolicyForbiddenError());
+    if (!await this.#authorization.allowed(current, { scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id }, 'core.settings', 'manage', context, client)) throw new AdminPolicyForbiddenError();
+    await client.query("SELECT set_config('app.is_site_admin','true',true)");
+  }
+  private async guardDefinition(tenant: TenantContext, postType: string, compiled: PostTypeDefinition | undefined, client: PoolClient): Promise<void> {
+    const installedOwner = this.#contributions?.manifests.find(({ key }) => postType.startsWith(`${key}.`));
+    if (compiled) {
+      if (installedOwner && !(await this.#contributions!.available({ scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id }, client)).has(installedOwner.key)) throw new SitePostTypeNotFoundError();
+    } else if (installedOwner) throw new SitePostTypeNotFoundError();
+    else {
+      const current = await this.#repository.list(client, tenant);
+      if (current.some((row) => row.post_type === postType && row.code_owner !== null)) throw new SitePostTypeNotFoundError();
+    }
   }
 }
 
@@ -159,11 +204,16 @@ async function schemaRootId(client: PoolClient, tenant: TenantContext, postType:
   return result.rows[0]?.id;
 }
 
+async function lockSchemaIdentity(client: PoolClient, tenant: TenantContext, postType: string, shared: boolean): Promise<void> {
+  const lock = shared ? 'pg_advisory_xact_lock_shared' : 'pg_advisory_xact_lock';
+  await client.query(`SELECT ${lock}(hashtextextended($1::TEXT, 0))`, [`post-field-schema:${tenant.network_id}:${tenant.site_id}:${postType}`]);
+}
+
 function assertPostTypeKey(postType: string): void {
   if (!POST_TYPE_KEY.test(postType) || postType.length > 60) throw new InvalidSitePostTypeInputError();
 }
 
-function transactionContext(tenant: TenantContext): TransactionContext { return { networkId: tenant.network_id, siteId: tenant.site_id, siteAdmin: true }; }
+function transactionContext(tenant: TenantContext, actor?: RoleActor): TransactionContext { return { networkId: tenant.network_id, siteId: tenant.site_id, ...(actor ? { userId: actor.userId, platformAdmin: actor.platformAdmin ?? false, networkAdmin: actor.networkAdmin ?? false, siteAdmin: false } : { siteAdmin: true }) }; }
 function scope(tenant: TenantContext) { return { networkId: tenant.network_id, siteId: tenant.site_id }; }
 function emptySchema(postType: string): PostFieldSchema {
   const document = { context_key: 'post' as const, schema_key: postType, groups: [] };

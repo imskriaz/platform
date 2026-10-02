@@ -27,7 +27,7 @@ import {
 } from '@platform/ui';
 import { CheckCircle2, ChevronDown, Circle, CircleAlert, FileDown, LoaderCircle, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
@@ -42,7 +42,7 @@ type EditorSection = 'edit' | 'settings' | 'confirmations' | 'pdf';
 
 export function FormEditorWorkspace({ formId }: { formId: string }) {
   const __ = useAdminTranslations();
-  const router = useRouter();
+  const navigate = useNavigate();
   const siteHref = useSiteHref();
   const query = useAdminForm(formId);
   const formsQuery = useAdminForms({ limit: 100, offset: 0 });
@@ -84,8 +84,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
   const switchForm = (nextFormId: string) => {
     if (nextFormId === formId) return;
-    if (dirty && !window.confirm(__('Discard your unsaved form changes?'))) return;
-    router.push(siteHref(`/admin/forms/${encodeURIComponent(nextFormId)}`));
+    navigate(siteHref(`/admin/forms/${encodeURIComponent(nextFormId)}`));
   };
 
   const addFormPage = () => {

@@ -1,3 +1,5 @@
+import type { PostEffectAuthorization } from './current-post-authorization.ts';
+import { postCommandExpiry, postCreationCommandPolicy } from '@platform/api-client/post-creation-command';
 import { createHash } from 'node:crypto';
 import { parseDatabaseCount } from '../pagination.ts';
 import { escapeLike } from '../sql.ts';
@@ -33,6 +35,7 @@ import type {
   TermUpdateMutationInput,
 } from './types.ts';
 import {
+  AdminContentCapacityError,
   AdminContentConflictError,
   AdminContentInUseError,
   AdminContentNotFoundError,
@@ -375,8 +378,19 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
     });
   }
 
-  async replaceAutosave(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput): Promise<AdminPostAutosave> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+  async replaceAutosave(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<AdminPostAutosave> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
+      const effectTarget = await readEffectivePost(client, tenant, postId);
+      if (!effectTarget) throw new AdminContentNotFoundError();
+      await authorizeEffect(client, effectTarget);
+      // The existing override identity fence also serializes source updates,
+      // deletion and inherited snapshots; acquire before any Post row lock.
+      await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [advisoryKey(effectTarget.origin_post_id)]);
+      const effectLocked = await readPostForUpdate(client, tenant, postId);
+      if (!effectLocked && !effectTarget.inherited) throw new AdminContentNotFoundError();
+      if (effectLocked && effectLocked.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
+      if (effectLocked) await authorizeEffect(client, effectLocked);
+      if (!effectLocked || effectLocked.revision !== baseRevision) throw new AdminContentConflictError();
       const result = await client.query<{ post_id: string; base_revision: string; snapshot: PostUpdateMutationInput; updated_at: Date }>(`
         INSERT INTO post_autosave (post_id, network_id, site_id, author_user_id, base_revision, snapshot)
         VALUES ($3::BIGINT, $1::BIGINT, $2::BIGINT, $4::BIGINT, $5, $6::JSONB)
@@ -388,14 +402,63 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
     });
   }
 
-  async deleteAutosave(tenant: TenantContext, userId: string, postId: string): Promise<void> {
-    await this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+  async deleteAutosave(tenant: TenantContext, userId: string, postId: string, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<void> {
+    await this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
+      const effectTarget = await readEffectivePost(client, tenant, postId);
+      if (!effectTarget) throw new AdminContentNotFoundError();
+      await authorizeEffect(client, effectTarget);
+      // The existing override identity fence also serializes source updates,
+      // deletion and inherited snapshots; acquire before any Post row lock.
+      await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [advisoryKey(effectTarget.origin_post_id)]);
+      const effectLocked = await readPostForUpdate(client, tenant, postId);
+      if (!effectLocked && !effectTarget.inherited) throw new AdminContentNotFoundError();
+      if (effectLocked && effectLocked.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
+      if (effectLocked) await authorizeEffect(client, effectLocked);
       await client.query('DELETE FROM post_autosave WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND post_id=$3::BIGINT AND author_user_id=$4::BIGINT', [tenant.network_id, tenant.site_id, postId, userId]);
     });
   }
 
-  async create(tenant: TenantContext, userId: string, input: PostMutationInput): Promise<Post> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+  async create(tenant: TenantContext, userId: string, input: PostMutationInput, authorizeEffect: (client: PoolClient, replay?: Post) => Promise<void>, signal?: AbortSignal): Promise<{ post: Post; created: boolean }> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
+      await authorizeEffect(client);
+      const scope = [tenant.network_id, tenant.site_id, userId];
+      const requestHash = createHash('sha256').update(JSON.stringify(
+        Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'command_key').sort(([left], [right]) => left.localeCompare(right))),
+      )).digest('hex');
+      // Serialize this user's Site admissions, cleanup, replay and result deletion.
+      // The pool's lock/statement deadlines bound contention across processes.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('post-create:' || $1 || ':' || $2 || ':' || $3, 0))", scope);
+      const clock = await client.query<{ now_ms: string }>("SELECT (extract(epoch FROM clock_timestamp()) * 1000)::BIGINT::TEXT AS now_ms");
+      const now = Number(clock.rows[0]?.now_ms);
+      const expiresAt = postCommandExpiry(input.command_key, now);
+      if (!expiresAt) throw new AdminContentConflictError();
+      const existing = await client.query<{ request_hash: string; post_id: string | null }>(`
+        SELECT request_hash, post_id::TEXT AS post_id FROM post_creation_command
+        WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND requester_user_id=$3::BIGINT AND command_key=$4::UUID
+      `, [...scope, input.command_key]);
+      const replay = existing.rows[0];
+      if (replay) {
+        if (replay.request_hash !== requestHash) throw new AdminContentConflictError();
+        if (!replay.post_id) throw new AdminContentNotFoundError();
+        const post = await readPost(client, tenant, replay.post_id);
+        await authorizeEffect(client, post);
+        return { post, created: false };
+      }
+      await client.query(`
+        DELETE FROM post_creation_command WHERE (network_id, site_id, requester_user_id, command_key) IN (
+          SELECT network_id, site_id, requester_user_id, command_key FROM post_creation_command
+          WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND requester_user_id=$3::BIGINT AND expires_at <= clock_timestamp()
+          ORDER BY expires_at, command_key LIMIT $4
+        )
+      `, [...scope, postCreationCommandPolicy.cleanupBatch]);
+      const capacity = await client.query<{ total: string }>(`
+        SELECT count(*)::TEXT AS total FROM post_creation_command
+        WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND requester_user_id=$3::BIGINT
+      `, scope);
+      const total = Number(capacity.rows[0]?.total);
+      if (!Number.isSafeInteger(total) || total >= postCreationCommandPolicy.maximumPendingPerUserSite) {
+        throw new AdminContentCapacityError();
+      }
       const parentPostId = await resolveTranslatedParentPostID(client, tenant, input.post_type, input.locale, input.parent_post_id);
       await validatePostParent(client, tenant, input.post_type, input.locale, '', parentPostId);
       const translationGroupId = await resolveTranslationGroup(client, tenant, '', input.post_type, input.locale, input.translation_post_id, '');
@@ -421,7 +484,14 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       await replacePostTaxonomy(client, tenant, postId, input.locale, 'category', [], categoryIDs);
       await replacePostTaxonomy(client, tenant, postId, input.locale, 'tag', [], input.tag_term_ids);
       await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
-      return readPost(client, tenant, postId);
+      const commandSaved = await client.query(`
+        INSERT INTO post_creation_command (network_id, site_id, requester_user_id, command_key, request_hash, post_id, expires_at)
+        SELECT $1::BIGINT, $2::BIGINT, $3::BIGINT, $4::UUID, $5, $6::BIGINT, $7::TIMESTAMPTZ
+        WHERE $7::TIMESTAMPTZ > clock_timestamp()
+        RETURNING command_key
+      `, [...scope, input.command_key, requestHash, postId, new Date(expiresAt).toISOString()]);
+      if (commandSaved.rows.length !== 1) throw new AdminContentConflictError();
+      return { post: await readPost(client, tenant, postId), created: true };
     });
   }
 
@@ -439,10 +509,22 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
     });
   }
 
-  async update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput): Promise<Post> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
-      const target = await readEffectivePost(client, tenant, postId);
+  async update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<Post> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
+      const effectTarget = await readEffectivePost(client, tenant, postId);
+      if (!effectTarget) throw new AdminContentNotFoundError();
+      await authorizeEffect(client, effectTarget);
+      // The existing override identity fence also serializes source updates,
+      // deletion and inherited snapshots; acquire before any Post row lock.
+      await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [advisoryKey(effectTarget.origin_post_id)]);
+      const effectLocked = await readPostForUpdate(client, tenant, postId);
+      if (!effectLocked && !effectTarget.inherited) throw new AdminContentNotFoundError();
+      if (effectLocked && effectLocked.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
+      if (effectLocked) await authorizeEffect(client, effectLocked);
+      const target = effectLocked ? { ...effectTarget, ...effectLocked } : await readEffectivePost(client, tenant, postId);
       if (!target) throw new AdminContentNotFoundError();
+      if (target.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
+      if (!effectLocked) await authorizeEffect(client, target);
       if (target.revision !== input.revision) {
         if (samePostUpdate(target, input)) return target;
         throw new AdminContentConflictError();
@@ -450,7 +532,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       if (target.inherited) {
         return createPostOverride(client, tenant, userId, target, input);
       }
-      const current = await readPostForUpdate(client, tenant, postId);
+      const current = effectLocked;
       if (!current) throw new AdminContentNotFoundError();
       if (current.revision !== input.revision) {
         if (samePostUpdate(current, input)) return current;
@@ -481,10 +563,10 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
               slug = $11,
               excerpt = NULLIF($12, ''),
               body_markdown = $13,
-              status = $14,
+              status = $14::VARCHAR,
               visibility = $15,
               published_at = CASE
-                WHEN $14 = 'published' THEN COALESCE($16::TIMESTAMPTZ, published_at, NOW())
+                WHEN $14::VARCHAR = 'published' THEN COALESCE($16::TIMESTAMPTZ, published_at, NOW())
                 ELSE published_at
               END
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
@@ -500,8 +582,18 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
     });
   }
 
-  async delete(tenant: TenantContext, postId: string, expectedRevision: string): Promise<void> {
-    await this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async delete(tenant: TenantContext, userId: string, postId: string, expectedRevision: string, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<void> {
+    await this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
+      const effectTarget = await readEffectivePost(client, tenant, postId);
+      if (!effectTarget) throw new AdminContentNotFoundError();
+      await authorizeEffect(client, effectTarget);
+      // The existing override identity fence also serializes source updates,
+      // deletion and inherited snapshots; acquire before any Post row lock.
+      await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [advisoryKey(effectTarget.origin_post_id)]);
+      const effectLocked = await readPostForUpdate(client, tenant, postId);
+      if (!effectLocked && !effectTarget.inherited) throw new AdminContentNotFoundError();
+      if (effectLocked && effectLocked.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
+      if (effectLocked) await authorizeEffect(client, effectLocked);
       const current = await readPostForUpdate(client, tenant, postId);
       if (!current) throw new AdminContentNotFoundError();
       if (current.revision !== expectedRevision) throw new AdminContentConflictError();
@@ -543,10 +635,23 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
 
   async replaceAssignment(
     tenant: TenantContext,
+    userId: string,
     postId: string,
     input: ReplacePostTermAssignmentInput,
+    authorizeEffect: PostEffectAuthorization,
+    signal?: AbortSignal,
   ): Promise<PostTermAssignment> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
+      const effectTarget = await readEffectivePost(client, tenant, postId);
+      if (!effectTarget) throw new AdminContentNotFoundError();
+      await authorizeEffect(client, effectTarget);
+      // The existing override identity fence also serializes source updates,
+      // deletion and inherited snapshots; acquire before any Post row lock.
+      await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [advisoryKey(effectTarget.origin_post_id)]);
+      const effectLocked = await readPostForUpdate(client, tenant, postId);
+      if (!effectLocked && !effectTarget.inherited) throw new AdminContentNotFoundError();
+      if (effectLocked && effectLocked.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
+      if (effectLocked) await authorizeEffect(client, effectLocked);
       const owner = await lockPost(client, tenant, postId);
       if (!owner) throw new AdminContentNotFoundError();
       const current = await assignedTermIDs(client, tenant.network_id, postId, input.taxonomy);

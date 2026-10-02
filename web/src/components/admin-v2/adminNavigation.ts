@@ -1,4 +1,4 @@
-import type { PostTypeDefinition } from '@platform/api-client';
+import type { PluginApplicationDescriptor, PostTypeDefinition } from '@platform/api-client';
 import { siteExtensionRegistry } from '../../extensions/registry.ts';
 
 export type AdminArea = 'site' | 'network' | 'platform';
@@ -58,6 +58,7 @@ export type AdminNavigationItem = {
   destination: AdminDestination;
   postType?: string;
   label: string;
+  textDomain?: string;
   href: string;
   icon:
     | 'dashboard'
@@ -96,9 +97,20 @@ export type AdminNavigationGroup = {
 export function createSiteAdminNavigation(
   postTypes: readonly PostTypeDefinition[] = [],
   enabledExtensionKeys?: readonly string[],
+  installedApplications: readonly PluginApplicationDescriptor[] = [],
 ): AdminNavigationItem[] {
   return withPostTypeMenus(
-    withExtensionMenus(siteAdminCoreNavigation, 'site', enabledExtensionKeys),
+    [
+      ...withExtensionMenus(siteAdminCoreNavigation, 'site', enabledExtensionKeys),
+      ...installedApplications.map((descriptor): AdminNavigationItem => ({
+        destination: `extension:${descriptor.plugin_key}`,
+        label: descriptor.application.label,
+        textDomain: descriptor.text_domain,
+        href: `/admin/extensions/${encodeURIComponent(descriptor.plugin_key)}`,
+        icon: 'plugins',
+        section: 'Extend',
+      })),
+    ],
     postTypes,
   );
 }
@@ -374,7 +386,7 @@ function withPostTypeMenus(navigation: AdminNavigationItem[], postTypes: readonl
   for (const definition of postTypes) {
     if (existing.has(definition.key) || definition.show_ui === false || definition.show_in_menu === false) continue;
     const href = `/admin/posts?post_type=${encodeURIComponent(definition.key)}`;
-    const item = { label: definition.labels.name, href };
+    const item = { label: definition.labels.name, href, ...(definition.text_domain ? { textDomain: definition.text_domain } : {}) };
     if (typeof definition.show_in_menu === 'string') {
       const parent = parentDestination(definition.show_in_menu);
       if (parent) {
@@ -388,6 +400,7 @@ function withPostTypeMenus(navigation: AdminNavigationItem[], postTypes: readonl
       destination: definition.key as AdminDestination,
       postType: definition.key,
       label: definition.labels.name,
+      ...(definition.text_domain ? { textDomain: definition.text_domain } : {}),
       href,
       icon: postTypeIcon(definition.menu_icon),
       section: 'Content',

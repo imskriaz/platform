@@ -2,7 +2,7 @@
 
 import { ApiError, useAdminEnvironment, useAdminPlugin } from '@platform/api-client';
 import { ErrorState } from '@platform/ui';
-import dynamic from 'next/dynamic';
+import { lazy, Suspense } from 'react';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
 import { canAccessAdminArea } from '@/lib/adminAccess';
 import {
@@ -19,48 +19,48 @@ import {
 } from './adminNavigation';
 import { AdminShell } from './AdminShell';
 
-const AdminPermissionWorkspace = dynamic(() => import('./AdminPermissionWorkspace').then((loaded) => loaded.AdminPermissionWorkspace), { loading: WorkspaceLoading });
-const AdminDashboard = dynamic(() => import('./AdminDashboard').then((loaded) => loaded.AdminDashboard), { loading: WorkspaceLoading });
-const ContentEditorWorkspace = dynamic(() => import('./ContentWorkspace').then((loaded) => loaded.ContentEditorWorkspace), { loading: WorkspaceLoading });
-const ContentListWorkspace = dynamic(() => import('./ContentWorkspace').then((loaded) => loaded.ContentListWorkspace), { loading: WorkspaceLoading });
-const CommentsWorkspace = dynamic(() => import('@/comments/CommentsWorkspace').then((loaded) => loaded.CommentsWorkspace), { loading: WorkspaceLoading });
-const CustomiserWorkspace = dynamic(() => import('./CustomiserWorkspace').then((loaded) => loaded.CustomiserWorkspace), { loading: WorkspaceLoading });
-const DatabaseWorkspace = dynamic(() => import('./DatabaseWorkspace').then((loaded) => loaded.DatabaseWorkspace), { loading: WorkspaceLoading });
-const TaskQueueWorkspace = dynamic(() => import('./TaskQueueWorkspace').then((loaded) => loaded.TaskQueueWorkspace), { loading: WorkspaceLoading });
-const FormEditorWorkspace = dynamic(() => import('@/features/forms/FormEditorWorkspace').then((loaded) => loaded.FormEditorWorkspace), { loading: WorkspaceLoading });
-const FormsWorkspace = dynamic(() => import('@/features/forms/FormsWorkspace').then((loaded) => loaded.FormsWorkspace), { loading: WorkspaceLoading });
-const FormSubmissionsWorkspace = dynamic(() => import('@/features/forms/FormSubmissionsWorkspace').then((loaded) => loaded.FormSubmissionsWorkspace), { loading: WorkspaceLoading });
-const MediaWorkspace = dynamic(() => import('./MediaWorkspace').then((loaded) => loaded.MediaWorkspace), { loading: WorkspaceLoading });
-const NetworkMemberTypesWorkspace = dynamic(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => loaded.NetworkMemberTypesWorkspace), { loading: WorkspaceLoading });
-const NetworkUserMembershipPlansWorkspace = dynamic(() => import('@/features/memberships/UserMembershipPlansWorkspace').then((loaded) => loaded.NetworkUserMembershipPlansWorkspace), { loading: WorkspaceLoading });
-const NetworkUserMembershipsWorkspace = dynamic(() => import('@/features/memberships/UserMembershipsWorkspace').then((loaded) => loaded.NetworkUserMembershipsWorkspace), { loading: WorkspaceLoading });
-const NetworkSettingsWorkspace = dynamic(() => import('./NetworkSettingsWorkspace').then((loaded) => loaded.NetworkSettingsWorkspace), { loading: WorkspaceLoading });
-const NotificationDeliveryWorkspace = dynamic(() => import('./NotificationDeliveryWorkspace').then((loaded) => loaded.NotificationDeliveryWorkspace), { loading: WorkspaceLoading });
-const NetworkSitesWorkspace = dynamic(() => import('./NetworkSitesWorkspace').then((loaded) => loaded.NetworkSitesWorkspace), { loading: WorkspaceLoading });
-const NetworkUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((loaded) => loaded.NetworkUsersWorkspace), { loading: WorkspaceLoading });
-const PluginsWorkspace = dynamic(() => import('./PluginsWorkspace').then((loaded) => loaded.PluginsWorkspace), { loading: WorkspaceLoading });
-const ThemesWorkspace = dynamic(() => import('./ThemesWorkspace').then((loaded) => loaded.ThemesWorkspace), { loading: WorkspaceLoading });
-const LanguagesWorkspace = dynamic(() => import('./LanguagesWorkspace').then((loaded) => loaded.LanguagesWorkspace), { loading: WorkspaceLoading });
-const PermalinkSettingsWorkspace = dynamic(() => import('./PermalinkSettingsWorkspace').then((loaded) => loaded.PermalinkSettingsWorkspace), { loading: WorkspaceLoading });
-const PostTypesWorkspace = dynamic(() => import('./PostTypesWorkspace').then((loaded) => loaded.PostTypesWorkspace), { loading: WorkspaceLoading });
-const PostFieldsWorkspace = dynamic(() => import('./PostFieldsWorkspace').then((loaded) => loaded.PostFieldsWorkspace), { loading: WorkspaceLoading });
-const PlatformNetworksWorkspace = dynamic(() => import('./PlatformWorkspaces').then((loaded) => loaded.PlatformNetworksWorkspace), { loading: WorkspaceLoading });
-const PlatformMemberTypesWorkspace = dynamic(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => loaded.PlatformMemberTypesWorkspace), { loading: WorkspaceLoading });
-const PlatformNetworkSubscriptionsWorkspace = dynamic(() => import('@/features/memberships/NetworkSubscriptionsWorkspace').then((loaded) => loaded.PlatformNetworkSubscriptionsWorkspace), { loading: WorkspaceLoading });
-const PlatformSitesWorkspace = dynamic(() => import('./PlatformWorkspaces').then((loaded) => loaded.PlatformSitesWorkspace), { loading: WorkspaceLoading });
-const PlatformSettingsWorkspace = dynamic(() => import('./PlatformSettingsWorkspace').then((loaded) => loaded.PlatformSettingsWorkspace), { loading: WorkspaceLoading });
-const ProfileFieldsWorkspace = dynamic(() => import('@/features/profile/ProfileFieldsWorkspace').then((loaded) => loaded.ProfileFieldsWorkspace), { loading: WorkspaceLoading });
-const PlatformUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((loaded) => loaded.PlatformUsersWorkspace), { loading: WorkspaceLoading });
-const RolesWorkspace = dynamic(() => import('./RolesWorkspace').then((loaded) => loaded.RolesWorkspace), { loading: WorkspaceLoading });
-const ScopedDashboard = dynamic(() => import('./ScopedDashboard').then((loaded) => loaded.ScopedDashboard), { loading: WorkspaceLoading });
-const SiteSettingsWorkspace = dynamic(() => import('./SiteSettingsWorkspace').then((loaded) => loaded.SiteSettingsWorkspace), { loading: WorkspaceLoading });
-const SiteBehaviorSettingsWorkspace = dynamic(() => import('./SiteBehaviorSettingsWorkspace').then((loaded) => loaded.SiteBehaviorSettingsWorkspace), { loading: WorkspaceLoading });
-const SiteInformationalSettingsWorkspace = dynamic(() => import('./SiteBehaviorSettingsWorkspace').then((loaded) => loaded.SiteInformationalSettingsWorkspace), { loading: WorkspaceLoading });
-const SiteConnectionsWorkspace = dynamic(() => import('./SiteConnectionsWorkspace').then((loaded) => loaded.SiteConnectionsWorkspace), { loading: WorkspaceLoading });
-const LanguageSettingsWorkspace = dynamic(() => import('./LanguageSettingsWorkspace').then((loaded) => loaded.LanguageSettingsWorkspace), { loading: WorkspaceLoading });
-const SiteUsersWorkspace = dynamic(() => import('./SiteUsersWorkspace').then((loaded) => loaded.SiteUsersWorkspace), { loading: WorkspaceLoading });
-const TaxonomyWorkspace = dynamic(() => import('./TaxonomyWorkspace').then((loaded) => loaded.TaxonomyWorkspace), { loading: WorkspaceLoading });
-const UserEditorWorkspace = dynamic(() => import('./UserEditorWorkspaces').then((loaded) => loaded.UserEditorWorkspace), { loading: WorkspaceLoading });
+const AdminPermissionWorkspace = lazy(() => import('./AdminPermissionWorkspace').then((loaded) => ({ default: loaded.AdminPermissionWorkspace })));
+const AdminDashboard = lazy(() => import('./AdminDashboard').then((loaded) => ({ default: loaded.AdminDashboard })));
+const ContentEditorWorkspace = lazy(() => import('./ContentWorkspace').then((loaded) => ({ default: loaded.ContentEditorWorkspace })));
+const ContentListWorkspace = lazy(() => import('./ContentWorkspace').then((loaded) => ({ default: loaded.ContentListWorkspace })));
+const CommentsWorkspace = lazy(() => import('@/comments/CommentsWorkspace').then((loaded) => ({ default: loaded.CommentsWorkspace })));
+const CustomiserWorkspace = lazy(() => import('./CustomiserWorkspace').then((loaded) => ({ default: loaded.CustomiserWorkspace })));
+const DatabaseWorkspace = lazy(() => import('./DatabaseWorkspace').then((loaded) => ({ default: loaded.DatabaseWorkspace })));
+const TaskQueueWorkspace = lazy(() => import('./TaskQueueWorkspace').then((loaded) => ({ default: loaded.TaskQueueWorkspace })));
+const FormEditorWorkspace = lazy(() => import('@/features/forms/FormEditorWorkspace').then((loaded) => ({ default: loaded.FormEditorWorkspace })));
+const FormsWorkspace = lazy(() => import('@/features/forms/FormsWorkspace').then((loaded) => ({ default: loaded.FormsWorkspace })));
+const FormSubmissionsWorkspace = lazy(() => import('@/features/forms/FormSubmissionsWorkspace').then((loaded) => ({ default: loaded.FormSubmissionsWorkspace })));
+const MediaWorkspace = lazy(() => import('./MediaWorkspace').then((loaded) => ({ default: loaded.MediaWorkspace })));
+const NetworkMemberTypesWorkspace = lazy(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => ({ default: loaded.NetworkMemberTypesWorkspace })));
+const NetworkUserMembershipPlansWorkspace = lazy(() => import('@/features/memberships/UserMembershipPlansWorkspace').then((loaded) => ({ default: loaded.NetworkUserMembershipPlansWorkspace })));
+const NetworkUserMembershipsWorkspace = lazy(() => import('@/features/memberships/UserMembershipsWorkspace').then((loaded) => ({ default: loaded.NetworkUserMembershipsWorkspace })));
+const NetworkSettingsWorkspace = lazy(() => import('./NetworkSettingsWorkspace').then((loaded) => ({ default: loaded.NetworkSettingsWorkspace })));
+const NotificationDeliveryWorkspace = lazy(() => import('./NotificationDeliveryWorkspace').then((loaded) => ({ default: loaded.NotificationDeliveryWorkspace })));
+const NetworkSitesWorkspace = lazy(() => import('./NetworkSitesWorkspace').then((loaded) => ({ default: loaded.NetworkSitesWorkspace })));
+const NetworkUsersWorkspace = lazy(() => import('./UserWorkspaces').then((loaded) => ({ default: loaded.NetworkUsersWorkspace })));
+const PluginsWorkspace = lazy(() => import('./PluginsWorkspace').then((loaded) => ({ default: loaded.PluginsWorkspace })));
+const ThemesWorkspace = lazy(() => import('./ThemesWorkspace').then((loaded) => ({ default: loaded.ThemesWorkspace })));
+const LanguagesWorkspace = lazy(() => import('./LanguagesWorkspace').then((loaded) => ({ default: loaded.LanguagesWorkspace })));
+const PermalinkSettingsWorkspace = lazy(() => import('./PermalinkSettingsWorkspace').then((loaded) => ({ default: loaded.PermalinkSettingsWorkspace })));
+const PostTypesWorkspace = lazy(() => import('./PostTypesWorkspace').then((loaded) => ({ default: loaded.PostTypesWorkspace })));
+const PostFieldsWorkspace = lazy(() => import('./PostFieldsWorkspace').then((loaded) => ({ default: loaded.PostFieldsWorkspace })));
+const PlatformNetworksWorkspace = lazy(() => import('./PlatformWorkspaces').then((loaded) => ({ default: loaded.PlatformNetworksWorkspace })));
+const PlatformMemberTypesWorkspace = lazy(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => ({ default: loaded.PlatformMemberTypesWorkspace })));
+const PlatformNetworkSubscriptionsWorkspace = lazy(() => import('@/features/memberships/NetworkSubscriptionsWorkspace').then((loaded) => ({ default: loaded.PlatformNetworkSubscriptionsWorkspace })));
+const PlatformSitesWorkspace = lazy(() => import('./PlatformWorkspaces').then((loaded) => ({ default: loaded.PlatformSitesWorkspace })));
+const PlatformSettingsWorkspace = lazy(() => import('./PlatformSettingsWorkspace').then((loaded) => ({ default: loaded.PlatformSettingsWorkspace })));
+const ProfileFieldsWorkspace = lazy(() => import('@/features/profile/ProfileFieldsWorkspace').then((loaded) => ({ default: loaded.ProfileFieldsWorkspace })));
+const PlatformUsersWorkspace = lazy(() => import('./UserWorkspaces').then((loaded) => ({ default: loaded.PlatformUsersWorkspace })));
+const RolesWorkspace = lazy(() => import('./RolesWorkspace').then((loaded) => ({ default: loaded.RolesWorkspace })));
+const ScopedDashboard = lazy(() => import('./ScopedDashboard').then((loaded) => ({ default: loaded.ScopedDashboard })));
+const SiteSettingsWorkspace = lazy(() => import('./SiteSettingsWorkspace').then((loaded) => ({ default: loaded.SiteSettingsWorkspace })));
+const SiteBehaviorSettingsWorkspace = lazy(() => import('./SiteBehaviorSettingsWorkspace').then((loaded) => ({ default: loaded.SiteBehaviorSettingsWorkspace })));
+const SiteInformationalSettingsWorkspace = lazy(() => import('./SiteBehaviorSettingsWorkspace').then((loaded) => ({ default: loaded.SiteInformationalSettingsWorkspace })));
+const SiteConnectionsWorkspace = lazy(() => import('./SiteConnectionsWorkspace').then((loaded) => ({ default: loaded.SiteConnectionsWorkspace })));
+const LanguageSettingsWorkspace = lazy(() => import('./LanguageSettingsWorkspace').then((loaded) => ({ default: loaded.LanguageSettingsWorkspace })));
+const SiteUsersWorkspace = lazy(() => import('./SiteUsersWorkspace').then((loaded) => ({ default: loaded.SiteUsersWorkspace })));
+const TaxonomyWorkspace = lazy(() => import('./TaxonomyWorkspace').then((loaded) => ({ default: loaded.TaxonomyWorkspace })));
+const UserEditorWorkspace = lazy(() => import('./UserEditorWorkspaces').then((loaded) => ({ default: loaded.UserEditorWorkspace })));
 
 function WorkspaceLoading() {
   const __ = useAdminTranslations();
@@ -139,7 +139,7 @@ export function AdminEntry({
   // The Customiser is a full-viewport preview surface, matching the canonical
   // Use the platform interaction instead of nesting another shell around the iframe.
   if (area === 'site' && destination === 'customiser') {
-    return <CustomiserWorkspace />;
+    return <Suspense fallback={<WorkspaceLoading />}><CustomiserWorkspace /></Suspense>;
   }
 
   const adminAccess: AdminWorkspaceAccess = area === 'platform'
@@ -199,7 +199,7 @@ export function AdminEntry({
       profileEnabled={profileEnabled}
       membershipsEnabled={membershipsEnabled}
     >
-      {content}
+      <Suspense fallback={<WorkspaceLoading />}>{content}</Suspense>
     </AdminShell>
   );
 }

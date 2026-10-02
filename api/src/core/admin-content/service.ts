@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import type {
   AdminTerm,
   CreateAdminTermInput,
@@ -46,6 +47,7 @@ import {
   normalizeUpdatePost,
   normalizeUpdateTerm,
 } from './mutation-validation.ts';
+import { authorizeCurrentPostEffect } from './current-post-authorization.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 export {
@@ -163,25 +165,26 @@ export class DefaultAdminPostService implements AdminPostService {
     return this.repository.autosave(tenant, access.userId, postId);
   }
 
-  async replaceAutosave(tenant: TenantContext, actor: RoleActor, postId: string, input: { base_revision: string; snapshot: UpdatePostInput }) {
+  async replaceAutosave(tenant: TenantContext, actor: RoleActor, postId: string, input: { base_revision: string; snapshot: UpdatePostInput }, signal?: AbortSignal) {
+    if (!input || typeof input !== 'object' || typeof input.base_revision !== 'string') throw new InvalidAdminContentInputError();
     const owner = await this.postMutationRepository().owner(tenant, postId);
     if (!owner) throw new AdminContentNotFoundError();
     await this.requireOwnerAction(tenant, actor, { author_user_id: owner.authorUserId, post_type: owner.postType }, 'edit_own', 'edit_others');
     const normalized = normalizeUpdatePost(input.snapshot);
     if (input.base_revision !== normalized.revision) throw new InvalidAdminContentInputError();
     if (!this.repository.replaceAutosave) throw new AdminContentNotFoundError();
-    return this.repository.replaceAutosave(tenant, actor.userId, postId, input.base_revision, normalized as UpdatePostInput);
+    return this.repository.replaceAutosave(tenant, actor.userId, postId, input.base_revision, normalized as UpdatePostInput, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'edit', normalized, false); }, signal);
   }
 
-  async deleteAutosave(tenant: TenantContext, actor: RoleActor, postId: string) {
+  async deleteAutosave(tenant: TenantContext, actor: RoleActor, postId: string, signal?: AbortSignal) {
     const owner = await this.postMutationRepository().owner(tenant, postId);
     if (!owner) throw new AdminContentNotFoundError();
     await this.requireOwnerAction(tenant, actor, { author_user_id: owner.authorUserId, post_type: owner.postType }, 'edit_own', 'edit_others');
     if (!this.repository.deleteAutosave) throw new AdminContentNotFoundError();
-    return this.repository.deleteAutosave(tenant, actor.userId, postId);
+    return this.repository.deleteAutosave(tenant, actor.userId, postId, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'edit'); }, signal);
   }
 
-  async create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post> {
+  async create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput, signal?: AbortSignal): Promise<Post> {
     const normalized = normalizeCreatePost(input);
     const definition = await this.definition(tenant, normalized.post_type);
     if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)) {
@@ -197,8 +200,19 @@ export class DefaultAdminPostService implements AdminPostService {
     await this.requireAllowed(tenant, actor, definition.capability_key, 'create');
     await this.requireActiveLocale(tenant, normalized.locale);
     const repository = this.postMutationRepository();
-    const result = await this.withPermalink(tenant, repository.create(tenant, actor.userId, normalized), definition);
-    await this.hooks?.doAction('core.posts.created', tenant, actor, result);
+    const committed = await repository.create(tenant, actor.userId, normalized, async (client, replay) => {
+      const effective = await authorizeCurrentPostEffect(client, tenant, actor, { author_user_id: actor.userId, post_type: normalized.post_type }, 'create', this.roles, this.postTypes, this.sitePostTypes);
+      requireSupportedContent(effective, normalized);
+      if (!definitionSupportsAssignments(effective, normalized.category_term_ids, normalized.tag_term_ids)
+        || (!effective.hierarchical && normalized.parent_post_id !== null)
+        || (!effective.editor_features.includes('page-attributes') && normalized.menu_order !== 0)) throw new InvalidAdminContentInputError();
+      if (replay) {
+        await authorizeCurrentPostEffect(client, tenant, actor, replay, 'read', this.roles, this.postTypes, this.sitePostTypes);
+        if (replay.visibility === 'private') await authorizeCurrentPostEffect(client, tenant, actor, replay, 'read_private', this.roles, this.postTypes, this.sitePostTypes);
+      }
+    }, signal);
+    const result = await this.withPermalink(tenant, Promise.resolve(committed.post), definition);
+    if (committed.created) await this.hooks?.doAction('core.posts.created', tenant, actor, result);
     return result;
   }
 
@@ -207,6 +221,7 @@ export class DefaultAdminPostService implements AdminPostService {
     actor: RoleActor,
     postId: string,
     input: UpdatePostInput,
+    signal?: AbortSignal,
   ): Promise<Post> {
     if (!positiveId(postId)) throw new InvalidAdminContentInputError();
     const normalized = normalizeUpdatePost(input);
@@ -233,7 +248,7 @@ export class DefaultAdminPostService implements AdminPostService {
     if (normalized.status === 'archived' && current.status !== 'archived') {
       await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
     }
-    const result = await this.withPermalink(tenant, repository.update(tenant, actor.userId, postId, normalized), definition);
+    const result = await this.withPermalink(tenant, repository.update(tenant, actor.userId, postId, normalized, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'edit', normalized); }, signal), definition);
     await this.hooks?.doAction('core.posts.updated', tenant, actor, result);
     return result;
   }
@@ -243,13 +258,14 @@ export class DefaultAdminPostService implements AdminPostService {
     actor: RoleActor,
     postId: string,
     expectedRevision: string,
+    signal?: AbortSignal,
   ): Promise<void> {
     if (!positiveId(postId) || !revision(expectedRevision)) throw new InvalidAdminContentInputError();
     const repository = this.postMutationRepository();
     const current = await repository.getForMutation(tenant, postId);
     if (!current) throw new AdminContentNotFoundError();
     await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
-    await repository.delete(tenant, postId, expectedRevision);
+    await repository.delete(tenant, actor.userId, postId, expectedRevision, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'delete'); }, signal);
     await this.hooks?.doAction('core.posts.deleted', tenant, actor, postId);
   }
 
@@ -279,6 +295,7 @@ export class DefaultAdminPostService implements AdminPostService {
     actor: RoleActor,
     postId: string,
     input: ReplacePostTermAssignmentInput,
+    signal?: AbortSignal,
   ): Promise<PostTermAssignment> {
     if (!positiveId(postId)) throw new InvalidAdminContentInputError();
     const normalized = normalizeAssignment(input);
@@ -291,18 +308,32 @@ export class DefaultAdminPostService implements AdminPostService {
       author_user_id: owner.authorUserId,
       post_type: owner.postType,
     }, 'edit_own', 'edit_others');
-    return repository.replaceAssignment(tenant, postId, normalized);
+    return repository.replaceAssignment(tenant, actor.userId, postId, normalized, async (client, owner) => { const current = await this.authorizeEffect(client, tenant, actor, owner, 'edit'); if (!current.taxonomies.includes(normalized.taxonomy)) throw new InvalidAdminContentInputError(); }, signal);
   }
 
-  private async definition(tenant: TenantContext, key: string) {
+  private async authorizeEffect(client: PoolClient, tenant: TenantContext, actor: RoleActor,
+    owner: { author_user_id: string; post_type: string; status?: string }, action: string, input?: UpdatePostInput, publication = true) {
+    const definition = await authorizeCurrentPostEffect(client, tenant, actor, owner, action, this.roles, this.postTypes, this.sitePostTypes);
+    if (input) {
+      requireSupportedContent(definition, input);
+      if (!definitionSupportsAssignments(definition, input.category_term_ids, input.tag_term_ids)
+        || (!definition.hierarchical && input.parent_post_id !== null)
+        || (!definition.editor_features.includes('page-attributes') && input.menu_order !== 0)) throw new InvalidAdminContentInputError();
+      if (publication && input.status === 'published' && owner.status !== 'published') await authorizeCurrentPostEffect(client, tenant, actor, owner, 'publish', this.roles, this.postTypes, this.sitePostTypes);
+      if (publication && input.status === 'archived' && owner.status !== 'archived') await authorizeCurrentPostEffect(client, tenant, actor, owner, 'delete', this.roles, this.postTypes, this.sitePostTypes);
+    }
+    return definition;
+  }
+
+  private async definition(tenant: TenantContext, key: string, client?: PoolClient) {
     if (!postTypeKey(key)) throw new InvalidAdminContentInputError();
-    const definition = validatedTypes(await this.types(tenant)).find((value) => value.key === key);
+    const definition = validatedTypes(await this.types(tenant, client)).find((value) => value.key === key);
     if (!definition) throw new InvalidAdminContentInputError();
     return definition;
   }
 
-  private types(tenant: TenantContext): Promise<readonly PostTypeDefinition[]> {
-    return this.sitePostTypes ? this.sitePostTypes.effectiveTypes(tenant) : Promise.resolve(this.postTypes.types());
+  private types(tenant: TenantContext, client?: PoolClient): Promise<readonly PostTypeDefinition[]> {
+    return this.sitePostTypes ? this.sitePostTypes.effectiveTypes(tenant, client) : Promise.resolve(this.postTypes.types());
   }
 
   private async access(
@@ -526,12 +557,12 @@ function definitionSupportsAssignments(
 
 function requireSupportedContent(
   definition: PostTypeDefinition,
-  input: Pick<PostMutationInput, 'title' | 'excerpt' | 'body_markdown'>,
+  input: Pick<UpdatePostInput, 'title' | 'excerpt' | 'body_markdown'>,
 ): void {
   const features = new Set(definition.editor_features);
   if ((!features.has('title') && input.title !== '')
     || (!features.has('editor') && input.body_markdown !== '')
-    || (!features.has('excerpt') && input.excerpt !== '')) {
+    || (!features.has('excerpt') && (input.excerpt ?? '') !== '')) {
     throw new InvalidAdminContentInputError();
   }
 }

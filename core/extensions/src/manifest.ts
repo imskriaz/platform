@@ -2,6 +2,7 @@ export type ExtensionScope = 'platform' | 'network' | 'site';
 export const MAX_EXTENSION_KEY_LENGTH = 64;
 export const MAX_EXTENSION_DEPENDENCIES = 50;
 export const MAX_EXTENSION_RUNTIME_RELEASES = 100;
+export const MAX_EXTENSION_ARCHIVE_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 export type ExtensionDependency = Readonly<{ key: string; version: string }>;
 export type ExtensionIdentity = Readonly<{
   key: string;
@@ -21,7 +22,30 @@ export type TranslationDeclaration = Readonly<{
   /** Source roots scanned by the release coverage check. */
   sourceRoots: readonly string[];
 }>;
-export type PluginManifest = ExtensionIdentity & Readonly<{ serverEntry: 'server.mjs'; translation?: TranslationDeclaration }>;
+import { parsePluginApplication, type PluginApplication } from './plugin-application.ts';
+import { parsePluginRuntime, type PluginRuntime } from './plugin-runtime.ts';
+import { parsePluginUi, type PluginUi } from './plugin-ui.ts';
+import { parsePluginBlocks, type PluginBlocks } from './plugin-blocks.ts';
+import { parsePluginContributions, type PluginContributions } from './plugin-contributions.ts';
+export { parsePluginContributions, PLUGIN_CONTRIBUTION_LIMITS } from './plugin-contributions.ts';
+export type { PluginContributions, PluginPostType, PluginRoleDefinition } from './plugin-contributions.ts';
+export { parsePluginBlocks, PLUGIN_BLOCK_LIMITS, PLUGIN_BLOCK_SUPPORTS, BLOCK_CLIENT_ID_PATTERN } from './plugin-blocks.ts';
+export type { PluginBlock, PluginBlocks, PluginBlockWidget } from './plugin-blocks.ts';
+export { MAX_SITE_WIDGET_PLACEMENTS, SITE_WIDGET_PLACEMENT_ID_PATTERN, CORE_WIDGET_DEFINITIONS } from './site-widgets.ts';
+import { parsePluginPersistence, pluginPersistenceTables, type PluginPersistence } from './plugin-persistence.ts';
+export { parsePluginPersistence, pluginPersistenceTables, validatePluginRecord, PLUGIN_PERSISTENCE_LIMITS } from './plugin-persistence.ts';
+export type { PluginPersistence, PluginSchemaMigration, PluginTable, PluginColumn, PluginTablePermission } from './plugin-persistence.ts';
+export { parsePluginUi, PLUGIN_UI_SDK_VERSION, PLUGIN_UI_SDK_IMPORT, PLUGIN_UI_ENTRY, PLUGIN_UI_MAX_BYTES, PLUGIN_UI_MAX_SCREENS, PLUGIN_UI_MAX_MESSAGES, PLUGIN_UI_MAX_GENERATIONS, PLUGIN_UI_TIMEOUT_MS, PLUGIN_UI_MAX_ATTEMPTS } from './plugin-ui.ts';
+export type { PluginUi } from './plugin-ui.ts';
+export { parsePluginRuntime, PLUGIN_HOST_SERVICES, PLUGIN_BOUNDED_HOST_SERVICES, validPluginActivationGeneration } from './plugin-runtime.ts';
+export type { PluginRuntime, PluginHostService, PluginBoundedHostService, PluginMediaReference, PluginHostInputs, PluginHostOutputs, PluginHost, PluginTaskContext, PluginRuntimeRegistrationScope, PluginRuntimeHandlers, PluginRecordSnapshot } from './plugin-runtime.ts';
+export { PLUGIN_HOST_HOOKS, PLUGIN_HOST_HOOK_MAX_IDS, validatePluginPostOrder, validatePluginPostChange } from './plugin-host-hooks.ts';
+export type { PluginHostHook, PluginHostHookEvent, PluginHostHookContext, PluginHostHookHandler, PluginPostOrder, PluginPostChange } from './plugin-host-hooks.ts';
+export { parsePluginApplication, validatePluginValues, validPluginText } from './plugin-application.ts';
+export type { PluginApplication, PluginField, PluginSetting, PluginOperation, PluginScalar, PluginApplicationOperationContext, PluginApplicationHandlers, PluginApplicationRegistrationScope } from './plugin-application.ts';
+export { validatePluginSettingValues, MAX_PLUGIN_SETTING_VALUE_BYTES } from './plugin-application.ts';
+export { PLUGIN_COMMAND_ID_PATTERN, validPluginCommandIdentity } from './plugin-command-identity.mjs';
+export type PluginManifest = ExtensionIdentity & Readonly<{ serverEntry: 'server.mjs'; translation?: TranslationDeclaration; application?: PluginApplication; runtime?: PluginRuntime; ui?: PluginUi; persistence?: PluginPersistence; blocks?: PluginBlocks; contributions?: PluginContributions }>;
 export type ThemeManifest = ExtensionIdentity & Readonly<{
   slotApiVersion: number;
   styleEntry: 'style.css';
@@ -29,7 +53,11 @@ export type ThemeManifest = ExtensionIdentity & Readonly<{
   templatesDirectory: 'templates';
   translation?: TranslationDeclaration;
 }>;
-type LanguageCatalogEntries = Readonly<{
+export const DEFAULT_LANGUAGE_TEXT_DOMAIN = 'platform';
+export const MAX_LANGUAGE_CATALOGS = 32;
+export const MAX_LANGUAGE_CATALOG_CACHE_ENTRIES = 64;
+export const MAX_LANGUAGE_CATALOG_CACHE_BYTES = 32 * 1024 * 1024;
+export type LanguageCatalogEntries = Readonly<{
   textDomain: string;
   templateEntry: string;
   sourceEntry: string;
@@ -39,12 +67,8 @@ export type LanguageManifest = ExtensionIdentity & Readonly<{
   locale: string;
   flagEmoji: string;
   pathSegment: string;
-}> & (LanguageCatalogEntries | Readonly<{
-  textDomain?: never;
-  templateEntry?: never;
-  sourceEntry?: never;
-  translationEntry?: never;
-}>);
+  catalogs: readonly LanguageCatalogEntries[];
+}>;
 
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:(?:0|[1-9][0-9]*)|(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))(?:\.(?:(?:0|[1-9][0-9]*)|(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)))*)?$/u;
@@ -59,10 +83,53 @@ export function validateExtensionIdentity<T extends ExtensionIdentity>(identity:
 }
 
 export function parsePluginManifest(value: unknown): PluginManifest {
-  const input = validateIdentityValue(value, 'Plugin');
-  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry', 'translation'], 'Plugin');
+  // Revalidation also consumes frozen compiled manifests. Normalized declarations
+  // belong to the new result, never to the caller's signed source object.
+  const input = { ...validateIdentityValue(value, 'Plugin') };
+  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry', 'translation', 'application', 'runtime', 'ui', 'persistence', 'blocks', 'contributions'], 'Plugin');
   if (input.serverEntry !== 'server.mjs') invalid('Plugin', input.key);
   validateTranslationDeclaration(input.translation, 'Plugin', input.key);
+  if (input.blocks !== undefined) {
+    if (input.translation === undefined) invalid('Plugin', input.key);
+    input.blocks = parsePluginBlocks(input.blocks, input.key as string);
+  }
+  if (input.application !== undefined) input.application = parsePluginApplication(input.application, input.key as string);
+  if (input.application !== undefined && input.translation === undefined) invalid('Plugin', input.key);
+  if (input.persistence !== undefined) {
+    input.persistence = parsePluginPersistence(input.persistence, input.key as string);
+    const runtime = input.runtime === undefined ? undefined : parsePluginRuntime(input.runtime, input.key as string);
+    if (!runtime) invalid('Plugin', input.key);
+    for (const table of pluginPersistenceTables(input.persistence as PluginPersistence)) {
+      for (const permission of [table.permissions.read, table.permissions.write]) {
+        if (!runtime.capabilities.some((capability) => capability.key === permission.capabilityKey
+          && capability.actions.some((action) => action.key === permission.action))) invalid('Plugin', input.key);
+      }
+    }
+  }
+  if (input.runtime !== undefined) {
+    const runtime = parsePluginRuntime(input.runtime, input.key as string);
+    if (runtime.services.some((service) => service.startsWith('plugin.records.')) && input.persistence === undefined) invalid('Plugin', input.key);
+    const application = input.application as PluginApplication | undefined;
+    if (runtime.operationPermissions.some(({ operationKey }) => !application?.operations.some(({ key }) => key === operationKey))) invalid('Plugin', input.key);
+    input.runtime = runtime;
+  }
+  if (input.ui !== undefined) {
+    if (input.translation === undefined) invalid('Plugin', input.key);
+    input.ui = parsePluginUi(input.ui, input.key as string, (input.application as PluginApplication | undefined)?.screens.map(({ key }) => key) ?? []);
+  }
+  if (input.contributions !== undefined) {
+    if (input.translation === undefined) invalid('Plugin', input.key);
+    const contributions = parsePluginContributions(input.contributions, input.key as string);
+    if (contributions.roles.some(({ scopes }) => scopes.some((scope) => !(input.allowedScopes as readonly string[]).includes(scope)))
+      || contributions.postTypes.length > 0 && !(input.allowedScopes as readonly string[]).includes('site')) invalid('Plugin', input.key);
+    const runtime = input.runtime as PluginRuntime | undefined;
+    const publishingActions = ['read_own', 'read_others', 'read_private', 'create', 'edit_own', 'edit_others', 'delete_own', 'delete_others', 'publish'];
+    for (const postType of contributions.postTypes) {
+      const capability = runtime?.capabilities.find(({ key }) => key === postType.capabilityKey);
+      if (!capability || publishingActions.some((action) => !capability.actions.some(({ key }) => key === action))) invalid('Plugin', input.key);
+    }
+    input.contributions = contributions;
+  }
   return freezeManifest(input as unknown as PluginManifest);
 }
 
@@ -79,23 +146,31 @@ export function parseThemeManifest(value: unknown): ThemeManifest {
 
 export function parseLanguageManifest(value: unknown): LanguageManifest {
   const input = validateIdentityValue(value, 'Language');
-  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'locale', 'flagEmoji', 'pathSegment', 'textDomain', 'templateEntry', 'sourceEntry', 'translationEntry'], 'Language');
-  const catalogValues = [input.textDomain, input.templateEntry, input.sourceEntry, input.translationEntry];
-  const hasCatalog = catalogValues.some((entry) => entry !== undefined);
+  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'locale', 'flagEmoji', 'pathSegment', 'catalogs'], 'Language');
   if (typeof input.locale !== 'string' || !LOCALE.test(input.locale)
     || typeof input.flagEmoji !== 'string' || !/^\p{Regional_Indicator}{2}$/u.test(input.flagEmoji)
     || typeof input.pathSegment !== 'string' || !PATH_SEGMENT.test(input.pathSegment)
-    || (hasCatalog && (typeof input.textDomain !== 'string' || !TEXT_DOMAIN.test(input.textDomain)
-      || input.templateEntry !== `${input.textDomain}.pot`
-      || typeof input.sourceEntry !== 'string' || !catalogName(input.sourceEntry, input.textDomain, input.locale, 'po')
-      || typeof input.translationEntry !== 'string' || !catalogName(input.translationEntry, input.textDomain, input.locale, 'mo')))) invalid('Language', input.key);
+    || !Array.isArray(input.catalogs) || input.catalogs.length > MAX_LANGUAGE_CATALOGS) invalid('Language', input.key);
+  const domains = new Set<string>();
+  for (const value of input.catalogs) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('Language', input.key);
+    const catalog = value as Record<string, unknown>;
+    assertKeys(catalog, ['textDomain', 'templateEntry', 'sourceEntry', 'translationEntry'], 'Language catalog');
+    if (typeof catalog.textDomain !== 'string' || !TEXT_DOMAIN.test(catalog.textDomain) || domains.has(catalog.textDomain)
+      || catalog.templateEntry !== `${catalog.textDomain}.pot`
+      || typeof catalog.sourceEntry !== 'string' || !catalogName(catalog.sourceEntry, catalog.textDomain, input.locale, 'po')
+      || typeof catalog.translationEntry !== 'string' || !catalogName(catalog.translationEntry, catalog.textDomain, input.locale, 'mo')) invalid('Language', input.key);
+    domains.add(catalog.textDomain);
+  }
+  input.catalogs.forEach(Object.freeze);
+  Object.freeze(input.catalogs);
   return freezeManifest(input as unknown as LanguageManifest);
 }
 
 export const validateThemeManifest = parseThemeManifest;
 
-export function hasLanguageCatalog(manifest: LanguageManifest): manifest is LanguageManifest & LanguageCatalogEntries {
-  return manifest.textDomain !== undefined;
+export function hasLanguageCatalog(manifest: LanguageManifest): boolean {
+  return manifest.catalogs.length > 0;
 }
 
 export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(manifests: readonly T[], family: string): void {

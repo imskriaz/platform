@@ -12,16 +12,26 @@ const context: AdminRequestContext = {
   actor: { userId: '2', networkId: '7', siteAdmin: true },
 };
 
+test('current manager revocation aborts before contribution or role row effects', async () => {
+  const queries: string[] = [];
+  const client = { query: async (sql: string) => { queries.push(sql); return { rows: [],rowCount:0 }; } } as unknown as PoolClient;
+  const repository = new PostgreSQLAdminRoleRepository(async (_context,operation)=>operation(client));
+  await assert.rejects(repository.create(scope,'custom.reviewer',{scope_type:'site',key:'custom.reviewer',name:'Reviewer',description:'',base_role_key:'guest',is_default:false},context), {code:'capability_required'});
+  assert.match(queries[0]!,/plugin-task-policy/u); assert.match(queries[1]!,/lock_current_requester/u);
+  assert.equal(queries.some((sql)=>/^\s*(INSERT|UPDATE|DELETE)/u.test(sql)),false);
+});
+
 test('role replacement validates the locked hierarchy snapshot before writing', async () => {
   const queries: Array<{ sql: string; values: readonly unknown[] }> = [];
   const writes: string[] = [];
   const client = {
     query: async (sql: string, values: readonly unknown[] = []) => {
       queries.push({ sql, values });
+      if (sql.includes('lock_current_requester')) return { rows: [{ platform_admin: true, network_admin: false }] };
       if (sql.trim().startsWith('SELECT network_id::TEXT FROM network_ancestor_chain')) {
         return { rows: [{ network_id: '7' }] };
       }
-      if (sql.includes('SELECT scope_type') && sql.includes('role_key=$3')) {
+      if (sql.includes('SELECT role.scope_type') && sql.includes('role.role_key=$3')) {
         return { rows: [{
           scope_type: 'site', network_id: '7', site_id: '9', role_key: 'custom.editor',
           definition_state: 'defined', name: 'Changed', description: 'Writes content.',
@@ -63,13 +73,15 @@ test('role replacement validates the locked hierarchy snapshot before writing', 
     AdminPolicyConflictError,
   );
 
-  assert.deepEqual([queries[0], queries[2], queries[3]].map((query) => query!.values[0]), [
+  const hierarchy = queries.filter((query) => typeof query.values[0] === 'string' && query.values[0].startsWith('roles:'));
+  assert.deepEqual(hierarchy.map((query) => query.values[0]), [
     'roles:platform',
     'roles:network:7',
     'roles:site:7:9',
   ]);
-  assert.match(queries[0]!.sql, /pg_advisory_xact_lock_shared/u);
-  assert.match(queries[3]!.sql, /pg_advisory_xact_lock\(/u);
+  assert.match(queries[0]!.sql, /pg_advisory_xact_lock\(hashtextextended\('plugin-task-policy'/u);
+  assert.match(hierarchy[0]!.sql, /pg_advisory_xact_lock_shared/u);
+  assert.match(hierarchy[2]!.sql, /pg_advisory_xact_lock\(/u);
   assert.deepEqual(writes, []);
 });
 
@@ -78,6 +90,7 @@ test('role deletion delegates complete hierarchy inspection to the protected dat
   const client = {
     query: async (sql: string, values: readonly unknown[] = []) => {
       queries.push({ sql, values });
+      if (sql.includes('lock_current_requester')) return { rows: [{ platform_admin: true, network_admin: false }] };
       if (sql.includes('SELECT id::TEXT AS id, definition_state')) {
         return { rows: [{ id: '33', definition_state: 'defined' }] };
       }
@@ -105,6 +118,7 @@ test('role deletion delegates complete hierarchy inspection to the protected dat
 test('role deletion treats membership plan references as dependencies', async () => {
   const client = {
     query: async (sql: string) => {
+      if (sql.includes('lock_current_requester')) return { rows: [{ platform_admin: true, network_admin: false }] };
       if (sql.includes('SELECT id::TEXT AS id, definition_state')) {
         return { rows: [{ id: '33', definition_state: 'defined' }] };
       }
@@ -131,6 +145,7 @@ test('role deletion acquires the dependency lock before locking the definition r
   const client = {
     query: async (sql: string) => {
       statements.push(sql);
+      if (sql.includes('lock_current_requester')) return { rows: [{ platform_admin: true, network_admin: false }] };
       if (sql.includes('inspect_role_deletion_dependencies')) {
         return { rows: [{
           source_role_id: '33',

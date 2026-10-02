@@ -3,6 +3,7 @@ export {
   DefaultAdminTermService,
 } from './service.ts';
 export {
+  AdminContentCapacityError,
   AdminContentConflictError,
   AdminContentForbiddenError,
   AdminContentInUseError,

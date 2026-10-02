@@ -6,7 +6,8 @@ import {
   NotificationDeliveryRepository,
   NotificationDeliveryService,
 } from '../core/channels/index.ts';
-import { reconciledPluginRegistry } from '../core/plugins/registry.ts';
+import { reconciledPluginRegistry, stopMarketplacePluginProcesses } from '../core/plugins/registry.ts';
+import { extensionStorage } from '../core/extension-installation/storage.ts';
 import { databasePool } from '../database/pool.ts';
 import {
   removeOwnedNotificationWorkerHeartbeat,
@@ -18,8 +19,16 @@ import {
 import { runAutomaticExtensionUpdates } from '../core/extension-installation/runtime.ts';
 import { reconciledLanguageRegistry } from '../core/languages/registry.ts';
 import { reconciledThemeRegistry } from '../core/themes/registry.ts';
-import { runTaskLoop, TaskRegistry, TaskScheduler, TaskWorker } from '../core/tasks/index.ts';
+import { runTaskLoop, TaskRegistry, TaskRepository, TaskScheduler, TaskWorker, TaskHandlerUnresponsiveError, taskResourceConfiguration } from '../core/tasks/index.ts';
 import { withTransaction } from '../database/pool.ts';
+import { assetStorageRecoveryTask } from '../core/admin-assets-network/asset-recovery.ts';
+import { PluginApplicationRemovalService } from '../core/plugins/application-removal.ts';
+import { PluginApplicationTaskService } from '../core/plugins/application-tasks.ts';
+import {PluginBoundedHostServices} from '../core/plugins/application-host-services.ts';
+import {pluginHostMessageResolver} from '../core/plugins/application-host-messages.ts';
+import { registerRuntimeFailureHandler, reportRuntimeFailure } from '../core/platform/runtime-failure.ts';
+import { terminateIsolatedPluginChildren } from '../core/plugins/supervisor.ts';
+import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from '../core/roles/index.ts';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
 const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
@@ -29,6 +38,10 @@ const TASK_QUEUE_KEY = 'server';
 export async function runNotificationDeliveryWorkerProcess(
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
+  const unregisterFailure = registerRuntimeFailureHandler(() => {
+    console.error('notification-worker: unresponsive provider requires process replacement.');
+    fatalExit();
+  });
   const controller = new AbortController();
   const drainController = new AbortController();
   let drainRequested = false;
@@ -45,15 +58,18 @@ export async function runNotificationDeliveryWorkerProcess(
   let heartbeat: NodeJS.Timeout | undefined;
   let heartbeatFailure: unknown;
   let pool: ReturnType<typeof databasePool> | undefined;
+  let assetTask: ReturnType<typeof assetStorageRecoveryTask> | undefined;
 
   try {
-    const catalog = await reconciledPluginRegistry();
+    await extensionStorage().recover();
+    let catalog = await reconciledPluginRegistry();
+    let languageCatalog = await reconciledLanguageRegistry();
     let drivers = coreNotificationDrivers(
       catalog.notificationDriverRegistrations(),
       environment,
     );
     const delivery = new NotificationDeliveryService(
-      new NotificationDeliveryRepository(),
+      new NotificationDeliveryRepository(undefined, environment),
       () => drivers,
       environment,
     );
@@ -74,9 +90,17 @@ export async function runNotificationDeliveryWorkerProcess(
     heartbeat.unref();
     const updateUserId = environment.PLATFORM_UPDATE_USER_ID;
     const registry = new TaskRegistry();
+    assetTask = assetStorageRecoveryTask(environment);
+    registry.register(assetTask.definition);
+    registry.register(new PluginApplicationRemovalService().task());
+    let authorization = new RoleAuthorizationService(new RoleCapabilityRegistry(catalog.roleContributions()), new PostgreSQLRolePolicyStore());
+    const pluginTasks = new PluginApplicationTaskService(() => catalog, environment, undefined, () => languageCatalog.manifests(), {
+      allowed: (...arguments_) => authorization.allowed(...arguments_),
+    },new PluginBoundedHostServices(undefined,undefined,delivery,pluginHostMessageResolver(()=>languageCatalog)));
+    for (const definition of pluginTasks.definitions()) registry.register(definition);
     registry.register({
       taskType: 'notifications.deliver',
-      handle: async () => { await delivery.processOutboxBatch(configuration.batchSize); },
+      handle: async (_task, signal) => { await delivery.processOutboxBatch(configuration.batchSize, signal); },
     });
     registry.register({
       taskType: 'memberships.expire',
@@ -90,12 +114,14 @@ export async function runNotificationDeliveryWorkerProcess(
       taskType: 'extensions.reconcile',
       handle: async () => {
         const reconciled = await reconciledPluginRegistry();
+        catalog = reconciled;
+        authorization = new RoleAuthorizationService(new RoleCapabilityRegistry(reconciled.roleContributions()), new PostgreSQLRolePolicyStore());
         drivers = coreNotificationDrivers(
           reconciled.notificationDriverRegistrations(),
           environment,
         );
         await reconciledThemeRegistry();
-        await reconciledLanguageRegistry();
+        languageCatalog = await reconciledLanguageRegistry();
       },
     });
     if (updateUserId) {
@@ -106,13 +132,17 @@ export async function runNotificationDeliveryWorkerProcess(
     }
     registry.seal();
     const schedules = [
+      assetTask.schedule,
+      pluginTasks.schedule(),
       { key: 'notifications.delivery', taskType: 'notifications.deliver', queueKey: TASK_QUEUE_KEY, intervalMs: configuration.pollMs, maxAttempts: 5 },
       { key: 'memberships.expiry', taskType: 'memberships.expire', queueKey: TASK_QUEUE_KEY, intervalMs: MEMBERSHIP_MAINTENANCE_INTERVAL_MS, maxAttempts: 5 },
       { key: 'extensions.reconcile', taskType: 'extensions.reconcile', queueKey: TASK_QUEUE_KEY, intervalMs: EXTENSION_RECONCILIATION_INTERVAL_MS, maxAttempts: 5 },
       ...(updateUserId ? [{ key: 'extensions.update_scan', taskType: 'extensions.update_scan', queueKey: TASK_QUEUE_KEY, intervalMs: 15 * 60_000, maxAttempts: 2 }] : []),
     ] as const;
-    const scheduler = new TaskScheduler(schedules);
-    const taskWorker = new TaskWorker({ queueKey: TASK_QUEUE_KEY, batchSize: configuration.batchSize, registry });
+    const resources = taskResourceConfiguration(environment);
+    const repository = new TaskRepository(resources);
+    const scheduler = new TaskScheduler(schedules, repository);
+    const taskWorker = new TaskWorker({ queueKey: TASK_QUEUE_KEY, batchSize: configuration.batchSize, registry, repository, resources });
     console.log(
       `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
     );
@@ -124,9 +154,14 @@ export async function runNotificationDeliveryWorkerProcess(
       batchSize: configuration.batchSize,
       idleWaitMs: configuration.pollMs,
       maxErrorBackoffMs: 30_000,
-      onError: (error) => console.error('Background task worker batch failed.', error),
+      onError: () => console.error('Background task worker batch failed; a bounded retry is scheduled.'),
     });
     if (heartbeatFailure) throw heartbeatFailure;
+  } catch (error) {
+    // Stop live uncooperative work before any asynchronous cleanup or lease
+    // reclaim. The registered process supervisor terminates immediately.
+    if (error instanceof TaskHandlerUnresponsiveError) reportRuntimeFailure('task_handler_unresponsive');
+    throw error;
   } finally {
     clearInterval(shutdownWatcher);
     if (heartbeat) clearInterval(heartbeat);
@@ -134,7 +169,18 @@ export async function runNotificationDeliveryWorkerProcess(
     process.removeListener('SIGTERM', stop);
     removeOwnedNotificationWorkerHeartbeat(environment);
     removeOwnedShutdownRequest(environment);
-    if (pool) await pool.end();
+    const timeout = setTimeout(() => {
+      console.error('notification-worker: shutdown exceeded its deadline.');
+      fatalExit();
+    }, 10_000);
+    try {
+      let failed = false;
+      try { await assetTask?.recovery.close(); } catch { failed = true; }
+      try { await stopMarketplacePluginProcesses(); } catch { failed = true; }
+      try { await extensionStorage().close(); } catch { failed = true; }
+      try { if (pool) await pool.end(); } catch { failed = true; }
+      if (failed) throw new Error('Background worker cleanup failed.');
+    } finally { clearTimeout(timeout); unregisterFailure(); }
     console.log('Notification delivery worker stopped.');
   }
 }
@@ -163,8 +209,15 @@ function removeOwnedShutdownRequest(environment: NodeJS.ProcessEnv): void {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   runNotificationDeliveryWorkerProcess().catch((error: unknown) => {
-    const detail = error instanceof Error ? error.message : String(error);
-    console.error(`notification-worker: ${detail}`);
-    process.exitCode = 1;
+    console.error(error instanceof TaskHandlerUnresponsiveError
+      ? 'notification-worker: handler did not acknowledge cancellation; restarting is required.'
+      : 'notification-worker: worker stopped after a failure.');
+    // Terminate uncooperative work before a replacement may reclaim its lease.
+    fatalExit();
   });
+}
+
+function fatalExit(): never {
+  terminateIsolatedPluginChildren();
+  process.exit(1);
 }

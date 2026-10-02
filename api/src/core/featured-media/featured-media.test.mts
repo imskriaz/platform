@@ -1,3 +1,5 @@
+import type { PoolClient } from 'pg';
+import type { AdminTransactionRunner } from '../admin-content/types.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TenantContext } from '../tenancy/resolver.ts';
@@ -21,7 +23,8 @@ test('authorizes against the registered post type before persisting normalized m
   const repository = {
     postOwner: async () => ({ authorUserId: '7', postType: 'article' }),
     get: async () => expected,
-    replace: async (_tenant, _postId, input, validateAssets) => {
+    replace: async (_tenant, _postId, input, validateAssets, client, authorizeEffect) => {
+      await authorizeEffect(client, { author_user_id: '7', post_type: 'article' });
       validateAssets(new Map([['4', { id: '4', mime_type: 'image/jpeg', alt_text: '' }]]));
       savedCaption = input.items[0]?.caption ?? '';
       return expected;
@@ -35,7 +38,7 @@ test('authorizes against the registered post type before persisting normalized m
       return action === 'edit_own';
     },
   } satisfies FeaturedMediaAuthorization;
-  const service = new DefaultFeaturedMediaService(repository, catalog(['thumbnail']), authorization);
+  const service = new DefaultFeaturedMediaService(repository, catalog(['thumbnail']), authorization, undefined, undefined, transaction);
 
   assert.equal(await service.replace(tenant, { userId: '7' }, '9', {
     revision: null,
@@ -43,7 +46,7 @@ test('authorizes against the registered post type before persisting normalized m
     items: [{ asset_id: '4', poster_asset_id: null, caption: ' Cover ', focal_point: null }],
   }), expected);
   assert.equal(savedCaption, 'Cover');
-  assert.deepEqual(allowedActions, ['edit_own', 'edit_others']);
+  assert.deepEqual(allowedActions, ['edit_own', 'edit_others', 'edit_own', 'edit_own']);
 });
 
 test('fails closed when the registered post type does not support featured media', async () => {
@@ -81,3 +84,10 @@ function featuredMedia(): FeaturedMedia {
     updated_at: '2026-01-01T00:00:00.000Z',
   };
 }
+
+const transaction: AdminTransactionRunner = async (context, operation) => {
+  context.signal?.throwIfAborted();
+  const result = await operation({ query: async (sql: string) => ({ rows: sql.includes('lock_current_requester') ? [{ platform_admin: false, network_admin: false }] : [] }) } as unknown as PoolClient);
+  context.signal?.throwIfAborted();
+  return result;
+};

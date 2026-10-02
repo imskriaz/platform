@@ -1,4 +1,5 @@
 import type { BlockEditorSchema, BlockTypeDefinition } from '@platform/api-client';
+import { MAX_API_RESPONSE_BYTES } from '@platform/api-client/transport';
 import { createFieldDefinition, createFieldGroupDefinition, validateFieldSchemaDefinition } from '@platform/field';
 import type { BlockCatalog, BlockRegistrar, BlockRegistrationScope } from './types.ts';
 
@@ -34,6 +35,7 @@ export function compileBlocks(registerCore: BlockRegistrar, plugins: readonly { 
   const state: BlockTypeDefinition[] = [];
   registerCore(createBlockRegistry('core', state));
   for (const registration of plugins) registration.registrar(createBlockRegistry(registration.owner, state));
+  if (Buffer.byteLength(JSON.stringify({ items: state }), 'utf8') > MAX_API_RESPONSE_BYTES) throw new Error('The block catalog exceeds its HTTP response budget.');
   return Object.freeze({
     types: () => Object.freeze(state.map((block) => cloneBlock(block))),
     get: (key: string) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import Link, { type LinkProps } from 'next/link';
+import { Link } from 'react-router';
 import { createContext, useCallback, useContext, type AnchorHTMLAttributes } from 'react';
 import { normalizeSiteBasePath, sitePathHref } from '@/lib/sitePath';
 
@@ -19,7 +19,9 @@ export function useSiteBasePath() {
   return useContext(SitePathContext);
 }
 
-export function SiteLink({ href, ...props }: Omit<LinkProps, 'href'> & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+export function SiteLink({ href, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
   const siteHref = useSiteHref();
-  return <Link href={siteHref(href)} {...props} />;
+  const destination = siteHref(href);
+  if (!destination.startsWith('/') || destination.startsWith('//')) return <a href={destination} {...props} />;
+  return <Link to={destination} {...props} />;
 }

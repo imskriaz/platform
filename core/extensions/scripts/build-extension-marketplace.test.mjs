@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import yauzl from 'yauzl';
@@ -22,7 +22,7 @@ test('builds deterministic Theme and Language release archives from declared ass
 
     const language = await buildLanguageReleaseArtifact({ packageRoot: path.join(root, 'languages/bangla'), outputPath: path.join(directory, 'language.zip') });
     const languageEntries = await zipEntries(await readFile(language.outputPath));
-    assert.deepEqual(languageEntries.sort(), ['manifest.json', 'platform-bn.mo', 'platform-bn.po', 'platform.pot']);
+    assert.deepEqual(languageEntries.sort(), ['manifest.json', 'platform-bn.mo', 'platform-bn.po', 'platform.pot', 'text-tools-bn.mo', 'text-tools-bn.po', 'text-tools.pot']);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -33,6 +33,22 @@ test('rejects a data-only Language as a Marketplace archive', async () => {
     buildLanguageReleaseArtifact({ packageRoot: path.join(root, 'languages/english') }),
     /requires a complete Gettext catalog/u,
   );
+});
+
+test('the complete Language release rejects one missing or stale owner catalog before writing an archive', async () => {
+  const directory = await mkdtemp(path.join(root, 'tmp-language-release-'));
+  try {
+    const reference = path.join(root, 'languages/bangla');
+    const manifest = JSON.parse(await readFile(path.join(reference, 'manifest.json'), 'utf8'));
+    const files = ['manifest.json', ...manifest.catalogs.flatMap((catalog) => [catalog.templateEntry, catalog.sourceEntry, catalog.translationEntry])];
+    for (const file of files) await writeFile(path.join(directory, file), await readFile(path.join(reference, file)));
+    const source = await readFile(path.join(directory, 'text-tools-bn.po'), 'utf8');
+    await writeFile(path.join(directory, 'text-tools-bn.po'), source.replace('msgstr "বিশ্লেষণ"', 'msgstr "পরিবর্তিত"'));
+    await assert.rejects(buildLanguageReleaseArtifact({ packageRoot: directory }), /PO and MO message catalogs differ/u);
+    await writeFile(path.join(directory, 'text-tools-bn.po'), source);
+    await rm(path.join(directory, 'text-tools-bn.mo'));
+    await assert.rejects(buildLanguageReleaseArtifact({ packageRoot: directory }), /missing or invalid/u);
+  } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
 function zipEntries(content) {

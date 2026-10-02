@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import test, { after } from 'node:test';
+import test from 'node:test';
 import { Client, type PoolClient } from 'pg';
-import type { LanguageManifest } from '@platform/extensions';
+import { parseLanguageManifest, type LanguageManifest } from '@platform/extensions';
 import { reconcileExtensionReleases, type ExtensionReconciliationTransactionRunner } from './reconciler.ts';
 import type { TransactionContext } from '../../database/pool.ts';
 
@@ -15,6 +15,7 @@ test('reconciles staged Language releases with PostgreSQL row locks and state co
   await client.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE app_runtime');
     await client.query(`
       SELECT set_config('app.is_platform_admin', 'true', true),
              set_config('app.user_id', '', true)`);
@@ -39,9 +40,14 @@ test('reconciles staged Language releases with PostgreSQL row locks and state co
     ]);
 
     const runTransaction: ExtensionReconciliationTransactionRunner = async <T,>(
-      _context: TransactionContext,
+      context: TransactionContext,
       operation: (transactionClient: PoolClient) => Promise<T>,
-    ) => operation(client as unknown as PoolClient);
+    ) => {
+      assert.equal(context.platformAdmin, true, 'Reconciliation is a trusted host Platform operation.');
+      await client.query("SELECT set_config('app.is_platform_admin', $1, TRUE), set_config('app.user_id', $2, TRUE)",
+        [String(context.platformAdmin), context.userId ?? '']);
+      return operation(client as unknown as PoolClient);
+    };
     const reconciled = await reconcileExtensionReleases({
       family: 'language',
       baseManifests: [],
@@ -65,7 +71,7 @@ test('reconciles staged Language releases with PostgreSQL row locks and state co
 });
 
 function languageManifest(key: string): LanguageManifest {
-  return {
+  return parseLanguageManifest({
     key,
     name: 'Reconciler Language',
     summary: 'A PostgreSQL reconciliation fixture.',
@@ -75,7 +81,8 @@ function languageManifest(key: string): LanguageManifest {
     allowedScopes: ['platform'],
     dependencies: [],
     locale: 'zz',
-    flagEmoji: '🇿🇿',
+    flagEmoji: '\u{1F1FF}\u{1F1FF}',
     pathSegment: 'zz',
-  };
+    catalogs: [],
+  });
 }

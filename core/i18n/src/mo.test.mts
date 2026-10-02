@@ -34,6 +34,18 @@ test('rejects malformed tables, invalid UTF-8, and executable plural expressions
   ])), InvalidMOError);
 });
 
+test('overlapping MO string references cannot exceed the aggregate decoded text budget', () => {
+  const content = buildMO([['a', 'x'.repeat(512)], ['b', ''], ['c', ''], ['d', '']]);
+  const view = new DataView(content.buffer);
+  const translations = view.getUint32(16, true);
+  const offset = view.getUint32(translations + 4, true);
+  for (let index = 0; index < 4; index++) {
+    view.setUint32(translations + index * 8, 512, true);
+    view.setUint32(translations + index * 8 + 4, offset, true);
+  }
+  assert.throws(() => parseMO(content, { maxBytes: content.byteLength }), /decoded text exceeds/u);
+});
+
 function buildMO(entries: readonly (readonly [string, string])[]): Uint8Array {
   const encoder = new TextEncoder();
   const sorted = [...entries].sort(([left], [right]) => Buffer.compare(Buffer.from(left), Buffer.from(right)));

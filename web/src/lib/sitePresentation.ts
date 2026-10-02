@@ -4,14 +4,18 @@ import type { SiteExtensionRegistry, ThemeNavigationItem } from '@platform/ui/si
 export function configuredWidgetRegistry(
   registry: SiteExtensionRegistry,
   placements: readonly SiteWidgetPlacement[],
+  definitionLocations: readonly string[] = [],
 ): SiteExtensionRegistry {
-  const byKey = new Map(placements.filter((item) => item.visible).map((item) => [item.widget_key, item]));
   return {
     ...registry,
     widgets(sidebarId) {
-      return registry.widgets(sidebarId)
-        .filter((widget) => byKey.get(widget.key)?.sidebar_id === sidebarId)
-        .sort((left, right) => (byKey.get(left.key)?.position ?? 0) - (byKey.get(right.key)?.position ?? 0));
+      const definitions = new Map([...new Set([sidebarId, ...definitionLocations])].flatMap((location) => registry.widgets(location)).map((widget) => [widget.key, widget]));
+      return placements.filter((item) => item.visible && item.sidebar_id === sidebarId)
+        .sort((left, right) => left.position - right.position || left.placement_id.localeCompare(right.placement_id))
+        .flatMap((placement) => {
+          const widget = definitions.get(placement.widget_key);
+          return widget ? [Object.freeze({ ...widget, placement })] : [];
+        });
     },
   };
 }

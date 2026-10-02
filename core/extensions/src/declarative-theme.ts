@@ -4,14 +4,26 @@ import {
   validExtensionVersion,
   type ThemeManifest,
 } from './manifest.ts';
-import { compileTemplateRegistrySources } from './theme-template-parser.ts';
+import { compileTemplateRegistrySources, type TemplateNode } from './theme-template-parser.ts';
 
-const MAX_THEME_CONFIG_BYTES = 100_000;
-const MAX_THEME_STYLESHEET_BYTES = 256 * 1024;
-const MAX_THEME_TEMPLATES = 128;
+export const MAX_THEME_CONFIG_BYTES = 100_000;
+export const MAX_THEME_STYLESHEET_BYTES = 256 * 1024;
+export const MAX_THEME_TEMPLATES = 128;
 const TEMPLATE_NAME = /^[a-z][a-z0-9.-]{0,63}$/u;
 const CUSTOM_PROPERTY = /^--site-[a-z][a-z0-9-]{0,63}$/u;
 const DANGEROUS_STYLE = /@import|url\s*\(|expression\s*\(|javascript\s*:|behavior\s*:|binding\s*:|<\/?style|<\/?script/iu;
+
+/** Published trusted React insertion points; template text cannot create behavior. */
+export const DECLARATIVE_THEME_SLOTS = Object.freeze([
+  'content', 'body', 'title', 'description', 'action', 'eyebrow', 'metadata',
+  'previous', 'next', 'brand', 'navigation', 'sites', 'account', 'notification', 'search',
+  'widgets', 'privacy', 'children', 'areas', 'posts', 'posts-state', 'right-rail',
+] as const);
+export const DECLARATIVE_THEME_CLASSES = Object.freeze([
+  'contents', 'theme-root', 'theme-canvas', 'theme-flow', 'theme-row', 'theme-header', 'theme-footer',
+  'theme-heading', 'theme-title', 'theme-muted', 'theme-card', 'theme-grid',
+  'theme-auth', 'theme-content', 'theme-meta',
+] as const);
 
 export class DeclarativeThemeAssetError extends Error {}
 
@@ -34,7 +46,7 @@ export type DeclarativeThemeRuntimeSnapshot = Readonly<{
 
 export function parseDeclarativeThemeRuntimeSnapshot(
   value: unknown,
-  slots: readonly string[] = ['content'],
+  slots: readonly string[] = DECLARATIVE_THEME_SLOTS,
 ): DeclarativeThemeRuntimeSnapshot {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new DeclarativeThemeAssetError('The declarative Theme snapshot is invalid.');
@@ -109,7 +121,20 @@ function validateTemplates(
     templates[name] = source;
   }
   try {
-    compileTemplateRegistrySources({ templates, helpers, slots });
+    const compiled = compileTemplateRegistrySources({ templates, helpers, slots });
+    const allowedClasses = new Set<string>(DECLARATIVE_THEME_CLASSES);
+    const inspect = (nodes: readonly TemplateNode[]) => {
+      for (const node of nodes) {
+        if (node.kind === 'element') {
+          const classes = node.attributes.class;
+          if (classes !== undefined && (typeof classes !== 'string' || classes.split(/\s+/u).filter(Boolean).some((name) => !allowedClasses.has(name)))) {
+            throw new TypeError('Theme classes must use the published semantic surface contract.');
+          }
+          inspect(node.children);
+        } else if (node.kind === 'condition' || node.kind === 'each') inspect(node.children);
+      }
+    };
+    for (const template of compiled.values()) { inspect(template.nodes); for (const section of Object.values(template.sections)) inspect(section); }
   } catch (error) {
     throw new DeclarativeThemeAssetError('Theme templates are invalid.', { cause: error });
   }

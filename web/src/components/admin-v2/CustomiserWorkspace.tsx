@@ -17,6 +17,7 @@ import {
   useSiteSettings,
   useUpdateAdminThemeState,
   useUpdateSiteSettings,
+  useBlockTypes,
 } from '@platform/api-client';
 import { AdminFormControl, Button, cn, composeSiteNavigation, effectiveSiteExtensionRegistry, ErrorState, LoadingState, type ThemeNavigationItem } from '@platform/ui';
 import {
@@ -35,7 +36,6 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { text } from '@/lib/text';
 import { AssetPickerDialog } from './AssetPickerDialog';
@@ -46,7 +46,8 @@ import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
 import { siteApplicationURL } from '@/lib/siteApplicationURL';
 import { useSiteTheme } from '@/themes/useSiteTheme';
 import { coreSiteNavigation } from '@/core/site-navigation';
-import { siteExtensionRegistry, siteWidgets } from '@/extensions/registry';
+import { siteExtensionRegistry } from '@/extensions/registry';
+import { WidgetControls } from './WidgetControls';
 import { useAppearanceMode, type AppearanceMode } from '@/components/AppearanceMode';
 
 type CustomiserDraft = Omit<UpdateSiteSettingsInput, 'design_system' | 'presentation'> & { design_system: SiteDesignSystemInput; presentation: UpdateSitePresentation };
@@ -59,6 +60,7 @@ export function CustomiserWorkspace() {
   const settings = useSiteSettings();
   const updateSettings = useUpdateSiteSettings();
   const activeTheme = useSiteTheme();
+  const blockTypes = useBlockTypes({ retry: false });
   const appearance = useAppearanceMode();
   const themes = useAdminThemes({ scope_type: 'site', limit: 50, offset: 0 });
   const updateTheme = useUpdateAdminThemeState({ onSuccess: async () => { await themes.refetch(); setSavedPreviewKey((key) => key + 1); } });
@@ -280,7 +282,7 @@ export function CustomiserWorkspace() {
                   <section aria-labelledby="customiser-site-icon">
                     <h2 id="customiser-site-icon" className="text-sm font-medium text-[var(--text-primary)]">{__('Site icon')}</h2>
                     <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                      {draftIconURL ? <Image className="size-12 object-cover" src={draftIconURL} alt="" width={48} height={48} unoptimized /> : <span className="grid size-12 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
+                      {draftIconURL ? <img className="size-12 object-cover" src={draftIconURL} alt="" width={48} height={48} /> : <span className="grid size-12 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
                       <button ref={iconButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--accent-hover)] hover:underline" onClick={() => setAssetPickerTarget('icon')}>{__(draft.icon_asset_id ? 'Change Site icon' : 'Choose Site icon')}</button>
                     </div>
                   </section>
@@ -289,7 +291,7 @@ export function CustomiserWorkspace() {
                   <section aria-labelledby="customiser-site-logo">
                     <h2 id="customiser-site-logo" className="text-sm font-medium text-[var(--text-primary)]">{__('Site logo')}</h2>
                     <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                      {logoURL ? <Image className="size-14 object-contain" src={logoURL} alt="" width={56} height={56} unoptimized /> : <span className="grid size-14 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
+                      {logoURL ? <img className="size-14 object-contain" src={logoURL} alt="" width={56} height={56} /> : <span className="grid size-14 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
                       <div><button ref={logoButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--accent-hover)] hover:underline" onClick={() => setAssetPickerTarget('logo')}>{logoURL ? __('Change Site logo') : __('Choose Site logo')}</button>{!settings.data.design_system_is_network_default && draft.design_system.logo_asset_id !== null && <button type="button" className="block min-h-8 text-xs text-[var(--accent-hover)] hover:underline" onClick={() => setDraft({ ...draft, design_system: { ...draft.design_system, logo_asset_id: null } })}>{__('Use default')}</button>}</div>
                     </div>
                   </section>
@@ -298,7 +300,7 @@ export function CustomiserWorkspace() {
                   <section aria-labelledby="customiser-site-cover">
                     <h2 id="customiser-site-cover" className="text-sm font-medium text-[var(--text-primary)]">{__('Cover image')}</h2>
                     <div className="mt-1.5 space-y-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                      {coverURL ? <Image className="aspect-[16/7] w-full object-cover" src={coverURL} alt="" width={640} height={280} unoptimized /> : <span className="grid aspect-[16/7] w-full place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={24} aria-hidden="true" /></span>}
+                      {coverURL ? <img className="aspect-[16/7] w-full object-cover" src={coverURL} alt="" width={640} height={280} /> : <span className="grid aspect-[16/7] w-full place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={24} aria-hidden="true" /></span>}
                       <div className="flex flex-wrap gap-3"><button ref={coverButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--accent-hover)] hover:underline" onClick={() => setAssetPickerTarget('cover')}>{__(coverURL ? 'Change cover image' : 'Choose cover image')}</button>{coverURL && <button type="button" className="min-h-10 text-xs text-[var(--danger)] hover:underline" onClick={() => { setDraft({ ...draft, presentation: { ...draft.presentation, cover_asset_id: null } }); updateSettings.reset(); }}>{__('Remove cover image')}</button>}</div>
                     </div>
                   </section>
@@ -347,6 +349,7 @@ export function CustomiserWorkspace() {
                 {location.section === 'widgets' && (
                   <WidgetControls
                     areaID={location.subsection}
+                    definitions={blockTypes.data?.items ?? []}
                     placements={widgetPlacements}
                     onChange={(widgets) => { setDraft({ ...draft, presentation: { ...draft.presentation, widgets } }); updateSettings.reset(); }}
                   />
@@ -706,14 +709,6 @@ function NavigationControls({ items, locationID, placements, onChange }: { items
   return <div className="space-y-2">{visible.map((placement, index) => { const item = items.find((candidate) => candidate.key === placement.item_key); return <div key={placement.item_key} className="flex items-center gap-2 border border-[var(--border)] bg-[var(--surface-2)] p-2"><label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm"><input type="checkbox" checked={placement.visible} onChange={(event) => onChange(placements.map((candidate) => candidate.item_key === placement.item_key ? { ...candidate, visible: event.target.checked } : candidate))} /><span className="truncate">{__(item?.label ?? placement.item_key)}</span></label><OrderButtons index={index} count={visible.length} label={item?.label ?? placement.item_key} onMove={(direction) => onChange(movePlacement(placements, 'item_key', placement.item_key, 'location_id', direction))} /></div>; })}</div>;
 }
 
-function WidgetControls({ areaID, placements, onChange }: { areaID: string; placements: readonly SiteWidgetPlacement[]; onChange: (items: SiteWidgetPlacement[]) => void }) {
-  const __ = useAdminTranslations();
-  const widgets = siteWidgets.filter((widget) => widget.sidebarId === areaID);
-  if (widgets.length === 0) return <p className="border border-dashed border-[var(--border-strong)] p-4 text-sm text-[var(--text-secondary)]">{__('No Widgets are available for this area.')}</p>;
-  const areaPlacements = placements.filter((placement) => placement.sidebar_id === areaID && widgets.some((widget) => widget.key === placement.widget_key)).sort((left, right) => left.position - right.position);
-  return <div className="space-y-2">{widgets.map((widget) => { const placement = areaPlacements.find((candidate) => candidate.widget_key === widget.key) ?? { widget_key: widget.key, sidebar_id: areaID, position: areaPlacements.length, visible: false }; const index = areaPlacements.findIndex((candidate) => candidate.widget_key === widget.key); return <div key={widget.key} className="border border-[var(--border)] bg-[var(--surface-2)] p-3"><div className="flex items-center gap-2"><label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={placement.visible} onChange={(event) => onChange(upsertPlacement(placements, { ...placement, visible: event.target.checked }, 'widget_key'))} /><span className="truncate">{__(widget.label)}</span></label>{index >= 0 && <OrderButtons index={index} count={areaPlacements.length} label={widget.label} onMove={(direction) => onChange(movePlacement(placements, 'widget_key', widget.key, 'sidebar_id', direction))} />}</div><p className="text-xs leading-5 text-[var(--text-secondary)]">{__(widget.description)}</p></div>; })}</div>;
-}
-
 function SitePageControls({ mode, homePageID, postsPageID, privacyPageID, pages, loading, onChange }: { mode: 'latest_posts' | 'page'; homePageID: string | null; postsPageID: string | null; privacyPageID: string | null; pages: readonly Post[]; loading: boolean; onChange: (change: Partial<Pick<UpdateSitePresentation, 'homepage_mode' | 'homepage_post_id' | 'posts_post_id' | 'privacy_policy_post_id'>>) => void }) {
   const __ = useAdminTranslations();
   const availableHomePages = pages.filter((page) => page.id !== postsPageID);
@@ -748,20 +743,13 @@ function effectiveNavigationPlacements(items: readonly ThemeNavigationItem[], st
 }
 
 function effectiveWidgetPlacements(stored: readonly SiteWidgetPlacement[]): SiteWidgetPlacement[] {
-  const byKey = new Map(stored.map((item) => [item.widget_key, item]));
-  const known = siteWidgets.map((widget, index) => byKey.get(widget.key) ?? { widget_key: widget.key, sidebar_id: widget.sidebarId, position: index, visible: false });
-  const unknown = stored.filter((item) => !siteWidgets.some((widget) => widget.key === item.widget_key)).map((item, index) => ({ ...item, position: siteWidgets.length + index }));
-  return normalizePlacementPositions([...known, ...unknown], 'sidebar_id');
+  return normalizePlacementPositions([...stored], 'sidebar_id');
 }
 
 function normalizePlacementPositions<T extends { position: number }>(items: readonly T[], locationKey: keyof T): T[] {
   const locations = new Map<string, T[]>();
   for (const item of items) { const key = String(item[locationKey]); const list = locations.get(key) ?? []; list.push(item); locations.set(key, list); }
   return [...locations.values()].flatMap((list) => list.sort((left, right) => left.position - right.position).map((item, position) => ({ ...item, position })));
-}
-
-function upsertPlacement<T>(items: readonly T[], item: T, key: keyof T): T[] {
-  return items.some((candidate) => candidate[key] === item[key]) ? items.map((candidate) => candidate[key] === item[key] ? item : candidate) : [...items, item];
 }
 
 function movePlacement<T extends { position: number }>(items: readonly T[], itemKey: keyof T, value: string, locationKey: keyof T, direction: -1 | 1): T[] {

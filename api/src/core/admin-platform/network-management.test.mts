@@ -85,7 +85,8 @@ test('updates a Network parent idempotently after transactional hierarchy valida
   });
 
   assert.deepEqual(result, { id: '11' });
-  assert.equal(statements[0]?.sql, 'SELECT pg_advisory_xact_lock(1095649614, 1)');
+  assert.equal(statements[0]?.sql, "SELECT pg_advisory_xact_lock(hashtextextended('plugin-task-policy',0))");
+  assert.equal(statements[1]?.sql, 'SELECT pg_advisory_xact_lock(1095649614, 1)');
   const update = statements.find((statement) => statement.sql.trimStart().startsWith('UPDATE networks'));
   assert.deepEqual(update?.values, ['11', 'Child Network', '', 'active', 'en-US', 'Asia/Dhaka', '2', '3']);
 });
@@ -284,7 +285,7 @@ test('Site management rejects an inactive primary language under lifecycle locks
     },
   } as never), '', [{
     key: 'english', name: 'English', summary: 'English.', author: 'Test', version: '1.0.0', hostApi: 1,
-    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en-US', flagEmoji: '🇬🇧', pathSegment: 'en',
+    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en-US', flagEmoji: '🇬🇧', pathSegment: 'en', catalogs: [],
   }]);
 
   await assert.rejects(service.updateNetworkSite(

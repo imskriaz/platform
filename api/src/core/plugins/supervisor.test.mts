@@ -8,7 +8,8 @@ import type {
   PluginCredentialBinding,
   PluginCredentialVault,
 } from '@platform/notification-contracts';
-import { IsolatedPluginError, IsolatedPluginSupervisor } from './supervisor.ts';
+import { isolatedPluginResourceSnapshot, IsolatedPluginError, IsolatedPluginSupervisor } from './supervisor.ts';
+import { PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS } from './supervisor-configuration.ts';
 
 test('loads and probes a bounded Plugin registration in a permission-restricted process', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
@@ -288,6 +289,29 @@ test('terminates Plugin startup after the configured deadline', async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('terminates an uncooperative invocation instead of acknowledging cancellation while it continues', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  await writeFile(join(directory, 'server.mjs'), `
+    export const registration = {
+      registerNotificationDrivers(scope) {
+        scope.register({ key: 'sample.delivery', supportedTypes: ['sample'], configurationMode: 'manual',
+          ready() { return true; }, async send() { await new Promise(() => undefined); }
+        });
+      }
+    };
+  `);
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
+  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  try {
+    const controller = new AbortController();
+    const pending = plugin.invoke({ target: 'notificationDriver', key: 'sample.delivery', method: 'send',
+      args: [{ id: '1' }, {}], deadlineAt: Date.now() + 1_000, signal: controller.signal });
+    controller.abort();
+    await assert.rejects(pending, IsolatedPluginError);
+    await assert.rejects(plugin.ping(), IsolatedPluginError);
+  } finally { await plugin.stop(); await rm(directory, { recursive: true, force: true }); }
 });
 
 test('retains the active process while validating another release and stops it only after snapshot commit', async () => {

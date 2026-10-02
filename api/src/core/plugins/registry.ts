@@ -1,4 +1,7 @@
 import type { PostTypeDefinition } from '@platform/api-client';
+import { isDeepStrictEqual } from 'node:util';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
 import type {
   ManagedChannelConnectionRegistrationScope,
   ManagedChannelConnectionStatus,
@@ -15,10 +18,11 @@ import { formsManifest, formsRoleContribution } from '../../plugins/forms/manife
 import { membershipsManifest, membershipsRoleContribution } from '../../plugins/memberships/manifest.ts';
 import { profileManifest, profileRoleContribution } from '../../plugins/profile/manifest.ts';
 import type { PluginManifest } from './types.ts';
-import { validateExtensionDependencyGraph, validateExtensionIdentity, type PluginManifest as MarketplacePluginManifest } from '@platform/extensions';
-import { FilePluginArtifactStore, type PluginArtifactStore } from '@platform/marketplace-client';
+import { PLUGIN_UI_MAX_BYTES, validateExtensionDependencyGraph, validateExtensionIdentity, type PluginManifest as MarketplacePluginManifest } from '@platform/extensions';
+import { readArtifactFile, type PluginArtifactStore } from '@platform/marketplace-client';
+import { managedPluginArtifacts } from '../extension-installation/storage.ts';
 import { ExtensionReleaseLoadError, reconcileExtensionReleases, type ExtensionReconciliationTransactionRunner, type InstalledExtensionRelease } from '../extension-installation/reconciler.ts';
-import { IsolatedPluginSupervisor, type IsolatedPluginProcess, type IsolatedPluginRegistration } from './supervisor.ts';
+import { IsolatedPluginSupervisor, IsolatedPluginError, type IsolatedPluginProcess, type IsolatedPluginRegistration } from './supervisor.ts';
 import { validNotificationTransport } from '../channels/validation.ts';
 import {
   PluginContractRegistry,
@@ -27,6 +31,8 @@ import {
 } from './contracts.ts';
 import { PluginLifecycleRegistry, type PluginLifecycleRegistration } from './lifecycle.ts';
 import { PostgreSQLPluginLifecycleLedger, type PluginLifecycleLedger } from './lifecycle-ledger.ts';
+import { pluginBlockDefinition } from './application-blocks.ts';
+import { applyInstalledPluginSchema } from './application-persistence-schema.ts';
 
 const MAX_RUNTIME_PLUGINS = 100;
 
@@ -54,6 +60,7 @@ export type CompiledPluginRegistration = Readonly<{
 export type MarketplacePluginRegistration = Readonly<{
   manifest: PluginManifest;
   process: IsolatedPluginProcess;
+  ui?: Readonly<{ generation: string; sha256: string; bytes: number; entryPath: string; sourceRoot: string; screens: readonly string[] }>;
 }>;
 
 export class CompiledPluginRegistry implements PostTypeCatalog {
@@ -113,12 +120,33 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
       registration.registerPostTypes
         ? [{ owner: registration.manifest.key, registrar: registration.registerPostTypes }]
         : []
-    )));
+    )).concat([...this.#registrations, ...this.#marketplace].flatMap(({ manifest }) => manifest.contributions?.postTypes.length ? [{
+      owner: manifest.key,
+      registrar: (scope) => { for (const type of manifest.contributions!.postTypes) scope.register_post_type(type.key, {
+        labels: Object.fromEntries(Object.entries(type.labels).map(([key, message]) => [key, manifest.contributions!.messages[message]!])),
+        description: type.description ? manifest.contributions!.messages[type.description]! : '', capability_key: type.capabilityKey,
+        public: type.public, hierarchical: type.hierarchical, show_ui: type.showUi, show_in_menu: type.showUi,
+        show_in_nav_menus: type.showInNavigation, show_in_admin_bar: type.showUi, show_in_rest: true,
+        rest_base: type.key.replace('.', '-'), rewrite: type.rewriteBase || false, has_archive: type.hasArchive,
+        supports: type.supports, taxonomies: type.taxonomies,
+      }); },
+    }] : []))).map((definition) => {
+      const owner = [...this.#registrations, ...this.#marketplace].find(({ manifest }) => manifest.key === definition.owner)?.manifest;
+      return owner?.contributions && owner.translation ? Object.freeze({ ...definition, text_domain: owner.translation.textDomain }) : definition;
+    });
+    const rewriteOwners = new Map<string, string>();
+    for (const definition of this.#postTypes) {
+      if (!definition.public || !definition.rewrite_base) continue;
+      if (rewriteOwners.has(definition.rewrite_base)) throw new TypeError('The Plugin PostType rewrite base is already registered.');
+      rewriteOwners.set(definition.rewrite_base, definition.owner);
+    }
     this.#blocks = compileBlocks(registerCoreBlocks, this.#registrations.flatMap((registration) => (
       registration.registerBlocks
         ? [{ owner: registration.manifest.key, registrar: registration.registerBlocks }]
         : []
-    )));
+    )).concat([...this.#registrations, ...this.#marketplace].flatMap(({ manifest }) => manifest.blocks ? [{ owner: manifest.key,
+      registrar: (scope) => { for (const block of manifest.blocks!.definitions) scope.register_block(pluginBlockDefinition(manifest, block)); },
+    }] : [])));
   }
 
   types(): readonly PostTypeDefinition[] { return this.#postTypes; }
@@ -131,7 +159,28 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
     return Object.freeze(this.#registrations.map(({ manifest }) => manifest));
   }
   roleContributions(): readonly RoleCapabilityContribution[] {
-    return Object.freeze(this.#registrations.flatMap(({ roleContribution }) => roleContribution ? [roleContribution] : []));
+    return Object.freeze([
+      ...this.#registrations.flatMap(({ roleContribution }) => roleContribution ? [roleContribution] : []),
+      ...this.#marketplace.flatMap(({ manifest }) => manifest.runtime?.capabilities.length ? [{ owner: manifest.key,
+        groups: [{ key: `${manifest.key}.runtime`, name: manifest.name, description: '', order: 1_000, ...(manifest.translation ? { textDomain: manifest.translation.textDomain } : {}) }],
+        capabilities: manifest.runtime.capabilities.map((capability) => ({ key: capability.key, groupKey: `${manifest.key}.runtime`,
+          name: capability.label, description: '', scopes: ['site'] as const,
+          actions: capability.actions.map((action, order) => ({ key: action.key, name: action.label, order })),
+        })),
+      }] : []),
+    ]);
+  }
+  applicationRegistrations(): readonly MarketplacePluginRegistration[] {
+    return Object.freeze(this.#marketplace.filter(({ manifest }) => manifest.application !== undefined));
+  }
+  recordRegistrations(): readonly MarketplacePluginRegistration[] {
+    return Object.freeze(this.#marketplace.filter(({ manifest }) => manifest.persistence !== undefined));
+  }
+  runtimeRegistrations(): readonly MarketplacePluginRegistration[] {
+    return Object.freeze(this.#marketplace.filter(({ manifest }) => manifest.runtime !== undefined));
+  }
+  blockRegistrations(): readonly MarketplacePluginRegistration[] {
+    return Object.freeze(this.#marketplace.filter(({ manifest }) => manifest.blocks !== undefined));
   }
   coreHookRegistrations(): readonly CoreHookRegistration[] {
     return Object.freeze(this.#registrations.flatMap(({ manifest, registerCoreHooks }) => registerCoreHooks ? [{
@@ -182,7 +231,28 @@ export function compiledPluginRegistry(): CompiledPluginRegistry {
 
 let marketplaceSupervisor: IsolatedPluginSupervisor | undefined;
 let marketplaceRegistryInFlight: Promise<CompiledPluginRegistry> | undefined;
+let marketplaceClosing = false;
+let marketplaceCloseInFlight: Promise<void> | undefined;
 const marketplaceProcessHandles = new Map<string, ReconciledPluginProcess>();
+
+export function stopMarketplacePluginProcesses(): Promise<void> {
+  marketplaceClosing = true;
+  marketplaceCloseInFlight ??= (async () => {
+    const supervisor = marketplaceSupervisor;
+    await supervisor?.close();
+    if (marketplaceRegistryInFlight) await Promise.allSettled([marketplaceRegistryInFlight]);
+    marketplaceProcessHandles.clear();
+    marketplaceSupervisor = undefined;
+  })().finally(() => { marketplaceCloseInFlight = undefined; });
+  return marketplaceCloseInFlight;
+}
+
+export async function stopMarketplacePlugin(key: string): Promise<void> {
+  const process = marketplaceProcessHandles.get(key);
+  if (!process) return;
+  await process.stop();
+  marketplaceProcessHandles.delete(key);
+}
 
 export function reconciledPluginRegistry(options: Readonly<{
   artifacts?: PluginArtifactStore;
@@ -190,6 +260,7 @@ export function reconciledPluginRegistry(options: Readonly<{
   supervisor?: IsolatedPluginSupervisor;
   lifecycleLedger?: PluginLifecycleLedger;
 }> = {}): Promise<CompiledPluginRegistry> {
+  if (marketplaceClosing) return Promise.reject(new IsolatedPluginError('worker.shutting_down'));
   if (options.artifacts || options.runTransaction || options.supervisor || options.lifecycleLedger) {
     return reconcilePlugins(options);
   }
@@ -205,7 +276,7 @@ async function reconcilePlugins(options: Readonly<{
   supervisor?: IsolatedPluginSupervisor;
   lifecycleLedger?: PluginLifecycleLedger;
 }>): Promise<CompiledPluginRegistry> {
-  const artifacts = options.artifacts ?? new FilePluginArtifactStore();
+  const artifacts = options.artifacts ?? managedPluginArtifacts();
   const supervisor = options.supervisor ?? (marketplaceSupervisor ??= new IsolatedPluginSupervisor());
   const handles = options.artifacts || options.runTransaction || options.supervisor
     ? new Map<string, ReconciledPluginProcess>()
@@ -217,6 +288,7 @@ async function reconcilePlugins(options: Readonly<{
       release as unknown as InstalledExtensionRelease<MarketplacePluginManifest>,
       artifacts,
       supervisor,
+      options.runTransaction,
     ),
     validateSnapshot: (loaded) => new CompiledPluginRegistry(
       builtInPluginRegistrations,
@@ -228,6 +300,7 @@ async function reconcilePlugins(options: Readonly<{
   const stable = active.map((registration) => Object.freeze({
     manifest: registration.manifest,
     process: reconcileProcessHandle(handles, registration.manifest.key, registration.process),
+    ...(registration.ui ? { ui: registration.ui } : {}),
   }));
   await supervisor.retain(active.map(({ process }) => process));
   const registry = new CompiledPluginRegistry(
@@ -273,7 +346,9 @@ async function loadMarketplacePluginRelease(
   release: InstalledExtensionRelease<MarketplacePluginManifest>,
   artifacts: PluginArtifactStore,
   supervisor: IsolatedPluginSupervisor,
+  runTransaction?: ExtensionReconciliationTransactionRunner,
 ): Promise<MarketplacePluginRegistration> {
+  const load = async (): Promise<MarketplacePluginRegistration> => {
   try {
     const installed = await artifacts.prepareInstallation({
       release_id: release.releaseId,
@@ -290,7 +365,19 @@ async function loadMarketplacePluginRelease(
       releasePath: installed.release_path,
       serverEntry: release.manifest.serverEntry,
     });
-    return Object.freeze({ manifest: release.manifest as unknown as PluginManifest, process });
+    await artifacts.retainRuntimeRelease?.(installed.release_path);
+    let ui: MarketplacePluginRegistration['ui'];
+    if (release.manifest.ui) {
+      const entryPath = path.join(installed.release_path, release.manifest.ui.entry);
+      const content = await readArtifactFile(entryPath, PLUGIN_UI_MAX_BYTES, installed.release_path);
+      if (content.byteLength < 1 || content.byteLength > PLUGIN_UI_MAX_BYTES) throw new Error('The Plugin UI entry exceeds its limit.');
+      ui = Object.freeze({ generation: release.artifactSha256, sha256: createHash('sha256').update(content).digest('hex'),
+        bytes: content.byteLength, entryPath, sourceRoot: installed.release_path, screens: release.manifest.ui.screens });
+    }
+    const registration = Object.freeze({ manifest: release.manifest as unknown as PluginManifest, process, ...(ui ? { ui } : {}) });
+    validateMarketplaceRegistration(registration);
+    await applyInstalledPluginSchema(release, runTransaction);
+    return registration;
   } catch (error) {
     if (error instanceof ExtensionReleaseLoadError) throw error;
     throw new ExtensionReleaseLoadError(
@@ -301,6 +388,8 @@ async function loadMarketplacePluginRelease(
       { cause: error },
     );
   }
+  };
+  return artifacts.withPin ? artifacts.withPin(load) : load();
 }
 
 function validateMarketplaceRegistration(registration: MarketplacePluginRegistration): void {
@@ -314,10 +403,21 @@ function validateMarketplaceRegistration(registration: MarketplacePluginRegistra
     ...registration.process.registration.notificationDrivers.map(({ key: descriptorKey }) => descriptorKey),
     ...registration.process.registration.managedConnections.map(({ providerKey }) => providerKey),
     ...(registration.process.registration.contractDescriptors ?? []).map(({ id }) => id),
+    ...(registration.process.registration.application?.operations ?? []).map(({ key }) => key),
+    ...(registration.process.registration.application?.hooks ?? []).map(({ key }) => key),
+    ...(registration.process.registration.runtime?.tasks ?? []).map(({ key }) => key),
+    ...(registration.process.registration.runtime?.hooks ?? []).map(({ key }) => key),
+    ...(registration.manifest.blocks?.definitions ?? []).map(({ key }) => key),
+    ...(registration.manifest.contributions?.postTypes ?? []).map(({ key }) => key),
+    ...(registration.manifest.contributions?.roles ?? []).map(({ key }) => key),
   ];
-  if (descriptors.length === 0 || new Set(descriptors).size !== descriptors.length
+  if ((descriptors.length === 0 && !registration.manifest.persistence) || new Set(descriptors).size !== descriptors.length
     || descriptors.some((descriptorKey) => !descriptorKey.startsWith(`${key}.`))) {
     throw new Error(`Marketplace Plugin ${JSON.stringify(key)} has an invalid contribution namespace.`);
+  }
+  if (!isDeepStrictEqual(registration.manifest.application, registration.process.registration.application)
+    || !isDeepStrictEqual(registration.manifest.runtime, registration.process.registration.runtime)) {
+    throw new Error(`Marketplace Plugin ${JSON.stringify(key)} has a descriptor that differs from its signed manifest.`);
   }
   const notificationDrivers = registration.process.registration.notificationDrivers;
   for (const descriptor of notificationDrivers) {
@@ -352,6 +452,7 @@ function freezeMarketplaceRegistration(registration: MarketplacePluginRegistrati
       dependencies: Object.freeze(registration.manifest.dependencies.map((dependency) => Object.freeze({ ...dependency }))),
     }),
     process: registration.process,
+    ...(registration.ui ? { ui: Object.freeze({ ...registration.ui, screens: Object.freeze([...registration.ui.screens]) }) } : {}),
   });
 }
 

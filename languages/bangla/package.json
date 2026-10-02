@@ -7,14 +7,17 @@
     ".": "./manifest.json",
     "./platform-bn.mo": "./platform-bn.mo",
     "./platform-bn.po": "./platform-bn.po",
-    "./platform.pot": "./platform.pot"
+    "./platform.pot": "./platform.pot",
+    "./text-tools.pot": "./text-tools.pot",
+    "./text-tools-bn.po": "./text-tools-bn.po",
+    "./text-tools-bn.mo": "./text-tools-bn.mo"
   },
   "scripts": {
-    "generate:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po platform-bn.po --pot platform.pot --mo platform-bn.mo --locale bn",
-    "check:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po platform-bn.po --pot platform.pot --mo platform-bn.mo --locale bn --check",
+    "generate:gettext": "node ../../core/extensions/scripts/generate-language-catalogs.mjs --root .",
+    "check:gettext": "node ../../core/extensions/scripts/generate-language-catalogs.mjs --root . --check",
     "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest manifest.json",
     "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family language --root .",
-    "check:coverage": "node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog platform.pot --root ../../web/src --root ../../themes/community/src --root ../../themes/twentytwentyfive/src --root ../../core/ui/src",
+    "check:coverage": "node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog platform.pot --root ../../web/src --root ../../themes/community/src --root ../../themes/twentytwentyfive/src --root ../../core/ui/src --root ../../core/plugin-ui-sdk/src && node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog text-tools.pot --root ../../plugins/text-tools/src --root ../../plugins/text-tools/ui --manifest ../../plugins/text-tools/manifest.json",
     "check:release": "pnpm check:gettext && pnpm check:manifest && pnpm check:coverage && pnpm build:marketplace",
     "test": "pnpm check:gettext && pnpm check:manifest && pnpm check:coverage"
   }

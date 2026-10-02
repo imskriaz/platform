@@ -4,6 +4,13 @@
     "incremental": true,
     "tsBuildInfoFile": "./node_modules/.cache/web-source-check.tsbuildinfo"
   },
-  "include": ["src/**/*.mts", "src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["node_modules", ".next", ".next-*", ".next*/**/*"]
+  "include": [
+    "src/**/*.mts",
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
 }

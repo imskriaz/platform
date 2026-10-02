@@ -1,6 +1,9 @@
 import { AdminEntry } from '@/components/admin-v2/AdminEntry';
 
-export default async function NetworkRolePage({ params }: { params: Promise<{ roleKey: string }> }) {
-  const { roleKey } = await params;
+import { useParams } from 'react-router';
+
+export default function NetworkRolePage() {
+  const { roleKey } = useParams();
+  if (!roleKey) throw new Response(null, { status: 404 });
   return <AdminEntry area="network" destination="roles" roleKey={roleKey} />;
 }

@@ -57,7 +57,7 @@ test('rejects an approved release that would downgrade an installed Plugin', asy
     });
   };
   const artifacts: PluginArtifactStore = {
-    async put() { return { object_key: `bb/${'b'.repeat(62)}`, sha256: checksum, size: content.length, created: true }; },
+    async put() { return { object_key: `${checksum.slice(0, 2)}/${checksum.slice(2)}`, sha256: checksum, size: content.length, created: true }; },
     async read() { throw new Error('not used'); }, async remove() {},
     async prepareInstallation() { return { release_path: 'releases/sample/1.9.0' }; },
   };
@@ -73,6 +73,8 @@ test('rejects an approved release that would downgrade an installed Plugin', asy
 });
 
 test('stages an upgrade as a separate release without overwriting the active release', async () => {
+  let pinned = false;
+  let pinSettled = false;
   const content = Buffer.from('PK\u0003\u0004');
   const checksum = createHash('sha256').update(content).digest('hex');
   const current = {
@@ -89,18 +91,26 @@ test('stages an upgrade as a separate release without overwriting the active rel
     });
   };
   const artifacts: PluginArtifactStore = {
-    async put() { return { object_key: `bb/${'b'.repeat(62)}`, sha256: checksum, size: content.length, created: true }; },
+    async withPin<T>(operation: () => Promise<T>): Promise<T> {
+      assert.equal(pinned, false);
+      pinned = true;
+      try { return await operation(); }
+      finally { pinned = false; pinSettled = true; }
+    },
+    async put() { return { object_key: `${checksum.slice(0, 2)}/${checksum.slice(2)}`, sha256: checksum, size: content.length, created: true }; },
     async read() { throw new Error('not used'); }, async remove() {},
     async prepareInstallation() { return { release_path: 'releases/sample/2.0.0' }; },
   };
   const statements: string[] = [];
   const runTransaction = async <T,>(_context: unknown, operation: (client: { query: (sql: string) => Promise<{ rows: unknown[]; rowCount: number }> }) => Promise<T>): Promise<T> => operation({
     async query(sql) {
+      assert.equal(pinned, true, 'physical ownership remains pinned through the staging transaction');
       const normalized = sql.replace(/\s+/gu, ' ').trim();
       statements.push(normalized);
       if (normalized.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
       if (normalized.includes('FROM plugin_installations')) return { rows: [current], rowCount: 1 };
       if (normalized.startsWith('UPDATE plugin_installations SET marketplace_slug')) return { rows: [], rowCount: 1 };
+      if (normalized.startsWith('UPDATE plugin_installations SET removal_requested_at')) return { rows: [], rowCount: 1 };
       if (normalized.startsWith("UPDATE plugin_installation_releases SET state = 'retired'")) return { rows: [], rowCount: 0 };
       if (normalized.startsWith('INSERT INTO plugin_installation_releases')) return { rows: [], rowCount: 1 };
       throw new Error(`Unexpected query: ${normalized}`);
@@ -111,6 +121,8 @@ test('stages an upgrade as a separate release without overwriting the active rel
     .install('1', 'sample', '4');
 
   assert.deepEqual(result, { plugin_key: 'sample', version: '2.0.0', status: 'staged', activation_pending: true });
+  assert.equal(pinSettled, true);
+  assert.equal(pinned, false);
   assert.equal(statements.some((sql) => /UPDATE plugin_installations SET[^;]*marketplace_release_id/u.test(sql)), false);
   assert.equal(statements.some((sql) => sql.startsWith('INSERT INTO plugin_installation_releases')), true);
   assert.equal(statements.some((sql) => sql.includes("WHERE plugin_key = $1 AND state = 'staged'")), true);
@@ -140,13 +152,14 @@ test('resolves and stages exact dependencies before the requested Plugin release
       if (normalized.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
       if (normalized.includes('FROM plugin_installations')) return { rows: [], rowCount: 0 };
       if (normalized.startsWith('INSERT INTO plugin_installations')) return { rows: [], rowCount: 1 };
+      if (normalized.startsWith('UPDATE plugin_installations SET removal_requested_at')) return { rows: [], rowCount: 1 };
       if (normalized.startsWith("UPDATE plugin_installation_releases SET state = 'retired'")) return { rows: [], rowCount: 0 };
       if (normalized.startsWith('INSERT INTO plugin_installation_releases')) { staged.push(String(values[0])); return { rows: [], rowCount: 1 }; }
       throw new Error(`Unexpected query: ${normalized}`);
     },
   });
   const artifacts: PluginArtifactStore = {
-    async put() { return { object_key: `bb/${'b'.repeat(62)}`, sha256: checksum, size: content.length, created: true }; },
+    async put() { return { object_key: `${checksum.slice(0, 2)}/${checksum.slice(2)}`, sha256: checksum, size: content.length, created: true }; },
     async read() { throw new Error('not used'); }, async remove() {}, async prepareInstallation(candidate) { return { release_path: `releases/${candidate.plugin_key}/${candidate.version}` }; },
   };
   await new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never, trustedRelease).install('1', 'sample', '4');

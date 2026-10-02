@@ -11,6 +11,7 @@ export type FilterDefinitions = Record<string, FilterDefinition>;
 
 export type HookCallbackContext = Readonly<{
   signal: AbortSignal;
+  invocation: Readonly<{ deadlineAt: number; consume(): boolean }>;
 }>;
 
 export type ActionCallback<Arguments extends readonly unknown[]> = (
@@ -25,6 +26,8 @@ export type FilterCallback<Definition extends FilterDefinition> = (
 export type HooksOptions = {
   maxCallbacks?: number;
   callbackTimeoutMs?: number;
+  invocationTimeoutMs?: number;
+  maxInvocations?: number;
 };
 
 export type HookOwnerMetrics = Readonly<{
@@ -57,11 +60,14 @@ type Registration = {
 type HookInvocationContext = Readonly<{
   actionStack: readonly string[];
   filterStack: readonly string[];
+  budget: HookCallbackContext['invocation'];
 }>;
 
 const DEFAULT_PRIORITY = 10;
 const DEFAULT_MAX_CALLBACKS = 1_000;
 const DEFAULT_CALLBACK_TIMEOUT_MS = 5_000;
+const DEFAULT_INVOCATION_TIMEOUT_MS = 1_000;
+const DEFAULT_MAX_INVOCATIONS = 1_000;
 const hookScopeToken = Symbol('hook-scope');
 
 export class Hooks<
@@ -72,6 +78,8 @@ export class Hooks<
   readonly #filters = new Map<string, Registration[]>();
   readonly #maxCallbacks: number;
   readonly #callbackTimeoutMs: number;
+  readonly #invocationTimeoutMs: number;
+  readonly #maxInvocations: number;
   readonly #actionCounts = new Map<string, number>();
   readonly #invocationContext = new AsyncLocalStorage<HookInvocationContext>();
   readonly #metrics = new Map<HookOwner, { callbackCount: number; actionCount: number; filterCount: number; failureCount: number; totalDurationMs: number }>();
@@ -93,6 +101,11 @@ export class Hooks<
       throw new RangeError('callbackTimeoutMs must be a safe integer between 1 and 60000');
     }
     this.#callbackTimeoutMs = callbackTimeoutMs;
+    const invocationTimeoutMs = options.invocationTimeoutMs ?? DEFAULT_INVOCATION_TIMEOUT_MS;
+    const maxInvocations = options.maxInvocations ?? DEFAULT_MAX_INVOCATIONS;
+    if (!Number.isSafeInteger(invocationTimeoutMs) || invocationTimeoutMs < 1 || invocationTimeoutMs > 60_000) throw new RangeError('invocationTimeoutMs must be between 1 and 60000');
+    if (!Number.isSafeInteger(maxInvocations) || maxInvocations < 1 || maxInvocations > 1_000) throw new RangeError('maxInvocations must be between 1 and 1000');
+    this.#invocationTimeoutMs = invocationTimeoutMs; this.#maxInvocations = maxInvocations;
   }
 
   get callbackCount(): number {
@@ -196,6 +209,7 @@ export class Hooks<
     const context: HookInvocationContext = {
       actionStack: [...(parent?.actionStack ?? []), name],
       filterStack: parent?.filterStack ?? [],
+      budget: parent?.budget ?? this.#invocationBudget(),
     };
     await this.#invocationContext.run(context, async () => {
       for (const registration of callbacks) {
@@ -232,6 +246,7 @@ export class Hooks<
     const context: HookInvocationContext = {
       actionStack: parent?.actionStack ?? [],
       filterStack: [...(parent?.filterStack ?? []), name],
+      budget: parent?.budget ?? this.#invocationBudget(),
     };
     await this.#invocationContext.run(context, async () => {
       for (const registration of callbacks) {
@@ -507,7 +522,7 @@ export class Hooks<
 
   async #invokeCallback<T>(operation: (context: HookCallbackContext) => T | Promise<T>): Promise<T> {
     const controller = new AbortController();
-    const context = Object.freeze({ signal: controller.signal });
+    const context = Object.freeze({ signal: controller.signal, invocation: this.#invocationContext.getStore()?.budget ?? this.#invocationBudget() });
     this.#activeControllers.add(controller);
     let tracked: Promise<T>;
     try {
@@ -534,6 +549,15 @@ export class Hooks<
     } finally {
       if (timeout !== undefined) clearTimeout(timeout);
     }
+  }
+
+  #invocationBudget(): HookCallbackContext['invocation'] {
+    let remaining = this.#maxInvocations;
+    const deadlineAt = Date.now() + this.#invocationTimeoutMs;
+    return Object.freeze({ deadlineAt, consume: () => {
+      if (Date.now() >= deadlineAt || remaining <= 0) return false;
+      remaining -= 1; return true;
+    } });
   }
 
   addActionFor<Name extends keyof Actions & string>(

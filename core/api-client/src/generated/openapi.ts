@@ -4,6 +4,254 @@
  */
 
 export interface paths {
+    "/extensions/{pluginKey}/record-descriptors/{tableKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+            };
+            cookie?: never;
+        };
+        /** @description Current activation identity for an independently installed record table. Requires its read capability; no application screen or Plugin management grant is required. */
+        get: operations["getPluginRecordDescriptor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/records/{tableKey}": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listPluginRecords"];
+        put?: never;
+        post: operations["createPluginRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/records/{tableKey}/{recordId}": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getPluginRecord"];
+        put: operations["replacePluginRecord"];
+        post?: never;
+        delete: operations["deletePluginRecord"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/records/{tableKey}/{recordId}/translations/{locale}/{fieldKey}": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+                recordId: string;
+                locale: string;
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["translatePluginRecord"];
+        post?: never;
+        delete: operations["resetPluginRecordTranslation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/ui/{generation}/ui.mjs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                generation: string;
+            };
+            cookie?: never;
+        };
+        /** @description Reviewed trusted same-origin Plugin UI, authorized against current Site activation and immutable signed release generation. Browser execution is not a sandbox. */
+        get: operations["getPluginUiAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request. */
+        get: operations["listPluginApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/descriptor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        /** @description Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request. */
+        get: operations["getPluginApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/settings/{fieldKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Explicit Site override/reset. A null locale selects the primary override; a selected locale requires an existing Site-owned text Setting. Inherited sources are never mutated. Reset primary removes its locale children. Stale revisions conflict before effects; recover uncertain outcomes by re-reading the owning view. */
+        post: operations["mutatePluginApplicationSetting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        /** @description Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request. */
+        get: operations["getPluginApplicationSettings"];
+        /** @description Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request. */
+        put: operations["replacePluginApplicationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/operations/{operationKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                operationKey: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request. */
+        post: operations["invokePluginApplicationOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}/tasks/{taskKey}": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                taskKey: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Authenticated bounded requester Task admission for a runtime Plugin, including runtime-only packages. Scheduled origin is host-owned and cannot be requested over HTTP. */
+        post: operations["enqueuePluginTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{pluginKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request. */
+        delete: operations["removePluginApplication"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/info": {
         parameters: {
             query?: never;
@@ -2399,6 +2647,178 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PluginRecordDescriptor: {
+            plugin_key: components["schemas"]["PluginKey"];
+            version: string;
+            activation_generation: components["schemas"]["PluginActivationGeneration"];
+            table_key: string;
+        };
+        PluginRecordSnapshot: {
+            id: string;
+            revision: string;
+            primary_locale: string;
+            locale: string;
+            values: {
+                [key: string]: string | number | boolean;
+            };
+            translation_state: {
+                [key: string]: "primary" | "saved" | "missing";
+            };
+        };
+        PluginRecordPage: {
+            items: components["schemas"]["PluginRecordSnapshot"][];
+            next_after_id: string | null;
+        };
+        PluginRecordDeletion: {
+            /** @constant */
+            deleted: true;
+        };
+        PluginUiDescriptor: {
+            /** @enum {integer} */
+            sdk_version: 1;
+            generation: string;
+            sha256: string;
+            bytes: number;
+            url: string;
+            screens: string[];
+            text_domain: string;
+        };
+        PluginApplicationField: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            kind: "text" | "integer" | "boolean";
+            maxLength?: number;
+            minimum?: number;
+            maximum?: number;
+        };
+        PluginApplicationSetting: {
+            key: string;
+            maxLength: number;
+            label: string;
+            /** @constant */
+            kind: "text";
+            /** @constant */
+            default: "";
+        } | {
+            label: string;
+            default: number;
+            maximum: number;
+            minimum: number;
+            key: string;
+            /** @constant */
+            kind: "integer";
+        } | {
+            key: string;
+            default: boolean;
+            label: string;
+            /** @constant */
+            kind: "boolean";
+        };
+        PluginApplicationOperation: {
+            key: string;
+            label: string;
+            input: components["schemas"]["PluginApplicationField"][];
+            output: components["schemas"]["PluginApplicationField"][];
+        };
+        PluginApplication: {
+            /** @enum {integer} */
+            sdkVersion: 1;
+            label: string;
+            messages: string[];
+            operations: components["schemas"]["PluginApplicationOperation"][];
+            settings: components["schemas"]["PluginApplicationSetting"][];
+            screens: {
+                key: string;
+                label: string;
+                operationKey: string;
+            }[];
+            hooks: {
+                key: string;
+                /** @enum {string} */
+                kind: "action" | "filter";
+                priority: number;
+            }[];
+        };
+        PluginApplicationDescriptor: {
+            plugin_key: components["schemas"]["PluginKey"];
+            version: string;
+            application: components["schemas"]["PluginApplication"];
+            /** @description Server-derived presentation hint; PUT authorization is checked independently. */
+            can_manage_settings: boolean;
+            ui?: components["schemas"]["PluginUiDescriptor"];
+            text_domain: string;
+            activation_generation: components["schemas"]["PluginActivationGeneration"];
+        };
+        /** @description Database-owned positive PostgreSQL BIGINT activation identity. Changes on reactivation; stable across process restart. */
+        PluginActivationGeneration: string;
+        PluginApplicationPage: {
+            items: components["schemas"]["PluginApplicationDescriptor"][];
+        };
+        PluginApplicationSettings: {
+            revision: string;
+            /** @description Validated signed settings. The complete values object is limited to 262144 bytes when serialized as UTF-8 JSON. */
+            values: {
+                [key: string]: number | boolean | string;
+            };
+            /** @description Null selects each Setting resource primary value. An explicit locale is a requested language view. */
+            locale: string | null;
+            /** @description Current Site primary Language, null when the declaration has no text settings. */
+            primary_locale: string | null;
+            fields: {
+                [key: string]: components["schemas"]["PluginSettingFieldState"];
+            };
+        };
+        PluginSettingFieldState: {
+            /** @enum {string} */
+            translation_state: "none" | "primary" | "saved" | "missing";
+            primary_locale: string | null;
+            /** @enum {string} */
+            source: "default" | "platform" | "network" | "site";
+        };
+        MutatePluginApplicationSettingInput: {
+            revision: string;
+            locale: string | null;
+            /** @constant */
+            action: "override";
+            value: string | number | boolean;
+        } | {
+            revision: string;
+            locale: string | null;
+            /** @constant */
+            action: "reset";
+            value: null;
+        };
+        ReplacePluginApplicationSettingsInput: {
+            revision: string;
+            /** @description Validated signed settings. The complete values object is limited to 262144 bytes when serialized as UTF-8 JSON. */
+            values: {
+                [key: string]: number | boolean | string;
+            };
+        };
+        InvokePluginApplicationInput: {
+            revision: string;
+            /**
+             * Format: uuid
+             * @description Stable command identity. Retain the same UUID when retrying the same operation, input and settings revision after an unknown result.
+             */
+            idempotency_key: string;
+            input: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        PluginApplicationResult: {
+            version: string;
+            output: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        PluginApplicationRemoval: {
+            plugin_key: components["schemas"]["PluginKey"];
+            /** @enum {string} */
+            status: "removing" | "removed";
+            task_id: string | null;
+        };
         Id: string;
         /** @enum {string} */
         BackgroundTaskStatus: "pending" | "running" | "completed" | "failed";
@@ -2491,9 +2911,43 @@ export interface components {
             settings: components["schemas"]["BackgroundQueueSettings"];
             worker: components["schemas"]["BackgroundQueueWorker"];
         };
+        ProcessResourceSnapshot: {
+            uptime_seconds: number;
+            /** Format: int64 */
+            rss_bytes: number;
+            /** Format: int64 */
+            heap_used_bytes: number;
+            /** Format: int64 */
+            heap_total_bytes: number;
+            /** Format: int64 */
+            external_bytes: number;
+            /** Format: int64 */
+            array_buffer_bytes: number;
+            /** Format: int64 */
+            cpu_user_microseconds: number;
+            /** Format: int64 */
+            cpu_system_microseconds: number;
+            event_loop_p95_ms: number;
+            event_loop_p99_ms: number;
+            event_loop_max_ms: number;
+            pool_available: boolean;
+            pool_total: number;
+            pool_idle: number;
+            pool_waiting: number;
+            /** @description Process-local worker admission counters. Reserved V8 heap is not a hard RSS or CPU quota. */
+            plugin_workers: {
+                workers: number;
+                starting: number;
+                healthy: number;
+                reserved_heap_mib: number;
+                invocations: number;
+                host_operations: number;
+            };
+        };
         PlatformOperationalHealth: {
             /** Format: date-time */
             generated_at: string;
+            resources: components["schemas"]["ProcessResourceSnapshot"];
             settings: components["schemas"]["BackgroundQueueSettings"];
             worker: components["schemas"]["BackgroundQueueWorker"];
             queues: {
@@ -3603,6 +4057,26 @@ export interface components {
             editor_schema?: components["schemas"]["BlockEditorSchema"];
             /** @enum {string} */
             render_type: "component" | "markdown" | "html";
+            presentation?: {
+                /** @enum {integer} */
+                sdk_version: 1;
+                text_domain: string;
+                generation: string;
+                fields: components["schemas"]["PluginApplicationField"][];
+                defaults: {
+                    [key: string]: string | number | boolean;
+                };
+                templates: {
+                    [key: string]: string;
+                };
+                entry: string;
+                shortcode_tag?: string;
+                widgets: {
+                    key: string;
+                    label: string;
+                    sidebar_id: string;
+                }[];
+            };
         };
         BlockEditorSchema: {
             groups: components["schemas"]["ProfileFieldGroupDefinition"][];
@@ -3637,6 +4111,16 @@ export interface components {
             post_id: string;
             blocks: components["schemas"]["Block"][];
             revision: string;
+        };
+        PublicBlockTree: {
+            post_id: components["schemas"]["BlockTree"]["post_id"];
+            blocks: components["schemas"]["BlockTree"]["blocks"];
+            revision: components["schemas"]["BlockTree"]["revision"];
+            /**
+             * @description Authored source mode before extension availability filtering.
+             * @enum {string}
+             */
+            content_mode: "blocks" | "markdown";
         };
         ReplaceBlocks: {
             revision: string;
@@ -3937,6 +4421,11 @@ export interface components {
             value: unknown;
         };
         CreatePost: {
+            /**
+             * Format: uuid
+             * @description UUIDv7 creation command. Exact retries within its bounded lifetime return the current authorized Post; changed payload conflicts and expired commands cannot create again.
+             */
+            command_key: string;
             post_type: components["schemas"]["PostTypeKey"];
             locale: string;
             parent_post_id: string | null;
@@ -3994,6 +4483,7 @@ export interface components {
         PostTypeDefinition: {
             key: components["schemas"]["PostTypeKey"];
             owner: string;
+            text_domain?: string;
             labels: components["schemas"]["PostTypeLabels"];
             capability_key: string;
             public: boolean;
@@ -4084,6 +4574,7 @@ export interface components {
         };
         LanguageMessageCatalog: {
             locale: string;
+            text_domain: string;
             plural_forms: string;
             messages: {
                 [key: string]: string[];
@@ -4338,6 +4829,7 @@ export interface components {
         };
         RoleCapabilityGroup: {
             key: string;
+            text_domain?: string;
             name: string;
             description: string;
             capabilities: components["schemas"]["RoleCapability"][];
@@ -4349,6 +4841,8 @@ export interface components {
             reserved: boolean;
             editable: boolean;
             custom: boolean;
+            plugin_owner?: string;
+            text_domain?: string;
             deletable: boolean;
             default: boolean;
             base_role_key: components["schemas"]["RoleKey"] | null;
@@ -4370,6 +4864,8 @@ export interface components {
             reserved: boolean;
             editable: boolean;
             custom: boolean;
+            plugin_owner?: string;
+            text_domain?: string;
             deletable: boolean;
             default: boolean;
             base_role_key: components["schemas"]["RoleKey"] | null;
@@ -4713,10 +5209,14 @@ export interface components {
             visible: boolean;
         };
         SiteWidgetPlacement: {
+            /** Format: uuid */
+            placement_id: string;
             widget_key: string;
             sidebar_id: string;
             position: number;
             visible: boolean;
+            source_post_id: string | null;
+            source_client_id: string | null;
         };
         SiteHomepagePost: {
             id: string;
@@ -5207,6 +5707,588 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getPluginRecordDescriptor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current owner and table identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordDescriptor"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPluginRecords: {
+        parameters: {
+            query?: {
+                locale?: string;
+                fields?: string;
+                after_id?: string;
+                limit?: number;
+            };
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current Plugin-owned result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createPluginRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    idempotency_key: string;
+                    values: {
+                        [key: string]: string | number | boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Authorized current Plugin-owned result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordSnapshot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPluginRecord: {
+        parameters: {
+            query?: {
+                locale?: string;
+            };
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current Plugin-owned result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordSnapshot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    replacePluginRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: string;
+                    values: {
+                        [key: string]: string | number | boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Authorized current Plugin-owned result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordSnapshot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deletePluginRecord: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current Plugin-owned result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordDeletion"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    translatePluginRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+                recordId: string;
+                locale: string;
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: string;
+                    value: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Authorized current Plugin-owned result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordSnapshot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resetPluginRecordTranslation: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                tableKey: string;
+                recordId: string;
+                locale: string;
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current Plugin-owned result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRecordSnapshot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPluginUiAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                generation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrity-verified immutable UI module; private no-store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/javascript": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPluginApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current validated application result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginApplicationPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPluginApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current validated application result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginApplicationDescriptor"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    mutatePluginApplicationSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                fieldKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MutatePluginApplicationSettingInput"];
+            };
+        };
+        responses: {
+            /** @description Current owning Settings view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginApplicationSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPluginApplicationSettings: {
+        parameters: {
+            query?: {
+                /** @description Active compiled Site Language. Omit for each resource primary value; missing translations remain explicit primary fallbacks. */
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current validated application result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginApplicationSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    replacePluginApplicationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacePluginApplicationSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Current validated application result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginApplicationSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    invokePluginApplicationOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                operationKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvokePluginApplicationInput"];
+            };
+        };
+        responses: {
+            /** @description Current validated application result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginApplicationResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    enqueuePluginTask: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Plugin-Version": string;
+                "X-Plugin-Activation-Generation": components["schemas"]["PluginActivationGeneration"];
+            };
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+                taskKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    idempotency_key: string;
+                    payload: {
+                        [key: string]: string | number | boolean;
+                    };
+                    delay_ms?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Task accepted or exact idempotent duplicate. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removePluginApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["parameters"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removal accepted or already completed. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginApplicationRemoval"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getApiInfo: {
         parameters: {
             query?: never;
@@ -5857,7 +6939,9 @@ export interface operations {
     };
     getLanguageCatalog: {
         parameters: {
-            query?: never;
+            query?: {
+                text_domain?: string;
+            };
             header?: never;
             path: {
                 locale: string;
@@ -5875,6 +6959,7 @@ export interface operations {
                     "application/json": components["schemas"]["LanguageMessageCatalog"];
                 };
             };
+            400: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -5958,7 +7043,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BlockTree"];
+                    "application/json": components["schemas"]["PublicBlockTree"];
                 };
             };
             /** @description The published block revision has not changed. */
@@ -6717,7 +7802,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Draft post created. */
+            /** @description Draft created or the current authorized result of an exact creation-command replay. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -6727,8 +7812,11 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAdminPostEditorOptions: {

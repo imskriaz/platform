@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import type {
   AuthSession,
   OtpRequestInput,
@@ -7,6 +7,9 @@ import type {
   PasswordVerifyInput,
 } from '@platform/api-client';
 import { routeAuthenticationOperation } from './auth-routes.ts';
+import { closeDatabasePool } from '../database/pool.ts';
+
+after(closeDatabasePool);
 
 const tenant = {
   network_id: '3',

@@ -1,9 +1,16 @@
 @import 'tailwindcss' source(none);
+@import 'intl-tel-input/dist/css/intlTelInput-no-assets.css';
 @source '../';
 @source '../../../core/ui/src';
 @source '../../../themes/community/src';
 @source '../../../themes/twentytwentyfive/src';
-@import 'intl-tel-input/styles';
+
+:root {
+  --iti-path-flags-1x: url('intl-tel-input/dist/img/flags.webp');
+  --iti-path-flags-2x: url('intl-tel-input/dist/img/flags@2x.webp');
+  --font-dm-sans: 'DM Sans';
+  --font-dm-mono: 'DM Mono';
+}
 
 @theme {
   --font-sans: var(--font-dm-sans, 'DM Sans'), system-ui, sans-serif;

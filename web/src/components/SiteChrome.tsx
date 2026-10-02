@@ -6,6 +6,7 @@ import {
   useAuthSession,
   useLogout,
   usePublicSitePresentation,
+  useBlockTypes,
 } from "@platform/api-client";
 import {
   SiteFormThemeProvider,
@@ -25,7 +26,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { siteExtensionRegistry } from "@/extensions/registry";
 import { useSiteTheme } from "@/themes/useSiteTheme";
 import { coreSiteNavigation } from "@/core/site-navigation";
-import { usePathname } from "next/navigation";
+import { useLocation } from "react-router";
 import {
   crossSiteLoginURL,
   siteApplicationURL,
@@ -33,17 +34,20 @@ import {
 import { usePublicLocalization } from "./PublicLocalization";
 import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
 import { configuredNavigation, configuredWidgetRegistry, postsPageNavigation } from '@/lib/sitePresentation';
+import { installedContributionRegistry } from '@/extensions/installed-contributions';
+import { CORE_WIDGET_DEFINITIONS } from '@platform/extensions';
 
 export function useSitePresentation() {
   const info = useApiInfo();
   const presentation = usePublicSitePresentation();
+  const blockTypes = useBlockTypes({ retry: false });
   const session = useAuthSession();
   const { locale, translate: __ } = usePublicLocalization();
   const accessibleNetworks = useAccessibleNetworks({
     enabled: session.data?.authenticated === true,
   });
   const theme = useSiteTheme();
-  const pathname = usePathname() ?? "/";
+  const pathname = useLocation().pathname;
   const siteHref = useSiteHref();
   const surface: ThemeSurface = session.data?.authenticated
     ? "member"
@@ -85,8 +89,12 @@ export function useSitePresentation() {
   );
   const postsNavigation = useMemo(() => postsPageNavigation(presentation.data), [presentation.data]);
   const extensionRegistry = useMemo(
-    () => effectiveSiteExtensionRegistry(siteExtensionRegistry, presentation.data?.active_plugin_keys ?? []),
-    [presentation.data?.active_plugin_keys],
+    () => {
+      const base = effectiveSiteExtensionRegistry(siteExtensionRegistry, presentation.data?.active_plugin_keys ?? []);
+      try { return installedContributionRegistry(base, blockTypes.error ? [] : blockTypes.data?.items ?? [], theme.blockTheme); }
+      catch { return base; }
+    },
+    [presentation.data?.active_plugin_keys, blockTypes.data?.items, blockTypes.error, theme.blockTheme],
   );
   const compiledNavigation = useMemo<readonly ThemeNavigationItem[]>(
     () => composeSiteNavigation(
@@ -105,8 +113,10 @@ export function useSitePresentation() {
     [__, compiledNavigation, presentation.data?.navigation_items, theme.menuLocations],
   );
   const widgetRegistry = useMemo(
-    () => configuredWidgetRegistry(extensionRegistry, presentation.data?.widgets ?? []),
-    [extensionRegistry, presentation.data?.widgets],
+    () => configuredWidgetRegistry(extensionRegistry, presentation.data?.widgets ?? [],
+      [...CORE_WIDGET_DEFINITIONS.map(({ sidebarId }) => sidebarId), ...theme.widgetAreas.map(({ id }) => id),
+        ...(blockTypes.data?.items ?? []).flatMap((type) => type.presentation?.widgets.map(({ sidebar_id }) => sidebar_id) ?? [])]),
+    [extensionRegistry, presentation.data?.widgets, theme.widgetAreas, blockTypes.data?.items],
   );
   const layoutAreas = useMemo<ThemeAreaNodes>(() => site
     ? Object.freeze(Object.fromEntries(theme.widgetAreas.map((area) => [
@@ -144,10 +154,14 @@ export function SiteHeader({
   areas?: ThemeAreaNodes;
 }) {
   const theme = useSiteTheme();
-  const activePath = usePathname() ?? "/";
+  const activePath = useLocation().pathname;
+  const { translate } = usePublicLocalization();
+  const siteHref = useSiteHref();
   return (
     <theme.Header
       activePath={activePath}
+      translate={translate}
+      siteHref={siteHref}
       Link={Link}
       logoutPending={logoutPending}
       navigation={navigation}
@@ -168,7 +182,7 @@ export function SitePageChrome({
   children: React.ReactNode;
 }) {
   const logout = useLogout();
-  const pathname = usePathname() ?? "/";
+  const pathname = useLocation().pathname;
   const siteHref = useSiteHref();
   const { info, presentation, session, site, sites, surface, navigation, theme, extensionRegistry, layoutAreas, __ } =
     useSitePresentation();

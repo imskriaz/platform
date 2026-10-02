@@ -1,0 +1,24 @@
+{
+  "key": "folio",
+  "name": "Folio",
+  "summary": "A declarative Theme with complete public and member presentation surfaces.",
+  "author": "Platform Core Team",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": [
+    "platform",
+    "network",
+    "site"
+  ],
+  "dependencies": [],
+  "slotApiVersion": 4,
+  "styleEntry": "style.css",
+  "themeConfigEntry": "theme.json",
+  "templatesDirectory": "templates",
+  "translation": {
+    "textDomain": "folio",
+    "sourceRoots": [
+      "templates"
+    ]
+  }
+}

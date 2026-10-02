@@ -1,19 +1,20 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { ZipFile } from 'yazl';
 import { parsePluginManifest } from '../src/manifest.ts';
+import { PLUGIN_UI_ENTRY, PLUGIN_UI_MAX_BYTES, PLUGIN_UI_SDK_IMPORT } from '../src/plugin-ui.ts';
+import { extractMessages } from '../../i18n/scripts/extract-messages.mjs';
 
 const fixedTimestamp = new Date('1980-01-01T00:00:00.000Z');
-const releaseEntries = Object.freeze(['manifest.json', 'server.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.txt']);
 
 export async function buildPluginReleaseArtifact(options) {
   if (!options || typeof options.packageRoot !== 'string' || !options.packageRoot.trim()) throw new TypeError('A Plugin packageRoot is required.');
-  const packageRoot = path.resolve(options.packageRoot);
+  const packageRoot = await realpath(path.resolve(options.packageRoot));
   const entryPoint = options.entryPoint ?? 'src/registration.ts';
-  const entryPath = path.resolve(packageRoot, entryPoint);
+  const entryPath = await realpath(path.resolve(packageRoot, entryPoint));
   if (!entryPath.startsWith(`${packageRoot}${path.sep}`)) throw new Error('The Plugin entry point must remain inside its package root.');
   const manifest = await canonicalManifest(packageRoot);
   const outputPath = path.resolve(options.outputPath ?? path.join(packageRoot, 'dist', `${manifest.key}-${manifest.version}.zip`));
@@ -26,10 +27,32 @@ export async function buildPluginReleaseArtifact(options) {
     ['LICENSE', await readFile(path.join(packageRoot, 'LICENSE'))],
     ['THIRD_PARTY_NOTICES.txt', Buffer.from(await thirdPartyNotices(packageRoot, result.metafile), 'utf8')],
   ]);
+  if (manifest.ui) {
+    const uiEntryPath = await realpath(path.resolve(packageRoot, options.uiEntryPoint ?? 'ui/index.tsx'));
+    if (!uiEntryPath.startsWith(`${packageRoot}${path.sep}`)) throw new Error('The Plugin UI entry point must remain inside its package root.');
+    const ui = await build({ absWorkingDir: packageRoot, entryPoints: [uiEntryPath], bundle: true, platform: 'browser', format: 'esm', target: 'es2022', write: false, metafile: true,
+      sourcemap: false, legalComments: 'none', treeShaking: true, charset: 'utf8', logLevel: 'warning', minify: true,
+      external: [PLUGIN_UI_SDK_IMPORT], jsx: 'transform', jsxFactory: 'React.createElement', jsxFragment: 'React.Fragment',
+    });
+    const bundle = ui.outputFiles[0]?.contents;
+    if (!bundle || ui.outputFiles.length !== 1 || bundle.byteLength > PLUGIN_UI_MAX_BYTES) throw new Error('The Plugin UI must be one bounded module.');
+    const outputs = Object.values(ui.metafile.outputs);
+    if (outputs.length !== 1 || outputs[0].exports.length !== 2 || !outputs[0].exports.includes('sdkVersion') || !outputs[0].exports.includes('register')) throw new Error('The Plugin UI must export the published SDK version and register function.');
+    if (outputs.some((output) => output.imports.some((entry) => !entry.external || entry.path !== PLUGIN_UI_SDK_IMPORT || entry.kind !== 'import-statement'))
+      || Object.keys(ui.metafile.inputs).some((file) => /(?:^|\/)node_modules\/(?:react|react-dom)\//u.test(file.replaceAll('\\', '/')))) throw new Error('The Plugin UI must consume React only through the published host SDK.');
+    const messages = new Set();
+    for (const file of Object.keys(ui.metafile.inputs)) {
+      const sourcePath = path.resolve(packageRoot, file);
+      for (const message of extractMessages(sourcePath, await readFile(sourcePath, 'utf8'))) messages.add(message);
+    }
+    if (manifest.ui.messages.length !== messages.size || manifest.ui.messages.some((message) => !messages.has(message))) throw new Error('Plugin UI messages must match its complete literal source catalog.');
+    entries.set(PLUGIN_UI_ENTRY, Buffer.from(bundle));
+    entries.set('THIRD_PARTY_NOTICES.txt', Buffer.from(await thirdPartyNotices(packageRoot, { inputs: { ...result.metafile.inputs, ...ui.metafile.inputs } }), 'utf8'));
+  }
   const content = await deterministicZip(entries);
   await mkdir(path.dirname(outputPath), { recursive: true });
   await writeFile(outputPath, content, { flag: 'w', mode: 0o640 });
-  return Object.freeze({ outputPath, bytes: content.byteLength, sha256: createHash('sha256').update(content).digest('hex'), entries: releaseEntries });
+  return Object.freeze({ outputPath, bytes: content.byteLength, sha256: createHash('sha256').update(content).digest('hex'), entries: Object.freeze([...entries.keys()]) });
 }
 
 async function canonicalManifest(packageRoot) {
@@ -50,7 +73,7 @@ async function thirdPartyNotices(packageRoot, metafile) {
     if (!dependency || dependency.name.startsWith('@platform/')) continue;
     packages.set(`${dependency.name}@${dependency.version}`, dependency);
   }
-  const sections = ['THIRD-PARTY NOTICES', '', 'This file lists every third-party package bundled into server.mjs.', ''];
+  const sections = ['THIRD-PARTY NOTICES', '', 'This file lists every third-party package bundled into the server and UI modules.', ''];
   for (const key of [...packages.keys()].sort((left, right) => left.localeCompare(right))) {
     const dependency = packages.get(key);
     sections.push('='.repeat(78), key, `Declared license: ${dependency.license}`, '', dependency.licenseText.trim(), '');
@@ -80,7 +103,7 @@ async function dependencyLicense(directory, packageJSON) {
   return text;
 }
 function mitLicense(author) { return `MIT License\n\nCopyright (c) ${author}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the "Software"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.`; }
-function deterministicZip(entries) { return new Promise((resolve, reject) => { const zip = new ZipFile(); const chunks = []; zip.outputStream.on('data', (chunk) => chunks.push(chunk)); zip.outputStream.on('error', reject); zip.outputStream.on('end', () => resolve(Buffer.concat(chunks))); for (const name of releaseEntries) { const content = entries.get(name); if (!content) return reject(new Error(`Release entry ${name} is missing.`)); zip.addBuffer(content, name, { mtime: fixedTimestamp, mode: 0o100644, compress: true }); } zip.end(); }); }
+function deterministicZip(entries) { return new Promise((resolve, reject) => { const zip = new ZipFile(); const chunks = []; zip.outputStream.on('data', (chunk) => chunks.push(chunk)); zip.outputStream.on('error', reject); zip.outputStream.on('end', () => resolve(Buffer.concat(chunks))); for (const [name, content] of entries) zip.addBuffer(content, name, { mtime: fixedTimestamp, mode: 0o100644, compress: true }); zip.end(); }); }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const values = new Map();

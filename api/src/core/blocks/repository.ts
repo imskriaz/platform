@@ -1,3 +1,4 @@
+import type { PostEffectAuthorization } from '../admin-content/current-post-authorization.ts';
 import { createHash } from 'node:crypto';
 import type { Block, BlockTree, ReplaceBlocks } from '@platform/api-client';
 import type { PoolClient } from 'pg';
@@ -55,8 +56,8 @@ export class PostgresBlockRepository implements BlockRepository {
     });
   }
 
-  async postOwner(tenant: TenantContext, postId: string): Promise<{ authorUserId: string; postType: string; status: string } | undefined> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async postOwner(tenant: TenantContext, postId: string, transactionClient?: PoolClient): Promise<{ authorUserId: string; postType: string; status: string } | undefined> {
+    const operation = async (client: PoolClient) => {
       const result = await client.query<{ author_user_id: string | null; post_type: string; status: string }>(
         `SELECT post.author_user_id::TEXT AS author_user_id, post.post_type, post.status
          FROM post
@@ -74,16 +75,18 @@ export class PostgresBlockRepository implements BlockRepository {
       );
       const row = result.rows[0];
       return row ? { authorUserId: row.author_user_id ?? '', postType: row.post_type, status: row.status } : undefined;
-    });
+    };
+    return transactionClient ? operation(transactionClient) : this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, operation);
   }
 
-  async replace(tenant: TenantContext, postId: string, expectedRevision: string, blocks: readonly BlockNodeInput[]): Promise<BlockTree> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
-      const owner = await client.query<{ id: string }>(
-        'SELECT id::TEXT AS id FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE',
+  async replace(tenant: TenantContext, postId: string, expectedRevision: string, blocks: readonly BlockNodeInput[], transactionClient: PoolClient | undefined, authorizeEffect: PostEffectAuthorization): Promise<BlockTree> {
+    const operation = async (client: PoolClient) => {
+      const owner = await client.query<{ id: string; author_user_id: string | null; post_type: string }>(
+        'SELECT id::TEXT AS id, author_user_id::TEXT, post_type FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE',
         [postId, tenant.network_id, tenant.site_id],
       );
       if (!owner.rows[0]) throw new BlockNotFoundError();
+      await authorizeEffect(client, { author_user_id: owner.rows[0].author_user_id ?? '', post_type: owner.rows[0].post_type });
       const current = await readTree(client, postId, tenant.network_id, tenant.site_id);
       if (current.revision !== expectedRevision) {
         if (sameBlocks(current.blocks, blocks)) return current;
@@ -103,7 +106,8 @@ export class PostgresBlockRepository implements BlockRepository {
         byClient.set(block.client_id, id);
       }
       return readTree(client, postId, tenant.network_id, tenant.site_id);
-    });
+    };
+    return transactionClient ? operation(transactionClient) : this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, operation);
   }
 }
 

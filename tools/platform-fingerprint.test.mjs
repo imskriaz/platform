@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { webFingerprint } from './platform.mjs';
 
-test('production fingerprint ignores Next build output but changes for source', () => {
+test('production fingerprint ignores Vite build output but changes for source', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'platform-fingerprint-'));
   try {
     for (const directory of [
@@ -25,16 +25,16 @@ test('production fingerprint ignores Next build output but changes for source', 
     const before = webFingerprint(root);
 
     for (const directory of [
-      '.next',
-      '.next-node-dev',
-      '.next-production-aaaaaaaaaaaaaaaa',
-      '.next-production-bbbbbbbbbbbbbbbb',
+      'dist',
+      '.web-production-build',
+      '.web-production-aaaaaaaaaaaaaaaa',
+      '.web-production-bbbbbbbbbbbbbbbb',
     ]) {
       const output = path.join(root, 'web', directory);
       mkdirSync(output, { recursive: true });
       writeFileSync(path.join(output, 'generated.js'), 'generated output');
     }
-    writeFileSync(path.join(root, 'web', 'next-env.d.ts'), 'generated route references');
+    writeFileSync(path.join(root, 'web', 'src', 'source.test.mts'), 'test-only changes');
     mkdirSync(path.join(root, 'api', 'db'), { recursive: true });
     writeFileSync(path.join(root, 'api', 'db', 'migration.sql'), 'not a web build input');
     assert.equal(webFingerprint(root), before);
@@ -43,8 +43,14 @@ test('production fingerprint ignores Next build output but changes for source', 
     assert.notEqual(webFingerprint(root), before);
 
     const afterSourceChange = webFingerprint(root);
-    writeFileSync(path.join(root, 'web', 'scripts', 'build-next.mjs'), 'build configuration');
+    writeFileSync(path.join(root, 'web', 'scripts', 'build.mjs'), 'build configuration');
     assert.notEqual(webFingerprint(root), afterSourceChange);
+    for (const workspace of ['core/plugin-ui-sdk', 'themes/folio']) {
+      const previous = webFingerprint(root);
+      mkdirSync(path.join(root, workspace, 'src'), { recursive: true });
+      writeFileSync(path.join(root, workspace, 'src', 'index.ts'), 'export const compiledAuthority = 1;');
+      assert.notEqual(webFingerprint(root), previous);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

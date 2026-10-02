@@ -22,11 +22,9 @@ import {
   parseCommand,
   parseEnv,
   productionBuildIntegrity,
-  prepareProductionBuildCache,
   pruneProductionWebBuilds,
   productionWebBuildDirectory,
   productionWebStagingDirectory,
-  retainProductionBuildCache,
   requireConstrainedDatabaseEnvelope,
   resetDevelopmentBundlerCache,
   rotateLog,
@@ -36,7 +34,8 @@ import {
   waitForNotificationWorkerReadiness,
 } from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
-import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
+import { webLaunchConfiguration } from '../web/scripts/run-web.mjs';
+import { writeBuildIntegrity } from './web-build-integrity.mjs';
 
 test('parseEnv reads values without exposing comments or quotes', () => {
   assert.deepEqual(parseEnv('# ignored\nWEB_PORT=3000\nNAME="Alumni Commons"\nEMPTY=\n'), {
@@ -60,7 +59,7 @@ test('parseCommand rejects unknown commands', () => {
 test('resource profile protects small development machines', () => {
   const profile = resolveResourceProfile('auto', { totalMemoryBytes: 8 * 1024 ** 3, logicalCPUs: 4 });
   assert.equal(profile.name, 'constrained');
-  assert.equal(profile.webBundler, 'turbopack');
+  assert.equal(profile.webBundler, 'vite');
   assert.equal(profile.webDevelopmentMemoryMB, 768);
   assert.equal(profile.webRuntimeMemoryMB, 1024);
 });
@@ -79,91 +78,100 @@ test('constrained startup fails closed when PostgreSQL exceeds its resource enve
   ));
 });
 
-test('Next development uses Turbopack with the constrained development ceiling', () => {
-  const launch = nextLaunchConfiguration('dev', {
+test('Fastify development uses Vite with the constrained development ceiling', () => {
+  const launch = webLaunchConfiguration('dev', {
     PLATFORM_RESOURCE_PROFILE: 'constrained', WEB_HOST: '127.0.0.1', WEB_PORT: '3000',
   });
-  assert.ok(launch.args.includes('--turbopack'));
+  assert.deepEqual(launch.args.slice(0, 2), ['--import', 'tsx']);
   assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=768');
-  assert.equal(launch.env.NEXT_DIST_DIR, '.next-node-dev');
+  assert.equal(launch.env.WEB_BUILD_DIR, 'dist');
 });
 
-test('development startup discards disposable Turbopack cache state', () => {
+test('development startup discards disposable Vite cache state', () => {
   const webRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-web-'));
-  const cacheRoot = path.join(webRoot, '.next-node-dev', 'dev', 'cache');
-  const turbopackCache = path.join(cacheRoot, 'turbopack');
+  const cacheRoot = path.join(webRoot, 'node_modules');
+  const viteCache = path.join(cacheRoot, '.vite');
   try {
-    mkdirSync(turbopackCache, { recursive: true });
-    writeFileSync(path.join(turbopackCache, 'corrupt.sst'), 'partial cache');
+    mkdirSync(viteCache, { recursive: true });
+    writeFileSync(path.join(viteCache, 'partial.json'), 'partial cache');
     writeFileSync(path.join(cacheRoot, 'preserved.txt'), 'other cache');
 
     resetDevelopmentBundlerCache(webRoot);
 
-    assert.equal(existsSync(turbopackCache), false);
+    assert.equal(existsSync(viteCache), false);
     assert.equal(readFileSync(path.join(cacheRoot, 'preserved.txt'), 'utf8'), 'other cache');
   } finally {
     rmSync(webRoot, { recursive: true, force: true });
   }
 });
 
-test('one ephemeral development authentication secret is shared by every Next runtime', () => {
-  const launch = nextLaunchConfiguration('dev', {
+test('one ephemeral development authentication secret is shared by the development runtime', () => {
+  const launch = webLaunchConfiguration('dev', {
     AUTH_OTP_DEV_ECHO: 'true', PLATFORM_RESOURCE_PROFILE: 'constrained',
   });
   assert.match(launch.env.AUTH_OTP_PEPPER, /^[A-Za-z0-9_-]{43}$/u);
 
-  const configured = nextLaunchConfiguration('start', {
+  const configured = webLaunchConfiguration('start', {
     AUTH_OTP_DEV_ECHO: 'true', AUTH_OTP_PEPPER: 'configured-secret',
     PLATFORM_RESOURCE_PROFILE: 'constrained',
   });
   assert.equal(configured.env.AUTH_OTP_PEPPER, 'configured-secret');
 });
 
-test('Next production launch never enables a development bundler', () => {
-  const launch = nextLaunchConfiguration('start', {
+test('Fastify production launch never enables a development bundler', () => {
+  const launch = webLaunchConfiguration('start', {
     PLATFORM_RESOURCE_PROFILE: 'constrained', WEB_HOST: '127.0.0.1', WEB_PORT: '3000',
   });
-  assert.ok(launch.args.includes('start'));
+  assert.match(launch.args[0], /dist[\\/]server[\\/]index\.mjs$/u);
   assert.ok(!launch.args.includes('--turbopack'));
   assert.ok(!launch.args.includes('--webpack'));
   assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=1024');
-  assert.equal(launch.env.NEXT_DIST_DIR, '.next');
+  assert.equal(launch.env.WEB_BUILD_DIR, 'dist');
 });
 
-test('Next production launch serves the selected immutable build directory', () => {
-  const launch = nextLaunchConfiguration('start', {
-    NEXT_DIST_DIR: '.next-production-current',
+test('Fastify production launch serves the selected immutable build directory', () => {
+  const launch = webLaunchConfiguration('start', {
+    WEB_BUILD_DIR: '.web-production-current',
     PLATFORM_RESOURCE_PROFILE: 'constrained',
   });
-  assert.equal(launch.env.NEXT_DIST_DIR, '.next-production-current');
+  assert.equal(launch.env.WEB_BUILD_DIR, '.web-production-current');
 });
 
-test('production builds use a source-addressed directory outside the mutable Next default', () => {
+test('production builds use a source-addressed directory outside the mutable default', () => {
   const fingerprint = 'a'.repeat(64);
   assert.equal(
     productionWebBuildDirectory(fingerprint, 'D:/web'),
-    path.join('D:/web', '.next-production-aaaaaaaaaaaaaaaa'),
+    path.join('D:/web', '.web-production-aaaaaaaaaaaaaaaa'),
   );
   assert.throws(() => productionWebBuildDirectory('invalid', 'D:/web'), /SHA-256/u);
 });
 
-test('production build integrity rejects manifests that reference missing chunks', () => {
+test('production build integrity rejects missing, tampered, and unexpected output', () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'platform-build-'));
   try {
     mkdirSync(path.join(directory, 'server'), { recursive: true });
-    writeFileSync(path.join(directory, 'BUILD_ID'), 'test-build');
-    for (const manifest of [
-      'build-manifest.json',
-      'prerender-manifest.json',
-      'required-server-files.json',
-      'routes-manifest.json',
-      'server/app-paths-manifest.json',
-    ]) writeFileSync(path.join(directory, manifest), '{}');
-    writeFileSync(path.join(directory, 'server', 'manifest.js'), '"static/chunks/required.js"');
+    mkdirSync(path.join(directory, 'client', '.vite'), { recursive: true });
+    mkdirSync(path.join(directory, 'client', 'assets'), { recursive: true });
+    writeFileSync(path.join(directory, 'server', 'index.mjs'), 'export {};');
+    writeFileSync(path.join(directory, 'client', '.vite', 'manifest.json'), JSON.stringify({
+      'index.html': { file: 'assets/required.js', isEntry: true },
+    }));
     assert.equal(productionBuildIntegrity(directory), false);
-    mkdirSync(path.join(directory, 'static', 'chunks'), { recursive: true });
-    writeFileSync(path.join(directory, 'static', 'chunks', 'required.js'), 'export {};');
+    writeFileSync(path.join(directory, 'client', 'assets', 'required.js'), 'export {};');
+    assert.throws(() => writeBuildIntegrity(directory), /incomplete server or client output/u);
+    for (const file of ['isolated-plugin-worker.mjs', 'plugin-sql-policy.mjs', 'plugin-command-identity.mjs']) {
+      writeFileSync(path.join(directory, 'server', file), 'export {};');
+    }
+    writeBuildIntegrity(directory);
     assert.equal(productionBuildIntegrity(directory), true);
+    writeFileSync(path.join(directory, 'server', 'plugin-command-identity.mjs'), 'tampered');
+    assert.equal(productionBuildIntegrity(directory), false);
+    writeBuildIntegrity(directory);
+    writeFileSync(path.join(directory, 'client', 'assets', 'required.js'), 'tampered');
+    assert.equal(productionBuildIntegrity(directory), false);
+    writeBuildIntegrity(directory);
+    writeFileSync(path.join(directory, 'client', 'unexpected.js'), 'extra');
+    assert.equal(productionBuildIntegrity(directory), false);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -185,9 +193,9 @@ test('production build integrity rejects an empty or malformed build', () => {
 test('production build cleanup retains the active and newest fallback builds', () => {
   const webRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-builds-'));
   const names = [
-    '.next-production-aaaaaaaaaaaaaaaa',
-    '.next-production-bbbbbbbbbbbbbbbb',
-    '.next-production-cccccccccccccccc',
+    '.web-production-aaaaaaaaaaaaaaaa',
+    '.web-production-bbbbbbbbbbbbbbbb',
+    '.web-production-cccccccccccccccc',
   ];
   try {
     for (const [index, name] of names.entries()) {
@@ -204,34 +212,12 @@ test('production build cleanup retains the active and newest fallback builds', (
   }
 });
 
-test('production builds reuse and retain one compiler cache across immutable output directories', () => {
-  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-build-cache-'));
-  const previousBuild = path.join(webRoot, '.next-production-aaaaaaaaaaaaaaaa');
-  const firstStaging = path.join(webRoot, '.next-production-first-building');
-  const secondStaging = path.join(webRoot, '.next-production-second-building');
-  try {
-    mkdirSync(path.join(previousBuild, 'cache'), { recursive: true });
-    writeFileSync(path.join(previousBuild, 'cache', 'compiler.bin'), 'first cache');
-
-    assert.equal(prepareProductionBuildCache(firstStaging, webRoot), true);
-    assert.equal(readFileSync(path.join(firstStaging, 'cache', 'compiler.bin'), 'utf8'), 'first cache');
-    writeFileSync(path.join(firstStaging, 'cache', 'compiler.bin'), 'updated cache');
-    assert.equal(retainProductionBuildCache(firstStaging, webRoot), true);
-
-    assert.equal(prepareProductionBuildCache(secondStaging, webRoot), true);
-    assert.equal(readFileSync(path.join(secondStaging, 'cache', 'compiler.bin'), 'utf8'), 'updated cache');
-    assert.equal(existsSync(path.join(webRoot, '.next-production-cache')), false);
-  } finally {
-    rmSync(webRoot, { recursive: true, force: true });
-  }
-});
-
 test('production compilation uses one short fixed staging directory before immutable promotion', () => {
   const webRoot = path.join('D:', 'platform', 'web');
   const stagingRoot = productionWebStagingDirectory(webRoot);
 
-  assert.equal(stagingRoot, path.join(webRoot, '.next-production-build'));
-  assert.equal(path.basename(stagingRoot).length, 22);
+  assert.equal(stagingRoot, path.join(webRoot, '.web-production-build'));
+  assert.equal(path.basename(stagingRoot).length, 21);
 });
 
 test('production startup applies database migrations before building a replacement', () => {
@@ -261,7 +247,7 @@ test('Node development routes internal API requests to the monolith listener', (
     WEB_PORT: '3000',
     API_INTERNAL_URL: 'http://other-service.invalid',
   });
-  assert.equal(environment.API_INTERNAL_URL, 'http://127.0.0.1:3000');
+  assert.equal(Object.hasOwn(environment, 'API_INTERNAL_URL'), false);
   assert.equal(environment.NODE_ENV, 'development');
 });
 
@@ -273,7 +259,7 @@ test('launcher explicitly separates development and production Node environments
     NODE_ENV: 'development',
   }, 'start');
   assert.equal(production.NODE_ENV, 'production');
-  assert.equal(production.API_INTERNAL_URL, 'http://127.0.0.1:3000');
+  assert.equal(Object.hasOwn(production, 'API_INTERNAL_URL'), false);
   assert.equal(runtimeNodeEnvironment({ WEB_HOST: '127.0.0.1', WEB_PORT: '3000', NODE_ENV: 'production' }, 'dev').NODE_ENV, 'development');
   assert.equal(databaseMigrationCommand('start'), 'up');
   assert.equal(databaseMigrationCommand('dev'), 'dev-up');
@@ -385,8 +371,9 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
     PLATFORM_URL: 'http://platform.localhost:3000',
     MARKETPLACE_URL: 'https://market.platform.com',
     MARKETPLACE_PORT: '3010',
-    ASSET_STORAGE_ROOT: 'D:/data/assets',
-    MARKETPLACE_STORAGE_ROOT: 'D:/data/marketplace',
+    ASSET_STORAGE_ROOT: path.resolve('output/test-storage/assets'),
+    EXTENSION_STORAGE_ROOT: path.resolve('output/test-storage/extensions'),
+    MARKETPLACE_STORAGE_ROOT: path.resolve('output/test-storage/marketplace'),
   };
   assert.doesNotThrow(() => validateRuntimeEnvironment(environment));
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: '' }), /DATABASE_URL/u);
@@ -396,9 +383,12 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
   assert.deepEqual(databaseEndpoint(environment.DATABASE_URL), { host: 'localhost', port: 5432 });
   assert.deepEqual(databaseEndpoint('postgres://runtime@[::1]:5433/platform'), { host: '::1', port: 5433 });
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: 'mysql://runtime:secret@localhost/platform' }), /PostgreSQL/u);
-  assert.throws(() => validateRuntimeEnvironment({ ...environment, ASSET_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
-  assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, ASSET_STORAGE_ROOT: path.parse(environment.ASSET_STORAGE_ROOT).root }), /filesystem root/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, EXTENSION_STORAGE_ROOT: '' }), /EXTENSION_STORAGE_ROOT/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, EXTENSION_STORAGE_ROOT: 'relative/extensions' }), /absolute directory/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_STORAGE_ROOT: path.parse(environment.MARKETPLACE_STORAGE_ROOT).root }), /filesystem root/u);
   assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_STORAGE_ROOT: environment.ASSET_STORAGE_ROOT }), /separate directories/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, EXTENSION_STORAGE_ROOT: path.join(environment.MARKETPLACE_STORAGE_ROOT, 'installed') }), /without nesting/u);
 });
 
 test('Node readiness requires the Platform API health contract', async () => {
@@ -500,7 +490,7 @@ test('runtime log rotation rejects unbounded configuration', () => {
   assert.throws(() => rotateLog('unused.log', 1024, 0), /retainedGenerations/u);
 });
 
-test('development route preparation derives static pages from the App Router', () => {
+test('development route preparation derives static pages from canonical page modules', () => {
   const routes = discoverStaticPageRoutes();
   assert.ok(routes.includes('/'));
   assert.ok(routes.includes('/admin/platform/database'));

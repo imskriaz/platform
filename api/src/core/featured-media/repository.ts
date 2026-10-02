@@ -1,3 +1,4 @@
+import type { PostEffectAuthorization } from '../admin-content/current-post-authorization.ts';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
@@ -55,8 +56,8 @@ export class PostgresFeaturedMediaRepository implements FeaturedMediaRepository 
     return this.runTransaction(transactionContext(tenant), (client) => readFeaturedMedia(client, tenant, postId));
   }
 
-  async postOwner(tenant: TenantContext, postId: string): Promise<FeaturedMediaPostOwner | undefined> {
-    return this.runTransaction(transactionContext(tenant), async (client) => {
+  async postOwner(tenant: TenantContext, postId: string, transactionClient?: PoolClient): Promise<FeaturedMediaPostOwner | undefined> {
+    const operation = async (client: PoolClient) => {
       const result = await client.query<{ author_user_id: string | null; post_type: string }>(`
         SELECT author_user_id::TEXT AS author_user_id, post_type
         FROM post
@@ -64,7 +65,8 @@ export class PostgresFeaturedMediaRepository implements FeaturedMediaRepository 
         LIMIT 1`, [postId, tenant.network_id, tenant.site_id]);
       const row = result.rows[0];
       return row ? { authorUserId: row.author_user_id ?? '', postType: row.post_type } : undefined;
-    });
+    };
+    return transactionClient ? operation(transactionClient) : this.runTransaction(transactionContext(tenant), operation);
   }
 
   replace(
@@ -72,9 +74,11 @@ export class PostgresFeaturedMediaRepository implements FeaturedMediaRepository 
     postId: string,
     input: NormalizedFeaturedMediaInput,
     validateAssets: (assets: ReadonlyMap<string, FeaturedMediaAssetRecord>) => void,
+    transactionClient: PoolClient,
+    authorizeEffect: PostEffectAuthorization,
   ): Promise<FeaturedMedia> {
-    return this.runTransaction(transactionContext(tenant), async (client) => {
-      await lockPost(client, tenant, postId);
+    const operation = async (client: PoolClient) => {
+      await authorizeEffect(client, await lockPost(client, tenant, postId));
       const current = await readFeaturedMedia(client, tenant, postId);
       if (current) {
         if (current.revision !== input.revision) {
@@ -108,12 +112,13 @@ export class PostgresFeaturedMediaRepository implements FeaturedMediaRepository 
       const saved = await readFeaturedMedia(client, tenant, postId);
       if (!saved) throw new Error('Featured media was not saved.');
       return saved;
-    });
+    };
+    return operation(transactionClient);
   }
 
-  delete(tenant: TenantContext, postId: string, revision: string): Promise<void> {
-    return this.runTransaction(transactionContext(tenant), async (client) => {
-      await lockPost(client, tenant, postId);
+  delete(tenant: TenantContext, postId: string, revision: string, transactionClient: PoolClient, authorizeEffect: PostEffectAuthorization): Promise<void> {
+    const operation = async (client: PoolClient) => {
+      await authorizeEffect(client, await lockPost(client, tenant, postId));
       const current = await readFeaturedMedia(client, tenant, postId);
       if (!current) throw new FeaturedMediaNotFoundError('Featured media was not found.');
       if (current.revision !== revision) throw new FeaturedMediaRevisionConflictError('Featured media revision is stale.');
@@ -122,16 +127,18 @@ export class PostgresFeaturedMediaRepository implements FeaturedMediaRepository 
         [postId, tenant.network_id, tenant.site_id],
       );
       if (result.rowCount !== 1) throw new FeaturedMediaRevisionConflictError('Featured media changed concurrently.');
-    });
+    };
+    return operation(transactionClient);
   }
 }
 
-async function lockPost(client: PoolClient, tenant: TenantContext, postId: string): Promise<void> {
-  const result = await client.query(
-    'SELECT id FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE',
+async function lockPost(client: PoolClient, tenant: TenantContext, postId: string): Promise<{ author_user_id: string; post_type: string }> {
+  const result = await client.query<{ author_user_id: string | null; post_type: string }>(
+    'SELECT id, author_user_id::TEXT, post_type FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE',
     [postId, tenant.network_id, tenant.site_id],
   );
   if (!result.rows[0]) throw new FeaturedMediaNotFoundError('Post was not found.');
+  return { author_user_id: result.rows[0].author_user_id ?? '', post_type: result.rows[0].post_type };
 }
 
 async function readActiveAssets(

@@ -1,7 +1,6 @@
 'use client';
 
 import { ImageIcon } from 'lucide-react';
-import Image from 'next/image';
 import { useRef, useState } from 'react';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { useAdminTranslations } from './adminLocalization';
@@ -29,8 +28,8 @@ export function SiteIconControl({
   const preview = (
     <span className="grid size-full place-items-center overflow-hidden bg-[var(--surface-2)]">
       {previewURL ? (
-        <Image
-          unoptimized
+        <img
+          loading="lazy" decoding="async"
           alt={__('Current Site Icon')}
           className="size-full object-cover"
           height={96}

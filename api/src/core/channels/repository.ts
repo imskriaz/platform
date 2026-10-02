@@ -13,6 +13,9 @@ import type {
   NotificationDeliveryRepositoryContract, NotificationDeliveryTransactionRunner,
 } from './types.ts';
 import type { ConfiguredChannel, NotificationTransport } from '@platform/notification-contracts';
+import { taskResourceConfiguration, type TaskResourceConfiguration } from '../tasks/configuration.ts';
+import { notificationOutboxResourceConfiguration, type NotificationOutboxResourceConfiguration } from './outbox-configuration.ts';
+import { NotificationSendFailedError } from '@platform/notification-contracts';
 
 const MAXIMUM_ATTEMPTS = 10;
 
@@ -29,6 +32,7 @@ type DeliveryRow = {
   id: string; network_id: string; site_id: string; channel_id: string;
   request_hash: string; idempotency_key: string; delivery_status: DeliveryRecord['status'];
   attempt_count: number; delivery_lease_token: string | null; provider_message_id: string | null;
+  delivery_lease_expires_at?: Date | null;
   encrypted_payload?: string | null;
   current_channel_revision?: string;
   current_driver_key?: string;
@@ -40,6 +44,8 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
   private readonly runTransaction: NotificationDeliveryTransactionRunner;
   private readonly runWorkerTransaction: NotificationWorkerTransactionRunner;
   private readonly payloadVault: DeliveryPayloadVault;
+  private readonly resources: TaskResourceConfiguration;
+  private readonly outboxResources: NotificationOutboxResourceConfiguration;
 
   constructor(
     runTransaction: NotificationDeliveryTransactionRunner = deliveryTransaction,
@@ -49,6 +55,8 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
     this.runTransaction = runTransaction;
     this.runWorkerTransaction = runWorkerTransaction;
     this.payloadVault = new DeliveryPayloadVault(environment);
+    this.resources = taskResourceConfiguration(environment);
+    this.outboxResources = notificationOutboxResourceConfiguration(environment);
   }
 
   resolveChannel(networkId: string, type: NotificationTransport): Promise<ConfiguredChannel | undefined> {
@@ -71,6 +79,9 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
     notification: NormalizedNotification,
     claimImmediately: boolean,
   ): Promise<DeliveryRecord> {
+      // Every reservation producer, including transactional extension writes,
+      // shares this lock. Idempotent reads succeed even when the queue is full.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`notification-outbox:${tenant.network_id}`]);
       let existing = await deliveryByKey(client, tenant, notification.idempotencyKey);
       let created = false;
       if (!existing) {
@@ -88,6 +99,7 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
           const channel = await resolveChannel(client, tenant.network_id, notification.type);
           if (!channel) throw new NotificationChannelUnavailableError();
           if (notification.supersedePending) await supersedePending(client, tenant, notification);
+          await this.admit(client, tenant.network_id);
           const inserted = await client.query<DeliveryRow>(`
           INSERT INTO notifications (
             network_id, site_id, channel_id, recipient_user_id, recipient_address,
@@ -130,16 +142,40 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
       }
       if (existing.request_hash !== notification.requestHash) throw new NotificationIdempotencyConflictError();
       if (!claimImmediately) return deliveryRecord(existing, false, created);
+      await terminalizeExpired(client, tenant.network_id, 16);
       const { claim, terminalized } = await claimOne(
-        client, tenant.network_id, existing.id, this.payloadVault,
+        client, tenant.network_id, existing.id, this.payloadVault, this.resources.leaseMs,
       );
       return claim
         ? deliveryRecord({ ...existing, delivery_status: 'sending' }, true, created, claim)
         : deliveryRecord(
-            terminalized ? { ...existing, delivery_status: 'failed' } : existing,
+            terminalized ? { ...existing, delivery_status: 'failed' }
+              : await deliveryByKey(client, tenant, notification.idempotencyKey) ?? existing,
             false,
             created,
           );
+  }
+
+  private async admit(client: PoolClient, networkId: string): Promise<void> {
+    const result = await client.query<{ active: string; payloads: string }>(`
+      SELECT
+        (SELECT COUNT(*) FROM (SELECT id FROM notifications
+          WHERE network_id = $1::BIGINT AND delivery_status IN ('pending', 'sending')
+          LIMIT $2::INTEGER) AS bounded_active)::TEXT AS active,
+        (SELECT COUNT(*) FROM (SELECT notification_id FROM notification_meta
+          WHERE network_id = $1::BIGINT AND meta_key = 'delivery_payload' AND value_kind = 'text'
+          LIMIT $3::INTEGER) AS bounded_payloads)::TEXT AS payloads
+    `, [networkId, this.outboxResources.activeCapacity, this.outboxResources.retainedPayloadCapacity]);
+    const counts = result.rows[0];
+    if (!counts) throw new Error('Notification outbox capacity was not returned.');
+    const active = Number(counts.active);
+    const payloads = Number(counts.payloads);
+    if (!Number.isSafeInteger(active) || active < 0 || !Number.isSafeInteger(payloads) || payloads < 0) {
+      throw new Error('Notification outbox capacity was invalid.');
+    }
+    if (active >= this.outboxResources.activeCapacity || payloads >= this.outboxResources.retainedPayloadCapacity) {
+      throw new NotificationSendFailedError('Notification delivery is busy. Try again.', true);
+    }
   }
 
   discoverDueNetworks(limit: number, afterNetworkId?: string): Promise<string[]> {
@@ -199,8 +235,21 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
   claimDue(networkId: string, limit: number): Promise<DeliveryClaim[]> {
     return this.runTransaction(networkId, async (client) => {
       await terminalizeExpired(client, networkId, Math.max(limit, 16));
-      const result = await client.query<DeliveryRow>(claimQuery(), [networkId, null, limit]);
+      const result = await client.query<DeliveryRow>(claimQuery(), [networkId, null, limit, this.resources.leaseMs]);
       return validateClaimedChannels(client, networkId, result.rows, this.payloadVault);
+    });
+  }
+
+  renew(claim: DeliveryClaim): Promise<boolean> {
+    return this.runTransaction(claim.networkId, async (client) => {
+      const result = await client.query(`
+        UPDATE notifications SET delivery_lease_expires_at = NOW() + $5::INTEGER * INTERVAL '1 millisecond'
+        WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
+          AND delivery_status = 'sending' AND delivery_lease_token = $4::UUID
+          AND delivery_lease_expires_at > NOW()
+        RETURNING id
+      `, [claim.networkId, claim.siteId, claim.id, claim.leaseToken, this.resources.leaseMs]);
+      return result.rows.length === 1;
     });
   }
 
@@ -213,6 +262,7 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
               delivery_lease_token = NULL, delivery_lease_expires_at = NULL
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
             AND delivery_status = 'sending' AND delivery_lease_token = $5::UUID
+            AND delivery_lease_expires_at > NOW()
           RETURNING id, network_id
         ), deleted AS (
           DELETE FROM notification_meta AS meta USING updated
@@ -237,6 +287,7 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
               delivery_lease_token = NULL, delivery_lease_expires_at = NULL
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
             AND delivery_status = 'sending' AND delivery_lease_token = $4::UUID
+            AND delivery_lease_expires_at > NOW()
           RETURNING id, network_id, delivery_status
         ), deleted AS (
           DELETE FROM notification_meta AS meta USING updated
@@ -260,6 +311,7 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
               delivery_lease_token = NULL, delivery_lease_expires_at = NULL
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
             AND delivery_status = 'sending' AND delivery_lease_token = $4::UUID
+            AND delivery_lease_expires_at > NOW()
           RETURNING id, network_id
         ), deleted AS (
           DELETE FROM notification_meta AS meta USING updated
@@ -274,6 +326,21 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
 
   cleanupTerminal(networkId: string, limit: number): Promise<number> {
     return this.runTransaction(networkId, async (client) => {
+      // Terminal payloads are delivery bytes, not inbox/audit objects. Clear
+      // stranded bytes independently while preserving every business record.
+      await client.query(`
+        WITH candidates AS MATERIALIZED (
+          SELECT meta.id FROM notification_meta AS meta
+          JOIN notifications AS notification ON notification.network_id = meta.network_id AND notification.id = meta.notification_id
+          WHERE meta.network_id = $1::BIGINT AND meta.meta_key = 'delivery_payload' AND meta.value_kind = 'text'
+            AND notification.delivery_status IN ('sent', 'delivered', 'failed')
+          -- Delivery can delete immutable payloads but cannot update metadata.
+          -- Serialize cleanup on its owning notification using the existing
+          -- scoped delivery UPDATE policy, without widening metadata RLS.
+          ORDER BY meta.notification_id LIMIT $2 FOR UPDATE OF notification SKIP LOCKED
+        )
+        DELETE FROM notification_meta USING candidates WHERE notification_meta.id = candidates.id
+      `, [networkId, limit]);
       const result = await client.query(`
         WITH candidates AS MATERIALIZED (
           SELECT id FROM notifications
@@ -315,18 +382,29 @@ function actionableNotificationExists(networkIdExpression: string): string {
           WHERE active_channel.id = notification.channel_id
             AND active_channel.status = 'enabled'
         )
+        OR NOT EXISTS (
+          SELECT 1 FROM notification_meta AS payload
+          WHERE payload.network_id = notification.network_id
+            AND payload.notification_id = notification.id
+            AND payload.meta_key = 'delivery_payload' AND payload.value_kind = 'text'
+        )
       )
   )`;
 }
 
 function cleanupNotificationExists(networkIdExpression: string): string {
-  return `EXISTS (
+  return `(EXISTS (
     SELECT 1 FROM notifications AS notification
     WHERE notification.network_id = ${networkIdExpression}
       AND notification.visibility = 'delivery_only'
       AND notification.delivery_status IN ('sent', 'delivered', 'failed')
       AND notification.updated_at <= NOW() - INTERVAL '30 days'
-  )`;
+  ) OR EXISTS (
+    SELECT 1 FROM notification_meta AS meta
+    JOIN notifications AS notification ON notification.network_id = meta.network_id AND notification.id = meta.notification_id
+    WHERE meta.network_id = ${networkIdExpression} AND meta.meta_key = 'delivery_payload' AND meta.value_kind = 'text'
+      AND notification.delivery_status IN ('sent', 'delivered', 'failed')
+  ))`;
 }
 
 async function resolveChannel(client: PoolClient, networkId: string, type: NotificationTransport) {
@@ -392,8 +470,9 @@ async function claimOne(
   networkId: string,
   notificationId: string,
   payloadVault: DeliveryPayloadVault,
+  leaseMs: number,
 ) {
-  const result = await client.query<DeliveryRow>(claimQuery(), [networkId, notificationId, 1]);
+  const result = await client.query<DeliveryRow>(claimQuery(), [networkId, notificationId, 1, leaseMs]);
   const claims = await validateClaimedChannels(client, networkId, result.rows, payloadVault);
   return { claim: claims[0], terminalized: result.rows.length > 0 && claims.length === 0 };
 }
@@ -443,12 +522,13 @@ function claimQuery(): string {
       SET delivery_status = 'sending', last_attempt_at = NOW(),
           attempt_count = notification.attempt_count + 1, next_attempt_at = NULL,
           delivery_lease_token = gen_random_uuid(),
-          delivery_lease_expires_at = NOW() + INTERVAL '2 minutes', failed_at = NULL
+          delivery_lease_expires_at = NOW() + $4::INTEGER * INTERVAL '1 millisecond', failed_at = NULL
       FROM candidates WHERE notification.id = candidates.id
       RETURNING notification.id, notification.network_id, notification.site_id,
                 notification.channel_id, notification.request_hash, notification.idempotency_key,
                 notification.delivery_status, notification.attempt_count,
                 notification.delivery_lease_token, notification.provider_message_id,
+                notification.delivery_lease_expires_at,
                 candidates.current_channel_revision, candidates.current_driver_key,
                 candidates.current_credential_authority
     )
@@ -456,6 +536,7 @@ function claimQuery(): string {
            claimed.channel_id::TEXT, claimed.request_hash, claimed.idempotency_key,
            claimed.delivery_status, claimed.attempt_count,
            claimed.delivery_lease_token::TEXT, claimed.provider_message_id,
+           claimed.delivery_lease_expires_at,
            payload.value_text AS encrypted_payload, claimed.current_channel_revision,
            claimed.current_driver_key, claimed.current_credential_authority
     FROM claimed JOIN notification_meta AS payload
@@ -470,6 +551,7 @@ async function terminalizeExpired(client: PoolClient, networkId: string, limit: 
     WITH ${effectiveChannelSelection()}, candidates AS MATERIALIZED (
       SELECT id FROM notifications
       WHERE network_id = $1::BIGINT AND delivery_status IN ('pending', 'sending')
+        AND (delivery_status = 'pending' OR delivery_lease_expires_at <= NOW())
         AND (
           attempt_count >= ${MAXIMUM_ATTEMPTS}
           OR (expires_at IS NOT NULL AND expires_at <= NOW())
@@ -490,6 +572,12 @@ async function terminalizeExpired(client: PoolClient, networkId: string, limit: 
           OR NOT EXISTS (
             SELECT 1 FROM selected_channels AS current_channel
             WHERE current_channel.id = notifications.channel_id
+          )
+          OR NOT EXISTS (
+            SELECT 1 FROM notification_meta AS payload
+            WHERE payload.network_id = notifications.network_id
+              AND payload.notification_id = notifications.id
+              AND payload.meta_key = 'delivery_payload' AND payload.value_kind = 'text'
           )
         )
       ORDER BY COALESCE(expires_at, last_attempt_at, created_at), id
@@ -641,10 +729,14 @@ function deliveryRecord(row: DeliveryRow, claimed: boolean, created: boolean, cl
 
 function deliveryClaim(row: DeliveryRow): DeliveryClaim {
   if (!row.delivery_lease_token || !row.encrypted_payload) throw new Error('The claimed delivery payload is unavailable.');
+  if (!row.delivery_lease_expires_at || !Number.isFinite(new Date(row.delivery_lease_expires_at).getTime())) {
+    throw new Error('The claimed delivery lease is unavailable.');
+  }
   return {
     id: row.id, networkId: row.network_id, siteId: row.site_id, channelId: row.channel_id,
     requestHash: row.request_hash, idempotencyKey: row.idempotency_key,
     attemptCount: Number(row.attempt_count), leaseToken: row.delivery_lease_token,
+    leaseExpiresAt: new Date(row.delivery_lease_expires_at!),
     encryptedPayload: row.encrypted_payload,
   };
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Image from 'next/image';
 import {
   type CreateNetworkSiteInput,
   type PlatformSite,
@@ -439,7 +438,7 @@ function SiteIcon({ iconURL, name }: { iconURL?: string; name: string }) {
       className="grid size-8 shrink-0 place-items-center overflow-hidden border border-[var(--border)] bg-[var(--surface-2)] text-xs font-semibold text-[var(--text-secondary)]"
     >
       {iconURL
-        ? <Image alt="" className="size-full object-cover" height={32} src={iconURL} unoptimized width={32} />
+        ? <img alt="" className="size-full object-cover" height={32} src={iconURL} width={32} />
         : name.slice(0, 1).toUpperCase()}
     </span>
   );

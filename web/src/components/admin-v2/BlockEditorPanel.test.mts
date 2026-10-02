@@ -4,15 +4,15 @@ import test from 'node:test';
 
 const sourceURL = new URL('./BlockEditorPanel.tsx', import.meta.url);
 
-test('uses the compiled catalog, schema inspector, revisioned tree, and active Theme preview', async () => {
+test('uses the scoped catalog, schema inspector, revisioned tree, and active Theme preview', async () => {
   const source = await readFile(sourceURL, 'utf8');
   assert.match(source, /useBlockTypes/u);
   assert.match(source, /useAdminPostBlocks/u);
   assert.match(source, /useReplaceAdminPostBlocks/u);
   assert.match(source, /BlockInspector/u);
-  assert.match(source, /createBlockThemeRegistry\(activeTheme\.blockTheme\)/u);
+  assert.match(source, /createInstalledBlockTheme\(activeTheme\.blockTheme/u);
   assert.match(source, /revision: history\.present\.revision/u);
-  assert.match(source, /definitions\.map/u);
+  assert.match(source, /localizedDefinitions\.map/u);
 });
 
 test('provides bounded history, keyboard movement, duplicate, transform, import, and complete states', async () => {

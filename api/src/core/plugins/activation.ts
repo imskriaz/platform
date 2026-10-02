@@ -10,7 +10,7 @@ export type PluginActivationRepository = {
     manifest: PluginManifest,
     client?: PoolClient,
   ): Promise<boolean>;
-  enabledKeys(scope: AdminScope): Promise<readonly string[]>;
+  enabledKeys(scope: AdminScope, client?: PoolClient): Promise<readonly string[]>;
 };
 
 export class PostgreSQLPluginActivationRepository implements PluginActivationRepository {
@@ -32,15 +32,18 @@ export class PostgreSQLPluginActivationRepository implements PluginActivationRep
       readEffectiveState(transactionClient, scope, manifest, this.#manifests, false));
   }
 
-  enabledKeys(scope: AdminScope): Promise<readonly string[]> {
-    return this.#runTransaction(transactionContext(scope), async (client) => {
+  enabledKeys(scope: AdminScope, client?: PoolClient): Promise<readonly string[]> {
+    const pinned = client !== undefined;
+    const operation = async (client: PoolClient) => {
+      if (pinned) await lockActivationHierarchy(client, scope);
       const manifests = [...this.#manifests.values()];
       const rows = await readActivationRows(client, scope, manifests.map(({ key }) => key));
       return Object.freeze(manifests
         .filter((manifest) => resolveEffectiveLifecycle(scope, rows, manifest, this.#manifests).state === 'enabled')
         .map(({ key }) => key)
         .sort());
-    });
+    };
+    return client ? operation(client) : this.#runTransaction(transactionContext(scope), operation);
   }
 }
 

@@ -22,6 +22,7 @@ type EffectiveRoleDefinition = {
   baseRoleKey?: RoleKey;
   default: boolean;
   reserved: boolean;
+  pluginOwner?: string;
 };
 
 export class RoleAuthorizationService {
@@ -39,6 +40,7 @@ export class RoleAuthorizationService {
     capabilityKey: string,
     action: RoleAction,
     transactionContext?: TransactionContext,
+    client?: PoolClient,
   ): Promise<boolean> {
     validateAuthorizationInput(actor, scope, action);
     const capability = this.registry.capability(capabilityKey);
@@ -54,7 +56,7 @@ export class RoleAuthorizationService {
     }
 
     return this.store.read(
-      { actor, scope, ...(transactionContext ? { transactionContext } : {}) },
+      { actor, scope, ...(transactionContext ? { transactionContext } : {}), ...(client ? { client } : {}) },
       async (reader) => this.evaluateStoredPolicy(reader, actor.roleKey, scope, capabilityKey, action),
     );
   }
@@ -205,6 +207,7 @@ function effectiveRoleDefinitions(
         baseRoleKey: row.baseRoleKey,
         default: false,
         reserved: false,
+        ...(row.pluginOwner ? { pluginOwner: row.pluginOwner } : {}),
       });
       // Rows arrive Platform, root Network to child Network, then Site. A
       // narrower scope that declares a default replaces the broader default;
@@ -229,6 +232,7 @@ function definitionLineage(
   registry: RoleCapabilityRegistry,
   definition: EffectiveRoleDefinition,
 ): readonly RoleKey[] {
+  if (definition.pluginOwner) return [definition.key];
   if (definition.baseRoleKey) {
     return [definition.key, ...registry.roleLineage(definition.baseRoleKey)];
   }

@@ -16,16 +16,18 @@ export function resolveResourceProfile(requested = 'auto', system = {}) {
   if (name === 'constrained') {
     return {
       name,
-      webBundler: 'turbopack',
+      webBundler: 'vite',
       webDevelopmentMemoryMB: 768,
       webRuntimeMemoryMB: 1024,
+      webBuildMemoryMB: 2048,
     };
   }
 
   return {
     name,
-    webBundler: 'turbopack',
+    webBundler: 'vite',
     webDevelopmentMemoryMB: 1536,
     webRuntimeMemoryMB: 768,
+    webBuildMemoryMB: 4096,
   };
 }

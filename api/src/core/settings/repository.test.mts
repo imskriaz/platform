@@ -122,7 +122,7 @@ test('site settings read returns only explicitly configured language directories
   assert.equal(result.presentation.homepage_mode, 'latest_posts');
   assert.deepEqual(result.presentation.archive_bases, { category: 'topics', tag: 'tag', author: 'author', search: 'search' });
   assert.equal(result.behavior.posts_per_page, 10);
-  assert.deepEqual(result.presentation.widgets, [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: true }]);
+  assert.deepEqual(result.presentation.widgets, []);
 });
 
 test('site settings atomically require the selected primary locale to be active', async () => {
@@ -139,7 +139,7 @@ test('site settings atomically require the selected primary locale to be active'
     },
   } as never), [{
     key: 'english', name: 'English', summary: 'English.', author: 'Test', version: '1.0.0', hostApi: 1,
-    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en', flagEmoji: '🇬🇧', pathSegment: 'en',
+    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en', flagEmoji: '🇬🇧', pathSegment: 'en', catalogs: [],
   }]);
 
   await assert.rejects(() => repository.updateSite(

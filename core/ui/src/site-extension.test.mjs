@@ -15,7 +15,8 @@ test('keeps contribution error boundaries on the React client boundary', () => {
   const source = readFileSync(new URL('./site-extension-renderer.tsx', import.meta.url), 'utf8');
   assert.match(source, /^"use client";/u);
   assert.match(source, /class ContributionBoundary extends React\.Component/u);
-  assert.match(source, /<ContributionBoundary key=\{`\$\{match\.index\}:\$\{match\[1\]\}`\} contributionKey=\{match\[1\]\}>/u);
+  assert.match(source, /<ContributionBoundary key=\{`\$\{match\.index\}:\$\{match\[1\]\}`\} contributionKey=\{match\[1\]\} resetKey=\{Render\}>/u);
+  assert.match(source, /this\.state\.failed && previous\.resetKey !== this\.props\.resetKey/u);
 });
 
 test('orders namespaced regions and admin menus by their declared priority', () => {

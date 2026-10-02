@@ -63,13 +63,12 @@ jobs:
 
       - name: Tests
         run: |
-          pnpm --filter @platform/api test
-          npm test
+          pnpm test
+          pnpm test:all
 
       - name: Design-token drift check
         run: |
-          pnpm --filter @platform/design-tokens generate
-          git diff --exit-code -- themes/community/tokens.css themes/community/tokens.ts
+          pnpm check:theme-tokens
 
       - name: OpenAPI TypeScript drift check
         run: |

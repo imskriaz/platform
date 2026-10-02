@@ -47,6 +47,12 @@ export {
 } from './core/plugins/registry.ts';
 export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './core/platform/readiness.ts';
 export { routeApiRequest } from './http/router.ts';
+export { LiveNotificationListener } from './core/live/notifications.ts';
+export { LiveContentTargets } from './core/live/content-targets.ts';
+export type { LiveContentScope, LiveContentSource, LiveContentTargetResolver } from './core/live/content-types.ts';
+export { resourceSnapshot, startResourceMonitoring, stopResourceMonitoring } from './core/observability/resources.ts';
+export { stopMarketplacePluginProcesses } from './core/plugins/registry.ts';
+export { terminateIsolatedPluginChildren } from './core/plugins/supervisor.ts';
 export { apiRequestMetrics, ApiRequestMetrics, type ApiRequestMetric } from './core/observability/metrics.ts';
 export {
   OutboundBulkheadError,
@@ -104,3 +110,7 @@ export {
   authenticationService,
   type AuthenticationServiceContract,
 } from './core/auth/service.ts';
+export { registerRuntimeFailureHandler, reportRuntimeFailure, runtimeFailed, type RuntimeFailureCode } from './core/platform/runtime-failure.ts';
+export { closeDatabasePool } from './database/pool.ts';
+export { closeExtensionStorage } from './core/extension-installation/storage.ts';
+export { validateStorageRoots, validatePhysicalStorageRoots } from '@platform/marketplace-client/storage';

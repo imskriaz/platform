@@ -1,0 +1,3 @@
+.plugin-ui-stack { display: grid; gap: var(--site-component-gap); }
+.plugin-ui-result-label { color: var(--site-muted-text); }
+.plugin-ui-result-value { overflow-wrap: anywhere; white-space: pre-wrap; }

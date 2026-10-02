@@ -1,0 +1,21 @@
+{
+  "name": "@platform/text-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:marketplace": "node ../../core/extensions/scripts/build-plugin-marketplace.mjs --root . --entry src/registration.ts",
+    "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family plugin --manifest manifest.json --entry src/registration.ts",
+    "check:release": "pnpm check:manifest && pnpm check-types && pnpm test && pnpm build:marketplace",
+    "check-types": "tsc --noEmit",
+    "test": "pnpm check:manifest && node --test src/*.test.mts"
+  },
+  "dependencies": { "@platform/extensions": "workspace:*" },
+  "devDependencies": {
+    "@platform/plugin-ui-sdk": "workspace:*",
+    "@types/node": "24.13.3",
+    "@types/react": "19.2.18",
+    "react": "19.2.8",
+    "typescript": "catalog:"
+  }
+}

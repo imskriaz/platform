@@ -1,0 +1,167 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Platform 1.0.0\n"
+"Language: bn\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Analyze"
+msgstr "বিশ্লেষণ"
+
+msgid "Callout"
+msgstr "বিশেষ বার্তা"
+
+msgid "Characters"
+msgstr "অক্ষর"
+
+msgid "Checked at"
+msgstr "পরীক্ষার সময়"
+
+msgid "Content"
+msgstr "বিষয়বস্তু"
+
+msgid "Heading"
+msgstr "শিরোনাম"
+
+msgid "No"
+msgstr "না"
+
+msgid "Text"
+msgstr "লেখা"
+
+msgid "Text analysis"
+msgstr "লেখা বিশ্লেষণ"
+
+msgid "Text tools"
+msgstr "টেক্সট টুলস"
+
+msgid "The request could not be completed."
+msgstr "অনুরোধটি সম্পন্ন করা যায়নি।"
+
+msgid "Within limit"
+msgstr "সীমার মধ্যে"
+
+msgid "Word limit"
+msgstr "শব্দসীমা"
+
+msgid "Words"
+msgstr "শব্দ"
+
+msgid "Yes"
+msgstr "হ্যাঁ"
+
+msgid "Add translation"
+msgstr "অনুবাদ যোগ করুন"
+
+msgid "Analyze text to save your first result."
+msgstr "প্রথম ফল সংরক্ষণ করতে লেখা বিশ্লেষণ করুন।"
+
+msgid "Back to saved analyses"
+msgstr "সংরক্ষিত বিশ্লেষণে ফিরে যান"
+
+msgid "Cancel"
+msgstr "বাতিল"
+
+msgid "Delete"
+msgstr "মুছুন"
+
+msgid "Delete analysis"
+msgstr "বিশ্লেষণ মুছুন"
+
+msgid "Discard your unsaved changes?"
+msgstr "আপনার অসংরক্ষিত পরিবর্তনগুলো বাতিল করবেন?"
+
+msgid "First page"
+msgstr "প্রথম পাতা"
+
+msgid "Loading saved analyses…"
+msgstr "সংরক্ষিত বিশ্লেষণ লোড হচ্ছে…"
+
+msgid "Next page"
+msgstr "পরবর্তী পাতা"
+
+msgid "No saved analyses on this page."
+msgstr "এই পাতায় কোনো সংরক্ষিত বিশ্লেষণ নেই।"
+
+msgid "Note"
+msgstr "নোট"
+
+msgid "Original language shown. Add a translation to edit this language."
+msgstr "মূল ভাষার লেখা দেখানো হচ্ছে। এই ভাষায় সম্পাদনা করতে অনুবাদ যোগ করুন।"
+
+msgid "Refresh"
+msgstr "রিফ্রেশ"
+
+msgid "Reset translation"
+msgstr "অনুবাদ রিসেট করুন"
+
+msgid "Save note"
+msgstr "নোট সংরক্ষণ করুন"
+
+msgid "Saved analyses"
+msgstr "সংরক্ষিত বিশ্লেষণ"
+
+msgid "The saved analysis could not be loaded or changed."
+msgstr "সংরক্ষিত বিশ্লেষণ লোড বা পরিবর্তন করা যায়নি।"
+
+msgid "This removes the saved analysis and its translations."
+msgstr "এতে সংরক্ষিত বিশ্লেষণ ও এর অনুবাদগুলো মুছে যাবে।"
+
+msgid "This saved analysis is unavailable."
+msgstr "এই সংরক্ষিত বিশ্লেষণ পাওয়া যাচ্ছে না।"
+
+msgid "Callout widget"
+msgstr ""
+
+msgid "Notes"
+msgstr "নোটসমূহ"
+
+msgid "Add note"
+msgstr "নোট যোগ করুন"
+
+msgid "Edit note"
+msgstr "নোট সম্পাদনা করুন"
+
+msgid "View note"
+msgstr "নোট দেখুন"
+
+msgid "Search notes"
+msgstr "নোট খুঁজুন"
+
+msgid "No notes found"
+msgstr "কোনো নোট পাওয়া যায়নি"
+
+msgid "Reviewer"
+msgstr "পর্যালোচক"
+
+msgid "Review notes with explicitly assigned permissions."
+msgstr "স্পষ্টভাবে নির্ধারিত অনুমতি দিয়ে নোট পর্যালোচনা করুন।"
+
+msgid "Read own"
+msgstr "নিজেরটি পড়ুন"
+
+msgid "Read others"
+msgstr "অন্যেরটি পড়ুন"
+
+msgid "Read private"
+msgstr "ব্যক্তিগতটি পড়ুন"
+
+msgid "Create"
+msgstr "তৈরি করুন"
+
+msgid "Edit own"
+msgstr "নিজেরটি সম্পাদনা করুন"
+
+msgid "Edit others"
+msgstr "অন্যেরটি সম্পাদনা করুন"
+
+msgid "Delete own"
+msgstr "নিজেরটি মুছুন"
+
+msgid "Delete others"
+msgstr "অন্যেরটি মুছুন"
+
+msgid "Publish"
+msgstr "প্রকাশ করুন"

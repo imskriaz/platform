@@ -60,13 +60,29 @@ test('normalizes bounded presentation placements and requires a Page for static 
     homepage_mode: 'page', homepage_post_id: '12', revision: 'A'.repeat(43),
     cover_asset_id: '7', posts_post_id: '13', privacy_policy_post_id: '14',
     navigation_items: [{ item_key: 'core.home', location_id: 'primary', position: 0, visible: true }],
-    widgets: [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: false }],
+    widgets: [{ placement_id: '11111111-1111-4111-8111-111111111111', widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: false, source_post_id: null, source_client_id: null }],
   });
   assert.equal(input.homepage_post_id, '12');
   assert.match(presentationRevision({ ...input, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' } }), /^[A-Za-z0-9_-]{43}$/u);
   assert.throws(() => normalizePresentation({ ...input, homepage_post_id: null }));
   assert.throws(() => normalizePresentation({ ...input, navigation_items: [...input.navigation_items, input.navigation_items[0]] }));
   assert.throws(() => normalizePresentation({ ...input, posts_post_id: '12' }));
+});
+
+test('widget instances use strict canonical identities, paired content locators and unique bounded area positions', () => {
+  const widget = { placement_id: '11111111-1111-4111-8111-111111111111', widget_key: 'core.important', sidebar_id: 'member.right',
+    position: 0, visible: true, source_post_id: null, source_client_id: null };
+  const input = { homepage_mode: 'latest_posts' as const, homepage_post_id: null, cover_asset_id: null, posts_post_id: null,
+    privacy_policy_post_id: null, revision: 'A'.repeat(43), navigation_items: [], widgets: [widget] };
+  const repeated = { ...widget, placement_id: '22222222-2222-4222-8222-222222222222', position: 1 };
+  assert.equal(normalizePresentation({ ...input, widgets: [widget, repeated] }).widgets.length, 2);
+  for (const change of [{ placement_id: '00000000-0000-0000-0000-000000000000' },
+    { source_post_id: '12' }, { source_client_id: 'block' }, { source_post_id: '12', source_client_id: '../block' }, { position: 100 }]) {
+    assert.throws(() => normalizePresentation({ ...input, widgets: [{ ...widget, ...change }] }));
+  }
+  assert.throws(() => normalizePresentation({ ...input, widgets: [{ ...widget, placement_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'.toUpperCase() }] }));
+  assert.throws(() => normalizePresentation({ ...input, widgets: [widget, widget] }));
+  assert.throws(() => normalizePresentation({ ...input, widgets: [widget, { ...repeated, position: 0 }] }));
 });
 
 test('normalizes typed Site behavior and rejects unsupported values', () => {

@@ -16,6 +16,18 @@ msgstr "একটি সাবস্ক্রিপশন নেটওয়া�
 msgid "Access state"
 msgstr "প্রবেশাধিকার অবস্থা"
 
+msgid "Administration"
+msgstr ""
+
+msgid "Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving."
+msgstr ""
+
+msgid "The draft could not be created. Try again."
+msgstr ""
+
+msgid "This block is unavailable. Its content is preserved."
+msgstr ""
+
 msgid "Account"
 msgstr "অ্যাকাউন্ট"
 
@@ -3518,3 +3530,195 @@ msgstr "এই সদস্য আর এই নেটওয়ার্কে �
 
 msgid "Your account cannot view this profile."
 msgstr "আপনার অ্যাকাউন্ট এই প্রোফাইল দেখতে পারে না।"
+
+msgid "Add Widget"
+msgstr ""
+
+msgid "Add translation"
+msgstr ""
+
+msgid "Block {number}"
+msgstr ""
+
+msgid "Choose a Widget"
+msgstr ""
+
+msgid "Choose a block"
+msgstr ""
+
+msgid "Choose published content"
+msgstr ""
+
+msgid "Content source"
+msgstr ""
+
+msgid "Content source unavailable"
+msgstr ""
+
+msgid "Content type"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "Move up"
+msgstr ""
+
+msgid "No Widgets are configured for this area."
+msgstr ""
+
+msgid "No matching blocks in this content."
+msgstr ""
+
+msgid "Remove Widget"
+msgstr ""
+
+msgid "Remove a Widget before adding another."
+msgstr ""
+
+msgid "Reset translation"
+msgstr ""
+
+msgid "Restore the Plugin or remove this Widget."
+msgstr ""
+
+msgid "Saving creates this {locale} translation. Leaving without saving creates nothing."
+msgstr ""
+
+msgid "Search published content"
+msgstr ""
+
+msgid "Selected content"
+msgstr ""
+
+msgid "Source block"
+msgstr ""
+
+msgid "This translation and its blocks will be deleted. The primary-language fallback will be restored."
+msgstr ""
+
+msgid "This translation is missing. The primary-language content is read-only."
+msgstr ""
+
+msgid "Translate {title}"
+msgstr ""
+
+msgid "Unavailable Widget"
+msgstr ""
+
+msgid "Visible"
+msgstr ""
+
+msgid "Check the selected language or setting."
+msgstr ""
+
+msgid "Create a local override in the primary language before translating this setting."
+msgstr ""
+
+msgid "Create local override"
+msgstr ""
+
+msgid "Discard your unsaved changes?"
+msgstr ""
+
+msgid "Extension unavailable"
+msgstr ""
+
+msgid "Inherited from Network"
+msgstr ""
+
+msgid "Inherited from Platform"
+msgstr ""
+
+msgid "Languages could not be refreshed."
+msgstr ""
+
+msgid "Loading settings…"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "No settings are available."
+msgstr ""
+
+msgid "Remove this saved override?"
+msgstr ""
+
+msgid "Reset this setting? Its saved translations will also be removed."
+msgstr ""
+
+msgid "Save setting"
+msgstr ""
+
+msgid "Saved for this Site"
+msgstr ""
+
+msgid "Saved translation"
+msgstr ""
+
+msgid "Setting"
+msgstr ""
+
+msgid "Setting saved."
+msgstr ""
+
+msgid "Settings could not be loaded."
+msgstr ""
+
+msgid "The result could not be confirmed. Reload before saving again."
+msgstr ""
+
+msgid "This setting changed. Reload before saving."
+msgstr ""
+
+msgid "Translation missing. Primary text is shown."
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+msgid "Run"
+msgstr ""
+
+msgid "Settings could not be refreshed."
+msgstr ""
+
+msgid "The extension changed. Reload before running again."
+msgstr ""
+
+msgid "The extension screen could not be loaded."
+msgstr ""
+
+msgid "The request could not be completed."
+msgstr ""
+
+msgid "Translations unavailable. Original text is shown."
+msgstr ""
+
+msgid "Workspace"
+msgstr ""
+
+msgid "Review drafts"
+msgstr ""
+
+msgid "Start another draft"
+msgstr ""
+
+msgid "Start another draft?"
+msgstr ""
+
+msgid "A previous save may already exist. Review your drafts before starting another."
+msgstr ""
+
+msgid "Review your drafts before starting another."
+msgstr ""
+
+msgid "Plugin roles remain available; this removes only local permissions."
+msgstr ""
+
+msgid "Plugin roles keep their declarations. Removing them clears local permissions; other roles are deleted."
+msgstr ""

@@ -1,6 +1,6 @@
 const LITTLE_ENDIAN_MAGIC = 0x950412de;
 const BIG_ENDIAN_MAGIC = 0xde120495;
-const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+export const GETTEXT_CATALOG_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_MAX_MESSAGES = 100_000;
 const MAX_STRING_BYTES = 1024 * 1024;
 
@@ -21,7 +21,7 @@ export function parseMO(
   content: Uint8Array,
   limits: Readonly<{ maxBytes?: number; maxMessages?: number }> = {},
 ): GettextCatalog {
-  const maxBytes = limits.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxBytes = limits.maxBytes ?? GETTEXT_CATALOG_MAX_BYTES;
   const maxMessages = limits.maxMessages ?? DEFAULT_MAX_MESSAGES;
   if (content.byteLength < 28 || content.byteLength > maxBytes) throw new InvalidMOError('The MO file size is invalid.');
   const view = new DataView(content.buffer, content.byteOffset, content.byteLength);
@@ -36,11 +36,12 @@ export function parseMO(
   assertTable(content.byteLength, translationsOffset, messageCount);
 
   const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decodedBudget = { remaining: maxBytes };
   const rawMessages = new Map<string, readonly string[]>();
   let headerText = '';
   for (let index = 0; index < messageCount; index += 1) {
-    const original = readString(content, view, originalsOffset + index * 8, littleEndian, decoder);
-    const translation = readString(content, view, translationsOffset + index * 8, littleEndian, decoder);
+    const original = readString(content, view, originalsOffset + index * 8, littleEndian, decoder, decodedBudget);
+    const translation = readString(content, view, translationsOffset + index * 8, littleEndian, decoder, decodedBudget);
     if (original === '') {
       headerText = translation;
       continue;
@@ -86,10 +87,12 @@ export function ngettext(
   return translations?.[catalog.pluralIndex(count)] || (count === 1 ? singular : plural);
 }
 
-function readString(content: Uint8Array, view: DataView, tableOffset: number, littleEndian: boolean, decoder: TextDecoder): string {
+function readString(content: Uint8Array, view: DataView, tableOffset: number, littleEndian: boolean, decoder: TextDecoder, budget: { remaining: number }): string {
   const length = view.getUint32(tableOffset, littleEndian);
   const offset = view.getUint32(tableOffset + 4, littleEndian);
   if (length > MAX_STRING_BYTES || offset > content.byteLength || length > content.byteLength - offset) invalid('The MO string table is invalid.');
+  if (length > budget.remaining) invalid('The MO decoded text exceeds its size limit.');
+  budget.remaining -= length;
   try {
     return decoder.decode(content.subarray(offset, offset + length));
   } catch {

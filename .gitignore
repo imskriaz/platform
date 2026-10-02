@@ -18,12 +18,14 @@ pnpm-store/
 .agents/
 
 # ──────────────────────────────────────────────
-# Next.js
+# Vite and web releases
 # ──────────────────────────────────────────────
+web/.web-*/
+# Retained only until the tagged Next baseline has been measured and removed.
 .next/
 .next-dev/
 .next-node-dev/
-out/
+web/.next*/
 next-env.d.ts
 
 # ──────────────────────────────────────────────
@@ -123,5 +125,4 @@ temp/
 *.pid
 *.seed
 *.pid.lock
-web/.next*
 output/

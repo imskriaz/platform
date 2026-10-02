@@ -1,3 +1,6 @@
+import type { PostEffectAuthorization } from '../admin-content/current-post-authorization.ts';
+import type { PoolClient } from 'pg';
+import type { AdminTransactionRunner } from '../admin-content/types.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BlockTree, BlockTypeDefinition, PostTypeDefinition, ReplaceBlocks } from '@platform/api-client';
@@ -32,13 +35,14 @@ class Repository implements BlockRepository {
   async get(): Promise<BlockTree> { return tree; }
   async getPublic(): Promise<BlockTree> { return tree; }
   async postOwner(): Promise<{ authorUserId: string; postType: string; status: string }> { return { authorUserId: '42', postType: 'post', status: 'draft' }; }
-  async replace(_tenant: typeof tenant, postId: string, _revision: string, blocks: ReplaceBlocks['blocks']): Promise<BlockTree> {
+  async replace(_tenant: typeof tenant, postId: string, _revision: string, blocks: ReplaceBlocks['blocks'], client: PoolClient | undefined, authorizeEffect: PostEffectAuthorization): Promise<BlockTree> {
+    await authorizeEffect(client!, { author_user_id: '42', post_type: 'post' });
     return { post_id: postId, revision: tree.revision, blocks };
   }
 }
 
 test('authorizes block reads and replaces validated trees through one Core service', async () => {
-  const service = new DefaultBlockService(new Repository(), { types: () => [blockType], get: (key) => key === blockType.key ? blockType : undefined }, { types: () => [postType] }, new Roles());
+  const service = new DefaultBlockService(new Repository(), { types: () => [blockType], get: (key) => key === blockType.key ? blockType : undefined }, { types: () => [postType] }, new Roles(), undefined, undefined, undefined, transaction);
   assert.deepEqual(await service.get(tenant, { userId: '42' }, '12'), tree);
   const input = { revision: tree.revision, blocks: [{ client_id: 'heading', block_type: blockType.key, parent_client_id: null, sort_order: 0, content: { text: 'Hello' } }] } satisfies ReplaceBlocks;
   assert.equal((await service.replace(tenant, { userId: '42' }, '12', input)).blocks[0]?.block_type, blockType.key);
@@ -47,4 +51,24 @@ test('authorizes block reads and replaces validated trees through one Core servi
 test('fails closed when block access is denied', async () => {
   const service = new DefaultBlockService(new Repository(), { types: () => [blockType], get: () => blockType }, { types: () => [postType] }, new Roles(false));
   await assert.rejects(service.get(tenant, { userId: '42' }, '12'), BlockForbiddenError);
+});
+
+const transaction: AdminTransactionRunner = async (context, operation) => {
+  context.signal?.throwIfAborted();
+  const result = await operation({ query: async (sql: string) => ({ rows: sql.includes('lock_current_requester') ? [{ platform_admin: false, network_admin: false }] : [] }) } as unknown as PoolClient);
+  context.signal?.throwIfAborted();
+  return result;
+};
+
+
+test('block mutation rejects revoked current authority and cancellation before persistence', async () => {
+  let writes = 0;
+  const repository = new Repository();
+  repository.replace = async () => { writes += 1; return tree; };
+  const service = new DefaultBlockService(repository, { types: () => [blockType], get: () => blockType }, { types: () => [postType] },
+    { allowed: async (_actor, _scope, _capability, _action, _context, client) => !client }, undefined, undefined, undefined, transaction);
+  await assert.rejects(service.replace(tenant, { userId: '42', platformAdmin: true }, '12', { revision: tree.revision, blocks: [] }), BlockForbiddenError);
+  const controller = new AbortController(); controller.abort(new Error('cancelled'));
+  await assert.rejects(service.replace(tenant, { userId: '42' }, '12', { revision: tree.revision, blocks: [] }, controller.signal), /cancelled/u);
+  assert.equal(writes, 0);
 });

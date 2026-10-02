@@ -1,5 +1,5 @@
 import { constants as fsConstants, promises as fs } from 'node:fs';
-import path from 'node:path';
+import { validatedStorageRoot } from '@platform/marketplace-client/storage';
 import type { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import {
@@ -72,10 +72,8 @@ export class FileMarketplaceDownloadStore {
   }
 
   private root(): string {
-    if (!this.#configuredRoot) {
-      throw new MarketplaceArtifactError('Marketplace artifact storage is unavailable.');
-    }
-    return path.resolve(this.#configuredRoot);
+    try { return validatedStorageRoot('MARKETPLACE_STORAGE_ROOT', this.#configuredRoot); }
+    catch { throw new MarketplaceArtifactError('Marketplace artifact storage is unavailable.'); }
   }
 }
 

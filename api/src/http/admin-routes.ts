@@ -1,3 +1,4 @@
+import { postMutationBodyLimitBytes } from '@platform/api-client/post-creation-command';
 import type {
   AuthUser,
   AdminPluginListQuery,
@@ -45,7 +46,7 @@ import { Readable } from 'node:stream';
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
-import { InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
+import { AdminContentCapacityError, InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
 import { InvalidSettingsError, NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { readStrictJSONObject, InvalidRequestError } from './input.ts';
@@ -517,7 +518,9 @@ export async function routeAdminOperation(
       case 'listAdminPosts':
         return jsonResponse(await runtime.adminPosts.list(tenant, actor, adminPostQuery(request)));
       case 'createAdminPost':
-        return jsonResponse(await runtime.adminPosts.create(tenant, actor, await readBody<CreatePostInput>(request, ['post_type', 'locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'visibility', 'category_term_ids', 'tag_term_ids', 'distribution_site_ids', 'translation_post_id'])), 201);
+        assertNoQuery(request);
+        request.signal.throwIfAborted();
+        return jsonResponse(await runtime.adminPosts.create(tenant, actor, await readBody<CreatePostInput>(request, ['command_key', 'post_type', 'locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'visibility', 'category_term_ids', 'tag_term_ids', 'distribution_site_ids', 'translation_post_id'], postMutationBodyLimitBytes), request.signal), 201);
       case 'getAdminPostEditorOptions':
         return jsonResponse(await runtime.adminPosts.editorOptions(tenant, actor, editorOptionsQuery(request)));
       case 'listAdminPostTypes':
@@ -532,12 +535,13 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.sitePostTypes.put(
           tenant,
+          actor,
           pathParameters.postType ?? '',
           await readBody<PutSitePostTypeInput>(request, ['revision', 'active', 'labels', 'description', 'public', 'hierarchical', 'rewrite_base', 'editor_features', 'taxonomies', 'menu_order', 'show_ui', 'show_in_menu', 'show_in_nav_menus', 'show_in_admin_bar', 'show_in_rest', 'rest_base', 'menu_icon', 'has_archive']),
         ));
       case 'resetSitePostType':
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
-        await runtime.sitePostTypes.reset(tenant, pathParameters.postType ?? '', requiredRevision(request));
+        await runtime.sitePostTypes.reset(tenant, actor, pathParameters.postType ?? '', requiredRevision(request));
         return new Response(null, { status: 204 });
       case 'getSitePostFields':
         assertNoQuery(request);
@@ -547,18 +551,20 @@ export async function routeAdminOperation(
         assertNoQuery(request);
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         const input = await readBody<UpdatePostFieldSchemaInput>(request, ['revision', 'groups']);
-        return jsonResponse(await runtime.sitePostTypes.replaceFieldSchema(tenant, pathParameters.postType ?? '', input.revision, input.groups));
+        return jsonResponse(await runtime.sitePostTypes.replaceFieldSchema(tenant, actor, pathParameters.postType ?? '', input.revision, input.groups));
       }
       case 'getAdminPostFields':
         assertNoQuery(request);
         return jsonResponse(await runtime.postFieldValues.get(tenant, actor, pathParameters.postId ?? ''));
       case 'updateAdminPostFields':
         assertNoQuery(request);
+        request.signal.throwIfAborted();
         return jsonResponse(await runtime.postFieldValues.replace(
           tenant,
           actor,
           pathParameters.postId ?? '',
           await readBody<UpdatePostFieldValuesInput>(request, ['revision', 'answers']),
+          request.signal,
         ));
       case 'listAdminTerms':
         return jsonResponse(await runtime.adminTerms.list(tenant, actor, adminTermQuery(request)));
@@ -570,17 +576,20 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.blocks.get(tenant, actor, pathParameters.postId ?? ''));
       case 'replaceAdminPostBlocks':
         assertNoQuery(request);
+        request.signal.throwIfAborted();
         return jsonResponse(await runtime.blocks.replace(
           tenant,
           actor,
           pathParameters.postId ?? '',
           await readBody<ReplaceBlocks>(request, ['revision', 'blocks'], 500_000),
+          request.signal,
         ));
       case 'getAdminPostFeaturedMedia':
         assertNoQuery(request);
         return jsonResponse(await runtime.featuredMedia.get(tenant, actor, pathParameters.postId ?? ''));
       case 'replaceAdminPostFeaturedMedia':
         assertNoQuery(request);
+        request.signal.throwIfAborted();
         return jsonResponse(await runtime.featuredMedia.replace(
           tenant,
           actor,
@@ -590,20 +599,26 @@ export async function routeAdminOperation(
             ['revision', 'presentation_mode', 'items'],
             100_000,
           ),
+          request.signal,
         ));
       case 'deleteAdminPostFeaturedMedia':
         assertNoQuery(request);
+        request.signal.throwIfAborted();
         await runtime.featuredMedia.delete(
           tenant,
           actor,
           pathParameters.postId ?? '',
           requiredEntityTag(request),
+          request.signal,
         );
         return new Response(null, { status: 204 });
       case 'updateAdminPost':
-        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'])));
+        assertNoQuery(request);
+        request.signal.throwIfAborted();
+        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'], postMutationBodyLimitBytes), request.signal));
       case 'deleteAdminPost':
-        await runtime.adminPosts.delete(tenant, actor, pathParameters.postId ?? '', requiredRevision(request));
+        request.signal.throwIfAborted();
+        await runtime.adminPosts.delete(tenant, actor, pathParameters.postId ?? '', requiredRevision(request), request.signal);
         return new Response(null, { status: 204 });
       case 'listAdminPostRevisions': {
         const params = new URL(request.url).searchParams;
@@ -616,12 +631,21 @@ export async function routeAdminOperation(
         ));
       }
       case 'getAdminPostAutosave': return jsonResponse(await runtime.adminPosts.autosave(tenant, actor, pathParameters.postId ?? ''));
-      case 'replaceAdminPostAutosave': return jsonResponse(await runtime.adminPosts.replaceAutosave(tenant, actor, pathParameters.postId ?? '', await readBody(request, ['base_revision', 'snapshot'])));
-      case 'deleteAdminPostAutosave': await runtime.adminPosts.deleteAutosave(tenant, actor, pathParameters.postId ?? ''); return new Response(null, { status: 204 });
+      case 'replaceAdminPostAutosave':
+        assertNoQuery(request);
+        request.signal.throwIfAborted();
+        return jsonResponse(await runtime.adminPosts.replaceAutosave(tenant, actor, pathParameters.postId ?? '', await readBody(request, ['base_revision', 'snapshot'], postMutationBodyLimitBytes), request.signal));
+      case 'deleteAdminPostAutosave':
+        assertNoQuery(request);
+        request.signal.throwIfAborted();
+        await runtime.adminPosts.deleteAutosave(tenant, actor, pathParameters.postId ?? '', request.signal);
+        return new Response(null, { status: 204 });
       case 'getPostTermAssignment':
         return jsonResponse(await runtime.adminPosts.assignment(tenant, actor, pathParameters.postId ?? '', requiredTaxonomy(request)));
       case 'replacePostTermAssignment':
-        return jsonResponse(await runtime.adminPosts.replaceAssignment(tenant, actor, pathParameters.postId ?? '', await readBody<ReplacePostTermAssignmentInput>(request, ['taxonomy', 'expected_term_ids', 'term_ids'])));
+        assertNoQuery(request);
+        request.signal.throwIfAborted();
+        return jsonResponse(await runtime.adminPosts.replaceAssignment(tenant, actor, pathParameters.postId ?? '', await readBody<ReplacePostTermAssignmentInput>(request, ['taxonomy', 'expected_term_ids', 'term_ids']), request.signal));
       case 'getAdminTerm':
         assertNoQuery(request);
         return jsonResponse(await runtime.adminTerms.get(tenant, actor, pathParameters.termId ?? ''));
@@ -855,6 +879,7 @@ export async function routeAdminOperation(
     if (error instanceof PostFieldValuesNotFoundError) return apiError(404, 'post_fields_not_found', 'Post Fields are not available for this content.');
     if (error instanceof PostFieldValuesForbiddenError) return apiError(403, 'capability_required', 'You do not have access to these Post Fields.');
     if (error instanceof PostFieldValuesRevisionConflictError) return apiError(409, 'revision_conflict', 'These Post Fields changed. Reload and try again.');
+    if (error instanceof AdminContentCapacityError) return apiError(503, 'content_capacity', 'Draft creation is temporarily unavailable. Try again later.');
     if (error instanceof AdminContentNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminContentConflictError || error instanceof AdminContentInUseError) return apiError(409, 'conflict', 'The requested change could not be applied.');
     if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError || error instanceof AdminPolicyForbiddenError) {

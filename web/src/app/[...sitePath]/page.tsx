@@ -2,7 +2,8 @@
 
 import { usePosts, type PublishedPostArchiveContext } from '@platform/api-client';
 import { ErrorState, LoadingState, RemoteDataContainer } from '@platform/ui';
-import { notFound, useParams } from 'next/navigation';
+import { useParams } from 'react-router';
+import NotFound from '../not-found';
 import { SitePageChrome, useSitePresentation } from '@/components/SiteChrome';
 import { formatMediumDate } from '@/lib/dateFormat';
 import { PublicPostDiscussion } from '@/components/public/PublicPostDiscussion';
@@ -11,8 +12,8 @@ import { publicArchiveRoute } from '@/lib/publicArchive';
 import type { MessageTranslator } from '@/lib/messageTranslator';
 
 export default function SelectedSitePage() {
-  const parameters = useParams<{ sitePath?: string[] }>();
-  const path = (parameters.sitePath ?? []).join('/');
+  const parameters = useParams();
+  const path = parameters['*'] ?? '';
   const { info, presentation, theme, locale, __ } = useSitePresentation();
   const postsPage = presentation.data?.posts_post;
   const privacyPage = presentation.data?.privacy_policy_post;
@@ -39,7 +40,7 @@ export default function SelectedSitePage() {
   }
   if (archive) {
     const context = posts.data?.archive_context;
-    if (posts.data && (!context || context.template !== archive.template)) notFound();
+    if (posts.data && (!context || context.template !== archive.template)) return <NotFound />;
     const routeLabel = Object.values(archive.query)[0] ?? '';
     return (
       <SitePageChrome>
@@ -79,7 +80,9 @@ export default function SelectedSitePage() {
       </SitePageChrome>
     );
   }
-  if (!postsPage || !showsPosts) notFound();
+  if (posts.isLoading) return <SitePageChrome><LoadingState message={__('Loading Page…')} /></SitePageChrome>;
+  if (posts.error) return <SitePageChrome><ErrorState title={__('Page unavailable')} onRetry={() => posts.refetch()} /></SitePageChrome>;
+  if (!postsPage || !showsPosts) return <NotFound />;
 
   return (
     <SitePageChrome>

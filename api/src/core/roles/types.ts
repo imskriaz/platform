@@ -50,6 +50,7 @@ export type RoleCapabilityGroup = {
   name: string;
   description: string;
   order: number;
+  textDomain?: string;
 };
 
 export type RoleCapability = {
@@ -74,6 +75,11 @@ export type StoredRoleDefinition = {
   state: 'inherit' | 'defined' | 'deleted';
   baseRoleKey?: RoleKey;
   default: boolean;
+  pluginOwner?: string;
+  pluginVersion?: string;
+  pluginGeneration?: string;
+  pluginMaterialized?: boolean;
+  textDomain?: string;
 };
 
 export type StoredRoleOverride = {

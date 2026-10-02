@@ -25,3 +25,13 @@ export function principalTransactionContext(tenant: TenantContext, principal: Au
     siteAdmin: false,
   };
 }
+
+export async function authenticatedAdminContext(request: Request, tenant: TenantContext,
+  authentication: Pick<AuthenticationServiceContract, 'session'>) {
+  const principal = await authenticatedPrincipal(request, tenant, authentication);
+  const transactionContext = principalTransactionContext(tenant, principal);
+  return { tenant, transactionContext, actor: {
+    userId: principal.id, networkId: tenant.network_id, platformAdmin: principal.platform_admin,
+    networkAdmin: transactionContext.networkAdmin, siteAdmin: transactionContext.siteAdmin,
+  } };
+}

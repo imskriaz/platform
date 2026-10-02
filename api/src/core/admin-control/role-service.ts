@@ -4,7 +4,7 @@ import { RoleCapabilityRegistry, PROTECTED_ROLE_KEYS, resolutionScopes, validRol
 import type { AdminActor, AdminRequestContext, AdminRoleRepository, RoleMutationSnapshot, StoredRoleDefinitionRow } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 
-const ROLE_KEY = /^(?:admin|user|guest|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/u;
+const ROLE_KEY = /^(?:admin|user|guest|[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/u;
 const CUSTOM_ROLE_KEY = /^custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const REVISION = /^[A-Za-z0-9_-]{43}$/u;
 
@@ -53,6 +53,7 @@ export class AdminRoleService {
     const definition = definitions.find((candidate) => candidate.roleKey === key);
     if (!definition || this.isHidden(key)) throw new AdminPolicyNotFoundError('The role is not available.');
     const current = this.toDetail(scope, definition, persisted.overrides, persisted.assignments);
+    if (definition.pluginOwner && (normalizedInput.name !== definition.name || normalizedInput.description !== definition.description || normalizedInput.base_role_key !== null || normalizedInput.is_default)) throw new AdminPolicyInputError('The Plugin role declaration cannot be changed.');
     if (!current.editable) throw new AdminPolicyForbiddenError();
     if (current.default && !input.is_default) throw new AdminPolicyDependencyError('The current default role must be replaced before it can be changed.');
     if (current.revision !== normalizedInput.revision) throw new AdminPolicyConflictError();
@@ -86,6 +87,7 @@ export class AdminRoleService {
       const assignmentCount = state.assignments.find((row) => row.roleKey === key)?.count ?? definition.assignmentCount ?? 0;
       if (definition.default) throw new AdminPolicyDependencyError('The default role cannot be deleted.');
       if (assignmentCount > 0) throw new AdminPolicyDependencyError('The role is still in use.');
+      if (definition.pluginOwner && (!definition.pluginMaterialized || !sameScope(definition.scope, scope))) throw new AdminPolicyDependencyError('The Plugin role has no local decisions to remove.');
     }
     await this.repository.deleteMany(scope, keys, context);
     return { deleted_role_keys: keys };
@@ -130,7 +132,8 @@ export class AdminRoleService {
       reserved,
       editable: !reserved,
       custom: definition.roleKey.startsWith('custom.'),
-      deletable: !reserved && !definition.default && assignmentCount === 0,
+      ...(definition.pluginOwner ? { plugin_owner: definition.pluginOwner, text_domain: definition.textDomain } : {}),
+      deletable: !reserved && !definition.default && assignmentCount === 0 && (!definition.pluginOwner || Boolean(definition.pluginMaterialized) && sameScope(definition.scope, scope)),
       default: definition.default,
       base_role_key: definition.baseRoleKey ?? null,
       assignment_count: assignmentCount,
@@ -208,6 +211,8 @@ function capabilityGroups(registry: RoleCapabilityRegistry, capabilities: readon
   for (const capability of capabilities) {
     const actions = capability.actions.map((action) => ({ key: action.key, name: action.name, description: action.description ?? '', state: permissionState(registry, scope, definition, capability, action.key, overrides, reserved) }));
     const group = byGroup.get(capability.groupKey) ?? { key: capability.groupKey, name: registry.groups().find((candidate) => candidate.key === capability.groupKey)?.name ?? capability.groupKey, description: registry.groups().find((candidate) => candidate.key === capability.groupKey)?.description ?? '', capabilities: [] };
+    const declaredGroup = registry.groups().find((candidate) => candidate.key === capability.groupKey);
+    if (declaredGroup?.textDomain) group.text_domain = declaredGroup.textDomain;
     group.capabilities.push({ key: capability.key, name: capability.name, description: capability.description, actions });
     byGroup.set(capability.groupKey, group);
   }
@@ -273,7 +278,7 @@ function validateScope(scope: RoleScope): void {
   if (!validRoleScope(scope)) throw new AdminPolicyInputError('The selected scope is invalid.');
 }
 function validateRoleInput(key: string, name: string, description: string, base: string | null): void {
-  if (!ROLE_KEY.test(key) || name.trim() !== name || !name || [...name].length > 120 || description.trim() !== description || [...description].length > 500 || (base !== null && base !== 'user' && base !== 'guest')) throw new AdminPolicyInputError();
+  if (!ROLE_KEY.test(key) || key.length > 80 || name.trim() !== name || !name || [...name].length > 120 || description.trim() !== description || [...description].length > 500 || (base !== null && base !== 'user' && base !== 'guest')) throw new AdminPolicyInputError();
 }
 function positiveId(value: string | undefined): boolean { return Boolean(value && /^[1-9][0-9]*$/u.test(value)); }
 function sameScope(left: RoleScope, right: RoleScope): boolean { return left.scopeType === right.scopeType && (left.networkId ?? '') === (right.networkId ?? '') && (left.siteId ?? '') === (right.siteId ?? ''); }

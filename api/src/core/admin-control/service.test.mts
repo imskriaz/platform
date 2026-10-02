@@ -54,3 +54,16 @@ test('admin role service bulk validates bounded deletes and assignments', async 
   const assigned = await service.bulkAssign(context, scope, { scope_type: 'site', role_key: 'user', user_ids: ['8', '7'] });
   assert.deepEqual(assigned, { updated_user_ids: ['7', '8'], role_key: 'user' });
 });
+
+test('Plugin roles expose owner catalog identity while keeping declared labels, base and default immutable', async () => {
+  const repository = new MemoryRoleRepository();
+  repository.rows.push({ scope, roleKey: 'sample.reviewer', state: 'defined', default: false, name: 'Reviewer', description: 'Review entries.', pluginOwner: 'sample', textDomain: 'sample', pluginVersion: '1.0.0', pluginGeneration: '1', pluginMaterialized: false });
+  const service = new AdminRoleService(new RoleCapabilityRegistry(), repository);
+  const role = await service.get(context, scope, 'sample.reviewer');
+  assert.equal(role.plugin_owner, 'sample'); assert.equal(role.text_domain, 'sample');
+  assert.equal(role.editable, true); assert.equal(role.deletable, false); assert.equal(role.allowed_action_count, 0);
+  const input = { scope_type: 'site' as const, revision: role.revision, name: role.name, description: role.description, base_role_key: null, is_default: false, capabilities: role.groups.flatMap((group) => group.capabilities.map((capability) => ({ key: capability.key, actions: capability.actions.map((action) => ({ key: action.key, state: 'inherit' as const })) }))) };
+  for (const change of [{ name: 'Changed' }, { description: 'Changed' }, { is_default: true }, { base_role_key: 'user' }]) await assert.rejects(service.update(context, scope, role.key, { ...input, ...change }), { code: 'invalid_request' });
+  await service.update(context, scope, role.key, input);
+  await assert.rejects(service.bulkDelete(context, scope, { scope_type: 'site', role_keys: [role.key] }), { code: 'dependency_conflict' });
+});

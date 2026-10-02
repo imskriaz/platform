@@ -14,6 +14,28 @@ import {
   siteAdminNavigation,
 } from './adminNavigation.ts';
 import type { PostTypeDefinition } from '@platform/api-client';
+import type { PluginApplicationDescriptor } from '@platform/api-client';
+
+test('packaged PostTypes discover canonical generic routes and their owner catalog without application screens', () => {
+  const type: PostTypeDefinition={key:'sample.note',owner:'sample',text_domain:'sample',capability_key:'sample.notes',labels:{name:'Notes',singular_name:'Note',add_new_item:'Add note',edit_item:'Edit note',view_item:'View note',search_items:'Search notes',not_found:'No notes'},public:true,hierarchical:false,rewrite_base:'sample-notes',editor_features:['title'],taxonomies:[],menu_order:20,show_ui:true,show_in_menu:true};
+  const navigation=createSiteAdminNavigation([type], []);
+  const item=navigation.find((candidate)=>candidate.postType===type.key);
+  assert.equal(item?.href,'/admin/posts?post_type=sample.note');
+  assert.equal(item?.textDomain,'sample');
+  assert.equal(item?.submenu?.[0]?.href,'/admin/posts/new?post_type=sample.note');
+  assert.equal(createSiteAdminNavigation([],[]).some((candidate)=>candidate.postType===type.key),false);
+});
+
+test('installed declarative applications contribute owner-scoped menu routes without compiled code', () => {
+  const descriptor = { plugin_key: 'sample-tools', text_domain: 'sample-tools', version: '1.0.0', activation_generation: '9', application: { label: 'Sample tools' } } as PluginApplicationDescriptor;
+  const items = createSiteAdminNavigation([], [], [descriptor]);
+  const item = items.find((candidate) => candidate.destination === 'extension:sample-tools');
+  assert.equal(item?.href, '/admin/extensions/sample-tools');
+  assert.equal(item?.label, 'Sample tools');
+  assert.equal(navigationItemIsActive(item!, 'extension:sample-tools'), true);
+  assert.equal(navigationItemIsActive(item!, 'extension:other-tools'), false);
+  assert.equal(createSiteAdminNavigation([], [], []).some((candidate) => candidate.destination === 'extension:sample-tools'), false);
+});
 
 type NavigationItem = (typeof siteAdminNavigation)[number];
 

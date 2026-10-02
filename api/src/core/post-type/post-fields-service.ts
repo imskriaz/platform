@@ -1,3 +1,5 @@
+import type { AdminTransactionRunner } from '../admin-content/types.ts';
+import { authorizeCurrentPostEffect, currentPostRequester } from '../admin-content/current-post-authorization.ts';
 import { createHash } from 'node:crypto';
 import type { FieldRuntime } from '../field/runtime.ts';
 import type { FieldValue, NormalizedFieldSubmissionAnswer } from '@platform/field';
@@ -27,6 +29,7 @@ export class PostFieldValuesForbiddenError extends Error {}
 export class PostFieldValuesRevisionConflictError extends Error {}
 
 export class PostFieldValuesService {
+  private readonly runTransaction: AdminTransactionRunner;
   private readonly sitePostTypes: SitePostTypeService;
   private readonly roles: RoleAuthorization;
   private readonly field: FieldRuntime;
@@ -35,7 +38,9 @@ export class PostFieldValuesService {
     sitePostTypes: SitePostTypeService,
     roles: RoleAuthorization,
     field: FieldRuntime,
+    runTransaction: AdminTransactionRunner = withTransaction,
   ) {
+    this.runTransaction = runTransaction;
     this.sitePostTypes = sitePostTypes;
     this.roles = roles;
     this.field = field;
@@ -47,21 +52,39 @@ export class PostFieldValuesService {
     return withReadOnlyTransaction(transactionContext(tenant, actor), async (client) => valuesResult(schema, await readRows(client, tenant, postId)));
   }
 
-  async replace(tenant: TenantContext, actor: RoleActor, postId: string, input: UpdatePostFieldValuesInput): Promise<PostFieldValues> {
-    const owner = await this.authorize(tenant, actor, postId, 'edit');
-    const schema = await this.sitePostTypes.fieldSchema(tenant, owner.postType);
+  async replace(tenant: TenantContext, actor: RoleActor, postId: string, input: UpdatePostFieldValuesInput, signal?: AbortSignal): Promise<PostFieldValues> {
+    if (!/^[1-9][0-9]*$/u.test(postId)) throw new PostFieldValuesNotFoundError();
     if (!input || typeof input.revision !== 'string' || !Array.isArray(input.answers)) throw new PostFieldValuesRevisionConflictError();
-    const normalized = await this.field.processSubmission(schema, input.answers, {
-      operation: 'admin.post.fields.replace', contextKey: 'post', schemaKey: owner.postType,
-      actor: { userId: actor.userId }, audience: actor.roleKey ? { roles: [actor.roleKey] } : {},
-    });
-    return withTransaction(transactionContext(tenant, actor), async (client) => {
-      const locked = await client.query(`SELECT id FROM post WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT FOR UPDATE`, [postId, tenant.network_id, tenant.site_id]);
-      if (!locked.rows[0]) throw new PostFieldValuesNotFoundError();
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, signal }, async (client) => {
+      const owner = (await client.query<{ author_user_id: string | null; post_type: string }>(
+        'SELECT author_user_id::TEXT, post_type FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT',
+        [postId, tenant.network_id, tenant.site_id],
+      )).rows[0];
+      if (!owner) throw new PostFieldValuesNotFoundError();
+      const authorize = async (current: typeof owner) => authorizeCurrentPostEffect(client, tenant, actor,
+        { author_user_id: current.author_user_id ?? '', post_type: current.post_type }, 'edit', this.roles,
+        { types: () => [] }, this.sitePostTypes, () => new PostFieldValuesForbiddenError());
+      await authorize(owner);
+      const schema = await this.sitePostTypes.fieldSchema(tenant, owner.post_type, client);
+      const locked = (await client.query<{ author_user_id: string | null; post_type: string }>(
+        'SELECT author_user_id::TEXT, post_type FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE',
+        [postId, tenant.network_id, tenant.site_id],
+      )).rows[0];
+      if (!locked) throw new PostFieldValuesNotFoundError();
+      if (locked.post_type !== owner.post_type) throw new PostFieldValuesRevisionConflictError();
+      await authorize(locked);
+      const requester = await currentPostRequester(client, tenant, actor, () => new PostFieldValuesForbiddenError());
+      const audienceRoles = this.roles.audienceRoleKeys ? await this.roles.audienceRoleKeys(requester.current,
+        { scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id }, requester.context, client) : [];
       const current = await readRows(client, tenant, postId);
       if (revision(schema, current) !== input.revision) throw new PostFieldValuesRevisionConflictError();
+      const normalized = await this.field.processSubmission(schema, input.answers, {
+        operation: 'admin.post.fields.replace', contextKey: 'post', schemaKey: locked.post_type,
+        actor: { userId: actor.userId }, audience: { roles: [...audienceRoles] },
+      });
+      signal?.throwIfAborted();
       await client.query(`DELETE FROM post_field_value WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND post_id = $3::BIGINT`, [tenant.network_id, tenant.site_id, postId]);
-      for (const answer of normalized) await insertValue(client, tenant, postId, answer);
+      for (const answer of normalized) { signal?.throwIfAborted(); await insertValue(client, tenant, postId, answer); }
       return valuesResult(schema, await readRows(client, tenant, postId));
     });
   }

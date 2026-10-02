@@ -84,6 +84,7 @@ export type DeliveryClaim = {
   idempotencyKey: string;
   attemptCount: number;
   leaseToken: string;
+  leaseExpiresAt: Date;
   encryptedPayload: string;
 };
 
@@ -121,6 +122,7 @@ export interface NotificationDeliveryRepositoryContract {
   discoverDueNetworks(limit: number, afterNetworkId?: string): Promise<string[]>;
   discoverCleanupNetworks(limit: number, afterNetworkId?: string): Promise<string[]>;
   claimDue(networkId: string, limit: number): Promise<DeliveryClaim[]>;
+  renew(claim: DeliveryClaim): Promise<boolean>;
   markSent(
     claim: DeliveryClaim,
     providerMessageId?: string,
@@ -148,5 +150,5 @@ export interface NotificationDeliveryContract {
     recipientUserId: string,
   ): Promise<SendNotificationResult>;
   available(tenant: TenantContext, type: NotificationTransport, sensitive?: boolean): Promise<boolean>;
-  processOutboxBatch(limit: number): Promise<OutboxBatchResult>;
+  processOutboxBatch(limit: number, signal?: AbortSignal): Promise<OutboxBatchResult>;
 }

@@ -1,0 +1,296 @@
+{
+  "key": "text-tools",
+  "name": "Text tools",
+  "summary": "Analyze bounded text with an independently installed Plugin.",
+  "author": "Platform Core Team",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": [
+    "site"
+  ],
+  "dependencies": [],
+  "serverEntry": "server.mjs",
+  "contributions": {
+    "sdkVersion": 1,
+    "messages": {
+      "notes": "Notes", "note": "Note", "add-note": "Add note", "edit-note": "Edit note",
+      "view-note": "View note", "search-notes": "Search notes", "no-notes": "No notes found",
+      "reviewer": "Reviewer", "reviewer-description": "Review notes with explicitly assigned permissions."
+    },
+    "roles": [{ "key": "text-tools.reviewer", "name": "reviewer", "description": "reviewer-description", "scopes": ["site"] }],
+    "postTypes": [{
+      "key": "text-tools.note", "capabilityKey": "text-tools.notes",
+      "labels": { "name": "notes", "singular_name": "note", "add_new_item": "add-note", "edit_item": "edit-note", "view_item": "view-note", "search_items": "search-notes", "not_found": "no-notes" },
+      "description": "", "public": true, "hierarchical": false, "showUi": true, "showInNavigation": true,
+      "rewriteBase": "text-notes", "hasArchive": true, "supports": ["title", "editor", "revisions"], "taxonomies": ["category", "tag"]
+    }]
+  },
+  "persistence": {
+    "sdkVersion": 1,
+    "migrations": [{
+      "id": "text-tools.initial",
+      "changes": [{
+        "kind": "createTable",
+        "table": {
+          "key": "analyses", "scope": "site", "removal": "purge",
+          "columns": [
+            { "key": "words", "kind": "integer", "minimum": 0, "maximum": 32768, "default": 0 },
+            { "key": "characters", "kind": "integer", "minimum": 0, "maximum": 32768, "default": 0 },
+            { "key": "within_limit", "kind": "boolean", "default": true },
+            { "key": "note", "kind": "text", "maxLength": 4096, "default": "", "translatable": true }
+          ],
+          "permissions": {
+            "read": { "capabilityKey": "text-tools.analysis", "action": "analyze" },
+            "write": { "capabilityKey": "text-tools.analysis", "action": "analyze" }
+          }
+        }
+      }]
+    }]
+  },
+  "translation": {
+    "textDomain": "text-tools",
+    "sourceRoots": [
+      "src",
+      "ui"
+    ]
+  },
+  "blocks": {
+    "sdkVersion": 1,
+    "messages": ["Callout", "Content", "Heading", "Text", "Callout widget"],
+    "definitions": [{
+      "key": "text-tools.callout", "label": "Callout", "category": "Content", "icon": "text", "supports": [],
+      "shortcode": true,
+      "widgets": [{ "key": "text-tools.callout-widget", "label": "Callout widget", "sidebarId": "public.footer" }],
+      "fields": [
+        { "key": "heading", "label": "Heading", "kind": "text", "maxLength": 160 },
+        { "key": "text", "label": "Text", "kind": "text", "maxLength": 4096 }
+      ],
+      "defaults": { "heading": "", "text": "" },
+      "templates": { "main": "<aside class=\"theme-card theme-flow\">@if(content.heading)<h2 class=\"theme-heading\">{{ content.heading }}</h2>@endif<p>{{ content.text }}</p>@slot('children')</aside>" },
+      "entry": "main"
+    }]
+  },
+  "application": {
+    "sdkVersion": 1,
+    "label": "Text tools",
+    "messages": [
+      "Text tools",
+      "Analyze",
+      "Text",
+      "Words",
+      "Characters",
+      "Within limit",
+      "Word limit",
+      "Heading"
+    ],
+    "operations": [
+      {
+        "key": "text-tools.analyze",
+        "label": "Analyze",
+        "input": [
+          {
+            "key": "text",
+            "label": "Text",
+            "kind": "text",
+            "maxLength": 32768
+          }
+        ],
+        "output": [
+          {
+            "key": "words",
+            "label": "Words",
+            "kind": "integer",
+            "minimum": 0,
+            "maximum": 32768
+          },
+          {
+            "key": "characters",
+            "label": "Characters",
+            "kind": "integer",
+            "minimum": 0,
+            "maximum": 32768
+          },
+          {
+            "key": "within_limit",
+            "label": "Within limit",
+            "kind": "boolean"
+          }
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "key": "word_limit",
+        "label": "Word limit",
+        "kind": "integer",
+        "minimum": 1,
+        "maximum": 32768,
+        "default": 1000
+      },
+      {
+        "key": "heading",
+        "label": "Heading",
+        "kind": "text",
+        "maxLength": 160,
+        "default": ""
+      }
+    ],
+    "screens": [
+      {
+        "key": "text-tools.analyzer",
+        "label": "Text tools",
+        "operationKey": "text-tools.analyze"
+      }
+    ],
+    "hooks": [
+      {
+        "key": "text-tools.words",
+        "kind": "filter",
+        "priority": 10
+      },
+      {
+        "key": "text-tools.analyzed",
+        "kind": "action",
+        "priority": 10
+      }
+    ]
+  },
+  "ui": {
+    "sdkVersion": 1,
+    "entry": "ui.mjs",
+    "screens": [
+      "text-tools.analyzer"
+    ],
+    "messages": [
+      "Text",
+      "Analyze",
+      "The request could not be completed.",
+      "Yes",
+      "No",
+      "Saved analyses",
+      "The saved analysis could not be loaded or changed.",
+      "Refresh",
+      "Loading saved analyses…",
+      "This saved analysis is unavailable.",
+      "Back to saved analyses",
+      "Words",
+      "Characters",
+      "Within limit",
+      "Note",
+      "Original language shown. Add a translation to edit this language.",
+      "Add translation",
+      "Save note",
+      "Reset translation",
+      "This removes the saved analysis and its translations.",
+      "Delete analysis",
+      "Cancel",
+      "Delete",
+      "Analyze text to save your first result.",
+      "No saved analyses on this page.",
+      "Next page",
+      "First page",
+      "Discard your unsaved changes?"
+    ]
+  },
+  "runtime": {
+    "sdkVersion": 1,
+    "messages": [
+      "Text analysis",
+      "Analyze",
+      "Words",
+      "Characters",
+      "Within limit",
+      "Checked at", "Notes", "Read own", "Read others", "Read private", "Create", "Edit own", "Edit others", "Delete own", "Delete others", "Publish"
+    ],
+    "capabilities": [
+      {
+        "key": "text-tools.notes", "label": "Notes",
+        "actions": [
+          { "key": "read_own", "label": "Read own" }, { "key": "read_others", "label": "Read others" },
+          { "key": "read_private", "label": "Read private" }, { "key": "create", "label": "Create" },
+          { "key": "edit_own", "label": "Edit own" }, { "key": "edit_others", "label": "Edit others" },
+          { "key": "delete_own", "label": "Delete own" }, { "key": "delete_others", "label": "Delete others" },
+          { "key": "publish", "label": "Publish" }
+        ]
+      },
+      {
+        "key": "text-tools.analysis",
+        "label": "Text analysis",
+        "actions": [
+          {
+            "key": "analyze",
+            "label": "Analyze"
+          }
+        ]
+      }
+    ],
+    "operationPermissions": [
+      {
+        "operationKey": "text-tools.analyze",
+        "capabilityKey": "text-tools.analysis",
+        "action": "analyze"
+      }
+    ],
+    "tasks": [
+      {
+        "key": "text-tools.verify",
+        "input": [
+          {
+            "key": "words",
+            "label": "Words",
+            "kind": "integer",
+            "minimum": 0,
+            "maximum": 32768
+          },
+          {
+            "key": "characters",
+            "label": "Characters",
+            "kind": "integer",
+            "minimum": 0,
+            "maximum": 32768
+          }
+        ],
+        "output": [
+          {
+            "key": "within_limit",
+            "label": "Within limit",
+            "kind": "boolean"
+          },
+          {
+            "key": "checked_at",
+            "label": "Checked at",
+            "kind": "text",
+            "maxLength": 30
+          }
+        ],
+        "maxAttempts": 3,
+        "origins": ["requester", "scheduled"],
+        "capabilityKey": "text-tools.analysis",
+        "action": "analyze",
+        "schedule": {
+          "intervalMs": 60000,
+          "payload": {
+            "words": 0,
+            "characters": 0
+          }
+        }
+      }
+    ],
+    "services": [
+      "core.clock.read",
+      "plugin.settings.read",
+      "plugin.tasks.enqueue",
+      "plugin.records.list",
+      "plugin.records.get",
+      "plugin.records.create",
+      "plugin.records.replace",
+      "plugin.records.delete",
+      "plugin.records.translate",
+      "plugin.records.reset"
+    ],
+    "hooks": [
+      { "key": "text-tools.post-order", "event": "core.posts.public.order.v1", "kind": "filter", "priority": 10 },
+      { "key": "text-tools.post-change", "event": "core.posts.changed.v1", "kind": "action", "priority": 10 }
+    ]
+  }
+}

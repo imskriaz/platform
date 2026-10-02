@@ -4,10 +4,12 @@ export type ApiClientOptions = {
   sitePath?: () => string | undefined;
   credentials?: RequestCredentials;
   requestTimeoutMs?: number;
+  /** Trusted server dispatch or a test transport; browser defaults to fetch. */
+  transport?: typeof fetch;
 };
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
-const MAX_API_RESPONSE_BYTES = 8 * 1024 * 1024;
+export const MAX_API_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -50,7 +52,7 @@ export class ApiClient {
     }, this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS);
     let receivedResponse = false;
     try {
-      const response = await fetch(`${this.options.baseUrl}${path}`, {
+      const response = await (this.options.transport ?? fetch)(`${this.options.baseUrl}${path}`, {
         ...options,
         headers,
         credentials: this.options.credentials,
@@ -58,7 +60,7 @@ export class ApiClient {
       });
       receivedResponse = true;
       if (response.status === 204) return undefined as T;
-      const payload = await responseJSON(response, MAX_API_RESPONSE_BYTES);
+      const payload = await responseJSON(response, MAX_API_RESPONSE_BYTES, requestController.signal);
       if (!response.ok) throw apiError(response, payload);
       return payload as T;
     } catch (error) {
@@ -85,17 +87,20 @@ function apiError(response: Response, value: unknown): ApiError {
   return new ApiError(response.status, code, message);
 }
 
-async function responseJSON(response: Response, maximumBytes: number): Promise<unknown> {
+async function responseJSON(response: Response, maximumBytes: number, signal: AbortSignal): Promise<unknown> {
+  signal.throwIfAborted();
   const declaredLength = response.headers.get('content-length');
   if (declaredLength !== null) {
     const declaredSize = Number(declaredLength);
     if (!Number.isSafeInteger(declaredSize) || declaredSize < 0 || declaredSize > maximumBytes) {
-      try { await response.body?.cancel(); } catch { /* The invalid length remains authoritative. */ }
+      void response.body?.cancel().catch(() => {});
       throw new Error('API response size is invalid.');
     }
   }
   const reader = response.body?.getReader();
   if (!reader) throw new Error('API response body is unavailable.');
+  const abort = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort', abort, { once: true });
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
@@ -105,11 +110,12 @@ async function responseJSON(response: Response, maximumBytes: number): Promise<u
       if (!next.value) continue;
       total += next.value.byteLength;
       if (total > maximumBytes) {
-        try { await reader.cancel(); } catch { /* The size violation remains authoritative. */ }
+        void reader.cancel().catch(() => {});
         throw new Error('API response is too large.');
       }
       chunks.push(next.value);
     }
+    signal.throwIfAborted();
     const content = new Uint8Array(total);
     let offset = 0;
     for (const chunk of chunks) {
@@ -121,6 +127,7 @@ async function responseJSON(response: Response, maximumBytes: number): Promise<u
   } catch {
     throw new Error('API response is invalid.');
   } finally {
+    signal.removeEventListener('abort', abort);
     reader.releaseLock();
   }
 }

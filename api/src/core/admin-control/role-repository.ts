@@ -1,10 +1,13 @@
 import type { PoolClient } from 'pg';
+import type { InstalledPluginContributions } from '../plugins/contributions.ts';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { parseDatabaseCount } from '../pagination.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 import type { AdminRequestContext, AdminRoleRepository, AdminScope, RoleMutationSnapshot, StoredRoleDefinitionRow, TransactionRunner } from './types.ts';
 import type { CreateAdminRoleInput, UpdateAdminRoleInput } from '@platform/api-client';
 import type { StoredRoleOverride } from '../roles/types.ts';
+import { RoleAuthorizationService, RoleCapabilityRegistry, PostgreSQLRolePolicyStore } from '../roles/index.ts';
+import { AdminPolicyForbiddenError } from './errors.ts';
 
 type DefinitionRow = {
   scope_type: AdminScope['scopeType'];
@@ -17,13 +20,17 @@ type DefinitionRow = {
   base_role_key: string | null;
   is_default: boolean;
   assignment_count: string;
+  plugin_owner: string | null;
+  plugin_materialized: boolean;
 };
 type OverrideRow = { scope_type: AdminScope['scopeType']; network_id: string | null; site_id: string | null; role_key: string; capability_key: string; capability_action: string; effect: boolean };
 type AssignmentRow = { role_key: string; count: string };
 
 export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
   private readonly runTransaction: TransactionRunner;
-  constructor(runTransaction: TransactionRunner = withTransaction) { this.runTransaction = runTransaction; }
+  private readonly contributions?: InstalledPluginContributions;
+  private readonly authorization: RoleAuthorizationService;
+  constructor(runTransaction: TransactionRunner = withTransaction, contributions?: InstalledPluginContributions, authorization?: RoleAuthorizationService) { this.runTransaction = runTransaction; this.contributions = contributions; this.authorization = authorization ?? new RoleAuthorizationService(new RoleCapabilityRegistry(), new PostgreSQLRolePolicyStore(undefined, contributions)); }
 
   async read(scope: AdminScope, context: AdminRequestContext) {
     return this.runTransaction(roleContext(scope, context), async (client) => {
@@ -32,6 +39,8 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
                  CASE WHEN role.scope_type='network' THEN $1::TEXT ELSE role.network_id::TEXT END AS network_id,
                  role.site_id::TEXT AS site_id,
                  role.role_key, role.definition_state, role.name, role.description, role.base_role_key,
+                 role.plugin_owner,
+                 (role.scope_type=$3 AND role.network_id IS NOT DISTINCT FROM $1::BIGINT AND role.site_id IS NOT DISTINCT FROM $2::BIGINT) AS plugin_materialized,
                  role.is_default,
                  (SELECT COUNT(*)::TEXT FROM role_assignments assignment WHERE assignment.role_id=role.id
                    AND (($3='platform')
@@ -76,8 +85,9 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
           OR ($1='site' AND assignment.network_id=$2::BIGINT AND assignment.site_id=$3::BIGINT))
         GROUP BY role.role_key`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null]);
       if (definitions.rows.length > 10_000 || overrides.rows.length > 100_000) throw new Error('Role policy exceeds the supported limit.');
+      const roleRows = definitions.rows.map((row) => ({ scope: rowScope(row), roleKey: row.role_key, state: row.definition_state, default: row.is_default, ...(row.plugin_owner ? { pluginOwner: row.plugin_owner, pluginMaterialized: row.plugin_materialized } : {}), ...(row.base_role_key ? { baseRoleKey: row.base_role_key } : {}), ...(row.name !== null ? { name: row.name } : {}), ...(row.description !== null ? { description: row.description } : {}), assignmentCount: parseDatabaseCount(row.assignment_count) }));
       return {
-        definitions: definitions.rows.map((row) => ({ scope: rowScope(row), roleKey: row.role_key, state: row.definition_state, default: row.is_default, ...(row.base_role_key ? { baseRoleKey: row.base_role_key } : {}), ...(row.name !== null ? { name: row.name } : {}), ...(row.description !== null ? { description: row.description } : {}), assignmentCount: parseDatabaseCount(row.assignment_count) })),
+        definitions: this.contributions ? await this.contributions.effectiveRoles(scope, client, roleRows) : roleRows.filter((row) => !row.pluginOwner),
         overrides: overrides.rows.map((row) => ({ scope: rowScope(row), roleKey: row.role_key, capabilityKey: row.capability_key, action: row.capability_action, effect: row.effect })),
         assignments: assignments.rows.map((row) => ({ roleKey: row.role_key, count: parseDatabaseCount(row.count) })),
       };
@@ -86,6 +96,7 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
 
   async create(scope: AdminScope, key: string, input: CreateAdminRoleInput, context: AdminRequestContext): Promise<void> {
     await this.runTransaction(roleContext(scope, context), async (client) => {
+      await this.lockManagedMutation(client, scope, context);
       await lockRoleHierarchy(client, scope, false);
       if (input.is_default) {
         await client.query(`UPDATE roles SET is_default=FALSE WHERE scope_type=$1 AND network_id IS NOT DISTINCT FROM $2::BIGINT AND site_id IS NOT DISTINCT FROM $3::BIGINT AND definition_state='defined'`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null]);
@@ -104,8 +115,13 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
     context: AdminRequestContext,
   ): Promise<void> {
     await this.runTransaction(roleContext(scope, context), async (client) => {
+      await this.lockManagedMutation(client, scope, context);
+      const declaredRole = this.contributions?.roleOwner(key) ? (await this.contributions.roles(scope, client)).find((role) => role.roleKey === key) : undefined;
+      if (this.contributions?.roleOwner(key) && !declaredRole) throw new AdminPolicyNotFoundError('The role is not available.');
+      if (declaredRole && (input.is_default || input.base_role_key !== null || input.name !== declaredRole.name || input.description !== declaredRole.description)) throw new AdminPolicyInputError('The Plugin role declaration cannot be changed.');
       await lockRoleHierarchy(client, scope, false);
-      const locked = await readRoleMutationSnapshot(client, scope, key, expected.roleKeys);
+      let locked = await readRoleMutationSnapshot(client, scope, key, expected.roleKeys);
+      if (this.contributions) locked = { ...locked, definitions: (await this.contributions.effectiveRoles(scope, client, locked.definitions)).filter((role) => role.roleKey === key) };
       if (!sameRoleMutationSnapshot(locked, expected)) throw new AdminPolicyConflictError();
       const current = await client.query<{ id: string; updated_at: Date }>(`SELECT id::TEXT AS id, updated_at FROM roles WHERE scope_type=$1 AND network_id IS NOT DISTINCT FROM $2::BIGINT AND site_id IS NOT DISTINCT FROM $3::BIGINT AND role_key=$4 FOR UPDATE`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null, key]);
       if (input.is_default) {
@@ -117,15 +133,15 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
             SET name=$3, description=$4, base_role_key=$5, is_default=$6, definition_state='defined'
             WHERE id=$1::BIGINT AND updated_at=$2
             RETURNING id::TEXT AS id`, [current.rows[0].id, current.rows[0].updated_at,
-          input.name, input.description, input.base_role_key, input.is_default])).rows[0]?.id
+          declaredRole ? null : input.name, declaredRole ? null : input.description, input.base_role_key, input.is_default])).rows[0]?.id
         : (await client.query<{ id: string }>(`
             INSERT INTO roles (
               scope_type, network_id, site_id, role_key, definition_state,
-              name, description, base_role_key, is_default
-            ) VALUES ($1,$2::BIGINT,$3::BIGINT,$4,'defined',$5,$6,$7,$8)
+              name, description, base_role_key, is_default, plugin_owner
+            ) VALUES ($1,$2::BIGINT,$3::BIGINT,$4,'defined',$5,$6,$7,$8,$9)
             RETURNING id::TEXT AS id`, [scope.scopeType, scope.networkId ?? null,
-          scope.siteId ?? null, key, input.name, input.description,
-          input.base_role_key, input.is_default])).rows[0]?.id;
+          scope.siteId ?? null, key, declaredRole ? null : input.name, declaredRole ? null : input.description,
+          input.base_role_key, input.is_default, declaredRole?.pluginOwner ?? null])).rows[0]?.id;
       if (!roleId) throw new AdminPolicyConflictError();
       await client.query('DELETE FROM role_capabilities WHERE role_id=$1::BIGINT', [roleId]);
       for (const override of overrides) await client.query('INSERT INTO role_capabilities(role_id,capability_key,capability_action,effect) VALUES($1::BIGINT,$2,$3,$4)', [roleId, override.capabilityKey, override.action, override.effect]);
@@ -134,14 +150,21 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
 
   async delete(scope: AdminScope, key: string, context: AdminRequestContext): Promise<void> {
     await this.runTransaction(roleContext(scope, context), async (client) => {
+      await this.lockManagedMutation(client, scope, context);
+      const owned = this.contributions?.roleOwner(key);
+      if (owned && !(await this.contributions!.roles(scope, client)).some((role) => role.roleKey === key)) throw new AdminPolicyNotFoundError();
       await lockRoleHierarchy(client, scope, false);
       const deletion = await inspectRoleDeletion(client, scope, key);
-      await writeRoleTombstone(client, scope, key, deletion.exactId);
+      if (owned) await client.query('DELETE FROM roles WHERE id=$1::BIGINT AND plugin_owner=$2', [deletion.exactId, owned]);
+      else await writeRoleTombstone(client, scope, key, deletion.exactId);
     });
   }
 
   async deleteMany(scope: AdminScope, keys: readonly string[], context: AdminRequestContext): Promise<void> {
     await this.runTransaction(roleContext(scope, context), async (client) => {
+      await this.lockManagedMutation(client, scope, context);
+      const declared = this.contributions ? await this.contributions.roles(scope, client) : [];
+      for (const key of keys) if (this.contributions?.roleOwner(key) && !declared.some((role) => role.roleKey === key)) throw new AdminPolicyNotFoundError();
       await lockRoleHierarchy(client, scope, false);
       const deletions = new Map<string, string | null>();
       for (const key of keys) {
@@ -149,14 +172,24 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
         deletions.set(key, deletion.exactId);
       }
       for (const key of keys) {
-        await writeRoleTombstone(client, scope, key, deletions.get(key) ?? null);
+        const owner = this.contributions?.roleOwner(key);
+        if (owner) await client.query('DELETE FROM roles WHERE id=$1::BIGINT AND plugin_owner=$2', [deletions.get(key) ?? null, owner]);
+        else await writeRoleTombstone(client, scope, key, deletions.get(key) ?? null);
       }
     });
   }
 
   async assign(scope: AdminScope, roleKey: string, userIds: readonly string[], context: AdminRequestContext): Promise<void> {
     await this.runTransaction(roleContext(scope, context), async (client) => {
+      await this.lockManagedMutation(client, scope, context);
+      for (const userId of [...userIds].sort()) await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::TEXT,0))", [`plugin-task-requester:${userId}`]);
+      const owned = this.contributions?.roleOwner(roleKey);
+      const declared = owned ? (await this.contributions!.roles(scope, client)).find((role) => role.roleKey === roleKey) : undefined;
+      if (owned && !declared) throw new AdminPolicyNotFoundError();
       await lockRoleHierarchy(client, scope, true);
+      if (declared) await client.query(`INSERT INTO roles(scope_type,network_id,site_id,role_key,definition_state,plugin_owner)
+        VALUES($1,$2::BIGINT,$3::BIGINT,$4,'defined',$5) ON CONFLICT(scope_type,network_id,site_id,role_key) DO NOTHING`,
+      [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null, roleKey, owned]);
       const role = await client.query<{ id: string; scope_type: string; network_id: string; site_id: string | null }>(`
         SELECT role.id::TEXT AS id, role.scope_type,
                role.network_id::TEXT AS network_id, role.site_id::TEXT AS site_id
@@ -176,12 +209,24 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
         FROM effective_network_memberships($1::BIGINT) AS membership
         JOIN users account ON account.id=membership.user_id
         WHERE membership.membership_status='active'
-          AND membership.network_role<>'network_admin'
+          AND membership.network_role<>'administrator'
           AND NOT account.is_platform_admin
           AND membership.user_id=ANY($2::BIGINT[])`, [scope.networkId, [...userIds]]);
       if (membership.rows.length !== userIds.length) throw new AdminPolicyInputError('One or more users cannot receive this role.');
       await client.query(`INSERT INTO role_assignments(user_id,role_id,scope_type,network_id,site_id) SELECT value::BIGINT,$1::BIGINT,$2,$3::BIGINT,$4::BIGINT FROM unnest($5::TEXT[]) value ON CONFLICT(scope_type,network_id,site_id,user_id) DO UPDATE SET role_id=EXCLUDED.role_id,updated_at=now()`, [role.rows[0].id, scope.scopeType, scope.networkId ?? null, scope.siteId ?? null, [...userIds]]);
     });
+  }
+
+  private async lockManagedMutation(client: PoolClient, scope: AdminScope, context: AdminRequestContext): Promise<void> {
+    await lockRolePolicyMutation(client);
+    if (!context.actor.userId) throw new AdminPolicyForbiddenError();
+    const rows = (await client.query<{ platform_admin: boolean; network_admin: boolean }>('SELECT * FROM lock_current_requester($1::BIGINT,$2::BIGINT,$3::BIGINT)', [context.actor.userId, scope.networkId ?? null, scope.siteId ?? null])).rows;
+    const current = rows[0];
+    if (rows.length !== 1 || typeof current?.platform_admin !== 'boolean' || typeof current.network_admin !== 'boolean') throw new AdminPolicyForbiddenError();
+    await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.is_network_admin',$2,true),set_config('app.is_site_admin','false',true)", [String(current.platform_admin),String(current.network_admin)]);
+    if (!current.platform_admin && !(scope.scopeType !== 'platform' && current.network_admin)
+      && (scope.scopeType !== 'site' || !(await this.authorization.audienceRoleKeys({ userId: context.actor.userId, networkId: scope.networkId }, scope, context.transactionContext, client)).includes('admin'))) throw new AdminPolicyForbiddenError();
+    if (scope.scopeType === 'site') await client.query("SELECT set_config('app.is_site_admin','true',true)");
   }
 }
 
@@ -195,7 +240,8 @@ async function readRoleMutationSnapshot(
     SELECT role.scope_type,
            CASE WHEN role.scope_type='network' THEN $1::TEXT ELSE role.network_id::TEXT END AS network_id,
            role.site_id::TEXT AS site_id,
-           role_key, definition_state, name, description, base_role_key, is_default
+           role_key, definition_state, name, description, base_role_key, is_default, plugin_owner,
+           (role.scope_type=$4 AND role.network_id IS NOT DISTINCT FROM $1::BIGINT AND role.site_id IS NOT DISTINCT FROM $2::BIGINT) AS plugin_materialized
     FROM roles AS role
     LEFT JOIN network_ancestor_chain($1::BIGINT) ancestor
       ON role.scope_type='network' AND ancestor.network_id=role.network_id
@@ -206,7 +252,7 @@ async function readRoleMutationSnapshot(
     ORDER BY role.role_key,
              CASE role.scope_type WHEN 'platform' THEN 0 WHEN 'network' THEN 1 ELSE 2 END,
              ancestor.depth NULLS LAST
-    FOR UPDATE OF role`, [scope.networkId ?? null, scope.siteId ?? null, roleKey]);
+    FOR UPDATE OF role`, [scope.networkId ?? null, scope.siteId ?? null, roleKey, scope.scopeType]);
   const overrides = await client.query<OverrideRow>(`
     SELECT role.scope_type,
            CASE WHEN role.scope_type='network' THEN $1::TEXT ELSE role.network_id::TEXT END AS network_id,
@@ -232,6 +278,7 @@ async function readRoleMutationSnapshot(
       roleKey: row.role_key,
       state: row.definition_state,
       default: row.is_default,
+      ...(row.plugin_owner ? { pluginOwner: row.plugin_owner, pluginMaterialized: row.plugin_materialized } : {}),
       ...(row.base_role_key ? { baseRoleKey: row.base_role_key } : {}),
       ...(row.name !== null ? { name: row.name } : {}),
       ...(row.description !== null ? { description: row.description } : {}),
@@ -336,6 +383,10 @@ async function advisoryLock(client: PoolClient, key: string, shared: boolean): P
   await client.query(`SELECT ${functionName}(hashtextextended($1::TEXT, 0))`, [key]);
 }
 
+async function lockRolePolicyMutation(client: PoolClient): Promise<void> {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended('plugin-task-policy',0))");
+}
+
 function sameRoleMutationSnapshot(left: RoleMutationSnapshot, right: RoleMutationSnapshot): boolean {
   return JSON.stringify(canonicalRoleMutationSnapshot(left)) === JSON.stringify(canonicalRoleMutationSnapshot(right));
 }
@@ -353,6 +404,10 @@ function canonicalRoleMutationSnapshot(snapshot: RoleMutationSnapshot): unknown 
       definition.description ?? null,
       definition.baseRoleKey ?? null,
       definition.default,
+      definition.pluginOwner ?? null,
+      definition.pluginVersion ?? null,
+      definition.pluginGeneration ?? null,
+      definition.pluginMaterialized ?? null,
     ]).sort(compareCanonicalRows),
     overrides: snapshot.overrides.map((override) => [
       override.scope.scopeType,

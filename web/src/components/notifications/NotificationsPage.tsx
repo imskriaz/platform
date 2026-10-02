@@ -15,7 +15,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@platform/ui";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { useState } from "react";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { SitePageChrome } from "@/components/SiteChrome";
@@ -45,7 +45,7 @@ export function NotificationsPage() {
   });
   const updateState = useUpdateNotificationState();
   const markAllRead = useMarkAllNotificationsRead();
-  const router = useRouter();
+  const navigate = useNavigate();
   const siteHref = useSiteHref();
 
   if (
@@ -71,7 +71,7 @@ export function NotificationsPage() {
         .catch(() => undefined);
     }
     if (notification.action_path)
-      router.push(siteHref(notification.action_path));
+      navigate(siteHref(notification.action_path));
   }
 
   function changeState(

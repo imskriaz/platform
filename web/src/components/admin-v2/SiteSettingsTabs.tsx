@@ -1,7 +1,7 @@
 'use client';
 
 import { Tabs, TabsList, TabsTrigger } from '@platform/ui';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router';
 import { useSiteHref } from '@/components/SitePathProvider';
 import { useAdminTranslations } from './adminLocalization';
 
@@ -20,12 +20,12 @@ const SETTINGS_SECTIONS: readonly { key: SiteSettingsSection; label: string; pat
 
 export function SiteSettingsTabs({ value }: { value: SiteSettingsSection }) {
   const __ = useAdminTranslations();
-  const router = useRouter();
+  const navigate = useNavigate();
   const siteHref = useSiteHref();
   return (
     <Tabs value={value} onValueChange={(next) => {
       const section = SETTINGS_SECTIONS.find((candidate) => candidate.key === next);
-      if (section) router.push(siteHref(section.path));
+      if (section) navigate(siteHref(section.path));
     }}>
       <TabsList aria-label={__('Site settings sections')}>
         {SETTINGS_SECTIONS.map((section) => <TabsTrigger key={section.key} value={section.key}>{__(section.label)}</TabsTrigger>)}

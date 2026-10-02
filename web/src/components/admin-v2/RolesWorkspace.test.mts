@@ -53,10 +53,21 @@ test('provides complete role creation and destructive list operations', async ()
   assert.match(source, /Delete permanently/);
 });
 
-test('accepts custom role details without exposing hidden authority keys', async () => {
+test('accepts canonical owner-scoped role details without exposing hidden authority keys', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
-  assert.match(source, /custom\\\./);
+  const declaration = source.match(/const roleKeyPattern = \/(.+)\/;/);
+  assert.ok(declaration, 'the route must validate role keys before resolving details');
+  const accepts = new RegExp(declaration[1]);
+  for (const key of ['admin', 'user', 'guest', 'custom.editor', 'text-tools.reviewer', 'my-plugin.content-reviewer']) {
+    assert.equal(accepts.test(key), true, key);
+  }
+  for (const key of ['platform_admin', 'network_admin', 'text-tools', 'text-tools.', '.reviewer',
+    'Text-tools.reviewer', 'text-tools.Reviewer', 'text-tools.review_more', 'text-tools.review.more',
+    'text-tools--bad.reviewer', 'text-tools.reviewer/', '../custom.editor']) {
+    assert.equal(accepts.test(key), false, key);
+  }
+  assert.match(source, /roleKeyPattern\.test\(roleKey\)[\s\S]*<UnavailableRoleWorkspace/);
   assert.doesNotMatch(source, /platform_admin/);
   assert.doesNotMatch(source, /network_admin/);
 });

@@ -13,5 +13,5 @@ test('renders configured Posts and Privacy Policy Pages from the presentation au
   assert.match(source, /limit: showsPosts \|\| archive \? postsPerPage : 100/u);
   assert.match(source, /archive_context/u);
   assert.match(source, /template=\{archive\.template\}/u);
-  assert.match(source, /if \(!postsPage \|\| !showsPosts\) notFound\(\)/u);
+  assert.match(source, /if \(!postsPage \|\| !showsPosts\) return <NotFound/u);
 });

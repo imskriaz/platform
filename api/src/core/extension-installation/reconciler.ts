@@ -88,6 +88,7 @@ export async function reconcileExtensionReleases<Manifest extends ExtensionIdent
       validateLoadedSnapshot(options.validateSnapshot, [...active.values()].map((entry) => entry.loaded).concat(loaded));
       active.set(release.key, Object.freeze({ release, loaded }));
     } catch (error) {
+      if (retryableLoadFailure(error)) throw error;
       invalidActiveKeys.add(row.key);
       await quarantineRelease(runTransaction, options.family, row.key, row.id, diagnosticCode(error), ['active']);
     }
@@ -118,6 +119,7 @@ export async function reconcileExtensionReleases<Manifest extends ExtensionIdent
       ]);
       pending.set(release.key, release);
     } catch (error) {
+      if (retryableLoadFailure(error)) throw error;
       await quarantineRelease(runTransaction, options.family, row.key, row.id, diagnosticCode(error), ['staged']);
     }
   }
@@ -199,7 +201,8 @@ async function restoreRetiredReleases<Manifest extends ExtensionIdentity, Loaded
           options.invalidActiveKeys.delete(key);
           progressed = true;
           break;
-        } catch {
+        } catch (error) {
+          if (retryableLoadFailure(error)) throw error;
           // Retired releases remain immutable evidence; try the next bounded candidate.
         }
       }
@@ -225,6 +228,7 @@ async function loadCurrentActive<Manifest extends ExtensionIdentity, Loaded>(opt
       validateLoadedSnapshot(options.validateSnapshot, [...loaded.values()].map((entry) => entry.loaded).concat(value));
       loaded.set(release.key, Object.freeze({ release, loaded: value }));
     } catch (error) {
+      if (retryableLoadFailure(error)) throw error;
       await quarantineRelease(options.runTransaction, options.family, row.key, row.id, diagnosticCode(error), ['active']);
     }
   }
@@ -234,6 +238,24 @@ async function loadCurrentActive<Manifest extends ExtensionIdentity, Loaded>(opt
     loaded.delete(key);
   }
   return Object.freeze([...loaded.values()].sort((left, right) => left.release.key.localeCompare(right.release.key)));
+}
+
+/** Resource/dependency failures are not evidence that signed bytes are invalid.
+ * Abort reconciliation without replacing the published snapshot or retiring a
+ * healthy release. Error wrappers preserve the explicit host retryability. */
+function retryableLoadFailure(error: unknown): boolean {
+  const visited = new Set<object>();
+  let current = error;
+  for (let depth = 0; depth < 8 && current && typeof current === 'object'; depth += 1) {
+    if (visited.has(current)) return false;
+    visited.add(current);
+    if ('retryable' in current && current.retryable === true) return true;
+    if ('code' in current && typeof current.code === 'string'
+      && (['ENOSPC', 'EDQUOT', 'EMFILE', 'ENFILE', 'EIO', 'EBUSY', 'ETIMEDOUT', 'EACCES', 'ENOENT'].includes(current.code)
+        || /^(?:08|40|53|57|55P03)/u.test(current.code))) return true;
+    current = 'cause' in current ? current.cause : undefined;
+  }
+  return false;
 }
 
 async function readReleases(
@@ -255,6 +277,7 @@ async function readReleases(
              release.installed_by_user_id::TEXT
       FROM ${configuration.releaseTable} AS release
       WHERE release.state = ANY($1::VARCHAR[])
+      ${family === 'plugin' ? `AND EXISTS (SELECT 1 FROM plugin_installations installation WHERE installation.plugin_key = release.plugin_key AND installation.removal_requested_at IS NULL)` : ''}
       ORDER BY release.${configuration.keyColumn}, release.id
       LIMIT $2`, [states, MAX_RELEASES_PER_FAMILY + 1]);
     if (result.rows.length > MAX_RELEASES_PER_FAMILY) {
@@ -282,6 +305,7 @@ async function readRetiredReleases(
            release.installed_by_user_id::TEXT
     FROM ${configuration.releaseTable} AS release
     WHERE release.${configuration.keyColumn} = $1 AND release.state = 'retired'
+    ${family === 'plugin' ? `AND EXISTS (SELECT 1 FROM plugin_installations installation WHERE installation.plugin_key = release.plugin_key AND installation.removal_requested_at IS NULL)` : ''}
     ORDER BY release.activated_at DESC NULLS LAST, release.id DESC
     LIMIT $2`, [key, MAX_ROLLBACK_CANDIDATES])).rows]));
 }
@@ -294,12 +318,14 @@ async function activateRelease(
   baseByKey: ReadonlyMap<string, ExtensionIdentity>,
 ): Promise<boolean> {
   const configuration = familyConfiguration(family);
-  return runTransaction({ platformAdmin: true }, async (client) => {
+  try {
+    return await runTransaction({ platformAdmin: true }, async (client) => {
     await reconciliationLock(client, family);
     await extensionLock(client, family, release.key);
     const current = await client.query<{ state: ReleaseState }>(`
       SELECT state FROM ${configuration.releaseTable}
       WHERE ${configuration.keyColumn} = $1 AND id = $2::BIGINT
+      ${family === 'plugin' ? `AND EXISTS (SELECT 1 FROM plugin_installations installation WHERE installation.plugin_key = $1 AND installation.removal_requested_at IS NULL)` : ''}
       FOR UPDATE`, [release.key, release.id]);
     const state = current.rows[0]?.state;
     if (!await exactDependenciesAreActive(client, configuration, release.manifest, baseByKey)) return false;
@@ -317,6 +343,11 @@ async function activateRelease(
     await touchInstallation(client, configuration, release.key);
     return true;
   });
+  } catch (error) {
+    if (family !== 'plugin' || !error || typeof error !== 'object' || !('constraint' in error) || error.constraint !== 'plugin_contribution_references') throw error;
+    if (sourceStates.includes('staged')) await quarantineRelease(runTransaction, family, release.key, release.id, 'contributions.in_use', ['staged']);
+    return false;
+  }
 }
 
 async function quarantineRelease(
@@ -370,6 +401,7 @@ async function exactDependenciesAreActive(
     SELECT ${configuration.keyColumn} AS key, version
     FROM ${configuration.releaseTable}
     WHERE ${configuration.keyColumn} = ANY($1::TEXT[]) AND state = 'active'
+    ${configuration.keyColumn === 'plugin_key' ? `AND EXISTS (SELECT 1 FROM plugin_installations installation WHERE installation.plugin_key = ${configuration.releaseTable}.plugin_key AND installation.removal_requested_at IS NULL)` : ''}
     FOR SHARE`, [external.map(({ key }) => key)]);
   const active = new Map(result.rows.map(({ key, version }) => [key, version]));
   return external.every((dependency) => active.get(dependency.key) === dependency.version);

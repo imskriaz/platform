@@ -26,7 +26,8 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
   const [storageReady, setStorageReady] = useState(false);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    let stored: string | null = null;
+    try { stored = window.localStorage.getItem(STORAGE_KEY); } catch { /* Storage denial keeps the system preference. */ }
     if (stored === 'system' || stored === 'light' || stored === 'dark') setMode(stored);
     setStorageReady(true);
   }, []);
@@ -51,7 +52,7 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
       document.documentElement.dataset.appearancePreference = mode;
     };
     apply();
-    window.localStorage.setItem(STORAGE_KEY, mode);
+    try { window.localStorage.setItem(STORAGE_KEY, mode); } catch { /* Appearance still applies when storage is unavailable. */ }
     if (mode === 'system') {
       media.addEventListener?.('change', apply);
       return () => media.removeEventListener?.('change', apply);

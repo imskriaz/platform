@@ -13,7 +13,7 @@ import {
   PopoverTrigger,
 } from '@platform/ui';
 import { Bell } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router';
 import { useState } from 'react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { NotificationItems } from './NotificationItems';
@@ -32,13 +32,10 @@ export function NotificationCenter({
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
   const setOpen = onOpenChange ?? setLocalOpen;
-  const notifications = useNotifications(
-    { status: 'inbox', limit: 5 },
-    { refetchInterval: open ? 60_000 : false },
-  );
+  const notifications = useNotifications({ status: 'inbox', limit: 5 });
   const updateState = useUpdateNotificationState();
   const markAllRead = useMarkAllNotificationsRead();
-  const router = useRouter();
+  const navigate = useNavigate();
   const siteHref = useSiteHref();
   const unreadCount = notifications.data?.unread_count ?? 0;
   const unreadLabel = notifications.data?.unread_overflow || unreadCount > 99 ? '99+' : String(unreadCount);
@@ -52,7 +49,7 @@ export function NotificationCenter({
     }
     if (notification.action_path) {
       setOpen(false);
-      router.push(siteHref(notification.action_path));
+      navigate(siteHref(notification.action_path));
     }
   }
 

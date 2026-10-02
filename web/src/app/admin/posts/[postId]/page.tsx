@@ -1,13 +1,11 @@
 import { AdminEntry } from '@/components/admin-v2/AdminEntry';
 
-export default async function EditSitePostPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ postId: string }>;
-  searchParams: Promise<{ post_type?: string }>;
-}) {
-  const { postId } = await params;
-  const { post_type: postType } = await searchParams;
+import { useParams, useSearchParams } from 'react-router';
+
+export default function EditSitePostPage() {
+  const { postId } = useParams();
+  const [searchParams] = useSearchParams();
+  const postType = searchParams.get('post_type') ?? undefined;
+  if (!postId) throw new Response(null, { status: 404 });
   return <AdminEntry destination="posts" contentId={postId} postType={postType} />;
 }

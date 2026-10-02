@@ -27,7 +27,6 @@ import Uppy, { type UppyFile } from '@uppy/core';
 import ImageEditor from '@uppy/image-editor';
 import Dashboard from '@uppy/react/dashboard';
 import { Check, ChevronLeft, ChevronRight, ImageIcon, Search, Video } from 'lucide-react';
-import Image from 'next/image';
 import { useEffect, useId, useMemo, useState, type ComponentType } from 'react';
 import {
   ASSET_PICKER_TABS,
@@ -439,7 +438,7 @@ function AssetImageLibrary({
                 >
                   {asset.kind === 'video'
                     ? <span className="grid size-full place-items-center bg-slate-900 text-white"><Video className="size-9" aria-hidden="true" /></span>
-                    : <Image unoptimized src={asset.content_url} alt={asset.alt_text || ''} fill sizes="(max-width: 640px) 45vw, 140px" className="object-cover" />}
+                    : <img src={asset.content_url} alt={asset.alt_text || ''} sizes="(max-width: 640px) 45vw, 140px" className="absolute inset-0 size-full object-cover" />}
                   <span className="absolute inset-x-0 bottom-0 truncate bg-slate-950/75 px-2 py-1 text-left text-[11px] text-white">{asset.file_name}</span>
                   {active && <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--teal-600)] text-white"><Check size={15} aria-hidden="true" /></span>}
                 </button>

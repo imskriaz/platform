@@ -43,6 +43,21 @@ function testService(store = new MemoryRolePolicyStore()): [RoleAuthorizationSer
   return [new RoleAuthorizationService(new RoleCapabilityRegistry(), store), store];
 }
 
+test('Plugin roles receive no guest/user/admin default grants and resolve only explicit current owner policy', async () => {
+  const [service, store] = testService();
+  const scope = { scopeType: 'site' as const, networkId: '2', siteId: '3' };
+  const actor = { userId: '42', networkId: '2' };
+  store.assigned = 'sample.reviewer';
+  store.definitionRows.push({ scope, roleKey: 'sample.reviewer', state: 'defined', default: false, pluginOwner: 'sample' });
+  assert.equal(await service.allowed(actor, scope, 'core.posts', 'read_own'), false);
+  assert.deepEqual(await service.audienceRoleKeys(actor, scope), ['sample.reviewer']);
+  store.overrideRows.push({ scope, roleKey: 'sample.reviewer', capabilityKey: 'core.posts', action: 'read_own', effect: true });
+  assert.equal(await service.allowed(actor, scope, 'core.posts', 'read_own'), true);
+  store.definitionRows = store.definitionRows.filter((role) => !role.pluginOwner);
+  assert.equal(await service.allowed(actor, scope, 'core.posts', 'read_own'), false);
+  assert.deepEqual(await service.audienceRoleKeys(actor, scope), []);
+});
+
 test('uses assigned and default policy with Platform, Network, and Site overrides', async () => {
   const [service, store] = testService();
   const actor = { userId: '42', networkId: '2' };

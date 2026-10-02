@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -23,4 +24,17 @@ test('admin term lists accept the bounded editor page size', () => {
     () => adminTermQuery(new Request('http://localhost/admin/terms?taxonomy=category&locale=bn&limit=101')),
     /query is invalid/u,
   );
+});
+
+
+test('all Post content entry points use the owning JSON bound', async () => {
+  const source = await readFile(new URL('./admin-routes.ts', import.meta.url), 'utf8');
+  for (const operation of ['createAdminPost', 'updateAdminPost', 'replaceAdminPostAutosave']) {
+    const begin = source.indexOf(`case '${operation}':`);
+    const end = source.indexOf('case ', begin + 6);
+    assert.match(source.slice(begin, end), /postMutationBodyLimitBytes/u);
+    assert.match(source.slice(begin, end), /assertNoQuery\(request\)/u);
+    assert.match(source.slice(begin, end), /request\.signal\.throwIfAborted\(\)/u);
+    assert.match(source.slice(begin, end), /postMutationBodyLimitBytes\), request\.signal/u);
+  }
 });

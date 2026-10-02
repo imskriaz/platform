@@ -26,6 +26,9 @@ import type {
 import { bindNotificationRecipientUser, normalizeNotification } from './validation.ts';
 import { withTransaction } from '../../database/pool.ts';
 import type { PoolClient } from 'pg';
+import { taskResourceConfiguration, type TaskResourceConfiguration } from '../tasks/configuration.ts';
+import { TaskHandlerUnresponsiveError } from '../tasks/worker.ts';
+import { reportRuntimeFailure } from '../platform/runtime-failure.ts';
 
 const MAXIMUM_BATCH = 64;
 const DELIVERY_CONCURRENCY = 8;
@@ -43,20 +46,29 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
   private readonly driverAttemptTimeoutMs: number;
   private dueNetworkCursor?: string;
   private cleanupNetworkCursor?: string;
+  private readonly resources: TaskResourceConfiguration;
+  private readonly onUnresponsive: () => void;
+  private fatal?: TaskHandlerUnresponsiveError;
+  private activeDeliveries = 0;
+  private processingBatch = false;
 
   constructor(
-    repository: NotificationDeliveryRepositoryContract = new NotificationDeliveryRepository(),
-    drivers: NotificationChannelDriverRegistry | (() => NotificationChannelDriverRegistry) = coreNotificationDrivers(),
+    repository: NotificationDeliveryRepositoryContract | undefined = undefined,
+    drivers: NotificationChannelDriverRegistry | (() => NotificationChannelDriverRegistry) | undefined = undefined,
     environment: NodeJS.ProcessEnv = process.env,
     clock: DeliveryClock = { now: Date.now, random: Math.random },
     hooks: CoreHooks = createCoreHooks(),
     driverAttemptTimeoutMs = MAXIMUM_DRIVER_ATTEMPT_MS,
+    onUnresponsive = () => reportRuntimeFailure('notification_handler_unresponsive'),
   ) {
-    this.repository = repository;
-    this.drivers = typeof drivers === 'function' ? drivers : () => drivers;
+    this.repository = repository ?? new NotificationDeliveryRepository(undefined, environment);
+    const configuredDrivers = drivers ?? coreNotificationDrivers([], environment);
+    this.drivers = typeof configuredDrivers === 'function' ? configuredDrivers : () => configuredDrivers;
     this.payloadVault = new DeliveryPayloadVault(environment);
     this.clock = clock;
     this.hooks = hooks;
+    this.resources = taskResourceConfiguration(environment);
+    this.onUnresponsive = onUnresponsive;
     if (!Number.isSafeInteger(driverAttemptTimeoutMs)
       || driverAttemptTimeoutMs < 10
       || driverAttemptTimeoutMs > MAXIMUM_DRIVER_ATTEMPT_MS) {
@@ -68,6 +80,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
   }
 
   async available(tenant: TenantContext, type: NotificationTransport, sensitive = false): Promise<boolean> {
+    if (this.fatal) return false;
     if (!this.payloadVault.ready() || (sensitive && !this.requestHashKey)) return false;
     try {
       const channel = await this.repository.resolveChannel(tenant.network_id, type);
@@ -79,6 +92,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
   }
 
   async sendNotification(tenant: TenantContext, input: SendNotificationInput): Promise<SendNotificationResult> {
+    if (this.fatal) throw this.fatal;
     const notification = await this.normalizeForReservation(tenant, input);
     const reservation = await this.repository.reserve(
       tenant,
@@ -87,9 +101,18 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     );
     if (!reservation.claimed || !reservation.claim) return storedResult(reservation);
     let providerMessageId: string | undefined;
+    let providerAccepted = false;
     try {
-      providerMessageId = await this.deliver(reservation.claim);
+      providerMessageId = await this.withClaimLease(reservation.claim, undefined, async (signal, grace, fence) => {
+        const accepted = await this.deliver(reservation.claim!, signal, grace, fence);
+        providerAccepted = true;
+        await this.repository.markSent(reservation.claim!, accepted);
+        return accepted;
+      });
     } catch (error) {
+      if (providerAccepted) throw error;
+      if (error instanceof TaskHandlerUnresponsiveError || error instanceof NotificationLeaseLostError
+        || error instanceof NotificationDeliveryCancelledError) throw error;
       const sendError = deliveryError(error);
       if (sendError.retryable) {
         await this.repository.scheduleRetry(reservation.claim, this.retryAt(reservation.claim.attemptCount));
@@ -101,7 +124,6 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     // Provider acceptance and durable acknowledgement are separate failure
     // domains. An acknowledgement failure leaves the lease recoverable and
     // reuses the same provider idempotency key after expiry.
-    await this.repository.markSent(reservation.claim, providerMessageId);
     return {
       notificationId: reservation.id, status: 'sent',
       ...(providerMessageId === undefined ? {} : { providerMessageId }),
@@ -113,6 +135,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     tenant: TenantContext,
     input: UnboundNotificationInput,
   ): Promise<UnboundPreparedQueuedNotification> {
+    if (this.fatal) throw this.fatal;
     const filteredInput = await this.hooks.applyFilters(
       'core.notifications.delivery.before_enqueue',
       input,
@@ -135,6 +158,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     notification: UnboundPreparedQueuedNotification,
     recipientUserId: string,
   ): Promise<SendNotificationResult> {
+    if (this.fatal) throw this.fatal;
     const boundNotification = bindNotificationRecipientUser(notification, recipientUserId, this.requestHashKey);
     const reservation = await this.repository.reserveInTransaction(
       client,
@@ -145,7 +169,16 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     return storedResult(reservation);
   }
 
-  async processOutboxBatch(rawLimit: number): Promise<OutboxBatchResult> {
+  async processOutboxBatch(rawLimit: number, signal?: AbortSignal): Promise<OutboxBatchResult> {
+    if (this.fatal) throw this.fatal;
+    if (this.processingBatch) throw new Error('A notification batch is already active.');
+    this.processingBatch = true;
+    try { return await this.processBatch(rawLimit, signal); }
+    finally { this.processingBatch = false; }
+  }
+
+  private async processBatch(rawLimit: number, signal?: AbortSignal): Promise<OutboxBatchResult> {
+    signal?.throwIfAborted();
     const limit = Number.isSafeInteger(rawLimit) && rawLimit >= 1 && rawLimit <= MAXIMUM_BATCH
       ? rawLimit
       : 16;
@@ -158,26 +191,48 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     const cleanupNetworks = await this.repository.discoverCleanupNetworks(4, this.cleanupNetworkCursor);
     if (cleanupNetworks.length > 0) this.cleanupNetworkCursor = cleanupNetworks.at(-1);
     for (const networkId of cleanupNetworks) {
+      signal?.throwIfAborted();
       await this.repository.cleanupTerminal(networkId, Math.max(16, limit));
     }
     while (summary.processed < limit && candidates.length > 0) {
-      const waveLimit = Math.min(DELIVERY_CONCURRENCY, limit - summary.processed);
-      const claims: DeliveryClaim[] = [];
+      signal?.throwIfAborted();
+      const waveLimit = Math.min(DELIVERY_CONCURRENCY - this.activeDeliveries, limit - summary.processed);
+      if (waveLimit <= 0) break;
+      const work: Promise<'sent' | 'terminal' | 'retryable'>[] = [];
       const nextRound: string[] = [];
-      for (let index = 0; index < candidates.length && claims.length < waveLimit; index += 1) {
-        const remainingNetworks = candidates.length - index;
-        const share = Math.ceil((waveLimit - claims.length) / remainingNetworks);
-        const networkClaims = await this.repository.claimDue(candidates[index]!, share);
-        claims.push(...networkClaims);
-        if (networkClaims.length === share) nextRound.push(candidates[index]!);
-      }
+      const wave = new AbortController();
+      const waveSignal = signal ? AbortSignal.any([signal, wave.signal]) : wave.signal;
+      let claimError: unknown;
+      try {
+        for (let index = 0; index < candidates.length && work.length < waveLimit; index += 1) {
+          waveSignal.throwIfAborted();
+          if (this.fatal) throw this.fatal;
+          const remainingNetworks = candidates.length - index;
+          const share = Math.ceil((waveLimit - work.length) / remainingNetworks);
+          const networkClaims = await this.repository.claimDue(candidates[index]!, share);
+          // Start and renew each claim now, before another Network query waits.
+          for (const claim of networkClaims) {
+            const attempt = this.processClaim(claim, waveSignal).catch((error: unknown) => {
+              if (error instanceof TaskHandlerUnresponsiveError) wave.abort(error);
+              throw error;
+            });
+            // Attach rejection observers before any later claim query awaits.
+            void attempt.catch(() => {});
+            work.push(attempt);
+          }
+          if (networkClaims.length === share) nextRound.push(candidates[index]!);
+        }
+      } catch (error) { claimError = error; wave.abort(error); }
       candidates = nextRound;
-      if (claims.length === 0) break;
-      const outcomes = await mapConcurrent(
-        claims,
-        DELIVERY_CONCURRENCY,
-        (claim) => this.processClaim(claim),
-      );
+      const settlements = await Promise.allSettled(work);
+      const fatal = settlements.find((result): result is PromiseRejectedResult => result.status === 'rejected'
+        && result.reason instanceof TaskHandlerUnresponsiveError);
+      if (fatal) throw fatal.reason;
+      if (claimError !== undefined) throw claimError;
+      const failure = settlements.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+      if (failure) throw failure.reason;
+      if (work.length === 0) break;
+      const outcomes = settlements.map((result) => (result as PromiseFulfilledResult<'sent' | 'terminal' | 'retryable'>).value);
       summary = outcomes.reduce<OutboxBatchResult>((current, outcome) => ({
         processed: current.processed + 1,
         sent: current.sent + (outcome === 'sent' ? 1 : 0),
@@ -188,11 +243,18 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     return summary;
   }
 
-  private async processClaim(claim: DeliveryClaim): Promise<'sent' | 'terminal' | 'retryable'> {
+  private processClaim(claim: DeliveryClaim, signal?: AbortSignal): Promise<'sent' | 'terminal' | 'retryable'> {
+    return this.withClaimLease(claim, signal, (ownedSignal, grace, fence) => this.settleClaim(claim, ownedSignal, grace, fence));
+  }
+
+  private async settleClaim(claim: DeliveryClaim, signal: AbortSignal, grace: () => number, fence: AbortSignal): Promise<'sent' | 'terminal' | 'retryable'> {
     let providerMessageId: string | undefined;
     try {
-      providerMessageId = await this.deliver(claim);
+      providerMessageId = await this.deliver(claim, signal, grace, fence);
     } catch (error) {
+      if (error instanceof TaskHandlerUnresponsiveError || error instanceof NotificationLeaseLostError
+        || error instanceof NotificationDeliveryCancelledError) throw error;
+      signal.throwIfAborted();
       const sendError = deliveryError(error);
       if (sendError.retryable) {
         const state = await this.repository.scheduleRetry(claim, this.retryAt(claim.attemptCount));
@@ -203,6 +265,65 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     }
     await this.repository.markSent(claim, providerMessageId);
     return 'sent';
+  }
+
+  private async withClaimLease<T>(claim: DeliveryClaim, signal: AbortSignal | undefined,
+    operation: (signal: AbortSignal, grace: () => number, fence: AbortSignal) => Promise<T>): Promise<T> {
+    if (this.fatal) throw this.fatal;
+    if (!Number.isFinite(claim.leaseExpiresAt.getTime()) || claim.leaseExpiresAt.getTime() <= Date.now()) {
+      throw new NotificationLeaseLostError();
+    }
+    if (this.activeDeliveries >= DELIVERY_CONCURRENCY) {
+      throw new NotificationSendFailedError('Notification delivery is busy.', true);
+    }
+    this.activeDeliveries += 1;
+    const controller = new AbortController();
+    const fence = new AbortController();
+    const externalAbort = () => controller.abort(new NotificationDeliveryCancelledError());
+    signal?.addEventListener('abort', externalAbort, { once: true });
+    if (signal?.aborted) externalAbort();
+    let timer: NodeJS.Timeout | undefined;
+    let renewal: Promise<void> | undefined;
+    let leaseGuard: NodeJS.Timeout | undefined;
+    let ownedUntil = claim.leaseExpiresAt.getTime();
+    let stopped = false;
+    const loseLease = () => {
+      fence.abort();
+      controller.abort(new NotificationLeaseLostError());
+    };
+    const guard = () => {
+      if (leaseGuard) clearTimeout(leaseGuard);
+      leaseGuard = setTimeout(loseLease, Math.max(0, ownedUntil - Date.now() - this.resources.renewMs));
+    };
+    const renew = async () => {
+      const requestedAt = Date.now();
+      if (!await this.repository.renew(claim)) throw new NotificationLeaseLostError();
+      if (!stopped) { ownedUntil = requestedAt + this.resources.leaseMs; guard(); }
+    };
+    const schedule = () => {
+      timer = setTimeout(() => {
+        renewal = renew().catch(loseLease).finally(() => {
+          if (!stopped) schedule();
+        });
+      }, this.resources.renewMs);
+    };
+    try {
+      controller.signal.throwIfAborted();
+      guard();
+      // A delayed claim transaction cannot start a provider with an old lease.
+      try { await renew(); } catch { throw new NotificationLeaseLostError(); }
+      controller.signal.throwIfAborted();
+      schedule();
+      return await operation(controller.signal, () => fence.signal.aborted ? 0
+        : Math.min(this.resources.cancellationGraceMs, Math.max(0, ownedUntil - Date.now() - this.resources.renewMs)), fence.signal);
+    } finally {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      if (leaseGuard) clearTimeout(leaseGuard);
+      signal?.removeEventListener('abort', externalAbort);
+      try { if (!this.fatal) await renewal; }
+      finally { this.activeDeliveries -= 1; }
+    }
   }
 
   private async normalizeForReservation(
@@ -225,7 +346,8 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     return notification;
   }
 
-  private async deliver(claim: DeliveryClaim): Promise<string | undefined> {
+  private async deliver(claim: DeliveryClaim, signal: AbortSignal, grace: () => number, fence: AbortSignal): Promise<string | undefined> {
+    signal.throwIfAborted();
     const payload = this.payloadVault.open(claim, claim.encryptedPayload);
     const driver = this.drivers().resolve(payload.channel.driverKey, payload.channel.type);
     if (!driver.ready(payload.channel)) {
@@ -238,6 +360,14 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
       }, context),
       this.driverAttemptTimeoutMs,
       () => this.clock.now(),
+      signal,
+      grace,
+      fence,
+      () => {
+        if (this.fatal) return;
+        this.fatal = new TaskHandlerUnresponsiveError();
+        this.onUnresponsive();
+      },
     );
     return result.providerMessageId;
   }
@@ -253,36 +383,78 @@ async function runDriverAttempt<T>(
   operation: (context: DriverSendContext) => Promise<T>,
   timeoutMs: number,
   now: () => number,
+  parentSignal: AbortSignal,
+  cancellationGraceMs: () => number,
+  leaseFence: AbortSignal,
+  onUnresponsive: () => void,
 ): Promise<T> {
   const controller = new AbortController();
   let timeout: NodeJS.Timeout | undefined;
-  let abortGraceTimeout: NodeJS.Timeout | undefined;
+  let grace: NodeJS.Timeout | undefined;
+  let cancelled: (() => void) | undefined;
+  let endGrace: ((value: 'unresponsive') => void) | undefined;
+  const expired = () => {
+    controller.abort(new NotificationLeaseLostError());
+    if (endGrace) {
+      if (grace) clearTimeout(grace);
+      grace = setTimeout(() => endGrace!('unresponsive'), 0);
+    }
+  };
+  leaseFence.addEventListener('abort', expired, { once: true });
+  if (leaseFence.aborted) expired();
+  const parentAbort = () => controller.abort(parentSignal.reason);
+  parentSignal.addEventListener('abort', parentAbort, { once: true });
+  if (parentSignal.aborted) parentAbort();
   const deadlineAt = now() + timeoutMs;
-  const attempt = Promise.resolve().then(() => operation({ signal: controller.signal, deadlineAt }));
+  type Settlement = { value: T } | { error: unknown };
   try {
-    return await Promise.race([
-      attempt,
-      new Promise<never>((_resolve, reject) => {
-        timeout = setTimeout(() => {
-          controller.abort(new Error('Notification driver attempt timed out.'));
-          // A cooperative driver settles after abort and keeps its own retry
-          // classification. A driver that ignores abort is terminalized after
-          // a short bounded grace period so a retry cannot overlap unknown
-          // provider-side work.
-          abortGraceTimeout = setTimeout(() => reject(new NotificationSendFailedError(
-            'The notification provider did not stop after its deadline.',
-            false,
-          )), Math.min(250, Math.max(10, timeoutMs)));
-          abortGraceTimeout.unref();
-        }, timeoutMs);
-        timeout.unref();
-      }),
-    ]);
+    controller.signal.throwIfAborted();
+    const attempt: Promise<Settlement> = Promise.resolve().then(() => operation({ signal: controller.signal, deadlineAt }))
+      .then((value) => ({ value }), (error: unknown) => ({ error }));
+    timeout = setTimeout(() => controller.abort(new NotificationSendFailedError('Notification driver attempt timed out.', true)), timeoutMs);
+    const aborted = new Promise<'aborted'>((resolve) => {
+      cancelled = () => resolve('aborted');
+      controller.signal.addEventListener('abort', cancelled, { once: true });
+      if (controller.signal.aborted) resolve('aborted');
+    });
+    let result = await Promise.race([attempt, aborted]);
+    if (result === 'aborted') {
+      const acknowledged = await Promise.race([
+        attempt,
+        new Promise<'unresponsive'>((resolve) => { endGrace = resolve; grace = setTimeout(() => resolve('unresponsive'), cancellationGraceMs()); }),
+      ]);
+      if (acknowledged === 'unresponsive') {
+        // Unknown work remains leased. A poisoned runtime is terminated by the
+        // process supervisor; never invent provider rejection or retry overlap.
+        try { onUnresponsive(); } finally { throw new TaskHandlerUnresponsiveError(); }
+      }
+      result = acknowledged;
+    }
+    if ('value' in result) {
+      if (leaseFence.aborted) throw new NotificationLeaseLostError();
+      if (controller.signal.reason instanceof NotificationLeaseLostError) throw controller.signal.reason;
+      return result.value;
+    }
+    if (controller.signal.aborted) throw controller.signal.reason;
+    throw result.error;
   } finally {
     if (timeout) clearTimeout(timeout);
-    if (abortGraceTimeout) clearTimeout(abortGraceTimeout);
+    if (grace) clearTimeout(grace);
+    if (cancelled) controller.signal.removeEventListener('abort', cancelled);
+    parentSignal.removeEventListener('abort', parentAbort);
+    leaseFence.removeEventListener('abort', expired);
     if (!controller.signal.aborted) controller.abort();
   }
+}
+
+class NotificationLeaseLostError extends Error {
+  readonly code = 'notification_lease_lost';
+  constructor() { super('Notification delivery lease ownership was lost.'); }
+}
+
+class NotificationDeliveryCancelledError extends Error {
+  readonly code = 'notification_cancelled';
+  constructor() { super('Notification delivery was cancelled.'); }
 }
 
 export type RegisterNotificationDrivers = (registry: NotificationDriverRegistrationScope) => void;
@@ -371,23 +543,4 @@ function deliveryError(error: unknown): NotificationSendFailedError {
 
 function providerIdempotencyKey(networkId: string, siteId: string, callerKey: string): string {
   return createHash('sha256').update(`${networkId}\0${siteId}\0${callerKey}`).digest('hex');
-}
-
-async function mapConcurrent<T, R>(
-  values: readonly T[],
-  concurrency: number,
-  operation: (value: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(values.length);
-  let cursor = 0;
-  const workers = await Promise.allSettled(Array.from({ length: Math.min(concurrency, values.length) }, async () => {
-    while (cursor < values.length) {
-      const index = cursor;
-      cursor += 1;
-      results[index] = await operation(values[index]!);
-    }
-  }));
-  const failure = workers.find((worker): worker is PromiseRejectedResult => worker.status === 'rejected');
-  if (failure) throw failure.reason;
-  return results;
 }

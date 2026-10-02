@@ -1,4 +1,5 @@
 import { FieldGroupsService, FieldRuntime } from './field/index.ts';
+import { extensionStorage } from './extension-installation/storage.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AdminLanguageService } from './languages/admin-service.ts';
 import { reconciledLanguageRegistry, type LanguageRegistry } from './languages/registry.ts';
@@ -6,6 +7,16 @@ import { LanguageCatalogService } from './languages/catalog-service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
 import { reconciledPluginRegistry, type CompiledPluginRegistry } from './plugins/registry.ts';
 import { PostgreSQLPluginActivationRepository } from './plugins/activation.ts';
+import { InstalledPluginContributions } from './plugins/contributions.ts';
+import { PluginApplicationService } from './plugins/application-service.ts';
+import { PluginApplicationBroker } from './plugins/application-broker.ts';
+import {PluginBoundedHostServices} from './plugins/application-host-services.ts';
+import {pluginHostMessageResolver} from './plugins/application-host-messages.ts';
+import { PostgreSQLPluginApplicationSettings } from './plugins/application-settings.ts';
+import { PluginApplicationRemovalService } from './plugins/application-removal.ts';
+import { PluginUiAssetService } from './plugins/application-ui-assets.ts';
+import { InstalledPluginHostHooks } from './plugins/application-host-hooks.ts';
+import { InstalledPluginBlockCatalog } from './plugins/application-blocks.ts';
 import { AdminPluginService } from './plugins/admin-service.ts';
 import { reconciledThemeRegistry, type ThemeRegistry } from './themes/registry.ts';
 import { AdminThemeService } from './themes/admin-service.ts';
@@ -114,6 +125,7 @@ async function refreshPublicRuntime(state: PublicRuntimeState): Promise<void> {
 }
 
 async function loadExtensionRuntimeSnapshot(): Promise<ExtensionRuntimeSnapshot> {
+  await extensionStorage().recover();
   const plugins = await reconciledPluginRegistry();
   const themes = await reconciledThemeRegistry();
   const languages = await reconciledLanguageRegistry();
@@ -141,22 +153,33 @@ export function extensionRuntimeFingerprint(
 
 async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
   const { plugins, themes, languages: languageRegistry } = snapshot;
-  const hooks = createCoreHooks(plugins.coreHookRegistrations());
+  const pluginManifests = plugins.manifests();
+  const pluginActivation = new PostgreSQLPluginActivationRepository(pluginManifests);
+  const pluginContributions = new InstalledPluginContributions(pluginManifests, pluginActivation);
+  const pluginHostHooks = new InstalledPluginHostHooks(plugins.runtimeRegistrations(), pluginActivation);
+  const hooks = createCoreHooks([...plugins.coreHookRegistrations(), ...pluginHostHooks.registrations()]);
   const field = new FieldRuntime(hooks);
   const languages = new ActiveLanguagesService(languageRegistry.manifests(), undefined, undefined, hooks);
   const roleRegistry = new RoleCapabilityRegistry(plugins.roleContributions());
-  const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
-  const pluginManifests = plugins.manifests();
-  const pluginActivation = new PostgreSQLPluginActivationRepository(pluginManifests);
+  const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore(undefined, pluginContributions));
+  const pluginApplications = new PluginApplicationService([...plugins.applicationRegistrations(), ...plugins.recordRegistrations(), ...plugins.runtimeRegistrations()], pluginActivation, authorization,
+    new PostgreSQLPluginApplicationSettings(pluginActivation, undefined, () => languageRegistry.manifests()), undefined,
+    new PluginApplicationBroker(pluginActivation, undefined, process.env,
+      { authorization, languageManifests: () => languageRegistry.manifests(),
+        hostServices:new PluginBoundedHostServices(undefined,undefined,{
+          prepareQueuedNotification:(...args)=>notificationDelivery.prepareQueuedNotification(...args),
+          reservePreparedQueuedInTransaction:(...args)=>notificationDelivery.reservePreparedQueuedInTransaction(...args),
+        },pluginHostMessageResolver(()=>languageRegistry)) }));
   const forms = createFormsRegistration(authorization, hooks, pluginManifests);
   const profile = createProfileRegistration(authorization, field, pluginManifests);
   const memberships = createMembershipsRegistration(authorization, pluginManifests, profile.eligibility);
   const pluginMarketplace = createPluginMarketplaceClientService();
   const themeMarketplace = createThemeMarketplaceClientService();
   const languageMarketplace = createLanguageMarketplaceClientService();
-  const sitePostTypes = new SitePostTypeService(plugins);
-  const blocks = new DefaultBlockService(new PostgresBlockRepository(), plugins.blocks(), plugins, authorization, hooks, sitePostTypes);
-  const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
+  const sitePostTypes = new SitePostTypeService(plugins, undefined, undefined, pluginContributions, authorization);
+  const installedBlockCatalog = new InstalledPluginBlockCatalog(plugins.blocks(), plugins.blockRegistrations().map(({ manifest }) => manifest), pluginActivation);
+  const blocks = new DefaultBlockService(new PostgresBlockRepository(), plugins.blocks(), plugins, authorization, hooks, sitePostTypes, installedBlockCatalog);
+  const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository(undefined, pluginContributions, authorization));
   const channelDrivers = coreNotificationDrivers(plugins.notificationDriverRegistrations(), process.env);
   const channelConnections = managedChannelConnections(plugins.managedConnectionRegistrations(), process.env);
   const notificationDelivery = new NotificationDeliveryService(
@@ -221,8 +244,12 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     languageMarketplace,
     authorization,
     pluginContracts: plugins.contracts(),
+    pluginApplications,
+    pluginHookDiagnostics: () => pluginHostHooks.diagnostics(),
+    pluginUiAssets: new PluginUiAssetService(pluginApplications, plugins.applicationRegistrations()),
+    pluginApplicationRemoval: new PluginApplicationRemovalService(),
     pluginLifecycle: plugins.lifecycle(),
-    settings: new SettingsService(new SettingsRepository(undefined, languageRegistry.manifests()), pluginActivation, hooks),
+    settings: new SettingsService(new SettingsRepository(undefined, languageRegistry.manifests(), installedBlockCatalog), pluginActivation, hooks),
     adminPosts: new DefaultAdminPostService(
       new PostgresAdminPostRepository(),
       authorization,

@@ -65,3 +65,36 @@ test('reports bounded per-queue health from the durable ledger', async () => {
   const result = await service.health(actor);
   assert.deepEqual(result.queues, [{ queueKey: 'server', pending: 3, running: 1, failed: 2, completedLastHour: 9, oldestPendingAt: '2026-08-29T00:00:00.000Z' }]);
 });
+
+test('rejects replay of active work before inserting another task', async () => {
+  let inserted = false;
+  const write = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async (sql: string) => {
+      if (sql.includes('INSERT INTO')) inserted = true;
+      if (sql.includes('FROM background_tasks WHERE id')) return { rows: [{ ...task, status: 'running' }] };
+      return { rows: [] };
+    },
+  });
+  const service = new QueueManagementService(transaction([]) as any, write as any);
+  await assert.rejects(() => service.replay(actor, '7'), QueueTaskMutationRejectedError);
+  assert.equal(inserted, false);
+});
+
+test('returns safe capacity conflicts for retry and replay', async () => {
+  const write = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async (sql: string) => {
+      if (sql.includes('set_config')) return { rows: [] };
+      if (sql.includes('SELECT task_type')) return { rows: [task] };
+      throw Object.assign(new Error('internal capacity'), { code: 'PQT01' });
+    },
+  });
+  const service = new QueueManagementService(transaction([]) as any, write as any);
+  await assert.rejects(() => service.retry(actor, '7'), /background queue is full/);
+  await assert.rejects(() => service.replay(actor, '7'), /background queue is full/);
+});
+
+test('does not conceal storage and database failures behind a capacity conflict', async () => {
+  const failure = Object.assign(new Error('database unavailable'), { code: '08006' });
+  const service = new QueueManagementService(transaction([]) as any, async () => { throw failure; });
+  await assert.rejects(() => service.retry(actor, '7'), (error) => error === failure);
+});

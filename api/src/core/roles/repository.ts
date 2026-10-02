@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import type { InstalledPluginContributions } from '../plugins/contributions.ts';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { InvalidRoleScopeError, RolePolicyLimitError } from './errors.ts';
 import {
@@ -29,6 +30,7 @@ type DefinitionRow = {
   definition_state: StoredRoleDefinition['state'];
   base_role_key: string;
   is_default: boolean;
+  plugin_owner: string | null;
 };
 
 type OverrideRow = {
@@ -43,9 +45,11 @@ type OverrideRow = {
 
 export class PostgreSQLRolePolicyStore implements RolePolicyStore {
   private readonly transactionRunner: RoleTransactionRunner;
+  private readonly contributions?: InstalledPluginContributions;
 
-  constructor(transactionRunner: RoleTransactionRunner = withTransaction) {
+  constructor(transactionRunner: RoleTransactionRunner = withTransaction, contributions?: InstalledPluginContributions) {
     this.transactionRunner = transactionRunner;
+    this.contributions = contributions;
   }
 
   async read<T>(
@@ -54,7 +58,7 @@ export class PostgreSQLRolePolicyStore implements RolePolicyStore {
   ): Promise<T> {
     if (request.client) {
       await validateStoredScope(request.client, request.scope);
-      return operation(new PostgreSQLRolePolicyReader(request.client, request.actor, request.scope));
+      return operation(new PostgreSQLRolePolicyReader(request.client, request.actor, request.scope, this.contributions));
     }
     const context = roleTransactionContext(
       request.actor,
@@ -63,7 +67,7 @@ export class PostgreSQLRolePolicyStore implements RolePolicyStore {
     );
     return this.transactionRunner(context, async (client) => {
       await validateStoredScope(client, request.scope);
-      return operation(new PostgreSQLRolePolicyReader(client, request.actor, request.scope));
+      return operation(new PostgreSQLRolePolicyReader(client, request.actor, request.scope, this.contributions));
     });
   }
 }
@@ -85,14 +89,16 @@ export function roleTransactionContext(
 }
 
 class PostgreSQLRolePolicyReader implements RolePolicyReader {
-  private readonly client: QueryClient;
+  private readonly client: PoolClient;
   private readonly actor: RoleActor;
   private readonly scope: RoleScope;
+  private readonly contributions?: InstalledPluginContributions;
 
-  constructor(client: QueryClient, actor: RoleActor, scope: RoleScope) {
+  constructor(client: PoolClient, actor: RoleActor, scope: RoleScope, contributions?: InstalledPluginContributions) {
     this.client = client;
     this.actor = actor;
     this.scope = scope;
+    this.contributions = contributions;
   }
 
   async assignedRole(): Promise<RoleKey | undefined> {
@@ -145,6 +151,7 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
              END AS network_id,
              COALESCE(role.site_id::TEXT, '') AS site_id,
              role.role_key,
+             role.plugin_owner,
              role.definition_state,
              COALESCE(role.base_role_key, '') AS base_role_key,
              role.is_default
@@ -171,13 +178,15 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
     if (result.rows.length > MAX_DEFINITION_ROWS) {
       throw new RolePolicyLimitError('Role definition row limit exceeded.');
     }
-    return result.rows.map((row) => ({
+    const rows = result.rows.map((row): StoredRoleDefinition => ({
       scope: scopeFromRow(row),
       roleKey: row.role_key,
       state: row.definition_state,
       ...(row.base_role_key ? { baseRoleKey: row.base_role_key } : {}),
       default: row.is_default,
+      ...(row.plugin_owner ? { pluginOwner: row.plugin_owner } : {}),
     }));
+    return this.contributions ? this.contributions.effectiveRoles(this.scope, this.client, rows) : rows.filter((row) => !row.pluginOwner);
   }
 
   async overrides(roleKeys: readonly RoleKey[]): Promise<readonly StoredRoleOverride[]> {

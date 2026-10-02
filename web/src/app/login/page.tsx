@@ -9,7 +9,7 @@ import {
   useStartBrowserAuth,
 } from '@platform/api-client';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'react-router';
 import {
   LoginErrorState,
   LoginLoadingState,
@@ -33,7 +33,7 @@ type LoginFlow =
 
 export default function LoginPage() {
   const siteHref = useSiteHref();
-  const query = useSearchParams();
+  const [query] = useSearchParams();
   const site = useApiInfo();
   const siteName = site.data?.site_name || 'this Site';
   const flow = useRef<LoginFlow>(parseLoginFlow(query));

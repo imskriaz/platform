@@ -1,6 +1,25 @@
 import type { ApiOperationId } from '@platform/api-client';
 
 export type ApiMethod = 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
+export const pluginRecordOperations = Object.freeze([
+  { operationId: 'getPluginRecordDescriptor', method: 'GET', path: '/extensions/{pluginKey}/record-descriptors/{tableKey}' },
+  { operationId: 'listPluginRecords', method: 'GET', path: '/extensions/{pluginKey}/records/{tableKey}' },
+  { operationId: 'createPluginRecord', method: 'POST', path: '/extensions/{pluginKey}/records/{tableKey}' },
+  { operationId: 'getPluginRecord', method: 'GET', path: '/extensions/{pluginKey}/records/{tableKey}/{recordId}' },
+  { operationId: 'replacePluginRecord', method: 'PUT', path: '/extensions/{pluginKey}/records/{tableKey}/{recordId}' },
+  { operationId: 'deletePluginRecord', method: 'DELETE', path: '/extensions/{pluginKey}/records/{tableKey}/{recordId}' },
+  { operationId: 'translatePluginRecord', method: 'PUT', path: '/extensions/{pluginKey}/records/{tableKey}/{recordId}/translations/{locale}/{fieldKey}' },
+  { operationId: 'resetPluginRecordTranslation', method: 'DELETE', path: '/extensions/{pluginKey}/records/{tableKey}/{recordId}/translations/{locale}/{fieldKey}' },
+] as const satisfies readonly OperationContract[]);
+export const getPluginUiAssetOperation = Object.freeze({ operationId: 'getPluginUiAsset', method: 'GET', path: '/extensions/{pluginKey}/ui/{generation}/ui.mjs' } satisfies OperationContract);
+export const listPluginApplicationsOperation = Object.freeze({ operationId: 'listPluginApplications', method: 'GET', path: '/extensions' } satisfies OperationContract);
+export const getPluginApplicationOperation = Object.freeze({ operationId: 'getPluginApplication', method: 'GET', path: '/extensions/{pluginKey}/descriptor' } satisfies OperationContract);
+export const getPluginApplicationSettingsOperation = Object.freeze({ operationId: 'getPluginApplicationSettings', method: 'GET', path: '/extensions/{pluginKey}/settings' } satisfies OperationContract);
+export const replacePluginApplicationSettingsOperation = Object.freeze({ operationId: 'replacePluginApplicationSettings', method: 'PUT', path: '/extensions/{pluginKey}/settings' } satisfies OperationContract);
+export const mutatePluginApplicationSettingOperation = Object.freeze({ operationId: 'mutatePluginApplicationSetting', method: 'POST', path: '/extensions/{pluginKey}/settings/{fieldKey}' } satisfies OperationContract);
+export const invokePluginApplicationOperationOperation = Object.freeze({ operationId: 'invokePluginApplicationOperation', method: 'POST', path: '/extensions/{pluginKey}/operations/{operationKey}' } satisfies OperationContract);
+export const enqueuePluginTaskOperation = Object.freeze({ operationId: 'enqueuePluginTask', method: 'POST', path: '/extensions/{pluginKey}/tasks/{taskKey}' } satisfies OperationContract);
+export const removePluginApplicationOperation = Object.freeze({ operationId: 'removePluginApplication', method: 'DELETE', path: '/extensions/{pluginKey}' } satisfies OperationContract);
 
 export type OperationContract = {
   operationId: ApiOperationId;
@@ -489,6 +508,16 @@ export const implementedOperationContracts = Object.freeze([
   bulkDeleteAdminRolesOperation,
   bulkAssignAdminRoleOperation,
   listAdminPluginsOperation,
+  getPluginUiAssetOperation,
+  listPluginApplicationsOperation,
+  getPluginApplicationOperation,
+  getPluginApplicationSettingsOperation,
+  ...pluginRecordOperations,
+  replacePluginApplicationSettingsOperation,
+  mutatePluginApplicationSettingOperation,
+  invokePluginApplicationOperationOperation,
+  enqueuePluginTaskOperation,
+  removePluginApplicationOperation,
   getAdminPluginOperation,
   updateAdminPluginStateOperation,
   listAdminThemesOperation,

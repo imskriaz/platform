@@ -19,6 +19,7 @@ import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { assertNoQuery, InvalidQueryError, readIntegerQuery, readKnownQuery } from './query.ts';
 import { apiRequestMetrics } from '../core/observability/metrics.ts';
+import { resourceSnapshot } from '../core/observability/resources.ts';
 
 export type TaskManagementOperation = 'listAdminTasks' | 'getAdminQueueHealth' | 'getAdminPlatformHealth' | 'shutdownAdminTaskWorker' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
 
@@ -62,6 +63,7 @@ export async function routeTaskManagementOperation(
         const health = await tasks.health(actor);
         return jsonResponse({
           generated_at: health.generatedAt,
+          resources: resourceSnapshot(),
           queues: health.queues.map((queue) => ({ queue_key: queue.queueKey, pending: queue.pending, running: queue.running, failed: queue.failed, completed_last_hour: queue.completedLastHour, oldest_pending_at: queue.oldestPendingAt })),
           ...workerControlResponse(workerControl.inspect(actor)),
           request_metrics: apiRequestMetrics().snapshot().map((metric) => ({

@@ -1,5 +1,7 @@
 'use client';
 
+import { beginPostCreation, completePostCreation, pendingPostCreation, samePostCreation, discardPostCreation, PostCreationRecoveryError } from './postCreationRecovery';
+
 import {
   ApiError,
   type Post,
@@ -32,7 +34,7 @@ import {
   ErrorState,
   Input,
 } from '@platform/ui';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { Languages } from 'lucide-react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
@@ -78,6 +80,8 @@ import {
 import { useUnsavedChanges } from './useUnsavedChanges';
 import { useAdminLanguageSelection } from './adminLanguageContext';
 import { useAdminTranslations } from './adminLocalization';
+import { usePostTypeTranslations } from './postTypeLocalization';
+import { confirmedPost, newPostTranslation, primaryPostFallback } from './contentTranslation';
 
 const emptyDraft = {
   locale: '',
@@ -100,13 +104,14 @@ const emptyDraft = {
 
 export function ContentListWorkspace({ contentType }: { contentType: ContentType }) {
   const __ = useAdminTranslations();
-  const router = useRouter();
+  const navigate = useNavigate();
   const siteHref = useSiteHref();
   const environment = useAdminEnvironment();
   const activeLanguages = useActiveLanguages({ retry: false });
   const siteSettings = useSiteSettings({ retry: false });
   const postTypes = useAdminPostTypes();
   const definition = findPostTypeDefinition(postTypes.data?.items, contentType);
+  const typeText = usePostTypeTranslations(definition);
   const features = contentListFeatures(definition);
   const { plural: label, singular } = contentTypeLabels(definition, contentType);
   const listPath = contentCollectionPath(contentType);
@@ -251,7 +256,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
                   style={depth > 0 ? { paddingInlineStart: `${Math.min(depth - 1, 7) * 16}px` } : undefined}
                 >
                   {depth > 0 && <span aria-hidden="true">— </span>}
-                  {item.title || `(${__('no')} ${__(singular).toLowerCase()} ${__('title')})`}
+                  {item.title || `(${__('no')} ${typeText(singular).toLowerCase()} ${__('title')})`}
                 </span>
               </Link>
             </AdminListPrimaryAction>
@@ -365,10 +370,10 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
     >
       {notice && <p className="mb-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
       {(update.error || remove.error) && <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(update.error ?? remove.error))}</p>}
-      {(list.isLoading || postTypes.isLoading) && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</p>}
-      {(list.error || postTypes.error) && <ErrorState title={`${__(label)} ${__('unavailable')}`} onRetry={() => { void list.refetch(); void postTypes.refetch(); }} />}
+      {(list.isLoading || postTypes.isLoading) && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {typeText(label)}…</p>}
+      {(list.error || postTypes.error) && <ErrorState title={`${typeText(label)} ${__('unavailable')}`} onRetry={() => { void list.refetch(); void postTypes.refetch(); }} />}
       {postTypes.data && !definition && <ErrorState title={__('Content type unavailable')} onRetry={() => postTypes.refetch()} />}
-      {definition && list.data?.items.length === 0 && <AdminListEmpty title={__('No {items} found', { items: __(label).toLowerCase() })} description={status === 'archived' ? __('Trash is empty.') : __('Add the first {item} or change the current filters.', { item: __(singular).toLowerCase() })} action={!search && !status ? { label: __('Add New'), onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
+      {definition && list.data?.items.length === 0 && <AdminListEmpty title={__('No {items} found', { items: typeText(label).toLowerCase() })} description={status === 'archived' ? __('Trash is empty.') : __('Add the first {item} or change the current filters.', { item: typeText(singular).toLowerCase() })} action={!search && !status ? { label: __('Add New'), onClick: () => navigate(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
       {definition && list.data && list.data.items.length > 0 && (
         <>
           <AdminListTable listId={`${contentType}-content`} caption={label} items={rows} getRowKey={({ item }) => item.id} columns={visibleColumns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: ({ item }) => item.title, isDisabled: ({ item }) => item.translation_missing === true }} className="min-w-[760px]" />
@@ -395,8 +400,8 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
 
 export function ContentEditorWorkspace({ contentType, postId }: { contentType: ContentType; postId?: string }) {
   const __ = useAdminTranslations();
-  const router = useRouter();
-  const searchParameters = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParameters] = useSearchParams();
   const siteHref = useSiteHref();
   const environment = useAdminEnvironment();
   const postTypes = useAdminPostTypes();
@@ -412,14 +417,29 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [notice, setNotice] = useState('');
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [creationRecoveryBlocked, setCreationRecoveryBlocked] = useState(false);
+  const [newCreationOpen, setNewCreationOpen] = useState(false);
   const [editingSlug, setEditingSlug] = useState(false);
   const [slugInput, setSlugInput] = useState('');
-  const [provisionalItem, setProvisionalItem] = useState<Post>();
+  const [provisionalItem, setProvisionalItem] = useState<{ scope: string; post: Post; baselineRevision?: string }>();
   const [blockDirty, setBlockDirty] = useState(false);
   const [savingBlocks, setSavingBlocks] = useState(false);
+  const [translationStarted, setTranslationStarted] = useState(false);
+  const [baseRevision, setBaseRevision] = useState('');
+  const [baseCategoryIds, setBaseCategoryIds] = useState<string[]>([]);
+  const [baseTagIds, setBaseTagIds] = useState<string[]>([]);
+  const draftIdentity = useRef('');
   const blockEditorRef = useRef<BlockEditorHandle>(null);
-  const item = detail.data ?? provisionalItem;
   const requestedLocale = searchParameters.get('locale') ?? '';
+  const scope = `${environment.data?.user.id ?? ''}:${environment.data?.site_id ?? ''}:${contentType}:${postId ?? 'new'}:${requestedLocale}`;
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const mutationAdmission = useRef(false);
+  const creationRecoveryScope = useRef('');
+  const navigationDirty = useRef(false);
+  const previousScope = useRef(scope);
+  const receipt = provisionalItem?.scope === scope ? provisionalItem.post : undefined;
+  const item = confirmedPost(detail.data, receipt, provisionalItem?.scope === scope ? provisionalItem.baselineRevision : undefined);
   const existingTranslation = item?.translations.find((translation) => translation.locale === requestedLocale);
   const creatingTranslation = Boolean(item
     && requestedLocale
@@ -427,6 +447,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     && !existingTranslation);
   const resolvedContentType = item?.post_type ?? contentType;
   const definition = findPostTypeDefinition(postTypes.data?.items, resolvedContentType);
+  const typeText = usePostTypeTranslations(definition);
   const editorFeatures = contentListFeatures(definition);
   const { singular: label } = contentTypeLabels(definition, resolvedContentType);
   const editorOptions = useAdminPostEditorOptions({
@@ -436,31 +457,54 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     limit: 50,
   });
   const pending = create.isPending || update.isPending || remove.isPending || savingBlocks;
+  const fallbackTranslation = item && item.locale !== editorOptions.data?.primary_locale
+    ? item.translations.find((translation) => translation.locale === editorOptions.data?.primary_locale) : undefined;
+  const primaryFallback = useAdminPost(fallbackTranslation?.post_id ?? '', {
+    enabled: creatingTranslation && Boolean(fallbackTranslation), retry: false,
+  });
+  const fallbackSource = primaryPostFallback(item, editorOptions.data?.primary_locale, primaryFallback.data);
   const { language: selectedLanguage } = useAdminLanguageSelection({
     languages: editorOptions.data?.languages ?? [],
     primaryLocale: editorOptions.data?.primary_locale ?? null,
     siteID: environment.data?.site_id ?? null,
   });
 
-  useUnsavedChanges((dirty || blockDirty) && !pending, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
+  navigationDirty.current = dirty || blockDirty || pending;
+  useUnsavedChanges(() => navigationDirty.current, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
+
+  useEffect(() => {
+    scopeRef.current = scope;
+    return () => { scopeRef.current = ''; };
+  }, [scope]);
+
+  useEffect(() => {
+    if (previousScope.current === scope) return;
+    previousScope.current = scope;
+    draftIdentity.current = '';
+    setDraft(emptyDraft); setDirty(false); setBlockDirty(false);
+    setTranslationStarted(false); setSavingBlocks(false); setDeleteOpen(false);
+    setCreationRecoveryBlocked(false); setNewCreationOpen(false);
+    setNotice(''); setProvisionalItem(undefined);
+    setBaseRevision(''); setBaseCategoryIds([]); setBaseTagIds([]);
+  }, [scope]);
 
   useEffect(() => {
     if (!item || !dirty || pending || creatingTranslation) return;
     const timer = window.setTimeout(() => {
       replaceAutosave.mutate({
         postId: item.id,
-        input: { base_revision: item.revision, snapshot: {
-          revision: item.revision, locale: draft.locale, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order,
+        input: { base_revision: baseRevision || item.revision, snapshot: {
+          revision: baseRevision || item.revision, locale: draft.locale, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order,
           template_key: draft.template_key, post_format: draft.post_format, translation_post_id: draft.translation_post_id,
           title: draft.title, slug: contentSlug(draft.slug || draft.title), excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown,
-          expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids,
+          expected_category_term_ids: baseCategoryIds, expected_tag_term_ids: baseTagIds,
           category_term_ids: draft.category_term_ids, tag_term_ids: draft.tag_term_ids, distribution_site_ids: draft.distribution_site_ids,
           status: draft.status, visibility: draft.visibility, published_at: draft.published_at,
         } },
       });
     }, 8_000);
     return () => window.clearTimeout(timer);
-  }, [draft, dirty, item, pending, creatingTranslation, replaceAutosave]);
+  }, [draft, dirty, item, pending, creatingTranslation, replaceAutosave, baseRevision, baseCategoryIds, baseTagIds]);
 
   useEffect(() => {
     if (!item || !existingTranslation || existingTranslation.post_id === item.id) return;
@@ -468,11 +512,21 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     const typeQuery = item.post_type === 'post' || item.post_type === 'page'
       ? ''
       : `?post_type=${encodeURIComponent(item.post_type)}`;
-    router.replace(siteHref(`/admin/${collection}/${existingTranslation.post_id}${typeQuery}`));
-  }, [existingTranslation, item, router, siteHref]);
+    navigate(siteHref(`/admin/${collection}/${existingTranslation.post_id}${typeQuery}`), { replace: true });
+  }, [existingTranslation, item, navigate, siteHref]);
 
   useEffect(() => {
-    if (!item || existingTranslation) return;
+    if (!item || (existingTranslation && existingTranslation.post_id !== item.id)) return;
+    const identity = `${item.id}:${requestedLocale}`;
+    if (draftIdentity.current === identity && (dirty || blockDirty || translationStarted)) return;
+    if (draftIdentity.current !== identity) {
+      setTranslationStarted(false);
+      setBlockDirty(false);
+    }
+    draftIdentity.current = identity;
+    setBaseRevision(item.revision);
+    setBaseCategoryIds(item.category_term_ids);
+    setBaseTagIds(item.tag_term_ids);
     const startsTranslation = requestedLocale !== ''
       && requestedLocale !== item.locale
       && !item.translations.some((translation) => translation.locale === requestedLocale);
@@ -497,7 +551,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     setEditingSlug(false);
     setSlugInput(item.slug);
     setDirty(false);
-  }, [existingTranslation, item, requestedLocale]);
+  }, [existingTranslation, item, requestedLocale, dirty, blockDirty, translationStarted]);
 
   useEffect(() => {
     if (!item && !draft.locale && editorOptions.data?.primary_locale) {
@@ -506,57 +560,154 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }
   }, [draft.locale, editorOptions.data, item, selectedLanguage]);
 
+  useEffect(() => {
+    if (!environment.data || (postId && !item) || (item && !creatingTranslation) || creationRecoveryScope.current === scope) return;
+    creationRecoveryScope.current = scope;
+    try {
+      const command = pendingPostCreation(scope, window.sessionStorage);
+      if (!command) return;
+      setDraft((current) => ({ ...current, ...command, excerpt: command.excerpt ?? '', status: 'draft', published_at: null }));
+      setDirty(true);
+      if (command.translation_post_id) setTranslationStarted(true);
+    } catch (error) {
+      setCreationRecoveryBlocked(error instanceof PostCreationRecoveryError
+        || (error instanceof ApiError && [404, 409].includes(error.status) && (!item || creatingTranslation)));
+      setNotice(error instanceof PostCreationRecoveryError ? 'Review your drafts before starting another.' : contentError(error));
+    }
+  }, [scope, environment.data, item, postId, creatingTranslation]);
+
   function change<Key extends keyof typeof draft>(key: Key, value: (typeof draft)[Key]) {
-    setDraft((current) => ({ ...current, [key]: value }));
+    if (key === 'locale' && item && typeof value === 'string' && value !== draft.locale) {
+      const query = new URLSearchParams({ locale: value });
+      if (resolvedContentType !== 'post' && resolvedContentType !== 'page') query.set('post_type', resolvedContentType);
+      navigate(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${item.id}?${query}`));
+      return;
+    }
+    setDraft((current) => ({ ...current, [key]: value, ...(key === 'locale' ? {
+      translation_post_id: null, parent_post_id: null, category_term_ids: [], tag_term_ids: [],
+    } : {}) }));
     setDirty(true);
     setNotice('');
   }
 
   async function save(status: ContentStatus) {
+    if (creatingTranslation && !translationStarted) return;
+    if (mutationAdmission.current) return;
+    mutationAdmission.current = true;
+    navigationDirty.current = true;
+    const mutationScope = scope;
+    let confirmedDraft: Post | undefined;
     try {
       if (resolvedContentType === 'page' && item && !creatingTranslation && blockDirty) {
         setSavingBlocks(true);
         const blocksSaved = await blockEditorRef.current?.save();
+        if (scopeRef.current !== mutationScope) return;
         setSavingBlocks(false);
         if (blocksSaved === false) return;
       }
       const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
       const normalizedDraft = { ...draft, slug };
       if (!item || creatingTranslation) {
-        const created = await create.mutateAsync({ post_type: resolvedContentType, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] });
-        if (status !== 'draft') {
-          await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...normalizedDraft }, status) });
+        // Preserve the user-facing slug; the durable command owns replay identity.
+        setDraft(normalizedDraft);
+        const desiredCreation = { post_type: resolvedContentType, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] };
+        const command = beginPostCreation(mutationScope, desiredCreation, window.sessionStorage);
+        const created = await create.mutateAsync(command);
+        confirmedDraft = created;
+        if (scopeRef.current !== mutationScope) return;
+        if (status !== 'draft' || !samePostCreation(command, desiredCreation)) {
+          confirmedDraft = await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...normalizedDraft }, status, created) });
         }
-        router.replace(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`}`));
+        if (scopeRef.current !== mutationScope) return;
+        completePostCreation(mutationScope, command.command_key, window.sessionStorage);
+        navigationDirty.current = false;
+        setDirty(false); setBlockDirty(false);
+        navigate(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${resolvedContentType === 'post' || resolvedContentType === 'page' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`}`), { replace: true });
         return;
       }
-      const saved = await update.mutateAsync({ postId: item.id, input: { revision: item.revision, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, published_at: normalizedDraft.published_at, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, status, expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] } });
-      setProvisionalItem(saved);
+      const saved = await update.mutateAsync({ postId: item.id, input: { revision: baseRevision || item.revision, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, published_at: normalizedDraft.published_at, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, status, expected_category_term_ids: baseCategoryIds, expected_tag_term_ids: baseTagIds, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] } });
+      if (scopeRef.current !== mutationScope) return;
+      setProvisionalItem({ scope: mutationScope, post: saved, baselineRevision: detail.data?.revision });
+      setBaseRevision(saved.revision);
+      setBaseCategoryIds(saved.category_term_ids);
+      setBaseTagIds(saved.tag_term_ids);
       setDraft({ locale: saved.locale, translation_post_id: null, visibility: saved.visibility, published_at: saved.published_at ?? null, distribution_site_ids: saved.distribution_site_ids, title: saved.title, slug: saved.slug, excerpt: saved.excerpt ?? '', body_markdown: saved.body_markdown, parent_post_id: saved.parent_post_id, menu_order: saved.menu_order, template_key: saved.template_key ?? 'default', post_format: saved.post_format ?? 'standard', status: saved.status as ContentStatus, category_term_ids: saved.category_term_ids, tag_term_ids: saved.tag_term_ids });
       setDirty(false);
       deleteAutosave.mutate({ postId: saved.id });
       setNotice(`${label} updated.`);
-    } catch {
-      // The mutation error below carries a safe, actionable message.
+      if (!postId) {
+        const command = pendingPostCreation(mutationScope, window.sessionStorage);
+        if (command) completePostCreation(mutationScope, command.command_key, window.sessionStorage);
+        navigationDirty.current = false;
+        const query = resolvedContentType === 'post' || resolvedContentType === 'page' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`;
+        navigate(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${saved.id}${query}`), { replace: true });
+      }
+    } catch (error) {
+      setCreationRecoveryBlocked(error instanceof PostCreationRecoveryError
+        || (error instanceof ApiError && [404, 409].includes(error.status) && (!item || creatingTranslation)));
+      setNotice(error instanceof PostCreationRecoveryError ? 'Review your drafts before starting another.' : contentError(error));
+      if (confirmedDraft && scopeRef.current === mutationScope) {
+        // Keep later edits in context when creation committed but publication
+        // or reconciliation failed. Subsequent save updates the confirmed Post.
+        draftIdentity.current = `${confirmedDraft.id}:${requestedLocale}`;
+        setProvisionalItem({ scope: mutationScope, post: confirmedDraft, baselineRevision: detail.data?.revision });
+        setBaseRevision(confirmedDraft.revision);
+        setBaseCategoryIds(confirmedDraft.category_term_ids); setBaseTagIds(confirmedDraft.tag_term_ids);
+        setDirty(true); setTranslationStarted(false);
+      }
     } finally {
-      setSavingBlocks(false);
+      mutationAdmission.current = false;
+      if (scopeRef.current === mutationScope) setSavingBlocks(false);
     }
   }
 
   async function createEditorDraft(openFeaturedMedia: boolean) {
+    if (creatingTranslation && !translationStarted) throw new Error('Start this translation before creating its draft.');
     if (item && !creatingTranslation) return item.id;
-    const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
-    const created = await create.mutateAsync({ post_type: resolvedContentType, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, template_key: draft.template_key, post_format: draft.post_format, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] });
-    setProvisionalItem(created);
-    setDraft((current) => ({ ...current, slug: created.slug }));
-    setDirty(false);
-    setNotice(`${label} draft saved.`);
-    if (openFeaturedMedia) {
-      try { window.sessionStorage.setItem(`platform.openFeaturedMedia.${created.id}`, '1'); } catch { /* The editor still navigates to the saved draft. */ }
-    }
-    const typeQuery = resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`;
-    router.replace(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${typeQuery}`));
-    return created.id;
+    if (mutationAdmission.current) throw new Error('A draft save is already in progress.');
+    mutationAdmission.current = true;
+    navigationDirty.current = true;
+    const mutationScope = scope;
+    let confirmedDraft: Post | undefined;
+    try {
+      const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
+      setDraft((current) => ({ ...current, slug }));
+      const desiredCreation = { post_type: resolvedContentType, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, template_key: draft.template_key, post_format: draft.post_format, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] };
+      const command = beginPostCreation(mutationScope, desiredCreation, window.sessionStorage);
+      let created = await create.mutateAsync(command);
+      confirmedDraft = created;
+      if (scopeRef.current !== mutationScope) throw new Error('The editor changed while saving its draft.');
+      if (!samePostCreation(command, desiredCreation)) {
+        created = await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...draft, slug }, 'draft', created) });
+        confirmedDraft = created;
+      }
+      if (scopeRef.current !== mutationScope) throw new Error('The editor changed while saving its draft.');
+      completePostCreation(mutationScope, command.command_key, window.sessionStorage);
+      setProvisionalItem({ scope: mutationScope, post: created, baselineRevision: detail.data?.revision });
+      setDraft((current) => ({ ...current, slug: created.slug }));
+      setDirty(false);
+      setBlockDirty(false);
+      navigationDirty.current = false;
+      setNotice(`${label} draft saved.`);
+      if (openFeaturedMedia) {
+        try { window.sessionStorage.setItem(`platform.openFeaturedMedia.${created.id}`, '1'); } catch { /* The editor still navigates to the saved draft. */ }
+      }
+      const typeQuery = resolvedContentType === 'post' || resolvedContentType === 'page' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`;
+      navigate(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${typeQuery}`), { replace: true });
+      return created.id;
+    } catch (error) {
+      setCreationRecoveryBlocked(error instanceof PostCreationRecoveryError
+        || (error instanceof ApiError && [404, 409].includes(error.status) && (!item || creatingTranslation)));
+      setNotice(error instanceof PostCreationRecoveryError ? 'Review your drafts before starting another.' : contentError(error));
+      if (confirmedDraft && scopeRef.current === mutationScope) {
+        draftIdentity.current = `${confirmedDraft.id}:${requestedLocale}`;
+        setProvisionalItem({ scope: mutationScope, post: confirmedDraft, baselineRevision: detail.data?.revision });
+        setBaseRevision(confirmedDraft.revision);
+        setBaseCategoryIds(confirmedDraft.category_term_ids); setBaseTagIds(confirmedDraft.tag_term_ids);
+        setDirty(true); setTranslationStarted(false);
+      }
+      throw error;
+    } finally { mutationAdmission.current = false; }
   }
 
   function createDraftForFeaturedMedia() {
@@ -592,9 +743,28 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     loadSnapshot(autosaveQuery.data.snapshot, __('Autosave loaded. Review your changes, then save.'));
   }
 
-  if ((postId && detail.isLoading) || postTypes.isLoading) return <main className="p-5 text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</main>;
-  if ((postId && detail.error) || postTypes.error) return <main className="p-5"><ErrorState title={`${__(label)} ${__('unavailable')}`} onRetry={() => { void detail.refetch(); void postTypes.refetch(); }} /></main>;
+  if ((postId && detail.isLoading) || postTypes.isLoading) return <main className="p-5 text-sm text-[var(--text-secondary)]">{__('Loading')} {typeText(label)}…</main>;
+  if ((postId && detail.error) || postTypes.error) return <main className="p-5"><ErrorState title={`${typeText(label)} ${__('unavailable')}`} onRetry={() => { void detail.refetch(); void postTypes.refetch(); }} /></main>;
   if (postTypes.data && !definition) return <main className="p-5"><ErrorState title={__('Content type unavailable')} onRetry={() => postTypes.refetch()} /></main>;
+
+  if (creatingTranslation && !translationStarted && item && (editorOptions.isLoading || primaryFallback.isLoading)) return <AdminWorkspace title={__('Translate')} description={__('This translation is missing. The primary-language content is read-only.')}>
+    <p role="status">{__('Loading')}…</p>
+  </AdminWorkspace>;
+  if (creatingTranslation && !translationStarted && item && (!fallbackSource || editorOptions.error || primaryFallback.error)) return <AdminWorkspace title={__('Translate')} description={__('This translation is missing. The primary-language content is read-only.')}>
+    <ErrorState title={__('Content unavailable')} onRetry={() => { void editorOptions.refetch(); if (fallbackTranslation) void primaryFallback.refetch(); }} />
+  </AdminWorkspace>;
+  if (creatingTranslation && !translationStarted && fallbackSource) return <AdminWorkspace title={__('Translate {title}', { title: fallbackSource.title || __('Untitled') })} description={__('This translation is missing. The primary-language content is read-only.')}>
+    <p role="status">{__('This translation is missing. The primary-language content is read-only.')}</p>
+    <Button type="button" disabled={editorOptions.isFetching || Boolean(editorOptions.error) || !editorOptions.data?.languages.some((language) => language.locale === requestedLocale)} onClick={() => {
+      setTranslationStarted(true);
+      setDraft((current) => ({ ...current, ...newPostTranslation(fallbackSource, requestedLocale) }));
+      setDirty(true);
+    }}>{__('Add translation')}</Button>
+    <h2>{fallbackSource.title}</h2>
+    {fallbackSource.excerpt && <p>{fallbackSource.excerpt}</p>}
+    {resolvedContentType === 'page' ? <BlockEditorPanel key={fallbackSource.id} postId={fallbackSource.id} markdown={fallbackSource.body_markdown} disabled
+      onCreateDraft={() => Promise.reject(new Error('The primary-language fallback is read-only.'))} /> : <p className="whitespace-pre-wrap">{fallbackSource.body_markdown}</p>}
+  </AdminWorkspace>;
 
   const error = create.error ?? update.error ?? remove.error;
   const listPath = contentCollectionPath(resolvedContentType);
@@ -603,14 +773,14 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     : `?post_type=${encodeURIComponent(resolvedContentType)}`;
   const panels = [
     ...(editorFeatures.editor ? [{
-      id: 'content', title: `${__(label)} ${__('content')}`, immovable: true,
+      id: 'content', title: `${typeText(label)} ${__('content')}`, immovable: true,
       content: <div className="p-3">{resolvedContentType === 'page' ? <BlockEditorPanel ref={blockEditorRef} postId={item && !creatingTranslation ? item.id : undefined} markdown={draft.body_markdown} disabled={pending} onCreateDraft={() => createEditorDraft(false)} onDirtyChange={setBlockDirty} /> : <RichContentEditor value={draft.body_markdown} onChange={(value) => change('body_markdown', value)} />}</div>,
     }] : []),
     ...(editorFeatures.excerpt ? [{
       id: 'excerpt', title: __('Excerpt'), description: __('A short summary used in lists and search results.'),
       content: <div className="p-3"><textarea id="post-excerpt" name="excerpt" aria-label={__('Excerpt')} className="min-h-24 w-full resize-y border border-[var(--border-strong)] p-2 text-sm outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={1000} value={draft.excerpt} onChange={(event) => change('excerpt', event.target.value)} /></div>,
     }] : []),
-    ...(item ? [{
+    ...(item && !creatingTranslation ? [{
       id: 'post-fields', title: __('Post Fields'),
       content: <PostFieldsPanel postId={item.id} />,
     }] : []),
@@ -619,10 +789,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
       content: (
         <ContentPublishPanel
           status={draft.status}
-          savedStatus={item?.status as ContentStatus | undefined}
+          savedStatus={creatingTranslation ? undefined : item?.status as ContentStatus | undefined}
           visibility={draft.visibility}
           publishedAt={draft.published_at}
-          previewURL={item?.status === 'published' && environment.data?.site_url ? `${environment.data.site_url.replace(/\/$/, '')}${item.permalink_path}` : undefined}
+          previewURL={!creatingTranslation && item?.status === 'published' && environment.data?.site_url ? `${environment.data.site_url.replace(/\/$/, '')}${item.permalink_path}` : undefined}
           pending={pending}
           onStatusChange={(nextStatus) => change('status', nextStatus)}
           onVisibilityChange={(visibility) => change('visibility', visibility)}
@@ -630,7 +800,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
           onSave={save}
           onTrash={() => save('archived')}
           onDelete={() => {
-            if (!item) return;
+            if (!item || creatingTranslation) return;
             setDeleteOpen(true);
           }}
           details={<PublishLanguage draft={draft} options={editorOptions.data} onChange={change} />}
@@ -649,7 +819,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }] : []),
     ...(editorFeatures.hierarchical && editorFeatures.pageAttributes ? [
       {
-        id: 'attributes', title: `${__(label)} ${__('Attributes')}`, region: 'sidebar' as const,
+        id: 'attributes', title: `${typeText(label)} ${__('Attributes')}`, region: 'sidebar' as const,
         content: (
           <ContentParentPanel
             parentPostId={draft.parent_post_id}
@@ -673,9 +843,9 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }] : []),
     ...(editorFeatures.featuredMedia ? [{
       id: 'featured-media', title: __('Featured media'), region: 'sidebar' as const,
-      content: <FeaturedMediaPanel postId={item?.id} onCreateDraft={createDraftForFeaturedMedia} />,
+      content: <FeaturedMediaPanel postId={creatingTranslation ? undefined : item?.id} onCreateDraft={createDraftForFeaturedMedia} />,
     }] : []),
-    ...(item ? [{
+    ...(item && !creatingTranslation ? [{
       id: 'revisions', title: __('Revisions'), region: 'sidebar' as const,
       content: <ContentRevisionsPanel revisions={revisionsQuery.data?.items ?? []} loading={revisionsQuery.isLoading} onLoad={(snapshot) => loadSnapshot(snapshot, __('Revision loaded. Review your changes, then save.'))} />,
     }] : []),
@@ -697,12 +867,15 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help={__(`Enter the ${label.toLowerCase()} title and content, then save a draft or publish it.`)} />
       <AdminEditor
-        ariaLabel={`${__(label)} ${__('editor')}`}
+        ariaLabel={`${typeText(label)} ${__('editor')}`}
         heading={(
           <>
             <AdminPageHeader
-              title={`${__(item ? 'Edit' : 'Add New')} ${__(label)}`}
-              action={item ? <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button> : undefined}
+              title={`${__(item ? 'Edit' : 'Add New')} ${typeText(label)}`}
+              action={item ? <div className="theme-row">
+                {fallbackTranslation && !creatingTranslation && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setDeleteOpen(true)}>{__('Reset translation')}</Button>}
+                <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>
+              </div> : undefined}
             />
             {editorFeatures.title ? <>
               <label className="sr-only" htmlFor="content-title">{__('Title')}</label>
@@ -747,20 +920,42 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
                 }}
               />
             )}
-            {creatingTranslation && <p className="mt-2 border-l-4 border-slate-400 bg-slate-50 px-3 py-2 text-sm text-slate-700">{__('Primary-language content is shown as a starting point. Saving creates the linked {locale} translation; leaving without saving creates nothing.', { locale: draft.locale })}</p>}
+            {creatingTranslation && <p role="status">{__('Saving creates this {locale} translation. Leaving without saving creates nothing.', { locale: draft.locale })}</p>}
             {item?.inherited && <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">{__('Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.')}</p>}
-            {notice && <p className="mt-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
-            {autosaveQuery.data && !dirty && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
+            {notice && <p className="mt-2" role="status">{__(notice)}</p>}
+            {creationRecoveryBlocked && <div className="flex flex-wrap items-center gap-2">
+              <Link href={`${listPath}${listQuery}`}>{__('Review drafts')}</Link>
+              <Button variant="secondary" disabled={pending} onClick={() => setNewCreationOpen(true)}>{__('Start another draft')}</Button>
+            </div>}
+            {autosaveQuery.data && !creatingTranslation && !dirty && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
             {error && <p className="mt-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(error))}</p>}
           </>
         )}
         panels={panels}
       />
+      <Dialog open={newCreationOpen} onOpenChange={(open) => !pending && setNewCreationOpen(open)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{__('Start another draft?')}</DialogTitle>
+            <DialogDescription>{__('A previous save may already exist. Review your drafts before starting another.')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setNewCreationOpen(false)}>{__('Cancel')}</Button>
+            <Button disabled={pending} onClick={() => {
+              try {
+                discardPostCreation(scope, window.sessionStorage);
+                setCreationRecoveryBlocked(false); setNewCreationOpen(false); setNotice('');
+              } catch (error) { setNotice(error instanceof PostCreationRecoveryError ? 'Review your drafts before starting another.' : contentError(error)); }
+            }}>{__('Start another draft')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={deleteOpen} onOpenChange={(open) => !pending && setDeleteOpen(open)}>
         <DialogContent closeDisabled={pending}>
           <DialogHeader>
-            <DialogTitle>{__('Delete permanently')}?</DialogTitle>
-            <DialogDescription>“{draft.title || `${__('Untitled')} ${__(label)}`}” {__('will be removed and cannot be restored.')}</DialogDescription>
+            <DialogTitle>{__(fallbackTranslation ? 'Reset translation' : 'Delete permanently')}?</DialogTitle>
+            <DialogDescription>{fallbackTranslation ? __('This translation and its blocks will be deleted. The primary-language fallback will be restored.')
+              : <>“{draft.title || `${__('Untitled')} ${typeText(label)}`}” {__('will be removed and cannot be restored.')}</>}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={() => setDeleteOpen(false)}>{__('Cancel')}</Button>
@@ -770,7 +965,16 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               disabled={pending || !item}
               onClick={() => item && remove.mutate(
                 { postId: item.id, revision: item.revision },
-                { onSuccess: () => router.replace(siteHref(`${listPath}${listQuery}`)) },
+                { onSuccess: () => {
+                  if (scopeRef.current !== scope) return;
+                  navigationDirty.current = false;
+                  setDirty(false); setBlockDirty(false);
+                  if (fallbackTranslation) {
+                    const query = new URLSearchParams({ locale: item.locale });
+                    if (resolvedContentType !== 'post' && resolvedContentType !== 'page') query.set('post_type', resolvedContentType);
+                    navigate(siteHref(`${listPath}/${fallbackTranslation.post_id}?${query}`), { replace: true });
+                  } else navigate(siteHref(`${listPath}${listQuery}`), { replace: true });
+                } },
               )}
             >
               {__(pending ? 'Deleting…' : 'Delete permanently')}
@@ -825,13 +1029,7 @@ function PublishLanguage({
               id="post-language"
               className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
               value={draft.locale}
-              onChange={(event) => {
-                onChange('locale', event.target.value);
-                onChange('translation_post_id', null);
-                onChange('parent_post_id', null);
-                onChange('category_term_ids', []);
-                onChange('tag_term_ids', []);
-              }}
+            onChange={(event) => onChange('locale', event.target.value)}
             >
               {!options?.languages.some((language) => language.locale === draft.locale) && draft.locale && <option value={draft.locale}>{draft.locale}</option>}
               {options?.languages.map((language) => <option key={language.language_key} value={language.locale}>{__(language.name)}</option>)}
@@ -1040,8 +1238,8 @@ function languagePathPrefix(locale: string, options?: PostEditorOptions) {
   return segment ? `${segment}/` : '';
 }
 
-function postUpdate(item: Pick<Post, 'revision' | 'parent_post_id' | 'menu_order' | 'locale' | 'visibility' | 'distribution_site_ids' | 'title' | 'slug' | 'excerpt' | 'body_markdown' | 'category_term_ids' | 'tag_term_ids'> & { published_at?: string | null }, status: ContentStatus) {
-  return { revision: item.revision, parent_post_id: item.parent_post_id, menu_order: item.menu_order, locale: item.locale, translation_post_id: null, visibility: item.visibility, published_at: item.published_at ?? null, distribution_site_ids: item.distribution_site_ids, title: item.title, slug: item.slug, excerpt: item.excerpt || undefined, body_markdown: item.body_markdown, status, expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids, category_term_ids: item.category_term_ids, tag_term_ids: item.tag_term_ids };
+function postUpdate(item: Pick<Post, 'revision' | 'parent_post_id' | 'menu_order' | 'locale' | 'visibility' | 'distribution_site_ids' | 'title' | 'slug' | 'excerpt' | 'body_markdown' | 'category_term_ids' | 'tag_term_ids'> & { published_at?: string | null }, status: ContentStatus, baseline: Pick<Post, 'category_term_ids' | 'tag_term_ids'> = item): UpdatePostInput {
+  return { revision: item.revision, parent_post_id: item.parent_post_id, menu_order: item.menu_order, locale: item.locale, translation_post_id: null, visibility: item.visibility, published_at: item.published_at ?? null, distribution_site_ids: item.distribution_site_ids, title: item.title, slug: item.slug, excerpt: item.excerpt || undefined, body_markdown: item.body_markdown, status, expected_category_term_ids: baseline.category_term_ids, expected_tag_term_ids: baseline.tag_term_ids, category_term_ids: item.category_term_ids, tag_term_ids: item.tag_term_ids };
 }
 
 function termNames(terms: Post['category_terms']) {

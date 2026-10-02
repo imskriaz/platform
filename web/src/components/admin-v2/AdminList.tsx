@@ -12,7 +12,6 @@ import {
 } from 'react';
 import { Button, Input, cn } from '@platform/ui';
 import { ArrowDown, ArrowUp, ArrowUpDown, ImageIcon } from 'lucide-react';
-import Image from 'next/image';
 import { useAdminTranslations } from './adminLocalization';
 
 export type AdminListView = 'compact' | 'extended';
@@ -511,8 +510,8 @@ export function AdminListImage({
       role={showsFallback && alt ? 'img' : undefined}
     >
       {imageSource && !failed ? (
-        <Image
-          unoptimized
+        <img
+          loading="lazy" decoding="async"
           src={imageSource}
           alt={alt}
           width={pixels}

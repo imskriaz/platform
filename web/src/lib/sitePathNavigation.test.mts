@@ -15,18 +15,17 @@ test('routes Site-local navigation through the Site path contract', async () => 
     const source = await readFile(file, 'utf8');
 
     if (
-      /from ['"]next\/link['"]/.test(source)
+      /import \{[^}]*\bLink\b[^}]*\} from ['"]react-router['"]/.test(source)
       && relativePath !== 'components/SitePathProvider.tsx'
-      && relativePath !== 'components/admin-v2/ContentPublishPanel.tsx'
     ) {
-      violations.push(`${relativePath}: imports next/link directly`);
+      violations.push(`${relativePath}: imports React Router Link directly`);
     }
 
     if (/<a\b[^>]*\bhref=["']\/(?!\/)/.test(source)) {
       violations.push(`${relativePath}: contains a raw root-relative anchor`);
     }
 
-    if (/router\.(?:push|replace)\((?!siteHref\()/g.test(source)) {
+    if (/\bnavigate\((?!siteHref\()/g.test(source)) {
       violations.push(`${relativePath}: bypasses useSiteHref for router navigation`);
     }
   }
@@ -34,14 +33,14 @@ test('routes Site-local navigation through the Site path contract', async () => 
   assert.deepEqual(violations, []);
 });
 
-test('keeps the direct Next Link exception limited to an absolute preview URL', async () => {
+test('keeps the external preview anchor confined to its canonical absolute URL', async () => {
   const source = await readFile(
     join(sourceRoot, 'components', 'admin-v2', 'ContentPublishPanel.tsx'),
     'utf8',
   );
 
-  assert.match(source, /<Link href=\{previewURL\} target="_blank" rel="noopener noreferrer">/);
-  assert.doesNotMatch(source, /<Link[^>]+href=["']\//);
+  assert.match(source, /<a href=\{previewURL\} target="_blank" rel="noopener noreferrer">/);
+  assert.doesNotMatch(source, /<a[^>]+href=["']\//);
 });
 
 test('gives every admin extension region the current Site path resolver', async () => {

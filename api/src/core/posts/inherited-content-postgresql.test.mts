@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Client, type PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { PostgresAdminPostRepository } from '../admin-content/repository.ts';
+import { currentPostRequester } from '../admin-content/current-post-authorization.ts';
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -21,8 +22,8 @@ test('a descendant can edit inherited post taxonomy and translations without cha
     const child = await insertNetworkWithSite(client, 'Inherited content child', `http://127.0.0.1:${port + 1}`, parent.networkId);
     const alternate = await insertNetworkWithSite(client, 'Inherited content alternate', `http://127.0.0.1:${port + 2}`);
     const author = await client.query<{ id: string }>(`
-      INSERT INTO users (email, display_name)
-      VALUES ($1, 'Inherited content author')
+      INSERT INTO users (email, display_name, is_platform_admin)
+      VALUES ($1, 'Inherited content author', TRUE)
       RETURNING id::TEXT
     `, [`inherited-content-${Date.now()}-${process.pid}@example.test`]);
     const authorId = required(author.rows[0]?.id, 'author id');
@@ -46,9 +47,11 @@ test('a descendant can edit inherited post taxonomy and translations without cha
       VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT)
     `, [parent.networkId, childTerm, english]);
 
-    const repository = new PostgresAdminPostRepository(async (_context, operation) => (
-      operation(client as unknown as PoolClient)
-    ));
+    const repository = new PostgresAdminPostRepository(async (context, operation) => {
+      await client.query("SELECT set_config('app.network_id',$1,true),set_config('app.site_id',$2,true),set_config('app.user_id',$3,true)",
+        [context.networkId ?? '', context.siteId ?? '', context.userId ?? '']);
+      return operation(client as unknown as PoolClient);
+    });
     const parentTenant = tenant(parent.networkId, parent.siteId, `http://127.0.0.1:${port}`);
     const childTenant = tenant(child.networkId, child.siteId, `http://127.0.0.1:${port + 1}`);
     const access = { userId: authorId, readOwn: true, readOthers: true, readPrivate: true };
@@ -77,6 +80,12 @@ test('a descendant can edit inherited post taxonomy and translations without cha
       category_term_ids: [childTerm],
       tag_term_ids: [],
       distribution_site_ids: [],
+    }, async (owningClient, owner) => {
+      assert.equal(owningClient, client);
+      assert.equal(owner.author_user_id, authorId);
+      assert.equal(owner.post_type, 'post');
+      const requester = await currentPostRequester(owningClient, childTenant, { userId: authorId });
+      assert.equal(requester.current.platformAdmin, true);
     });
 
     assert.equal(overridden.inherited, false);

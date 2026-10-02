@@ -6,10 +6,10 @@ import pg from 'pg';
 import { PostgreSQLUserMembershipRepository } from '../src/plugins/memberships/repository.ts';
 import { PostgreSQLProfileEligibilityReader } from '../src/plugins/profile/eligibility.ts';
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 
 if (!connectionString) {
-  test('hierarchy integrity runtime coverage', { skip: 'DATABASE_URL is not configured.' }, () => {});
+  test('hierarchy integrity runtime coverage', { skip: 'DATABASE_URL or MIGRATION_DATABASE_URL is not configured.' }, () => {});
 } else {
   const pool = new pg.Pool({
     connectionString,
@@ -19,6 +19,10 @@ if (!connectionString) {
   });
 
   after(async () => pool.end());
+
+  // Fixture DDL is migration-owner work. Each acceptance branch below calls
+  // setRuntimeRole before exercising RLS; no owner connection is used as
+  // evidence for runtime authorization.
 
   test('global member slugs identify one user across sibling Networks', { concurrency: false }, async () => {
     await withRollback(pool, async (client) => {

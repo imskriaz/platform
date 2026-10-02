@@ -28,6 +28,13 @@ test('opens an artifact as a bounded stream without materializing the file', asy
   assert.deepEqual(Buffer.concat(chunks), content);
 });
 
+test('download roots reject absent, relative and filesystem-root configuration before opening files', async () => {
+  const key = `ab/${'1'.repeat(62)}`;
+  for (const root of ['', 'relative/publisher', path.parse(process.cwd()).root]) {
+    await assert.rejects(new FileMarketplaceDownloadStore(root).open(key), MarketplaceArtifactError);
+  }
+});
+
 test('rejects invalid keys and artifacts outside the supported size bound', async (context) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'marketplace-download-'));
   context.after(() => fs.rm(root, { recursive: true, force: true }));

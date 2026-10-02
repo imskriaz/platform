@@ -1,3 +1,5 @@
+import type { PoolClient } from 'pg';
+import type { PostEffectAuthorization } from '../admin-content/current-post-authorization.ts';
 import type { PostTypeDefinition } from '@platform/api-client';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { RoleAction, RoleActor, RoleScope } from '../roles/types.ts';
@@ -57,14 +59,16 @@ export type FeaturedMediaAssetRecord = Omit<FeaturedMediaAsset, 'kind' | 'conten
 
 export interface FeaturedMediaRepository {
   get(tenant: TenantContext, postId: string): Promise<FeaturedMedia | null>;
-  postOwner(tenant: TenantContext, postId: string): Promise<FeaturedMediaPostOwner | undefined>;
+  postOwner(tenant: TenantContext, postId: string, client?: PoolClient): Promise<FeaturedMediaPostOwner | undefined>;
   replace(
     tenant: TenantContext,
     postId: string,
     input: NormalizedFeaturedMediaInput,
     validateAssets: (assets: ReadonlyMap<string, FeaturedMediaAssetRecord>) => void,
+    client: PoolClient,
+    authorizeEffect: PostEffectAuthorization,
   ): Promise<FeaturedMedia>;
-  delete(tenant: TenantContext, postId: string, revision: string): Promise<void>;
+  delete(tenant: TenantContext, postId: string, revision: string, client: PoolClient, authorizeEffect: PostEffectAuthorization): Promise<void>;
 }
 
 export type FeaturedMediaPostTypeCatalog = {
@@ -78,6 +82,7 @@ export type FeaturedMediaAuthorization = {
     capability: string,
     action: RoleAction,
     transactionContext?: TransactionContext,
+    client?: PoolClient,
   ): Promise<boolean>;
 };
 
@@ -95,6 +100,7 @@ export type FeaturedMediaService = {
     actor: RoleActor,
     postId: string,
     input: ReplaceFeaturedMediaInput,
+    signal?: AbortSignal,
   ): Promise<FeaturedMedia>;
-  delete(tenant: TenantContext, actor: RoleActor, postId: string, revision: string): Promise<void>;
+  delete(tenant: TenantContext, actor: RoleActor, postId: string, revision: string, signal?: AbortSignal): Promise<void>;
 };

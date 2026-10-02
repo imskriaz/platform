@@ -8,7 +8,7 @@ export type { Block, BlockCondition, BlockTree } from '@platform/api-client';
 export const BLOCK_THEME_API_VERSION = 2;
 const PLUGIN_KEY = /^[a-z][a-z0-9_-]{0,63}$/u;
 const NAMESPACED_KEY = /^[a-z][a-z0-9_-]{0,63}\.[a-z][a-z0-9-]{0,63}$/u;
-const MAX_RENDERERS = 1_000;
+export const MAX_BLOCK_THEME_RENDERERS = 1_000;
 const MAX_BLOCKS = 500;
 
 export type BlockViewport = 'desktop' | 'tablet' | 'mobile';
@@ -41,6 +41,8 @@ export type BlockThemeDefinition = Readonly<{
   key: string;
   apiVersion: number;
   renderers: readonly BlockRendererContribution[];
+  /** Apply the selected Theme's presentation to newly registered typed renderers. */
+  decorateRenderer?: (blockType: string, renderer: BlockRenderer) => BlockRenderer;
 }>;
 
 export type BlockThemeRegistrar = Readonly<{
@@ -66,7 +68,7 @@ export function createBlockTheme(
       if (typeof render !== 'function') throw new TypeError(`Renderer for ${JSON.stringify(block_type)} must be callable.`);
       const contributionKey = `${key}.${block_type.replaceAll('.', '-')}`;
       if (registeredTypes.has(block_type)) throw new Error(`Block renderer ${JSON.stringify(block_type)} is registered more than once.`);
-      if (contributions.length >= MAX_RENDERERS) throw new Error('The block renderer registry exceeds its bound.');
+      if (contributions.length >= MAX_BLOCK_THEME_RENDERERS) throw new Error('The block renderer registry exceeds its bound.');
       registeredTypes.add(block_type);
       contributions.push(Object.freeze({ key: contributionKey, block_type, render }));
       return contributionKey;
@@ -79,6 +81,7 @@ export function createBlockTheme(
 export function createBlockThemeRegistry(theme: BlockThemeDefinition): BlockThemeRegistry {
   assertPluginKey(theme.key);
   if (theme.apiVersion !== BLOCK_THEME_API_VERSION) throw new Error(`Block theme ${theme.key} requires an unsupported API version.`);
+  if (theme.renderers.length > MAX_BLOCK_THEME_RENDERERS) throw new Error('The block renderer registry exceeds its bound.');
   const renderers = new Map<string, BlockRenderer>();
   for (const contribution of theme.renderers) {
     assertNamespacedKey(contribution.key, 'Renderer key');
@@ -125,7 +128,7 @@ export function renderBlockTree(
   return renderChildren(null);
 }
 
-function isBlockVisible(block: Block, values: FieldValueMap): boolean {
+export function isBlockVisible(block: Block, values: FieldValueMap = {}): boolean {
   const conditions = block.content.conditions;
   if (!Array.isArray(conditions)) return true;
   let visible = true;

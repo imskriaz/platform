@@ -23,7 +23,7 @@ export function webBuildLockPath(environment = process.env) {
 export function acquireWebBuildLock({
   environment = process.env,
   operation = 'production web build',
-  targetDirectory = '.next',
+  targetDirectory = 'dist',
   pid = process.pid,
   now = () => new Date(),
   pidRunning = defaultPidRunning,
@@ -92,7 +92,7 @@ export function activeWebBuildOwner({
   return {
     pid: owner.pid,
     operation: typeof owner.operation === 'string' ? owner.operation : 'production web build',
-    targetDirectory: typeof owner.target_directory === 'string' ? owner.target_directory : '.next',
+    targetDirectory: typeof owner.target_directory === 'string' ? owner.target_directory : 'dist',
     startedAt: typeof owner.started_at === 'string' ? owner.started_at : undefined,
   };
 }

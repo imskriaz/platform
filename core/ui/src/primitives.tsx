@@ -104,6 +104,7 @@ CardContent.displayName = 'CardContent';
 
 // --- Input Component ---
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+const textControlClass = 'flex w-full rounded-md border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] px-3 py-2 text-sm text-[var(--text-primary,#1d2327)] ring-offset-[var(--surface,#fff)] placeholder:text-[var(--text-muted,#8c8f94)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {
@@ -111,7 +112,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          'flex h-11 w-full rounded-md border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] px-3 py-2 text-sm text-[var(--text-primary,#1d2327)] ring-offset-[var(--surface,#fff)] file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--text-muted,#8c8f94)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10',
+          textControlClass, 'h-11 file:border-0 file:bg-transparent file:text-sm file:font-medium sm:h-10',
           className
         )}
         ref={ref}
@@ -121,6 +122,35 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   }
 );
 Input.displayName = 'Input';
+
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  ({ className, ...props }, ref) => <textarea ref={ref} className={cn(textControlClass, 'min-h-24 resize-y', className)} {...props} />,
+);
+Textarea.displayName = 'Textarea';
+
+export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
+  ({ className, ...props }, ref) => <select ref={ref} className={cn(textControlClass, 'h-11 sm:h-10', className)} {...props} />,
+);
+NativeSelect.displayName = 'NativeSelect';
+
+export function Checkbox({ label, className, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: React.ReactNode }) {
+  return <label className={cn('flex min-h-11 items-center gap-2 text-sm', className)}>
+    <input {...props} type="checkbox" className="size-5 accent-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" />{label}
+  </label>;
+}
+
+/** One field surface for contextual settings, including read-only provenance
+ * and its owning edit/reset controls. Geometry stays in the shared primitive. */
+export function FieldGroup({ label, status, actions, children, ...props }: React.HTMLAttributes<HTMLFieldSetElement> & {
+  label: React.ReactNode; status?: React.ReactNode; actions?: React.ReactNode;
+}) {
+  return <fieldset {...props} className={cn('grid min-w-0 gap-3', props.className)}>
+    <legend className="mb-3 text-sm font-medium">{label}</legend>
+    {status && <div className="text-sm text-[var(--text-secondary)]">{status}</div>}
+    {children}
+    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+  </fieldset>;
+}
 
 // --- Badge Component ---
 const badgeVariants = cva(

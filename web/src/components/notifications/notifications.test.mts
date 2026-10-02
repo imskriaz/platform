@@ -38,7 +38,7 @@ test("keeps the notification center compact, explicit, and signed-in only", asyn
   assert.match(center, /99\+/);
   assert.match(
     center,
-    /mutateAsync[\s\S]*\.catch\(\(\) => undefined\)[\s\S]*router\.push/u,
+    /mutateAsync[\s\S]*\.catch\(\(\) => undefined\)[\s\S]*navigate\(siteHref/u,
   );
   assert.match(
     chrome,
@@ -57,6 +57,6 @@ test("offers focused inbox filters and secondary archive controls on the full pa
   assert.match(page, /No unread notifications\./u);
   assert.match(
     page,
-    /mutateAsync[\s\S]*\.catch\(\(\) => undefined\)[\s\S]*router\.push/u,
+    /mutateAsync[\s\S]*\.catch\(\(\) => undefined\)[\s\S]*navigate\(siteHref/u,
   );
 });

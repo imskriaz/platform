@@ -1,3 +1,4 @@
+import { createPostCommandKey } from '@platform/api-client/post-creation-command';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
@@ -155,12 +156,18 @@ test('admin post creation is one RLS transaction with atomic related writes', as
     updated_at: new Date('2026-08-14T11:00:00Z'),
   };
   const responses = [
+    { rows: [] }, // command admission lock
+    { rows: [{ now_ms: String(Date.now()) }] }, // transaction clock
+    { rows: [] }, // no earlier command
+    { rows: [] }, // bounded expired command cleanup
+    { rows: [{ total: '0' }] }, // command capacity
     { rows: [{ id: '9' }] }, // translation-group sequence
     { rows: [{ id: '42' }] }, // inserted post
     { rows: [] }, // configured default category
     { rows: [] }, // category replacement
     { rows: [] }, // tag replacement
     { rows: [] }, // distribution replacement
+    { rows: [{ command_key: 'saved' }] }, // durable command
     { rows: [row] }, // authoritative response
     { rows: [] }, // effective translations
   ];
@@ -171,19 +178,20 @@ test('admin post creation is one RLS transaction with atomic related writes', as
     },
   } as unknown as PoolClient;
   const repository = new PostgresAdminPostRepository(async (context, operation) => {
-    assert.deepEqual(context, { networkId: '2', siteId: '21', userId: '7' });
+    assert.deepEqual(context, { networkId: '2', siteId: '21', userId: '7', signal: undefined });
     return operation(client);
   });
   const result = await repository.create(tenant, '7', {
-    post_type: 'post', locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, visibility: 'public',
+    command_key: createPostCommandKey(), post_type: 'post', locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, visibility: 'public',
     title: 'Title', slug: 'title', excerpt: '', body_markdown: '', category_term_ids: [],
     tag_term_ids: [], distribution_site_ids: [],
-  });
-  assert.equal(result.id, '42');
-  assert.equal(calls.length, 8);
-  assert.match(calls[2]?.text ?? '', /default_post_category_term_id/u);
-  assert.match(calls[3]?.text ?? '', /DELETE FROM term_relationship/u);
-  assert.match(calls[5]?.text ?? '', /DELETE FROM post_distribution/u);
+  }, async () => undefined);
+  assert.equal(result.post.id, '42');
+  assert.equal(result.created, true);
+  assert.equal(calls.length, 14);
+  assert.match(calls[7]?.text ?? '', /default_post_category_term_id/u);
+  assert.match(calls[8]?.text ?? '', /DELETE FROM term_relationship/u);
+  assert.match(calls[10]?.text ?? '', /DELETE FROM post_distribution/u);
 });
 
 test('hierarchical post lists paginate a deterministic parent-first tree', async () => {
@@ -273,6 +281,7 @@ test('inherited post override materializes child terms and keeps the effective t
       if (text.includes('DELETE FROM term_relationship')) return { rows: [] };
       if (text.includes('INSERT INTO term_relationship')) return { rows: [] };
       if (text.includes('DELETE FROM post_distribution')) return { rows: [] };
+      if (text.includes('FOR UPDATE') && text.includes('site_id = $3::BIGINT')) return { rows: [] };
       if (text.includes('WHERE id = $1::BIGINT AND network_id = $2::BIGINT')) return { rows: [localPost] };
       throw new Error(`Unexpected query: ${text}`);
     },
@@ -285,7 +294,7 @@ test('inherited post override materializes child terms and keeps the effective t
     body_markdown: '', status: 'published', visibility: 'public', published_at: '2026-08-01T00:00:00.000Z',
     expected_category_term_ids: ['500'], expected_tag_term_ids: [], category_term_ids: ['500'],
     tag_term_ids: [], distribution_site_ids: [],
-  });
+  }, async () => undefined);
 
   assert.equal(result.translation_group_id, '900');
   assert.deepEqual(result.category_term_ids, ['501']);

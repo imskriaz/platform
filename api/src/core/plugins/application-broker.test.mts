@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PluginApplicationBroker, PluginTaskRetiredError, PluginTaskAuthorizationRevokedError } from './application-broker.ts';
+import { PluginApplicationConflictError, PluginApplicationUnavailableError, PluginApplicationForbiddenError } from './application-settings.ts';
+import type { TransactionContext } from '../../database/pool.ts';
+import { PostgreSQLPluginActivationRepository } from './activation.ts';
+import { TaskQueueFullError } from '../tasks/repository.ts';
+import { applicationManifest as manifest, applicationContext as context, applicationDatabase } from './application-test-fixture.mts';
+
+function fixture() {
+  const db = applicationDatabase();
+  const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], db.runTransaction), db.runTransaction, process.env, {
+    authorization: { allowed: async () => true },
+  });
+  return { db, broker };
+}
+
+test('requester admission rechecks current identity and denied capability without queue effects', async () => {
+  const { db, broker } = fixture();
+  const input = { key:'text-tools.verify', payload:{words:1,characters:1}, deduplicationKey:'revoked-request' };
+  db.options.requesterActive = false;
+  await assert.rejects(broker.call(manifest,context,'plugin.tasks.enqueue',input),PluginTaskAuthorizationRevokedError);
+  assert.equal(db.jobs().length,0);
+  db.options.requesterActive = true;
+  const denied = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest],db.runTransaction),db.runTransaction,{}, {authorization:{allowed:async()=>false}});
+  await assert.rejects(denied.call(manifest,context,'plugin.tasks.enqueue',input),PluginTaskAuthorizationRevokedError);
+  assert.equal(db.jobs().length,0);
+  assert.deepEqual(await broker.call(manifest,context,'plugin.tasks.enqueue',input),{accepted:true});
+});
+
+test('scheduled record effects require the exact signed task permission and reject unbound worker authority', async () => {
+  const { db,broker }=fixture(); let effects=0;
+  broker.recordRepository.execute=async()=>{effects+=1;return {items:[],next_after_id:null};};
+  const worker={...context,actor:{userId:''},transactionContext:{networkId:'1',siteId:'2',taskWorker:true}};
+  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'}),PluginApplicationForbiddenError);
+  assert.equal(effects,0);
+  await broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-tools.verify');
+  assert.equal(effects,1);
+  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'other.task'),PluginTaskAuthorizationRevokedError);
+  assert.equal(effects,1);
+  const declaredTable=broker.recordRepository.table(manifest,'analyses');
+  broker.recordRepository.table=()=>({...declaredTable,permissions:{...declaredTable.permissions,read:{capabilityKey:'text-tools.other',action:'analyze'}}});
+  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-tools.verify'),PluginApplicationForbiddenError);
+  broker.recordRepository.table=()=>({...declaredTable,scope:'user'});
+  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-tools.verify'),PluginApplicationForbiddenError);
+  assert.equal(effects,1);
+});
+
+test('generation capture is scoped, read-only and rechecks cancellation, retirement and dependency recovery', async () => {
+  const { db, broker } = fixture();
+  assert.equal(await broker.capture(manifest, context), '9');
+  assert.equal(await broker.capture(manifest, context, undefined, '9'), '9');
+  db.options.generation = '10';
+  await assert.rejects(broker.capture(manifest, context, undefined, '9'), PluginTaskRetiredError);
+  assert.equal(await broker.capture(manifest, context), '10');
+  for (const option of ['enabled', 'activeSite'] as const) {
+    db.options[option] = false;
+    await assert.rejects(broker.capture(manifest, context), PluginTaskRetiredError);
+    db.options[option] = true;
+  }
+  db.options.generation = null;
+  await assert.rejects(broker.capture(manifest, context), PluginTaskRetiredError);
+  db.options.generation = '10'; db.options.failStorage = true;
+  await assert.rejects(broker.capture(manifest, context), /storage unavailable/u);
+  db.options.failStorage = false;
+  const controller = new AbortController(); controller.abort(new Error('cancelled'));
+  await assert.rejects(broker.capture(manifest, context, controller.signal), /cancelled/u);
+  assert.equal(await broker.capture(manifest, context, undefined, '10'), '10');
+  assert.equal(db.jobs().length, 0);
+});
+
+test('capture cannot report success when cancellation arrives during transaction settlement', async () => {
+  const db = applicationDatabase(); const controller = new AbortController();
+  const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], db.runTransaction),
+    async (scope, operation) => {
+      const result = await db.runTransaction(scope, operation);
+      controller.abort(new Error('cancelled during settlement'));
+      return result;
+    });
+  await assert.rejects(broker.capture(manifest, context, controller.signal), /cancelled during settlement/u);
+  assert.equal(db.jobs().length, 0);
+});
+
+test('record broker checks owning capability in the fenced client without elevating ordinary Site membership', async () => {
+  const db = applicationDatabase(); const scopes: TransactionContext[] = []; let writes = 0; let authorized = false;
+  const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], db.runTransaction),
+    async (scope, operation) => { scopes.push(scope); return db.runTransaction(scope, operation); }, process.env, {
+      authorization: { allowed: async (actor, scope, capability, action, _context, client) => {
+        assert.equal(actor.userId, context.actor.userId); assert.equal(scope.siteId, context.tenant.site_id);
+        assert.equal(capability, 'text-tools.analysis'); assert.equal(action, 'analyze'); assert.ok(client);
+        return authorized;
+      } },
+    });
+  broker.recordRepository.execute = async () => { writes += 1; return { items: [], next_after_id: null }; };
+  await assert.rejects(broker.call(manifest, context, 'plugin.records.list', { tableKey: 'analyses' }), PluginApplicationForbiddenError);
+  assert.equal(writes, 0); assert.equal(scopes[0]!.siteAdmin, undefined); assert.equal(scopes[0]!.userId, context.actor.userId);
+  authorized = true;
+  assert.deepEqual(await broker.call(manifest, context, 'plugin.records.list', { tableKey: 'analyses' }), { items: [], next_after_id: null });
+  assert.equal(writes, 1);
+});
+
+test('every stale record operation fails before authorization or persistence and carries cancellation to commit', async () => {
+  const db = applicationDatabase(); let effects = 0; let permissions = 0;
+  const scopes: TransactionContext[] = [];
+  const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], db.runTransaction),
+    async (scope, operation) => { scopes.push(scope); return db.runTransaction(scope, operation); }, process.env, {
+      authorization: { allowed: async () => { permissions += 1; return true; } },
+    });
+  broker.recordRepository.execute = async () => { effects += 1; return { items: [], next_after_id: null }; };
+  const id = '12345678-1234-4123-8123-123456789abc';
+  const operations = [
+    ['plugin.records.list', { tableKey: 'analyses' }], ['plugin.records.get', { tableKey: 'analyses', id }],
+    ['plugin.records.create', { tableKey: 'analyses', values: { note: 'Saved' } }],
+    ['plugin.records.replace', { tableKey: 'analyses', id, revision: '1', values: { note: 'Saved' } }],
+    ['plugin.records.delete', { tableKey: 'analyses', id, revision: '1' }],
+    ['plugin.records.translate', { tableKey: 'analyses', id, revision: '1', locale: 'bn', fieldKey: 'note', value: 'Saved' }],
+    ['plugin.records.reset', { tableKey: 'analyses', id, revision: '1', locale: 'bn', fieldKey: 'note' }],
+  ] as const;
+  const controller = new AbortController(); db.options.generation = '10';
+  for (const [operation, input] of operations) await assert.rejects(
+    broker.call(manifest, context, operation, input, controller.signal, '9', id), PluginTaskRetiredError);
+  assert.equal(effects, 0); assert.equal(permissions, 0);
+  assert.ok(scopes.every((scope) => scope.signal === controller.signal));
+  await broker.call(manifest, context, 'plugin.records.list', { tableKey: 'analyses' }, controller.signal, '10');
+  assert.equal(effects, 1); assert.equal(permissions, 1);
+});
+
+test('record discovery checks the table read capability in the fenced client without reading records', async () => {
+  const db = applicationDatabase(); let allowed = false; let effects = 0;
+  const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], db.runTransaction), db.runTransaction,
+    process.env, { authorization: { allowed: async (_actor, _scope, capability, action, _context, client) => {
+      assert.equal(capability, 'text-tools.analysis'); assert.equal(action, 'analyze'); assert.ok(client); return allowed;
+    } } });
+  broker.recordRepository.execute = async () => { effects += 1; throw new Error('Discovery must not read business rows.'); };
+  await assert.rejects(broker.recordDescriptor(manifest, context, 'analyses'), PluginApplicationForbiddenError);
+  allowed = true;
+  assert.deepEqual(await broker.recordDescriptor(manifest, context, 'analyses'),
+    { plugin_key: manifest.key, table_key: 'analyses', version: manifest.version, activation_generation: '9' });
+  db.options.generation = '10';
+  assert.equal((await broker.recordDescriptor(manifest, context, 'analyses')).activation_generation, '10');
+  await assert.rejects(broker.recordDescriptor(manifest, context, 'missing'), PluginApplicationUnavailableError);
+  db.options.enabled = false; await assert.rejects(broker.recordDescriptor(manifest, context, 'analyses'), PluginTaskRetiredError);
+  db.options.enabled = true; db.options.failStorage = true;
+  await assert.rejects(broker.recordDescriptor(manifest, context, 'analyses'), /storage unavailable/u);
+  db.options.failStorage = false;
+  const signal = new AbortController(); signal.abort(new Error('cancelled'));
+  await assert.rejects(broker.recordDescriptor(manifest, context, 'analyses', signal.signal), /cancelled/u);
+  assert.equal((await broker.recordDescriptor(manifest, context, 'analyses')).activation_generation, '10');
+  assert.equal(effects, 0);
+});
+test('host broker exposes exact safe projections and owner enqueue with tenant and generation fencing', async () => {
+  const { db, broker } = fixture();
+  const clock = await broker.call(manifest, context, 'core.clock.read', {}) as { now: string };
+  assert.ok(Number.isFinite(Date.parse(clock.now)));
+  const settings = await broker.call(manifest, context, 'plugin.settings.read', {}) as { revision: string; values: unknown };
+  assert.match(settings.revision, /^[a-f0-9]{64}$/u); assert.deepEqual(settings.values, { word_limit: 1000 });
+  const input = { key: 'text-tools.verify', payload: { words: 3, characters: 10 }, deduplicationKey: 'request:1' };
+  assert.deepEqual(await broker.call(manifest, context, 'plugin.tasks.enqueue', input), { accepted: true });
+  assert.deepEqual(await broker.call(manifest, context, 'plugin.tasks.enqueue', input), { accepted: false });
+  assert.equal(db.jobs().length, 1);
+  const job = db.jobs()[0]!;
+  assert.equal(job.queue, 'server'); assert.equal(job.network, '1'); assert.equal(job.site, '2');
+  assert.equal(job.payload.generation, '9'); assert.equal(job.payload.pluginKey, 'text-tools');
+  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', { ...input, payload: { words: 4, characters: 10 } }), PluginApplicationConflictError);
+});
+
+test('host broker rejects authority injection, undeclared services, stale/disabled/inactive scope and partial payloads', async () => {
+  const { db, broker } = fixture();
+  await assert.rejects(() => broker.call(manifest, context, 'core.database.query', { sql: 'SELECT 1' }), PluginApplicationUnavailableError);
+  await assert.rejects(() => broker.call(manifest, context, 'core.clock.read', { networkId: '9' }), TypeError);
+  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', { key: 'other.verify', payload: {}, deduplicationKey: 'x' }), PluginApplicationUnavailableError);
+  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1 }, deduplicationKey: 'x' }), TypeError);
+  await assert.rejects(() => broker.call(manifest, context, 'core.clock.read', {}, undefined, 'old'), PluginTaskRetiredError);
+  for (const option of ['enabled', 'activeSite'] as const) {
+    db.options[option] = false;
+    await assert.rejects(() => broker.call(manifest, context, 'core.clock.read', {}), PluginTaskRetiredError);
+    db.options[option] = true;
+  }
+  db.options.generation = null;
+  await assert.rejects(() => broker.call(manifest, context, 'core.clock.read', {}), PluginTaskRetiredError);
+  assert.equal(db.jobs().length, 0);
+});
+
+test('queue/storage failure and cancellation leave no task intent and retries recover safely', async () => {
+  const { db, broker } = fixture();
+  const input = { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'request:1' };
+  db.options.queueFull = true;
+  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', input), TaskQueueFullError);
+  assert.equal(db.jobs().length, 0);
+  db.options.queueFull = false; db.options.failStorage = true;
+  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', input), /storage unavailable/u);
+  db.options.failStorage = false;
+  const controller = new AbortController(); controller.abort(new Error('cancelled'));
+  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', input, controller.signal), /cancelled/u);
+  assert.equal(db.jobs().length, 0);
+  assert.deepEqual(await broker.call(manifest, context, 'plugin.tasks.enqueue', input), { accepted: true });
+});

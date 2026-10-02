@@ -1,3 +1,4 @@
+import { postCommandExpiry } from '@platform/api-client/post-creation-command';
 import type {
   CreateAdminTermInput,
   CreatePostInput,
@@ -20,6 +21,8 @@ const idPattern = /^[1-9][0-9]*$/u;
 const taxonomyValues = ['category', 'tag'] as const;
 
 export function normalizeCreatePost(input: CreatePostInput): PostMutationInput {
+  validatePostShape(input, false);
+  if (!postCommandExpiry(input.command_key)) invalid();
   const value = {
     ...input,
     post_type: input.post_type.trim().toLowerCase(),
@@ -47,6 +50,7 @@ export function normalizeCreatePost(input: CreatePostInput): PostMutationInput {
 }
 
 export function normalizeUpdatePost(input: UpdatePostInput): PostUpdateMutationInput {
+  validatePostShape(input, true);
   const value = {
     ...input,
     locale: input.locale.trim(),
@@ -116,6 +120,7 @@ export function normalizeUpdateTerm(input: UpdateAdminTermInput): TermUpdateMuta
 }
 
 export function normalizeAssignment(input: ReplacePostTermAssignmentInput): ReplacePostTermAssignmentInput {
+  if (!input || typeof input !== 'object' || typeof input.taxonomy !== 'string') invalid();
   const value = {
     ...input,
     taxonomy: input.taxonomy.trim().toLowerCase() as ReplacePostTermAssignmentInput['taxonomy'],
@@ -179,8 +184,9 @@ function validateTaxonomy(value: string): asserts value is 'category' | 'tag' {
 }
 
 function canonicalIds(values: readonly string[]): string[] {
-  if (values.length > 100) invalid();
+  if (!Array.isArray(values) || values.length > 100) invalid();
   const normalized = values.map((value) => {
+    if (typeof value !== 'string') invalid();
     const candidate = value.trim();
     if (!idPattern.test(candidate)) invalid();
     try {
@@ -212,4 +218,20 @@ function normalizeOptionalId(value: string | null | undefined): string | null {
 
 function invalid(): never {
   throw new InvalidAdminContentInputError();
+}
+
+
+function validatePostShape(input: unknown, update: boolean): void {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) invalid();
+  const value = input as Record<string, unknown>;
+  for (const key of ['locale', 'title', 'slug', 'body_markdown', 'visibility', ...(update ? ['revision', 'status'] : ['post_type'])]) {
+    if (typeof value[key] !== 'string') invalid();
+  }
+  for (const key of ['excerpt', 'template_key', 'post_format']) {
+    if (value[key] !== undefined && typeof value[key] !== 'string') invalid();
+  }
+  for (const key of ['parent_post_id', 'translation_post_id']) {
+    if (value[key] !== undefined && value[key] !== null && typeof value[key] !== 'string') invalid();
+  }
+  if (update && value.published_at !== null && typeof value.published_at !== 'string') invalid();
 }

@@ -8,7 +8,7 @@ import type {
 } from "./site-theme";
 
 class ContributionBoundary extends React.Component<
-  { contributionKey: string; children: React.ReactNode },
+  { contributionKey: string; resetKey?: unknown; children: React.ReactNode },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -17,11 +17,14 @@ class ContributionBoundary extends React.Component<
     return { failed: true };
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch() {
     console.error(
       `Frontend contribution ${this.props.contributionKey} could not render.`,
-      error,
     );
+  }
+
+  componentDidUpdate(previous: Readonly<{ contributionKey: string; resetKey?: unknown; children: React.ReactNode }>) {
+    if (this.state.failed && previous.resetKey !== this.props.resetKey) this.setState({ failed: false });
   }
 
   render() {
@@ -41,7 +44,7 @@ export function ThemeRegion({
   return (
     <>
       {registry.regions(region).map(({ key, render: Render }) => (
-        <ContributionBoundary key={key} contributionKey={key}>
+        <ContributionBoundary key={key} contributionKey={key} resetKey={Render}>
           <Render context={context} />
         </ContributionBoundary>
       ))}
@@ -65,9 +68,11 @@ export function ThemeWidgetArea({
         registry={registry}
         region="dynamic_sidebar_before"
       />
-      {registry.widgets(sidebarId).map(({ key, render: Render }) => (
-        <ContributionBoundary key={key} contributionKey={key}>
-          <Render context={context} />
+      {registry.widgets(sidebarId).map(({ key, placement, render: Render }) => (
+        <ContributionBoundary key={placement?.placement_id ?? key} contributionKey={key} resetKey={Render}>
+          <div className="contents" data-widget-placement={placement?.placement_id}>
+            <Render context={context} placement={placement} />
+          </div>
         </ContributionBoundary>
       ))}
       <ThemeRegion
@@ -98,14 +103,15 @@ export function renderShortcodes(
     if (matchCount > 32) break;
     if (match.index > cursor) parts.push(content.slice(cursor, match.index));
     const shortcode = registry.shortcode(match[1]);
-    if (!shortcode || (allowed && !allowed.has(match[1]))) {
+    const attributes = parseShortcodeAttributes(match[2]);
+    if (!shortcode || !attributes || (allowed && !allowed.has(match[1]))) {
       parts.push(match[0]);
     } else {
       const Render = shortcode.render;
       parts.push(
-        <ContributionBoundary key={`${match.index}:${match[1]}`} contributionKey={match[1]}>
+        <ContributionBoundary key={`${match.index}:${match[1]}`} contributionKey={match[1]} resetKey={Render}>
           <Render
-            attributes={parseShortcodeAttributes(match[2])}
+            attributes={attributes}
             context={context}
           >
             {match[3] ?? null}
@@ -165,16 +171,16 @@ export function strip_shortcodes(
 
 function parseShortcodeAttributes(
   source: string,
-): Readonly<Record<string, string>> {
-  const attributes: Record<string, string> = {};
+): Readonly<Record<string, string>> | undefined {
+  const attributes: Record<string, string> = Object.create(null) as Record<string, string>;
   const pattern =
-    /([a-z][a-z0-9_-]{0,31})=(?:"([^"]{0,512})"|'([^']{0,512})'|([^\s]+))/giu;
-  let match: RegExpExecArray | null;
-  while (
-    (match = pattern.exec(source)) !== null &&
-    Object.keys(attributes).length < 32
-  ) {
-    attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
+    /\s*([a-z][a-z0-9_-]{0,31})=(?:"([^"]{0,512})"|'([^']{0,512})'|([^\s"']{1,512}))(?=\s|$)/iy;
+  let count = 0;
+  const input = source.trim();
+  while (pattern.lastIndex < input.length) {
+    const match = pattern.exec(input);
+    if (!match || ++count > 32 || Object.hasOwn(attributes, match[1].toLowerCase())) return undefined;
+    attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? '';
   }
   return Object.freeze(attributes);
 }

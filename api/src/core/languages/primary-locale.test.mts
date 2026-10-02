@@ -32,7 +32,7 @@ test('new Site creation activates the selected Language at Site scope without wi
     'en',
     [{
       key: 'english', name: 'English', summary: 'English.', author: 'Test', version: '1.0.0', hostApi: 1,
-      allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en', flagEmoji: '🇬🇧', pathSegment: 'en',
+      allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en', flagEmoji: '🇬🇧', pathSegment: 'en', catalogs: [],
     }],
   );
 

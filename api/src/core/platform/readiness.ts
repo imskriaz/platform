@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { databasePool } from '../../database/pool.ts';
 import { notificationWorkerHealthy } from './notification-worker-health.ts';
 import { parseAbsoluteSiteURL } from '../tenancy/site-url.ts';
+import { runtimeFailed } from './runtime-failure.ts';
 
 export class InvalidPlatformConfigurationError extends Error {}
 
@@ -25,6 +26,7 @@ export async function applicationReady(
   workerHealthy: () => boolean = notificationWorkerHealthy,
   reportFailure: (area: string, error?: unknown) => void = reportReadinessFailure,
 ): Promise<boolean> {
+  if (runtimeFailed()) return false;
   let url: string;
   try {
     url = configuredPlatformURL(rawPlatformURL);

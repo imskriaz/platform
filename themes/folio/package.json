@@ -1,0 +1,12 @@
+{
+  "name": "@platform/theme-folio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:theme-assets": "node ../../core/extensions/scripts/check-manifest.mjs --family theme --manifest manifest.json",
+    "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family theme --root .",
+    "check:release": "pnpm check:theme-assets && pnpm build:marketplace",
+    "test": "pnpm check:release"
+  }
+}

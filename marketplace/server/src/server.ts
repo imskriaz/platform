@@ -35,14 +35,16 @@ import {
   renderThemeDirectory,
 } from './views.ts';
 import { extractMarketplaceUpload, MarketplaceUploadGate, MAX_MARKETPLACE_UPLOAD_BYTES } from './upload.ts';
+import { physicalStorageRoot } from '@platform/marketplace-client/storage';
 
 const host = process.env.MARKETPLACE_HOST ?? '127.0.0.1';
 const port = integer(process.env.MARKETPLACE_PORT ?? '3010', 1, 65_535, 'MARKETPLACE_PORT');
 const marketplaceURL = configuredMarketplaceURL();
 const platformURL = configuredPlatformURL();
-const artifacts = new FilePluginArtifactStore();
+const publisherStorageRoot = await physicalStorageRoot('MARKETPLACE_STORAGE_ROOT', process.env.MARKETPLACE_STORAGE_ROOT);
+const artifacts = new FilePluginArtifactStore(publisherStorageRoot);
 const releaseSigner = createMarketplaceReleaseSigner();
-const downloads = new FileMarketplaceDownloadStore();
+const downloads = new FileMarketplaceDownloadStore(publisherStorageRoot);
 const eligibility = new PostgreSQLMarketplaceSubmitterEligibility(undefined, withMarketTransaction);
 const authorizer = {
   can_submit: (actor: MarketplaceActor) => eligibility.eligible(actor),
@@ -54,8 +56,8 @@ const pluginService = new PluginMarketplaceService(
   authorizer,
   releaseSigner,
 );
-const themeService = new ThemeMarketplaceService(new PostgreSQLThemeMarketplaceRepository(withMarketTransaction), new FileThemeArtifactStore(), authorizer, releaseSigner);
-const languageService = new LanguageMarketplaceService(new PostgreSQLLanguageMarketplaceRepository(withMarketTransaction), new FileLanguageArtifactStore(), authorizer, releaseSigner);
+const themeService = new ThemeMarketplaceService(new PostgreSQLThemeMarketplaceRepository(withMarketTransaction), new FileThemeArtifactStore(publisherStorageRoot), authorizer, releaseSigner);
+const languageService = new LanguageMarketplaceService(new PostgreSQLLanguageMarketplaceRepository(withMarketTransaction), new FileLanguageArtifactStore(publisherStorageRoot), authorizer, releaseSigner);
 const uploadGate = new MarketplaceUploadGate(2);
 const downloadGate = new MarketplaceDownloadGate();
 

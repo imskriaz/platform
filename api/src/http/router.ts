@@ -20,6 +20,9 @@ import { routeManagedChannelConnectionOperation } from './managed-channel-routes
 import { requestCookie, SESSION_COOKIE } from '../core/auth/credentials.ts';
 import { apiRequestMetrics } from '../core/observability/metrics.ts';
 import { routeTaskManagementOperation, type TaskManagementOperation } from './task-management-routes.ts';
+import { routePluginApplicationOperation, type PluginApplicationOperationId } from './plugin-application-routes.ts';
+import { routePluginUiAsset } from './plugin-ui-routes.ts';
+import { routePluginRecordOperation, PLUGIN_RECORD_OPERATIONS, type PluginRecordOperationId } from './plugin-record-routes.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -86,6 +89,23 @@ async function routeRequest(
     return apiError(403, 'request_origin_invalid', 'The request could not be verified.');
   }
   if (operation.contract.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
+  if ((PLUGIN_RECORD_OPERATIONS as readonly string[]).includes(operation.contract.operationId)) {
+    const runtime = await publicRuntime();
+    return routePluginRecordOperation(operation.contract.operationId as PluginRecordOperationId, request, resolved.tenant,
+      operation.pathParameters, { authentication: resolvedDependencies.authentication ?? runtime.authentication,
+        applications: runtime.pluginApplications });
+  }
+  if (operation.contract.operationId === 'getPluginUiAsset') {
+    const runtime = await publicRuntime();
+    return routePluginUiAsset(request, resolved.tenant, operation.pathParameters,
+      { authentication: resolvedDependencies.authentication ?? runtime.authentication, uiAssets: runtime.pluginUiAssets });
+  }
+  if (isPluginApplicationOperation(operation.contract.operationId)) {
+    const runtime = await publicRuntime();
+    return routePluginApplicationOperation(operation.contract.operationId, request, resolved.tenant,
+      operation.pathParameters, { authentication: resolvedDependencies.authentication ?? runtime.authentication,
+        applications: runtime.pluginApplications, removal: runtime.pluginApplicationRemoval });
+  }
   if (operation.contract.operationId === 'getActiveThemeAssets') {
     const themeKey = resolved.tenant.theme_key ?? builtInThemeRegistry().defaultTheme().key;
     const active = await (resolvedDependencies.themeAssets ?? defaultThemeAssetService()).get(themeKey);
@@ -166,6 +186,10 @@ async function routeRequest(
 
 function isTaskManagementOperation(operationId: string): operationId is TaskManagementOperation {
   return ['listAdminTasks', 'getAdminQueueHealth', 'getAdminPlatformHealth', 'shutdownAdminTaskWorker', 'getAdminTask', 'retryAdminTask', 'replayAdminTask'].includes(operationId);
+}
+
+function isPluginApplicationOperation(operationId: string): operationId is PluginApplicationOperationId {
+  return ["listPluginApplications","getPluginApplication","getPluginApplicationSettings","replacePluginApplicationSettings","mutatePluginApplicationSetting","invokePluginApplicationOperation","enqueuePluginTask","removePluginApplication"].includes(operationId);
 }
 
 function validCookieRequestOrigin(request: Request, tenant: TenantContext): boolean {

@@ -18,6 +18,7 @@ import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor, RoleAction, RoleScope } from '../roles/types.ts';
+import type { PostEffectAuthorization } from './current-post-authorization.ts';
 
 export type AdminPostPage = { items: Post[]; page: PageInfo };
 export type AdminPostRevision = { id: string; post_id: string; author_user_id: string; author_display_name: string; snapshot: UpdatePostInput; created_at: string };
@@ -48,12 +49,14 @@ export type TermMutationInput = Omit<CreateAdminTermInput, 'parent_term_id'> & {
 export type TermUpdateMutationInput = Omit<UpdateAdminTermInput, 'parent_term_id'> & { parent_term_id: string | null };
 
 export type RoleAuthorization = {
+  audienceRoleKeys?(actor: RoleActor, scope: RoleScope, transactionContext?: TransactionContext, client?: PoolClient): Promise<readonly string[]>;
   allowed(
     actor: RoleActor,
     scope: RoleScope,
     capability: string,
     action: RoleAction,
     transactionContext?: TransactionContext,
+    client?: PoolClient,
   ): Promise<boolean>;
 };
 
@@ -80,21 +83,24 @@ export interface AdminPostRepository {
   permalinkSettings(tenant: TenantContext): Promise<{ structure: string; primaryLocale: string }>;
   revisions?(tenant: TenantContext, postId: string, limit: number, offset: number): Promise<AdminPostRevisionPage>;
   autosave?(tenant: TenantContext, userId: string, postId: string): Promise<AdminPostAutosave | null>;
-  replaceAutosave?(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput): Promise<AdminPostAutosave>;
-  deleteAutosave?(tenant: TenantContext, userId: string, postId: string): Promise<void>;
+  replaceAutosave?(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<AdminPostAutosave>;
+  deleteAutosave?(tenant: TenantContext, userId: string, postId: string, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<void>;
 }
 
 export interface AdminPostMutationRepository {
-  create(tenant: TenantContext, userId: string, input: PostMutationInput): Promise<Post>;
+  create(tenant: TenantContext, userId: string, input: PostMutationInput, authorizeEffect: (client: PoolClient, replay?: Post) => Promise<void>, signal?: AbortSignal): Promise<{ post: Post; created: boolean }>;
   getForMutation(tenant: TenantContext, postId: string): Promise<PostMutationTarget | undefined>;
-  update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput): Promise<Post>;
-  delete(tenant: TenantContext, postId: string, expectedRevision: string): Promise<void>;
+  update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<Post>;
+  delete(tenant: TenantContext, userId: string, postId: string, expectedRevision: string, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<void>;
   owner(tenant: TenantContext, postId: string): Promise<{ authorUserId: string; postType: string } | undefined>;
   assignment(tenant: TenantContext, postId: string, taxonomy: string): Promise<PostTermAssignment>;
   replaceAssignment(
     tenant: TenantContext,
+    userId: string,
     postId: string,
     input: ReplacePostTermAssignmentInput,
+    authorizeEffect: PostEffectAuthorization,
+    signal?: AbortSignal,
   ): Promise<PostTermAssignment>;
 }
 
@@ -115,7 +121,7 @@ export interface PostTypeCatalog {
 }
 
 export interface SitePostTypeProvider {
-  effectiveTypes(tenant: TenantContext): Promise<readonly PostTypeDefinition[]>;
+  effectiveTypes(tenant: TenantContext, client?: PoolClient): Promise<readonly PostTypeDefinition[]>;
 }
 
 export interface ActiveLanguageProvider {
@@ -133,17 +139,18 @@ export interface AdminPostService {
   listTypes(tenant: TenantContext, actor: RoleActor): Promise<PostTypeDefinitionPage>;
   revisions(tenant: TenantContext, actor: RoleActor, postId: string, limit: number, offset: number): Promise<AdminPostRevisionPage>;
   autosave(tenant: TenantContext, actor: RoleActor, postId: string): Promise<AdminPostAutosave | null>;
-  replaceAutosave(tenant: TenantContext, actor: RoleActor, postId: string, input: { base_revision: string; snapshot: UpdatePostInput }): Promise<AdminPostAutosave>;
-  deleteAutosave(tenant: TenantContext, actor: RoleActor, postId: string): Promise<void>;
-  create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post>;
-  update(tenant: TenantContext, actor: RoleActor, postId: string, input: UpdatePostInput): Promise<Post>;
-  delete(tenant: TenantContext, actor: RoleActor, postId: string, expectedRevision: string): Promise<void>;
+  replaceAutosave(tenant: TenantContext, actor: RoleActor, postId: string, input: { base_revision: string; snapshot: UpdatePostInput }, signal?: AbortSignal): Promise<AdminPostAutosave>;
+  deleteAutosave(tenant: TenantContext, actor: RoleActor, postId: string, signal?: AbortSignal): Promise<void>;
+  create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput, signal?: AbortSignal): Promise<Post>;
+  update(tenant: TenantContext, actor: RoleActor, postId: string, input: UpdatePostInput, signal?: AbortSignal): Promise<Post>;
+  delete(tenant: TenantContext, actor: RoleActor, postId: string, expectedRevision: string, signal?: AbortSignal): Promise<void>;
   assignment(tenant: TenantContext, actor: RoleActor, postId: string, taxonomy: string): Promise<PostTermAssignment>;
   replaceAssignment(
     tenant: TenantContext,
     actor: RoleActor,
     postId: string,
     input: ReplacePostTermAssignmentInput,
+    signal?: AbortSignal,
   ): Promise<PostTermAssignment>;
 }
 

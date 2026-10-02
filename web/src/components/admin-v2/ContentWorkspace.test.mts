@@ -33,9 +33,11 @@ test('uses the permalink flow directly beneath the content title', async () => {
 test('protects unsaved work and confirms only permanent content deletion', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
-  assert.match(source, /useUnsavedChanges\(\(dirty \|\| blockDirty\) && !pending/);
-  assert.match(source, /__\('Delete permanently'\)/);
-  assert.match(source, /__\('This removes the selected content and cannot be undone\.'\)/);
+  assert.match(source, /navigationDirty\.current = dirty \|\| blockDirty \|\| pending/u);
+  assert.match(source, /useUnsavedChanges\(\(\) => navigationDirty\.current/u);
+  assert.match(source, /__\(pending \? 'Deleting…' : 'Delete permanently'\)/u);
+  assert.match(source, /__\('will be removed and cannot be restored\.'\)/u);
+  assert.match(source, /__\('This translation and its blocks will be deleted\. The primary-language fallback will be restored\.'\)/u);
   assert.match(source, /onTrash=\{\(\) => save\('archived'\)\}/);
 });
 
@@ -70,12 +72,32 @@ test('drives post list columns and parent editing from the registered post type'
   assert.match(source, /parseContentListPreferences\(stored\)/);
   assert.match(source, /serializeContentListPreferences\(pageSize, hiddenColumns\)/);
   assert.match(source, /locale: requestedLanguage \|\| undefined/u);
-  assert.match(source, /\{ enabled: Boolean\(requestedLanguage\) \}/u);
+  const listCall = source.match(/const list = useAdminPosts\(([\s\S]*?)\n {2}\);/u)?.[1];
+  assert.ok(listCall);
+  assert.doesNotMatch(listCall.replace(/\/\/[^\n]*/gu, ''), /enabled:/u);
   assert.match(source, /useAdminLanguageSelection/u);
   assert.match(source, /primaryLocale: siteSettings\.data\?\.primary_locale \?\? null/u);
   assert.match(source, /selectedLanguage\?\.locale \?\? editorOptions\.data\.primary_locale/u);
-  assert.match(source, /onChange\('category_term_ids', \[\]\)/u);
-  assert.match(source, /onChange\('tag_term_ids', \[\]\)/u);
+  assert.match(source, /key === 'locale' \? \{\s*translation_post_id: null, parent_post_id: null, category_term_ids: \[\], tag_term_ids: \[\]/u);
+  assert.match(source, /newPostTranslation\(fallbackSource, requestedLocale\)/u);
   assert.doesNotMatch(source, /listParameters\.set\('language'/u);
   assert.doesNotMatch(source, /key: 'address'/);
+});
+
+
+test('all creation entry points use durable recovery and retain later edits after partial success', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+  assert.equal((source.match(/beginPostCreation\(mutationScope, desiredCreation, window\.sessionStorage\)/gu) ?? []).length, 2);
+  assert.equal((source.match(/create\.mutateAsync\(command\)/gu) ?? []).length, 2);
+  assert.doesNotMatch(source, /create\.mutateAsync\(\{/u);
+  assert.match(source, /pendingPostCreation\(scope, window\.sessionStorage\)/u);
+  assert.match(source, /setProvisionalItem\(\{ scope: mutationScope, post: confirmedDraft, baselineRevision: detail\.data\?\.revision \}\)/u);
+  const editorCreation = source.slice(source.indexOf('async function createEditorDraft('), source.indexOf('function createDraftForFeaturedMedia('));
+  assert.match(editorCreation, /confirmedDraft = created;/u);
+  assert.match(editorCreation, /setProvisionalItem\(\{ scope: mutationScope, post: confirmedDraft, baselineRevision: detail\.data\?\.revision \}\)/u);
+  assert.match(editorCreation, /setBaseRevision\(confirmedDraft\.revision\)/u);
+  assert.match(source, /confirmedDraft = await update\.mutateAsync/u);
+  assert.match(source, /discardPostCreation\(scope, window\.sessionStorage\)/u);
+  assert.match(source, /environment\.data\?\.user\.id/u);
+  assert.match(source, /A previous save may already exist/u);
 });

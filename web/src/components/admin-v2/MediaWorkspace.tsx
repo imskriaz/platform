@@ -24,7 +24,6 @@ import {
   Input,
 } from '@platform/ui';
 import { File, Image as ImageIcon, Upload, Video } from 'lucide-react';
-import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { formatMediumDate } from '@/lib/dateFormat';
 import {
@@ -376,7 +375,7 @@ function EditDialog({ asset, triggerRef, onClose, onUpdated }: { asset?: AdminAs
         <form onSubmit={(event) => { event.preventDefault(); if (asset) update.mutate({ assetId: asset.id, input: { file_name: fileName, alt_text: altText, revision: asset.revision } }, { onSuccess: onUpdated }); }}>
           <DialogHeader><DialogTitle>{__('Edit media details')}</DialogTitle><DialogDescription>{__('Update the display name and accessibility text.')}</DialogDescription></DialogHeader>
           <DialogBody className="grid gap-4">
-            {asset?.kind === 'image' && <Image unoptimized src={asset.content_url} alt={asset.alt_text || ''} width={640} height={320} className="max-h-48 w-full object-contain" />}
+            {asset?.kind === 'image' && <img src={asset.content_url} alt={asset.alt_text || ''} width={640} height={320} className="max-h-48 w-full object-contain" />}
             <label className="grid gap-1.5 text-sm font-semibold text-slate-700">{__('File name')}<Input required maxLength={255} value={fileName} disabled={update.isPending} onChange={(event) => setFileName(event.target.value)} /></label>
             {asset?.kind === 'image' && <label className="grid gap-1.5 text-sm font-semibold text-slate-700">{__('Alternative text')}<textarea className="min-h-24 rounded-none border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600" maxLength={500} value={altText} disabled={update.isPending} onChange={(event) => setAltText(event.target.value)} /></label>}
             {update.error && <p className="border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(assetErrorMessage(update.error))}</p>}

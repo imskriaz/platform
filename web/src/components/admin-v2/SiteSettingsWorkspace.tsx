@@ -12,7 +12,6 @@ import {
   ErrorState,
 } from '@platform/ui';
 import { ImageIcon } from 'lucide-react';
-import Image from 'next/image';
 import { text } from '@/lib/text';
 import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
@@ -114,7 +113,7 @@ export function SiteSettingsWorkspace() {
           <div className="flex items-center gap-3">
             <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-[var(--border-strong)] bg-white sm:size-20">
               {draft.icon_url ? (
-                <Image unoptimized src={draft.icon_url} alt={__('Current Site icon')} width={80} height={80} className="size-full object-cover" />
+                <img src={draft.icon_url} alt={__('Current Site icon')} width={80} height={80} className="size-full object-cover" />
               ) : (
                 <ImageIcon aria-hidden="true" className="size-7 text-slate-400" />
               )}

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { AdminAssetMutationService, AdminAssetReadService, AdminAssetRepository, AssetContentUnavailableError, AssetNotFoundError, FileAssetObjectStore } from './assets.ts';
+import { AdminAssetMutationService, AdminAssetReadService, AdminAssetRepository, AssetContentUnavailableError, AssetNotFoundError, FileAssetObjectStore, MAX_ASSET_BYTES } from './assets.ts';
 import type { AssetMutationObjectStore, AssetMutationRepository } from './types.ts';
 import { AdminNetworkSiteReadService, NetworkSiteRepositoryImpl } from './network-sites.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
@@ -11,6 +12,40 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 const tenant = { network_id: '7', network_name: 'Network', site_id: '9', site_name: 'Site', site_icon_url: null,
   url: 'http://site.test', scope: 'site', status: 'public', origin: 'http://site.test', path_prefix: '' } as TenantContext;
 const runTransaction = async <T,>(_context: object, operation: (client: never) => Promise<T>): Promise<T> => operation({} as never);
+
+test('repository projects PostgreSQL BIGINT asset sizes as bounded numeric metadata with stable revisions', async () => {
+  const repository = new AdminAssetRepository();
+  const row = { id: '4', object_key: '7/9/4', file_name: 'fixture.txt', mime_type: 'text/plain',
+    checksum_sha256: createHash('sha256').update('abc').digest('hex'), alt_text: '', status: 'active', purge_started_at: null,
+    created_at: new Date('2026-01-01T00:00:00Z'), updated_at: new Date('2026-01-01T00:00:00Z') };
+  let size: unknown = '3';
+  const client = { query: async (sql: string) => ({ rows: sql.includes('COUNT(*)') ? [{ total: '1' }] : [{ ...row, size_bytes: size }], rowCount: 1 }) };
+  const input = { file_name: 'fixture.txt', declared_type: 'text/plain', alt_text: '', content: Buffer.from('abc') };
+  const actor = { userId: '1', platformAdmin: false, networkAdmin: false, siteAdmin: true };
+  const metadata = { object_key: row.object_key, size_bytes: 3, checksum_sha256: row.checksum_sha256, mime_type: row.mime_type };
+  let revision: string | undefined;
+  for (const valid of ['3', 3, '1', String(MAX_ASSET_BYTES)]) {
+    size = valid;
+    const active = await repository.active(client as never, tenant, '4'); assert.ok(active);
+    assert.equal(active.size_bytes, Number(valid)); assert.equal(typeof JSON.parse(JSON.stringify(active)).size_bytes, 'number');
+    if (valid === '3') revision = active.revision;
+    if (valid === 3) assert.equal(active.revision, revision, 'pg numeric parser choice is not business revision data');
+    assert.equal((await repository.get(client as never, tenant, '4'))?.size_bytes, Number(valid));
+    assert.equal((await repository.list(client as never, tenant, { limit: 1, offset: 0 })).items[0]?.size_bytes, Number(valid));
+    assert.equal((await repository.create(client as never, tenant, actor, input, metadata)).size_bytes, Number(valid));
+  }
+  let opens = 0;
+  const service = new AdminAssetReadService(repository, { open: async () => { opens += 1; return Buffer.from('abc'); } },
+    async (_context, operation) => operation(client as never));
+  for (const invalid of [undefined, null, '', '0', 0, '-1', -1, '03', '3\n', '3.0', ' 3', 'NaN', 3.5, Number.NaN,
+    Number.POSITIVE_INFINITY, String(MAX_ASSET_BYTES + 1), '9007199254740993']) {
+    size = invalid;
+    await assert.rejects(service.content(tenant, '4'), AssetContentUnavailableError);
+    await assert.rejects(repository.list(client as never, tenant, { limit: 1, offset: 0 }), AssetContentUnavailableError);
+  }
+  assert.equal(opens, 0, 'invalid database metadata cannot admit content I/O');
+  size = '3'; assert.equal((await service.content(tenant, '4')).body.toString(), 'abc'); assert.equal(opens, 1);
+});
 
 test('asset service validates actor and page input before repository access', async () => {
   const service = new AdminAssetReadService({
@@ -91,7 +126,7 @@ test('network repository binds only parameters referenced by each hierarchy quer
   assert.match(calls[1]?.sql ?? '', /\$4::BIGINT/u);
 });
 
-test('asset mutations validate uploads and remove objects when metadata creation fails', async () => {
+test('asset mutations reserve metadata before file writes and never remove ambiguous committed content', async () => {
   const removed: string[] = [];
   const objectStore: AssetMutationObjectStore = {
     open: async () => Buffer.from(''), put: async () => ({ object_key: '7/9/new', size_bytes: 8, checksum_sha256: 'hash' }),
@@ -100,6 +135,7 @@ test('asset mutations validate uploads and remove objects when metadata creation
   const repository = {
     list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => undefined,
     create: async () => { throw new Error('metadata failed'); }, get: async () => undefined,
+    finalizeUpload: async () => { throw new Error('unused'); },
     updateMetadata: async () => { throw new Error('unused'); }, changeState: async () => ({ updated: 0 }),
     beginPurge: async () => { throw new Error('unused'); }, completePurge: async () => { throw new Error('unused'); },
   } satisfies AssetMutationRepository;
@@ -107,7 +143,7 @@ test('asset mutations validate uploads and remove objects when metadata creation
   const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   await assert.rejects(() => service.upload(tenant, { userId: '1', platformAdmin: false, networkAdmin: false, siteAdmin: true },
     { file_name: 'avatar.png', declared_type: 'image/png', alt_text: 'Avatar', content: png }), /metadata failed/);
-  assert.deepEqual(removed, ['7/9/new']);
+  assert.deepEqual(removed, []);
   await assert.rejects(() => service.upload(tenant, { userId: '1', platformAdmin: false, networkAdmin: false, siteAdmin: true },
     { file_name: '../avatar.png', declared_type: 'image/png', alt_text: '', content: png }), /File name/);
 });
@@ -130,12 +166,13 @@ test('asset uploads accept bounded MP4 media through the canonical asset authori
       storedMimeType = stored.mime_type;
       return metadata;
     },
+    finalizeUpload: async () => metadata,
     get: async () => undefined, updateMetadata: async () => metadata, changeState: async () => ({ updated: 0 }),
     beginPurge: async () => ({ object_key: metadata.object_key }), completePurge: async () => undefined,
   } as unknown as AssetMutationRepository;
   const store: AssetMutationObjectStore = {
     open: async () => video,
-    put: async () => ({ object_key: metadata.object_key, size_bytes: video.length, checksum_sha256: 'hash' }),
+    put: async (_network, _site, content, objectKey) => ({ object_key: objectKey!, size_bytes: content.length, checksum_sha256: createHash('sha256').update(content).digest('hex') }),
     exists: async () => true,
     remove: async () => undefined,
   };
@@ -151,16 +188,17 @@ test('asset state changes enforce revisions, duplicate ids, and bounded restore 
   const revision = 'A'.repeat(43);
   const metadata = { id: '4', file_name: 'photo.png', mime_type: 'image/png', kind: 'image' as const, size_bytes: 3,
     alt_text: '', status: 'deleted' as const, content_url: '/api/v1/assets/4/content', revision,
-    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', object_key: '7/9/4', checksum_sha256: 'hash', purge_started_at: null };
+    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', object_key: '7/9/4', checksum_sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', purge_started_at: null };
   let called = false;
   const repository = {
     list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => undefined,
     create: async () => metadata, get: async () => metadata, updateMetadata: async () => metadata,
+    finalizeUpload: async () => metadata,
     changeState: async (_client: never, _tenant: TenantContext, input: { items: Array<{ id: string; revision: string }> }, validate: (items: typeof metadata[]) => Promise<void>) => {
       called = true; await validate([metadata]); return { updated: input.items.length };
     }, beginPurge: async () => ({ object_key: metadata.object_key }), completePurge: async () => {},
   } satisfies AssetMutationRepository;
-  const store: AssetMutationObjectStore = { open: async () => Buffer.from(''), put: async () => ({ object_key: 'x', size_bytes: 1, checksum_sha256: 'x' }), exists: async () => true, remove: async () => {} };
+  const store: AssetMutationObjectStore = { open: async () => Buffer.from('abc'), put: async () => ({ object_key: 'x', size_bytes: 1, checksum_sha256: 'x' }), exists: async () => true, remove: async () => {} };
   const service = new AdminAssetMutationService(repository, store, runTransaction);
   const actor = { userId: '1', platformAdmin: false, networkAdmin: false, siteAdmin: true };
   await service.changeState(tenant, actor, { status: 'active', items: [{ id: '4', revision }] });
@@ -175,6 +213,7 @@ test('asset purge removes content before metadata and propagates cleanup failure
   const repository = {
     list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => undefined,
     create: async () => { throw new Error('unused'); }, get: async () => undefined,
+    finalizeUpload: async () => { throw new Error('unused'); },
     updateMetadata: async () => { throw new Error('unused'); }, changeState: async () => ({ updated: 0 }),
     beginPurge: async () => { events.push('metadata-claimed'); return { object_key: '7/9/4' }; },
     completePurge: async () => { events.push('metadata-deleted'); },

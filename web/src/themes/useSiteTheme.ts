@@ -11,7 +11,11 @@ export function useSiteTheme() {
   const needsAssets = Boolean(themeKey && !compiledSiteThemeKeys().includes(themeKey));
   const assets = useActiveThemeAssets({ enabled: needsAssets });
   return useMemo(
-    () => resolveSiteTheme(themeKey, assets.data),
-    [themeKey, assets.data],
+    () => {
+      if (needsAssets && assets.isLoading) return resolveSiteTheme(undefined);
+      if (needsAssets && assets.error && !assets.data) throw assets.error;
+      return resolveSiteTheme(themeKey, assets.data);
+    },
+    [themeKey, assets.data, assets.isLoading, assets.error, needsAssets],
   );
 }

@@ -21,6 +21,8 @@ import { NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError
 import { DESIGN_SYSTEM_KEYS, designValueKind, normalizeDesignSystem, parseDesignValue, sourceMap, type SiteDesignSystem, type SiteDesignSystemInput } from './design-system.ts';
 import type { LanguageManifest } from '../languages/service.ts';
 import { lockPrimaryLocaleAvailability, lockPrimaryLocaleSite, primaryLocaleIsActive } from '../languages/primary-locale.ts';
+import type { BlockCatalog, ScopedBlockCatalog } from '../blocks/types.ts';
+import { validateWidgetSources } from '../plugins/application-contributions.ts';
 
 export type TransactionRunner = <T>(
   context: TransactionContext,
@@ -30,10 +32,12 @@ export type TransactionRunner = <T>(
 export class SettingsRepository implements SettingsStore {
   private readonly runTransaction: TransactionRunner;
   private readonly languageManifests: readonly LanguageManifest[];
+  private readonly blockCatalog?: ScopedBlockCatalog;
 
-  constructor(runTransaction: TransactionRunner = withTransaction, languageManifests: readonly LanguageManifest[] = []) {
+  constructor(runTransaction: TransactionRunner = withTransaction, languageManifests: readonly LanguageManifest[] = [], blockCatalog?: ScopedBlockCatalog) {
     this.runTransaction = runTransaction;
     this.languageManifests = languageManifests;
+    this.blockCatalog = blockCatalog;
   }
 
   getNetwork(tenant: SettingsTenant): Promise<NetworkSettings> {
@@ -86,86 +90,93 @@ export class SettingsRepository implements SettingsStore {
     return this.runTransaction(
       transactionContext(tenant),
       async (client) => {
-        if (this.languageManifests.length) {
-          await lockPrimaryLocaleAvailability(client, tenant.network_id);
-          await lockPrimaryLocaleSite(client, tenant);
-          const site = await client.query(`
-            SELECT id FROM sites
-            WHERE id = $1::BIGINT AND network_id = $2::BIGINT
-            FOR UPDATE
-          `, [tenant.site_id, tenant.network_id]);
-          if (site.rowCount !== 1) throw new Error('Site settings were not found.');
-          if (!await primaryLocaleIsActive(client, tenant, input.primary_locale, this.languageManifests)) {
-            throw new InvalidSettingsError('The primary Site language must be installed and active.');
+        // Language hierarchy -> installation/activation -> Site row. Avoid a
+        // shared Site row lock followed by an exclusive lock upgrade.
+        if (this.languageManifests.length) await lockPrimaryLocaleAvailability(client, tenant.network_id);
+        const update = async (catalog?: BlockCatalog) => {
+          if (this.languageManifests.length) {
+            await lockPrimaryLocaleSite(client, tenant);
+            const site = await client.query(`
+              SELECT id FROM sites
+              WHERE id = $1::BIGINT AND network_id = $2::BIGINT
+              FOR UPDATE
+            `, [tenant.site_id, tenant.network_id]);
+            if (site.rowCount !== 1) throw new Error('Site settings were not found.');
+            if (!await primaryLocaleIsActive(client, tenant, input.primary_locale, this.languageManifests)) {
+              throw new InvalidSettingsError('The primary Site language must be installed and active.');
+            }
           }
-        }
-        if (input.icon_asset_id !== null) {
-          const asset = await client.query<{ valid: boolean }>(`
-            SELECT EXISTS (
-              SELECT 1 FROM assets
-              WHERE id = $1::BIGINT
-                AND network_id = $2::BIGINT
-                AND site_id = $3::BIGINT
-                AND status = 'active'
-                AND mime_type LIKE 'image/%'
-            ) AS valid
-          `, [input.icon_asset_id, tenant.network_id, tenant.site_id]);
-          if (!asset.rows[0]?.valid) throw new Error('The icon asset is invalid.');
-        }
-        if (input.design_system?.logo_asset_id !== null && input.design_system?.logo_asset_id !== undefined) {
-          const logo = await client.query<{ valid: boolean }>(`
-            SELECT EXISTS (SELECT 1 FROM assets WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT AND status = 'active' AND mime_type LIKE 'image/%') AS valid
-          `, [input.design_system.logo_asset_id, tenant.network_id, tenant.site_id]);
-          if (!logo.rows[0]?.valid) throw new Error('The logo asset is invalid.');
-        }
-        const updated = await client.query(`
-          UPDATE sites
-          SET name = $3, default_locale = $4, icon_asset_id = $5::BIGINT,
-              status = $6
-          WHERE id = $1::BIGINT AND network_id = $2::BIGINT
-        `, [tenant.site_id, tenant.network_id, input.site_title, input.primary_locale, input.icon_asset_id, input.status]);
-        if (updated.rowCount !== 1) throw new Error('Site settings were not found.');
-        for (const [key, value] of Object.entries({
-          tagline: input.tagline,
-          administration_email: input.administration_email,
-          phone: input.phone,
-          timezone: input.timezone,
-          date_format: input.date_format,
-        })) {
+          if (input.icon_asset_id !== null) {
+            const asset = await client.query<{ valid: boolean }>(`
+              SELECT EXISTS (
+                SELECT 1 FROM assets
+                WHERE id = $1::BIGINT
+                  AND network_id = $2::BIGINT
+                  AND site_id = $3::BIGINT
+                  AND status = 'active'
+                  AND mime_type LIKE 'image/%'
+              ) AS valid
+            `, [input.icon_asset_id, tenant.network_id, tenant.site_id]);
+            if (!asset.rows[0]?.valid) throw new Error('The icon asset is invalid.');
+          }
+          if (input.design_system?.logo_asset_id !== null && input.design_system?.logo_asset_id !== undefined) {
+            const logo = await client.query<{ valid: boolean }>(`
+              SELECT EXISTS (SELECT 1 FROM assets WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT AND status = 'active' AND mime_type LIKE 'image/%') AS valid
+            `, [input.design_system.logo_asset_id, tenant.network_id, tenant.site_id]);
+            if (!logo.rows[0]?.valid) throw new Error('The logo asset is invalid.');
+          }
+          const updated = await client.query(`
+            UPDATE sites
+            SET name = $3, default_locale = $4, icon_asset_id = $5::BIGINT,
+                status = $6
+            WHERE id = $1::BIGINT AND network_id = $2::BIGINT
+          `, [tenant.site_id, tenant.network_id, input.site_title, input.primary_locale, input.icon_asset_id, input.status]);
+          if (updated.rowCount !== 1) throw new Error('Site settings were not found.');
+          for (const [key, value] of Object.entries({
+            tagline: input.tagline,
+            administration_email: input.administration_email,
+            phone: input.phone,
+            timezone: input.timezone,
+            date_format: input.date_format,
+          })) {
+            await client.query(`
+              INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_text)
+              VALUES ($1::BIGINT, $2::BIGINT, $3, 'text', $4)
+              ON CONFLICT (network_id, site_id, setting_key)
+              DO UPDATE SET value_kind = 'text', value_text = EXCLUDED.value_text,
+                value_integer = NULL, value_decimal = NULL, value_boolean = NULL,
+                value_timestamp = NULL, value_json = NULL
+            `, [tenant.network_id, tenant.site_id, key, value]);
+          }
           await client.query(`
-            INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_text)
-            VALUES ($1::BIGINT, $2::BIGINT, $3, 'text', $4)
+            INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_boolean)
+            VALUES ($1::BIGINT, $2::BIGINT, 'browser_locale_fallback', 'boolean', $3::BOOLEAN)
             ON CONFLICT (network_id, site_id, setting_key)
-            DO UPDATE SET value_kind = 'text', value_text = EXCLUDED.value_text,
-              value_integer = NULL, value_decimal = NULL, value_boolean = NULL,
-              value_timestamp = NULL, value_json = NULL
-          `, [tenant.network_id, tenant.site_id, key, value]);
-        }
-        await client.query(`
-          INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_boolean)
-          VALUES ($1::BIGINT, $2::BIGINT, 'browser_locale_fallback', 'boolean', $3::BOOLEAN)
-          ON CONFLICT (network_id, site_id, setting_key)
-          DO UPDATE SET value_kind = 'boolean', value_boolean = EXCLUDED.value_boolean,
-            value_text = NULL, value_integer = NULL, value_decimal = NULL, value_timestamp = NULL, value_json = NULL
-        `, [tenant.network_id, tenant.site_id, input.browser_locale_fallback === true]);
-        await client.query(`
-          DELETE FROM setting
-          WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-            AND LEFT(setting_key, 14) = 'language_path.'
-        `, [tenant.network_id, tenant.site_id]);
-        for (const languagePath of input.language_paths) {
+            DO UPDATE SET value_kind = 'boolean', value_boolean = EXCLUDED.value_boolean,
+              value_text = NULL, value_integer = NULL, value_decimal = NULL, value_timestamp = NULL, value_json = NULL
+          `, [tenant.network_id, tenant.site_id, input.browser_locale_fallback === true]);
           await client.query(`
-            INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_text)
-            VALUES ($1::BIGINT, $2::BIGINT, $3, 'text', $4)
-          `, [tenant.network_id, tenant.site_id, `language_path.${languagePath.locale}`, languagePath.path_segment]);
-        }
-        if (input.design_system) {
-          const primary = await client.query<{ is_primary: boolean }>('SELECT is_primary FROM sites WHERE id = $1::BIGINT AND network_id = $2::BIGINT', [tenant.site_id, tenant.network_id]);
-          await writeDesignSystem(client, tenant, input.design_system, primary.rows[0]?.is_primary === true);
-        }
-        if (input.behavior) await writeBehavior(client, tenant, input.behavior);
-        if (input.presentation) await writePresentation(client, tenant, input.presentation);
-        return readSiteSettings(client, tenant);
+            DELETE FROM setting
+            WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+              AND LEFT(setting_key, 14) = 'language_path.'
+          `, [tenant.network_id, tenant.site_id]);
+          for (const languagePath of input.language_paths) {
+            await client.query(`
+              INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_text)
+              VALUES ($1::BIGINT, $2::BIGINT, $3, 'text', $4)
+            `, [tenant.network_id, tenant.site_id, `language_path.${languagePath.locale}`, languagePath.path_segment]);
+          }
+          if (input.design_system) {
+            const primary = await client.query<{ is_primary: boolean }>('SELECT is_primary FROM sites WHERE id = $1::BIGINT AND network_id = $2::BIGINT', [tenant.site_id, tenant.network_id]);
+            await writeDesignSystem(client, tenant, input.design_system, primary.rows[0]?.is_primary === true);
+          }
+          if (input.behavior) await writeBehavior(client, tenant, input.behavior);
+          if (input.presentation) await writePresentation(client, tenant, input.presentation, catalog);
+          return readSiteSettings(client, tenant);
+        };
+        return input.presentation && this.blockCatalog
+          ? this.blockCatalog.withCatalog(tenant, update, { client, siteLock: 'none' })
+          : update();
       },
     );
   }
@@ -404,16 +415,14 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
     LIMIT 201
   `, [tenant.network_id, tenant.site_id]);
   const widgets = await client.query<StoredSitePresentation['widgets'][number]>(`
-    SELECT widget_key, sidebar_id, position, visible
+    SELECT placement_id::TEXT, widget_key, sidebar_id, position, visible,
+           source_post_id::TEXT, source_client_id
     FROM site_widget_placement
     WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-    ORDER BY position, widget_key
+    ORDER BY sidebar_id, position, placement_id
     LIMIT 101
   `, [tenant.network_id, tenant.site_id]);
   if (navigation.rows.length > 200 || widgets.rows.length > 100) throw new Error('Site presentation settings exceed the supported limit.');
-  const widgetRows = widgets.rows.length === 0
-    ? [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: true }]
-    : widgets.rows;
   const value = {
     homepage_mode: row.homepage_mode,
     homepage_post_id: row.homepage_post_id,
@@ -427,7 +436,7 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
     posts_per_page: row.posts_per_page,
     archive_bases: siteArchiveBases(row),
     navigation_items: navigation.rows,
-    widgets: widgetRows,
+    widgets: widgets.rows,
   };
   return { ...value, revision: presentationRevision(value) };
 }
@@ -436,11 +445,12 @@ function sitePage(id: string | null, title: string | null, slug: string | null, 
   return id ? { id, title: title ?? '', slug: slug ?? '', body_markdown: bodyMarkdown ?? '' } : null;
 }
 
-async function writePresentation(client: PoolClient, tenant: SettingsTenant, input: UpdateSitePresentation): Promise<void> {
+async function writePresentation(client: PoolClient, tenant: SettingsTenant, input: UpdateSitePresentation, catalog?: BlockCatalog): Promise<void> {
   const locked = await client.query('SELECT id FROM sites WHERE network_id = $1::BIGINT AND id = $2::BIGINT FOR UPDATE', [tenant.network_id, tenant.site_id]);
   if (locked.rowCount !== 1) throw new Error('Site presentation settings were not found.');
   const current = await readPresentation(client, tenant);
   if (current.revision !== input.revision) throw new SitePresentationRevisionConflictError();
+  await validateWidgetSources(client, tenant, current.widgets, input.widgets, catalog);
   if (input.homepage_post_id) {
     const page = await client.query(`
       SELECT id FROM post
@@ -491,17 +501,20 @@ async function writePresentation(client: PoolClient, tenant: SettingsTenant, inp
   await client.query('DELETE FROM site_widget_placement WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT', [tenant.network_id, tenant.site_id]);
   if (input.widgets.length > 0) {
     await client.query(`
-      INSERT INTO site_widget_placement (network_id, site_id, widget_key, sidebar_id, position, visible)
-      SELECT $1::BIGINT, $2::BIGINT, placement.widget_key, placement.sidebar_id, placement.position, placement.visible
-      FROM UNNEST($3::TEXT[], $4::TEXT[], $5::SMALLINT[], $6::BOOLEAN[])
-        AS placement(widget_key, sidebar_id, position, visible)
+      INSERT INTO site_widget_placement (network_id, site_id, placement_id, widget_key, sidebar_id, position, visible, source_post_id, source_client_id)
+      SELECT $1::BIGINT, $2::BIGINT, placement.placement_id, placement.widget_key, placement.sidebar_id, placement.position, placement.visible, placement.source_post_id, placement.source_client_id
+      FROM UNNEST($3::UUID[], $4::TEXT[], $5::TEXT[], $6::SMALLINT[], $7::BOOLEAN[], $8::BIGINT[], $9::TEXT[])
+        AS placement(placement_id, widget_key, sidebar_id, position, visible, source_post_id, source_client_id)
     `, [
       tenant.network_id,
       tenant.site_id,
+      input.widgets.map((widget) => widget.placement_id),
       input.widgets.map((widget) => widget.widget_key),
       input.widgets.map((widget) => widget.sidebar_id),
       input.widgets.map((widget) => widget.position),
       input.widgets.map((widget) => widget.visible),
+      input.widgets.map((widget) => widget.source_post_id),
+      input.widgets.map((widget) => widget.source_client_id),
     ]);
   }
 }

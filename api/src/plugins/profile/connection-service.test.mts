@@ -15,7 +15,7 @@ function row(status: ProfileConnectionRow['status'] = 'pending'): ProfileConnect
 }
 
 function service(repository: Record<string, unknown>, actions: string[] = []) {
-  const run = async <T>(_context: unknown, operation: (client: never) => Promise<T>) => operation({} as never);
+  const run = async <T,>(_context: unknown, operation: (client: never) => Promise<T>) => operation({} as never);
   const hooks = { doAction: async (name: string) => { actions.push(name); } } as never;
   return new ProfileConnectionService(repository as never, run, run, hooks);
 }

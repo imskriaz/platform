@@ -77,7 +77,8 @@ test('offers every available admin-bar post type from the New menu', async () =>
   assert.match(source, /role="menu" aria-label=\{__\('New content'\)\}/u);
   assert.match(source, /toolbarPostTypes\.map\(\(definition\) =>/u);
   assert.match(source, /href=\{newContentHref\(definition\.key\)\}/u);
-  assert.match(source, /\{__\(definition\.labels\.singular_name\)\}/u);
+  assert.match(source, /definition\.text_domain \? ownerTranslators\.get\(definition\.text_domain\)\?\.\(definition\.labels\.singular_name\) \?\? definition\.labels\.singular_name/u);
+  assert.match(source, /definition\.owner === 'site' \? definition\.labels\.singular_name : __\(definition\.labels\.singular_name\)/u);
   assert.match(source, /if \(postType === 'page'\) return '\/admin\/pages\/new'/u);
   assert.match(source, /if \(postType === 'post'\) return '\/admin\/posts\/new'/u);
   assert.match(source, /`\/admin\/posts\/new\?post_type=\$\{encodeURIComponent\(postType\)\}`/u);

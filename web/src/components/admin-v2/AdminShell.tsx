@@ -1,7 +1,5 @@
 'use client';
 
-/* eslint-disable @next/next/no-img-element -- Canonical Site icons can be served by any configured tenant host. */
-
 import { ApiError, type AdminEnvironment } from '@platform/api-client';
 import {
   useAllAdminPlugins,
@@ -39,7 +37,7 @@ import {
   X,
 } from 'lucide-react';
 import { ThemeRegion, effectiveSiteExtensionRegistry, type AdminThemeMenuItem, type AdminThemeRegistry } from '@platform/ui';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useLocation, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SiteLink as Link,
@@ -72,7 +70,9 @@ import {
   useAdminThemeSelection,
 } from '@/extensions/admin-theme';
 import { useAdminLanguageSelection } from './adminLanguageContext';
+import { usePluginApplications } from '@/extensions/application-api';
 import { AdminLocalizationProvider, adminTranslator } from './adminLocalization';
+import { useOwnerCatalogs } from '@/extensions/owner-localization';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
@@ -134,8 +134,9 @@ export function AdminShell({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const toolbarCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const siteHref = useSiteHref();
-  const pathname = usePathname();
-  const searchParameters = useSearchParams();
+  const pathname = useLocation().pathname;
+  const [searchParameters] = useSearchParams();
+  const installedApplications = usePluginApplications(area === 'site');
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const activeLanguages = useActiveLanguages({ retry: false });
   const siteSettings = useSiteSettings({ retry: false });
@@ -160,22 +161,23 @@ export function AdminShell({
     && [401, 403].includes(pendingComments.error.status)
   );
   const commentsVisible = pendingComments.isFetched && !commentsForbidden;
-  const navigation = useMemo(() => area === 'platform'
+  const rawNavigation = useMemo(() => area === 'platform'
     ? createPlatformAdminNavigation(profileEnabled, enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [])
     : area === 'network'
       ? createNetworkAdminNavigation(profileEnabled, membershipsEnabled, enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [])
       : createSiteAdminNavigation(
           postTypes.data?.items ?? [],
           enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [],
+          installedApplications.data?.items ?? [],
         ).filter((item) => commentsVisible || item.destination !== 'comments'), [
           area,
           commentsVisible,
           enabledPlugins.data?.items,
           membershipsEnabled,
+          installedApplications.data?.items,
           postTypes.data?.items,
           profileEnabled,
         ]);
-  const navigationGroups = useMemo(() => groupAdminNavigation(navigation), [navigation]);
   const surfaceName = area === 'network'
     ? environment.network_name
     : environment.site_name;
@@ -187,8 +189,6 @@ export function AdminShell({
   const toolbarSurfaceName = area === 'network'
     ? environment.network_name
     : environment.site_name;
-  const destinationLabel = navigationDestinationLabel(navigation, destination, postType)
-    ?? 'Administration';
   const toolbarNetworks = accessibleNetworks.data?.items;
   const toolbarLanguages = activeLanguages.data ?? [];
   const toolbarPostTypes = useMemo(() => (postTypes.data?.items ?? []).filter((definition) => (
@@ -203,6 +203,14 @@ export function AdminShell({
   const languageCatalog = useLanguageCatalog(adminLocale, { enabled: adminLocale !== 'en' });
   const catalog = languageCatalog.data;
   const __ = useMemo(() => adminTranslator(adminLocale, catalog), [adminLocale, catalog]);
+  const ownerDomains = useMemo(() => [...(installedApplications.data?.items.map((item) => item.text_domain) ?? []), ...(postTypes.data?.items.flatMap((type) => type.text_domain ? [type.text_domain] : []) ?? [])], [installedApplications.data?.items, postTypes.data?.items]);
+  const ownerTranslators = useOwnerCatalogs(adminLocale, ownerDomains);
+  const navigation = rawNavigation.map((item) => ({ ...item,
+    label: item.textDomain ? ownerTranslators.get(item.textDomain)?.(item.label) ?? item.label : __(item.label),
+    submenu: item.submenu?.map((child) => ({ ...child, label: item.textDomain ? ownerTranslators.get(item.textDomain)?.(child.label) ?? child.label : __(child.label) })),
+  }));
+  const navigationGroups = groupAdminNavigation(navigation);
+  const destinationLabel = navigationDestinationLabel(navigation, destination, postType) ?? __('Administration');
   const adminThemeScope = adminThemePersistenceScope({
     area,
     networkID: environment.network_id,
@@ -254,9 +262,8 @@ export function AdminShell({
     const query = searchQuery.trim().toLowerCase();
     return [...unique.values()].filter((item) => (
       item.label.toLowerCase().includes(query)
-      || __(item.label).toLowerCase().includes(query)
     ));
-  }, [navigation, searchQuery, __]);
+  }, [navigation, searchQuery]);
 
   const cancelToolbarClose = () => {
     if (toolbarCloseTimerRef.current) {
@@ -423,12 +430,11 @@ export function AdminShell({
                   <div key={href}>
                     <Link
                       href={href}
-                      prefetch={false}
                       aria-current={active ? 'page' : undefined}
                       aria-label={navigationItem.destination === 'comments' && pendingCommentCount > 0
                         ? `${__('Comments')} (${pendingCommentCount})`
                         : undefined}
-                      title={!mobile && collapsed ? __(label) : undefined}
+                      title={!mobile && collapsed ? label : undefined}
                       onClick={() => setMobileOpen(false)}
                       className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${
                         mobile ? 'min-h-11' : 'min-h-9'
@@ -456,7 +462,7 @@ export function AdminShell({
                           !mobile && collapsed ? 'sr-only' : mobile ? '' : 'hidden lg:inline'
                         }
                       >
-                        {__(label)}
+                        {label}
                       </span>
                       {navigationItem.destination === 'comments' && pendingCommentCount > 0 && (!collapsed || mobile) && (
                         <span
@@ -478,12 +484,11 @@ export function AdminShell({
                             <Link
                               key={child.href}
                               href={child.href}
-                              prefetch={false}
                               aria-current={childCurrent ? 'page' : undefined}
                               onClick={() => setMobileOpen(false)}
                               className={`flex min-h-7 items-center bg-[var(--admin-theme-surface-panel)] py-1 pl-10 pr-3 text-xs text-[var(--admin-theme-text-inverse)] hover:text-[var(--admin-theme-accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
                             >
-                              {__(child.label)}
+                              {child.label}
                             </Link>
                           );
                         })}
@@ -725,11 +730,10 @@ export function AdminShell({
                   key={definition.key}
                   href={newContentHref(definition.key)}
                   role="menuitem"
-                  prefetch={false}
                   className="flex h-8 items-center px-3 text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-topbar)] hover:text-[var(--admin-theme-text-inverse)] focus:bg-[var(--admin-theme-surface-topbar)] focus:text-[var(--admin-theme-text-inverse)] focus:outline-none"
                   onClick={closeToolbarMenu}
                 >
-                  {__(definition.labels.singular_name)}
+                  {definition.text_domain ? ownerTranslators.get(definition.text_domain)?.(definition.labels.singular_name) ?? definition.labels.singular_name : definition.owner === 'site' ? definition.labels.singular_name : __(definition.labels.singular_name)}
                 </Link>
               ))}
             </div>
@@ -771,7 +775,7 @@ export function AdminShell({
                     className="flex h-8 items-center px-2 text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-topbar)] hover:text-[var(--admin-theme-text-inverse)] focus:bg-[var(--admin-theme-surface-topbar)] focus:text-[var(--admin-theme-text-inverse)] focus:outline-none"
                     onClick={closeToolbarMenu}
                   >
-                    {__(item.label)}
+                    {item.label}
                   </Link>
                 )) : (
                   <p className="px-2 py-2 text-xs text-[var(--admin-theme-text-muted)]">{__('No matching admin page.')}</p>

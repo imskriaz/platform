@@ -8,6 +8,7 @@ import {
 import { DeliveryPayloadVault } from './payload-vault.ts';
 import { NotificationChannelDriverRegistry } from './registry.ts';
 import { NotificationDeliveryService } from './service.ts';
+import { TaskHandlerUnresponsiveError } from '../tasks/worker.ts';
 import { createCoreHooks, type CoreHooks } from '../extensions/core-hooks.ts';
 import type { DeliveryClaim, DeliveryRecord, NotificationDeliveryRepositoryContract } from './types.ts';
 
@@ -265,7 +266,7 @@ test('claims the next delivery wave only after the current wave settles', async 
   assert.equal(claimCalls, 2);
 });
 
-test('a non-settling Plugin driver cannot block the outbox worker', async () => {
+test('a non-settling Plugin driver poisons the runtime without inventing rejection or retry', async () => {
   const failed: string[] = [];
   let aborted = false;
   const repository = stubRepository({
@@ -283,17 +284,17 @@ test('a non-settling Plugin driver cannot block the outbox worker', async () => 
   const service = new NotificationDeliveryService(
     repository,
     registry(driver),
-    environment,
+    { ...environment, TASK_CANCELLATION_GRACE_MS: '250' },
     { now: () => 1_000, random: () => 0.5 },
     undefined,
     20,
+    () => undefined,
   );
 
-  assert.deepEqual(await service.processOutboxBatch(1), {
-    processed: 1, sent: 0, terminalFailures: 1, retryableFailures: 0,
-  });
+  await assert.rejects(() => service.processOutboxBatch(1), TaskHandlerUnresponsiveError);
+  await assert.rejects(() => service.processOutboxBatch(1), TaskHandlerUnresponsiveError);
   assert.equal(aborted, true);
-  assert.deepEqual(failed, ['49']);
+  assert.deepEqual(failed, []);
 });
 
 test('advances and wraps independent delivery and cleanup Network cursors', async () => {
@@ -311,6 +312,7 @@ test('advances and wraps independent delivery and cleanup Network cursors', asyn
       return cleanupAfter.length === 1 ? ['7'] : ['17', '3'];
     },
     claimDue: async () => [],
+    renew: async () => true,
   });
   const service = serviceWith(repository, {
     key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async () => ({}),
@@ -355,6 +357,7 @@ test('dispatches a bounded Plugin-defined custom transport through its compiled 
     id: '46', networkId: '3', siteId: '31', channelId: '12', requestHash: 'b'.repeat(64),
     idempotencyKey: 'custom.46', attemptCount: 1,
     leaseToken: '00000000-0000-4000-8000-000000000046',
+    leaseExpiresAt: new Date(Date.now() + 120_000),
   };
   const customClaim = {
     ...binding,
@@ -392,6 +395,7 @@ test('retries a payload after an operator restores its retired encryption key', 
     id: '47', networkId: '3', siteId: '31', channelId: channel.id,
     requestHash: 'c'.repeat(64), idempotencyKey: 'rotation.47', attemptCount: 1,
     leaseToken: '00000000-0000-4000-8000-000000000047',
+    leaseExpiresAt: new Date(Date.now() + 120_000),
   };
   const encryptedPayload = new DeliveryPayloadVault(oldEnvironment).seal(binding, {
     channel, message: { type: 'mail', to: 'MEMBER@example.com', subject: 'Hello', body: 'Recover me' },
@@ -430,6 +434,195 @@ test('retries a payload after an operator restores its retired encryption key', 
   assert.equal(sent, 1);
 });
 
+test('cancelled background delivery starts no work and finishes already claimed waves before stopping', async () => {
+  const controller = new AbortController();
+  let discoveries = 0;
+  let claims = 0;
+  let sent = 0;
+  const repository = stubRepository({
+    discoverDueNetworks: async () => { discoveries += 1; return ['3']; },
+    claimDue: async (_network, count) => { claims += 1; return Array.from({ length: count }, (_, index) => claim(String(50 + index))); },
+    markSent: async () => { sent += 1; },
+  });
+  const service = serviceWith(repository, { key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => { controller.abort(); return {}; } });
+  await assert.rejects(() => service.processOutboxBatch(16, controller.signal));
+  assert.equal(claims, 1);
+  assert.ok(sent > 0);
+  assert.equal(discoveries, 1);
+  await assert.rejects(() => service.processOutboxBatch(16, controller.signal));
+  assert.equal(discoveries, 1);
+});
+
+test('renews outbox ownership throughout slow acceptance and releases renewal timers', async () => {
+  let renewals = 0;
+  let sent = 0;
+  const repository = stubRepository({
+    renew: async () => { renewals += 1; return true; },
+    markSent: async () => { sent += 1; },
+  });
+  const service = new NotificationDeliveryService(repository, registry({
+    key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => { await new Promise((resolve) => setTimeout(resolve, 560)); return {}; },
+  }), { ...environment, TASK_LEASE_MS: '1000', TASK_RENEW_MS: '250' });
+  await service.sendNotification(tenant, input);
+  assert.ok(renewals >= 3);
+  assert.equal(sent, 1);
+  const previous = renewals;
+  await new Promise((resolve) => setTimeout(resolve, 280));
+  assert.equal(renewals, previous);
+});
+
+test('expiry fences providers before starting and lease loss cancels active work without false failure', async () => {
+  let sends = 0;
+  let writes = 0;
+  const neverOwned = new NotificationDeliveryService(stubRepository({ renew: async () => false,
+    markFailed: async () => { writes += 1; }, scheduleRetry: async () => { writes += 1; return 'pending'; },
+  }), registry({ key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => { sends += 1; return {}; },
+  }), environment);
+  await assert.rejects(() => neverOwned.sendNotification(tenant, input), /ownership was lost/u);
+  assert.equal(sends, 0);
+  let renewals = 0;
+  let cleaned = false;
+  const running = new NotificationDeliveryService(stubRepository({
+    renew: async () => ++renewals === 1,
+    markFailed: async () => { writes += 1; }, scheduleRetry: async () => { writes += 1; return 'pending'; },
+  }), registry({ key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async (_channel, _message, context) => new Promise<never>((_resolve, reject) => {
+      context.signal.addEventListener('abort', () => { cleaned = true; reject(context.signal.reason); }, { once: true });
+    }),
+  }), { ...environment, TASK_LEASE_MS: '1000', TASK_RENEW_MS: '250' });
+  await assert.rejects(() => running.sendNotification(tenant, input), /ownership was lost/u);
+  assert.equal(cleaned, true);
+  assert.equal(writes, 0);
+});
+
+test('linked cancellation reaches cooperative providers and leaves unknown acceptance recoverable', async () => {
+  const controller = new AbortController();
+  let cleaned = false;
+  let writes = 0;
+  const service = serviceWith(stubRepository({ discoverDueNetworks: async () => ['3'], claimDue: async () => [claim('70')],
+    markSent: async () => { writes += 1; }, markFailed: async () => { writes += 1; },
+    scheduleRetry: async () => { writes += 1; return 'pending'; },
+  }), { key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async (_channel, _message, context) => new Promise<never>((_resolve, reject) => {
+      context.signal.addEventListener('abort', () => { cleaned = true; reject(context.signal.reason); }, { once: true });
+      controller.abort();
+    }),
+  });
+  await assert.rejects(() => service.processOutboxBatch(1, controller.signal), /cancelled/u);
+  assert.equal(cleaned, true);
+  assert.equal(writes, 0);
+});
+
+test('a cooperative driver deadline releases work and preserves bounded idempotent retry', async () => {
+  let retried = 0;
+  let cleaned = false;
+  const service = new NotificationDeliveryService(stubRepository({
+    scheduleRetry: async () => { retried += 1; return 'pending'; },
+  }), registry({ key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async (_channel, _message, context) => new Promise<never>((_resolve, reject) => {
+      context.signal.addEventListener('abort', () => { cleaned = true; reject(context.signal.reason); }, { once: true });
+    }),
+  }), environment, undefined, undefined, 20);
+  await assert.rejects(() => service.sendNotification(tenant, input), (error: unknown) => error instanceof NotificationSendFailedError && error.retryable);
+  assert.equal(cleaned, true);
+  assert.equal(retried, 1);
+});
+
+test('synchronous unresponsive delivery reports fatal once, poisons admission and never acknowledges late acceptance', async () => {
+  let fatal = 0;
+  let writes = 0;
+  let attempts = 0;
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const service = new NotificationDeliveryService(stubRepository({ markSent: async () => { writes += 1; },
+    markFailed: async () => { writes += 1; }, scheduleRetry: async () => { writes += 1; return 'pending'; },
+  }), registry({ key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => { attempts += 1; await gate; return {}; },
+  }), { ...environment, TASK_CANCELLATION_GRACE_MS: '250' }, undefined, undefined, 10, () => { fatal += 1; });
+  await assert.rejects(() => service.sendNotification(tenant, input), TaskHandlerUnresponsiveError);
+  await assert.rejects(() => service.sendNotification(tenant, input), TaskHandlerUnresponsiveError);
+  release?.();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(fatal, 1);
+  assert.equal(attempts, 1);
+  assert.equal(writes, 0);
+});
+
+test('cancellation grace is bounded by owned outbox lease even when renewal stalls', { timeout: 3000 }, async () => {
+  let renewals = 0;
+  let fatal = 0;
+  const controller = new AbortController();
+  const service = new NotificationDeliveryService(stubRepository({ discoverDueNetworks: async () => ['3'], claimDue: async () => [claim('73')],
+    renew: async () => ++renewals === 1 ? true : new Promise<boolean>(() => {}),
+  }), registry({ key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => { controller.abort(); return new Promise<never>(() => {}); },
+  }), { ...environment, TASK_LEASE_MS: '1000', TASK_RENEW_MS: '250', TASK_CANCELLATION_GRACE_MS: '30000' },
+  undefined, undefined, undefined, () => { fatal += 1; });
+  const started = Date.now();
+  await assert.rejects(() => service.processOutboxBatch(1, controller.signal), TaskHandlerUnresponsiveError);
+  assert.ok(Date.now() - started < 2000, 'a thirty-second grace cannot outlive a one-second lease');
+  assert.equal(fatal, 1);
+});
+
+test('each Network starts and renews its claims before a later Network query can stall', async () => {
+  let firstStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => { firstStarted = resolve; });
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const service = serviceWith(stubRepository({ discoverDueNetworks: async () => ['3', '4'],
+    claimDue: async (network) => {
+      if (network === '3') return [claim('71')];
+      await started;
+      release?.();
+      return [];
+    },
+  }), { key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => { firstStarted?.(); await gate; return {}; },
+  });
+  assert.equal((await service.processOutboxBatch(8)).sent, 1);
+});
+
+test('partially claimed waves cancel and settle owned providers after a later database failure', async () => {
+  let started: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { started = resolve; });
+  let cleaned = false;
+  let writes = 0;
+  const service = serviceWith(stubRepository({ discoverDueNetworks: async () => ['3', '4'],
+    claimDue: async (network) => { if (network === '3') return [claim('72')]; await gate; throw new Error('Claim dependency unavailable.'); },
+    markFailed: async () => { writes += 1; },
+  }), { key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async (_channel, _message, context) => new Promise<never>((_resolve, reject) => {
+      context.signal.addEventListener('abort', () => { cleaned = true; reject(context.signal.reason); }, { once: true });
+      started?.();
+    }),
+  });
+  await assert.rejects(() => service.processOutboxBatch(8), /Claim dependency unavailable/u);
+  assert.equal(cleaned, true);
+  assert.equal(writes, 0);
+});
+
+test('provider concurrency rejects excess synchronous work without creating waiting driver promises', async () => {
+  let active = 0;
+  let maximum = 0;
+  let rejected = 0;
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const service = serviceWith(stubRepository({ scheduleRetry: async () => { rejected += 1; return 'pending'; } }), {
+    key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => { active += 1; maximum = Math.max(maximum, active); await gate; active -= 1; return {}; },
+  });
+  const requests = Array.from({ length: 10 }, () => service.sendNotification(tenant, input).catch((error: unknown) => error));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(maximum, 8);
+  assert.equal(rejected, 2);
+  release?.();
+  await Promise.all(requests);
+  assert.equal(active, 0);
+});
+
 function serviceWith(
   repository: NotificationDeliveryRepositoryContract,
   driver: NotificationChannelDriver,
@@ -444,6 +637,7 @@ function claim(id: string, attemptCount = 1): DeliveryClaim {
     id, networkId: '3', siteId: '31', channelId: channel.id,
     requestHash: 'a'.repeat(64), idempotencyKey: `test.${id}`,
     attemptCount, leaseToken: `00000000-0000-4000-8000-${id.padStart(12, '0')}`,
+    leaseExpiresAt: new Date(Date.now() + 120_000),
   };
   return {
     ...binding,
@@ -473,6 +667,7 @@ function stubRepository(overrides: Partial<NotificationDeliveryRepositoryContrac
     discoverDueNetworks: async () => [],
     discoverCleanupNetworks: async () => [],
     claimDue: async () => [],
+    renew: async () => true,
     markSent: async () => undefined,
     scheduleRetry: async () => 'pending',
     markFailed: async () => undefined,

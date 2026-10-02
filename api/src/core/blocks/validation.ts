@@ -1,7 +1,8 @@
-import type { ReplaceBlocks } from '@platform/api-client';
+import type { ReplaceBlocks, BlockTypeDefinition } from '@platform/api-client';
 import { conditionOperators } from '@platform/field';
 import type { BlockCatalog } from './types.ts';
 import { InvalidBlockInputError } from './errors.ts';
+import { validatePluginValues, BLOCK_CLIENT_ID_PATTERN } from '@platform/extensions';
 
 const MAX_BLOCKS = 500;
 const MAX_DEPTH = 32;
@@ -14,11 +15,12 @@ export function normalizeBlockTree(input: ReplaceBlocks, catalog: BlockCatalog):
   const ids = new Set<string>();
   const parents = new Map<string, string | null>();
   const blocks = input.blocks.map((block, index) => {
-    if (!/^[a-zA-Z0-9_-]{1,100}$/u.test(block.client_id) || ids.has(block.client_id)) throw new InvalidBlockInputError('Block client identifiers must be unique and bounded.');
-    if (!BLOCK_KEY.test(block.block_type) || !catalog.get(block.block_type)) throw new InvalidBlockInputError(`Block type ${JSON.stringify(block.block_type)} is not registered.`);
+    if (!BLOCK_CLIENT_ID_PATTERN.test(block.client_id) || ids.has(block.client_id)) throw new InvalidBlockInputError('Block client identifiers must be unique and bounded.');
+    const definition = catalog.get(block.block_type);
+    if (!BLOCK_KEY.test(block.block_type) || !definition) throw new InvalidBlockInputError(`Block type ${JSON.stringify(block.block_type)} is not registered.`);
     if (!Number.isSafeInteger(block.sort_order) || block.sort_order < 0 || block.sort_order > MAX_BLOCKS) throw new InvalidBlockInputError('Block order is invalid.');
     if (!isRecord(block.content)) throw new InvalidBlockInputError('Block content must be an object.');
-    const content = normalizeBlockContent(block.content);
+    const content = normalizeBlockContentForType(block.content, definition);
     const bytes = Buffer.byteLength(JSON.stringify(content));
     if (bytes > MAX_CONTENT_BYTES) throw new InvalidBlockInputError('Block content exceeds its bound.');
     ids.add(block.client_id);
@@ -37,6 +39,18 @@ export function normalizeBlockTree(input: ReplaceBlocks, catalog: BlockCatalog):
     }
   }
   return { revision: input.revision, blocks };
+}
+
+export function normalizeBlockContentForType(value: unknown, definition: BlockTypeDefinition): Record<string, unknown> {
+  if (!isRecord(value)) throw new InvalidBlockInputError('Block content must be an object.');
+  const content = normalizeBlockContent(value);
+  if (definition.presentation) {
+    const { conditions, ...values } = content;
+    try { validatePluginValues(definition.presentation.fields, values); }
+    catch { throw new InvalidBlockInputError('The Plugin block content is invalid.'); }
+    if (conditions !== undefined && !definition.supports.includes('conditions')) throw new InvalidBlockInputError('This Plugin block does not support conditions.');
+  }
+  return content;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

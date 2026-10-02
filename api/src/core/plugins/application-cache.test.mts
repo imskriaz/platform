@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {PluginDerivedCache,pluginCacheConfiguration} from './application-cache.ts';
+const scope={owner:'example',version:'1.0.0',generation:'1',network:'1',site:'2',requester:'requester:3'};
+const limits={maxTtlMs:1000,maxEntryBytes:1024,maxEntries:2,maxBytes:2048};
+test('derived cache isolates every trusted dimension, copies values, expires, clears obsolete generations and restarts as miss',()=>{
+  let now=0;const cache=new PluginDerivedCache({},()=>now);
+  assert.deepEqual(cache.set(scope,'metrics',{count:2},100,limits),{stored:true});
+  const hit=cache.get(scope,'metrics');assert.equal(hit.hit,true);hit.value!.count=99;
+  assert.equal(cache.get(scope,'metrics').value!.count,2);
+  for(const changed of [{requester:'requester:4'},{requester:'scheduled'},{site:'3'},{network:'2'},{owner:'other'}])assert.equal(cache.get({...scope,...changed},'metrics').hit,false);
+  now=100;assert.equal(cache.get(scope,'metrics').hit,false);assert.equal(cache.resources().bytes,0);
+  cache.set(scope,'metrics',{count:2},100,limits);
+  assert.equal(cache.get({...scope,generation:'2'},'metrics').hit,false);assert.equal(cache.resources().entries,0);
+  assert.equal(new PluginDerivedCache().get(scope,'metrics').hit,false);
+  cache.set(scope,'metrics',{count:2},100,limits);cache.removeOwner(scope.owner);assert.equal(cache.resources().entries,0);
+});
+test('cache admission bounds TTL/value/key, owner aggregate/global entries and bytes without losing existing values',()=>{
+  const cache=new PluginDerivedCache({PLUGIN_CACHE_GLOBAL_ENTRIES:'2',PLUGIN_CACHE_GLOBAL_BYTES:'2048'});
+  assert.equal(cache.set(scope,'a',{count:1},100,limits).stored,true);
+  assert.equal(cache.set({...scope,requester:'requester:4'},'b',{count:2},100,limits).stored,true);
+  assert.equal(cache.set({...scope,requester:'requester:5'},'c',{count:3},100,limits).stored,false);
+  assert.equal(cache.set({...scope,owner:'other'},'c',{count:3},100,limits).stored,false);
+  for(const input of [{nested:{}},{value:NaN},{value:1.2},{value:undefined}])assert.throws(()=>cache.set(scope,'a',input,100,limits));
+  assert.throws(()=>cache.set(scope,'../escape',{},100,limits));assert.throws(()=>cache.set(scope,'a',{},1001,limits));
+  assert.throws(()=>cache.set(scope,'a',{value:'x'.repeat(1024)},100,limits));
+  assert.equal(cache.get(scope,'a').value!.count,1);
+  assert.deepEqual(cache.delete(scope,'a'),{deleted:true});assert.deepEqual(cache.delete(scope,'a'),{deleted:false});
+  for(const value of ['0','NaN','1.5','67108865'])assert.throws(()=>pluginCacheConfiguration({PLUGIN_CACHE_GLOBAL_BYTES:value}));
+});

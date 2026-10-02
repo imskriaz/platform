@@ -17,6 +17,7 @@ import {
   LoadingState,
   applyBlockCommand,
   blockChildren,
+  blockEditorFieldSchema,
   createBlockThemeRegistry,
 } from '@platform/ui';
 import { Copy, CornerDownRight, GripVertical, Plus, Redo2, Save, Trash2, Undo2 } from 'lucide-react';
@@ -30,7 +31,9 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useSiteTheme } from '@/themes/useSiteTheme';
-import { useAdminTranslations } from './adminLocalization';
+import { localizeAdminSchema, useAdminLocale, useAdminTranslations } from './adminLocalization';
+import { useOwnerCatalogs } from '@/extensions/owner-localization';
+import { createInstalledBlockTheme, installedBlockDefaults, unavailableBlockNotice } from '@/extensions/installed-blocks';
 
 const MAX_HISTORY = 100;
 
@@ -79,9 +82,25 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   const tree = history?.present;
   const definitions = useMemo(() => catalog.data?.items ?? [], [catalog.data?.items]);
   const selected = tree?.blocks.find((block) => block.client_id === selectedId);
-  const selectedDefinition = definitions.find((definition) => definition.key === selected?.block_type);
   const orderedBlocks = tree ? flattenBlocks(tree) : [];
-  const themeRegistry = useMemo(() => createBlockThemeRegistry(activeTheme.blockTheme), [activeTheme]);
+  const locale = useAdminLocale();
+  const ownerDomains = useMemo(() => definitions.flatMap((definition) => definition.presentation ? [definition.presentation.text_domain] : []), [definitions]);
+  const ownerTranslators = useOwnerCatalogs(locale, ownerDomains);
+  const labelFor = (definition: BlockTypeDefinition, message: string) => definition.presentation
+    ? ownerTranslators.get(definition.presentation.text_domain)?.(message) ?? message : __(message);
+  const localizedDefinitions = definitions.map((definition) => {
+    const schema = blockEditorFieldSchema(definition);
+    return { ...definition, label: labelFor(definition, definition.label), category: labelFor(definition, definition.category),
+      editor_schema: schema ? { groups: localizeAdminSchema(schema, (message) => labelFor(definition, message)).groups as NonNullable<BlockTypeDefinition['editor_schema']>['groups'] } : undefined,
+    };
+  });
+  const localizedSelectedDefinition = localizedDefinitions.find((definition) => definition.key === selected?.block_type);
+  const unavailableBlocks = tree?.blocks.some((block) => !definitions.some((definition) => definition.key === block.block_type)) ?? false;
+  const unavailableMessage = __('This block is unavailable. Its content is preserved.');
+  const themeRegistry = useMemo(() => {
+    try { return createBlockThemeRegistry(createInstalledBlockTheme(activeTheme.blockTheme, definitions, unavailableBlockNotice(unavailableMessage))); }
+    catch { return undefined; }
+  }, [activeTheme, definitions, unavailableMessage]);
 
   useEffect(() => {
     if (!remote.data) return;
@@ -124,7 +143,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
         block_type: definition.key,
         parent_client_id: insertParent,
         sort_order: blockChildren(tree, insertParent).length,
-        content: defaultContent(definition.key),
+        content: installedBlockDefaults(definition) ?? defaultContent(definition.key),
       },
     }, clientId);
   }
@@ -146,7 +165,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   }
 
   function undo() {
-    if (!history?.past.length) return;
+    if (disabled || replace.isPending || !history?.past.length) return;
     const previous = history.past.at(-1)!;
     setHistory({ past: history.past.slice(0, -1), present: previous, future: [history.present, ...history.future].slice(0, MAX_HISTORY) });
     setSelectedId((current) => previous.blocks.some((block) => block.client_id === current) ? current : previous.blocks[0]?.client_id);
@@ -154,7 +173,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   }
 
   function redo() {
-    if (!history?.future.length) return;
+    if (disabled || replace.isPending || !history?.future.length) return;
     const [next, ...future] = history.future;
     setHistory({ past: [...history.past, history.present].slice(-MAX_HISTORY), present: next!, future });
     setSelectedId((current) => next!.blocks.some((block) => block.client_id === current) ? current : next!.blocks[0]?.client_id);
@@ -162,6 +181,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   }
 
   const saveBlocks = useCallback(async (): Promise<boolean> => {
+    if (disabled || replace.isPending) return false;
     if (!history || !dirty) return true;
     const error = validateTree(history.present, definitions);
     if (error) {
@@ -181,7 +201,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
     } catch {
       return false;
     }
-  }, [__, definitions, dirty, history, replaceBlocks]);
+  }, [__, definitions, disabled, dirty, history, replace.isPending, replaceBlocks]);
 
   useImperativeHandle(ref, () => ({ save: saveBlocks }), [saveBlocks]);
 
@@ -191,6 +211,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   }
 
   async function reloadLatest() {
+    if (dirty && !window.confirm(__('Discard your unsaved changes?'))) return;
     const latest = latestConflict ?? (await remote.refetch()).data;
     if (!latest) return;
     setHistory({ past: [], present: structuredClone(latest), future: [] });
@@ -201,8 +222,12 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   }
 
   async function createDraft() {
+    if (creating || disabled) return;
     setCreating(true);
-    try { await onCreateDraft(); } finally { setCreating(false); }
+    setValidationError('');
+    try { await onCreateDraft(); }
+    catch { setValidationError(__('The draft could not be created. Try again.')); }
+    finally { setCreating(false); }
   }
 
   function importMarkdown() {
@@ -220,14 +245,16 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
         <div className="max-w-prose">
           <h3 className="font-semibold">{__('Start the block canvas')}</h3>
           <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">{__('Save a Site-local draft first so every block has a revision-safe content owner.')}</p>
+          {validationError && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{validationError}</p>}
           <Button type="button" size="sm" className="mt-3 rounded-none" disabled={creating || disabled} onClick={createDraft}>{__(creating ? 'Creating draft…' : 'Create draft and start')}</Button>
         </div>
       </div>
     );
   }
 
+  if (catalog.error || remote.error || info.error || remote.isFetched && !remote.data) return <ErrorState title={__('Block editor unavailable')} onRetry={() => Promise.all([catalog.refetch(), remote.refetch(), info.refetch()])} />;
   if (catalog.isLoading || remote.isLoading || info.isLoading || !history) return <LoadingState message={__('Loading block editor…')} />;
-  if (catalog.error || remote.error || info.error || !catalog.data || !info.data) return <ErrorState title={__('Block editor unavailable')} onRetry={() => Promise.all([catalog.refetch(), remote.refetch(), info.refetch()])} />;
+  if (!catalog.data || !info.data || !themeRegistry) return <ErrorState title={__('Block editor unavailable')} onRetry={() => Promise.all([catalog.refetch(), remote.refetch(), info.refetch()])} />;
 
   const conflict = replace.error instanceof ApiError && replace.error.status === 409;
   const otherError = replace.error && !conflict ? replace.error : undefined;
@@ -247,9 +274,10 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
         <strong className="mr-auto px-1 text-sm">{__('Page blocks')}</strong>
         <Button type="button" size="sm" variant="ghost" className="rounded-none" disabled={!history.past.length || replace.isPending} onClick={undo}><Undo2 className="mr-1 size-4" aria-hidden="true" />{__('Undo')}</Button>
         <Button type="button" size="sm" variant="ghost" className="rounded-none" disabled={!history.future.length || replace.isPending} onClick={redo}><Redo2 className="mr-1 size-4" aria-hidden="true" />{__('Redo')}</Button>
-        <Button type="button" size="sm" className="rounded-none" disabled={!dirty || replace.isPending || disabled} onClick={() => void saveBlocks()}><Save className="mr-1 size-4" aria-hidden="true" />{__(replace.isPending ? 'Saving…' : 'Save blocks')}</Button>
+        <Button type="button" size="sm" className="rounded-none" disabled={!dirty || replace.isPending || disabled || unavailableBlocks} onClick={() => void saveBlocks()}><Save className="mr-1 size-4" aria-hidden="true" />{__(replace.isPending ? 'Saving…' : 'Save blocks')}</Button>
       </div>
 
+      {unavailableBlocks && <p role="alert" className="border-b border-[var(--border)] px-3 py-2 text-sm text-[var(--danger)]">{__('Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving.')}</p>}
       {(notice || validationError || otherError) && <p className={`border-b border-[var(--border)] px-3 py-2 text-sm ${validationError || otherError ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'}`} role={validationError || otherError ? 'alert' : 'status'}>{validationError || (otherError instanceof ApiError ? __(otherError.message) : '') || notice}</p>}
       {conflict && (
         <div className="border-b border-[var(--border)] bg-[var(--surface-2)] p-3 text-sm" role="alert">
@@ -275,12 +303,12 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
             <label className="mt-2 grid gap-1 text-xs font-semibold" htmlFor="block-placement">{__('Placement')}
               <select id="block-placement" className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-normal" value={insertParent ?? ''} onChange={(event) => setInsertParent(event.target.value || null)}>
                 <option value="">{__('Top level')}</option>
-                {orderedBlocks.map(({ block, depth }) => <option key={block.client_id} value={block.client_id}>{`${'— '.repeat(Math.min(depth, 6))}${blockLabel(block, definitions)}`}</option>)}
+                {orderedBlocks.map(({ block, depth }) => <option key={block.client_id} value={block.client_id}>{`${'— '.repeat(Math.min(depth, 6))}${blockLabel(block, localizedDefinitions)}`}</option>)}
               </select>
             </label>
           </div>
           <div className="max-h-80 overflow-y-auto p-2">
-            {groupDefinitions(definitions).map(([category, items]) => <div key={category} className="mb-3 last:mb-0"><h4 className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{__(category)}</h4><div className="grid grid-cols-2 gap-1">{items.map((definition) => <button key={definition.key} type="button" className="flex min-h-11 items-center gap-2 border border-transparent px-2 text-left text-sm hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" disabled={disabled || replace.isPending || currentTree.blocks.length >= 500} onClick={() => insert(definition)}><Plus className="size-4 shrink-0" aria-hidden="true" /><span>{__(definition.label)}</span></button>)}</div></div>)}
+            {groupDefinitions(localizedDefinitions).map(([category, items]) => <div key={category} className="mb-3 last:mb-0"><h4 className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{category}</h4><div className="grid grid-cols-2 gap-1">{items.map((definition) => <button key={definition.key} type="button" className="flex min-h-11 items-center gap-2 border border-transparent px-2 text-left text-sm hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" disabled={disabled || replace.isPending || currentTree.blocks.length >= 500} onClick={() => insert(definition)}><Plus className="size-4 shrink-0" aria-hidden="true" /><span>{definition.label}</span></button>)}</div></div>)}
           </div>
         </aside>
 
@@ -296,7 +324,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
                 {orderedBlocks.map(({ block, depth }) => {
                   const siblings = blockChildren(currentTree, block.parent_client_id);
                   const siblingIndex = siblings.findIndex((candidate) => candidate.client_id === block.client_id);
-                  return <div key={block.client_id} id={`canvas-${block.client_id}`} role="listitem" aria-current={selectedId === block.client_id ? 'true' : undefined} tabIndex={selectedId === block.client_id ? 0 : -1} className={`group flex min-h-12 items-center gap-2 border px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${blockDepthClass(depth)} ${selectedId === block.client_id ? 'border-[var(--accent)] bg-[var(--surface-2)]' : 'border-[var(--border)] bg-[var(--surface)]'}`} onClick={() => setSelectedId(block.client_id)} onFocus={() => setSelectedId(block.client_id)} onKeyDown={(event) => handleCanvasKey(event, block, orderedBlocks, setSelectedId, move)}><GripVertical className="size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" /><div className="min-w-0 flex-1"><strong className="block truncate text-sm">{blockLabel(block, definitions)}</strong><span className="block truncate text-xs text-[var(--text-secondary)]">{blockSummary(block)}</span></div><div className="flex shrink-0"><button type="button" className="grid size-9 place-items-center hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" disabled={siblingIndex === 0} aria-label={__('Move block up')} onClick={(event) => { event.stopPropagation(); move(block, -1); }}>↑</button><button type="button" className="grid size-9 place-items-center hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" disabled={siblingIndex === siblings.length - 1} aria-label={__('Move block down')} onClick={(event) => { event.stopPropagation(); move(block, 1); }}>↓</button><button type="button" className="grid size-9 place-items-center hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" aria-label={__('Duplicate block')} onClick={(event) => { event.stopPropagation(); duplicate(block); }}><Copy className="size-4" aria-hidden="true" /></button><button type="button" className="grid size-9 place-items-center text-[var(--danger)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" aria-label={__('Delete block')} onClick={(event) => { event.stopPropagation(); apply({ type: 'delete', client_id: block.client_id }); }}><Trash2 className="size-4" aria-hidden="true" /></button></div></div>;
+                  return <div key={block.client_id} id={`canvas-${block.client_id}`} role="listitem" aria-current={selectedId === block.client_id ? 'true' : undefined} tabIndex={selectedId === block.client_id ? 0 : -1} className={`group flex min-h-12 items-center gap-2 border px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${blockDepthClass(depth)} ${selectedId === block.client_id ? 'border-[var(--accent)] bg-[var(--surface-2)]' : 'border-[var(--border)] bg-[var(--surface)]'}`} onClick={() => setSelectedId(block.client_id)} onFocus={() => setSelectedId(block.client_id)} onKeyDown={(event) => handleCanvasKey(event, block, orderedBlocks, setSelectedId, move)}><GripVertical className="size-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" /><div className="min-w-0 flex-1"><strong className="block truncate text-sm">{blockLabel(block, localizedDefinitions)}</strong><span className="block truncate text-xs text-[var(--text-secondary)]">{blockSummary(block)}</span></div><div className="flex shrink-0"><button type="button" className="grid size-9 place-items-center hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" disabled={siblingIndex === 0} aria-label={__('Move block up')} onClick={(event) => { event.stopPropagation(); move(block, -1); }}>↑</button><button type="button" className="grid size-9 place-items-center hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" disabled={siblingIndex === siblings.length - 1} aria-label={__('Move block down')} onClick={(event) => { event.stopPropagation(); move(block, 1); }}>↓</button><button type="button" className="grid size-9 place-items-center hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" aria-label={__('Duplicate block')} onClick={(event) => { event.stopPropagation(); duplicate(block); }}><Copy className="size-4" aria-hidden="true" /></button><button type="button" className="grid size-9 place-items-center text-[var(--danger)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" aria-label={__('Delete block')} onClick={(event) => { event.stopPropagation(); apply({ type: 'delete', client_id: block.client_id }); }}><Trash2 className="size-4" aria-hidden="true" /></button></div></div>;
                 })}
               </div>
             )}
@@ -306,8 +334,8 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
         </div>
 
         <aside className={`${mobilePanel === 'inspector' ? '' : 'hidden xl:block'} border border-[var(--border)] bg-[var(--surface)] xl:col-span-1`} aria-label={__('Block inspector')}>
-          <div className="border-b border-[var(--border)] p-3"><h3 className="text-sm font-semibold">{__('Block settings')}</h3>{selected && <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{blockLabel(selected, definitions)}</p>}</div>
-          {!selected || !selectedDefinition ? <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Select an available block to edit its settings.')}</p> : <div className="space-y-3 p-3"><label className="grid gap-1 text-xs font-semibold" htmlFor="block-transform">{__('Block type')}<select id="block-transform" className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-normal" value={selected.block_type} disabled={disabled || replace.isPending} onChange={(event) => { const definition = definitions.find((candidate) => candidate.key === event.target.value); if (definition) apply({ type: 'transform', client_id: selected.client_id, block_type: definition.key, content: defaultContent(definition.key) }); }}>{definitions.map((definition) => <option key={definition.key} value={definition.key}>{__(definition.label)}</option>)}</select></label><Button type="button" size="sm" variant="outline" className="w-full rounded-none" onClick={() => setInsertParent(selected.client_id)}><CornerDownRight className="mr-1 size-4" aria-hidden="true" />{__('Insert inside')}</Button><BlockInspector definition={selectedDefinition} block={selected} disabled={disabled || replace.isPending} onChange={(next) => apply({ type: 'update', client_id: next.client_id, content: next.content })} /></div>}
+          <div className="border-b border-[var(--border)] p-3"><h3 className="text-sm font-semibold">{__('Block settings')}</h3>{selected && <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{blockLabel(selected, localizedDefinitions)}</p>}</div>
+          {!selected || !localizedSelectedDefinition ? <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Select an available block to edit its settings.')}</p> : <div className="space-y-3 p-3"><label className="grid gap-1 text-xs font-semibold" htmlFor="block-transform">{__('Block type')}<select id="block-transform" className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-normal" value={selected.block_type} disabled={disabled || replace.isPending} onChange={(event) => { const definition = definitions.find((candidate) => candidate.key === event.target.value); if (definition) apply({ type: 'transform', client_id: selected.client_id, block_type: definition.key, content: installedBlockDefaults(definition) ?? defaultContent(definition.key) }); }}>{localizedDefinitions.map((definition) => <option key={definition.key} value={definition.key}>{definition.label}</option>)}</select></label><Button type="button" size="sm" variant="outline" className="w-full rounded-none" onClick={() => setInsertParent(selected.client_id)}><CornerDownRight className="mr-1 size-4" aria-hidden="true" />{__('Insert inside')}</Button><BlockInspector definition={localizedSelectedDefinition} block={selected} disabled={disabled || replace.isPending} onChange={(next) => apply({ type: 'update', client_id: next.client_id, content: next.content })} /></div>}
         </aside>
       </div>
     </section>

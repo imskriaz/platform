@@ -2,7 +2,6 @@
 
 import { Button } from '@platform/ui';
 import { CalendarDays, Eye, KeyRound } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { formatMediumDateTime } from '@/lib/dateFormat';
 import type { AdminContentStatus as ContentStatus } from './contentModel';
@@ -88,7 +87,7 @@ export function ContentPublishPanel({
         )}
         {previewURL ? (
           <Button asChild size="sm" variant="outline" className="rounded-none">
-            <Link href={previewURL} target="_blank" rel="noopener noreferrer">{__(published ? 'Preview Changes' : 'Preview')}</Link>
+            <a href={previewURL} target="_blank" rel="noopener noreferrer">{__(published ? 'Preview Changes' : 'Preview')}</a>
           </Button>
         ) : (
           <Button type="button" size="sm" variant="outline" className="rounded-none" disabled title={__('Preview is available after publishing')}>

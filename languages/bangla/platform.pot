@@ -23,6 +23,9 @@ msgstr ""
 msgid "A focused place for people, stories, and the next chapter of your community."
 msgstr ""
 
+msgid "A previous save may already exist. Review your drafts before starting another."
+msgstr ""
+
 msgid "A selected Home Page"
 msgstr ""
 
@@ -119,6 +122,9 @@ msgstr ""
 msgid "Add URL alias"
 msgstr ""
 
+msgid "Add Widget"
+msgstr ""
+
 msgid "Add a block"
 msgstr ""
 
@@ -170,6 +176,9 @@ msgstr ""
 msgid "Add title"
 msgstr ""
 
+msgid "Add translation"
+msgstr ""
+
 msgid "Add {item}"
 msgstr ""
 
@@ -177,6 +186,9 @@ msgid "Adding…"
 msgstr ""
 
 msgid "Address slug"
+msgstr ""
+
+msgid "Administration"
 msgstr ""
 
 msgid "Administration Email Address"
@@ -329,6 +341,9 @@ msgstr ""
 msgid "Block type"
 msgstr ""
 
+msgid "Block {number}"
+msgstr ""
+
 msgid "Bold"
 msgstr ""
 
@@ -440,6 +455,9 @@ msgstr ""
 msgid "Check the highlighted values and choose an active image from this Site."
 msgstr ""
 
+msgid "Check the selected language or setting."
+msgstr ""
+
 msgid "Check the settings and try again."
 msgstr ""
 
@@ -465,6 +483,12 @@ msgid "Choose a Site icon"
 msgstr ""
 
 msgid "Choose a Site logo"
+msgstr ""
+
+msgid "Choose a Widget"
+msgstr ""
+
+msgid "Choose a block"
 msgstr ""
 
 msgid "Choose a city in the same timezone as this Site."
@@ -498,6 +522,9 @@ msgid "Choose how this Site looks in this browser. System follows your device pr
 msgstr ""
 
 msgid "Choose how to link"
+msgstr ""
+
+msgid "Choose published content"
 msgstr ""
 
 msgid "Choose the Site Icon from this Site’s Settings after creation. It becomes the Site favicon, and a Network’s icon is derived from its root Site Icon."
@@ -626,6 +653,15 @@ msgstr ""
 msgid "Content published on this Site will appear here."
 msgstr ""
 
+msgid "Content source"
+msgstr ""
+
+msgid "Content source unavailable"
+msgstr ""
+
+msgid "Content type"
+msgstr ""
+
 msgid "Content type unavailable"
 msgstr ""
 
@@ -644,6 +680,9 @@ msgstr ""
 msgid "Cover image"
 msgstr ""
 
+msgid "Create a local override in the primary language before translating this setting."
+msgstr ""
+
 msgid "Create a role for this {scope} from an existing permission baseline."
 msgstr ""
 
@@ -660,6 +699,9 @@ msgid "Create form"
 msgstr ""
 
 msgid "Create link"
+msgstr ""
+
+msgid "Create local override"
 msgstr ""
 
 msgid "Create or update the policy in Pages, then select it under Site pages in the Customiser."
@@ -836,6 +878,9 @@ msgstr ""
 msgid "Discard your unsaved Site settings?"
 msgstr ""
 
+msgid "Discard your unsaved changes?"
+msgstr ""
+
 msgid "Discard your unsaved form changes?"
 msgstr ""
 
@@ -975,6 +1020,9 @@ msgid "Extend"
 msgstr ""
 
 msgid "Extended view"
+msgstr ""
+
+msgid "Extension unavailable"
 msgstr ""
 
 msgid "Failed"
@@ -1154,6 +1202,12 @@ msgstr ""
 msgid "Inherited"
 msgstr ""
 
+msgid "Inherited from Network"
+msgstr ""
+
+msgid "Inherited from Platform"
+msgstr ""
+
 msgid "Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping."
 msgstr ""
 
@@ -1257,6 +1311,9 @@ msgid "Languages"
 msgstr ""
 
 msgid "Languages and activation state for {scope}"
+msgstr ""
+
+msgid "Languages could not be refreshed."
 msgstr ""
 
 msgid "Languages unavailable"
@@ -1398,6 +1455,9 @@ msgid "Loading rich content editor"
 msgstr ""
 
 msgid "Loading roles…"
+msgstr ""
+
+msgid "Loading settings…"
 msgstr ""
 
 msgid "Loading task and attempt history…"
@@ -1595,6 +1655,9 @@ msgstr ""
 msgid "Move block up"
 msgstr ""
 
+msgid "Move down"
+msgstr ""
+
 msgid "Move media down"
 msgstr ""
 
@@ -1602,6 +1665,9 @@ msgid "Move media up"
 msgstr ""
 
 msgid "Move to Trash"
+msgstr ""
+
+msgid "Move up"
 msgstr ""
 
 msgid "Move {item} down"
@@ -1703,6 +1769,9 @@ msgstr ""
 msgid "Next media"
 msgstr ""
 
+msgid "No"
+msgstr ""
+
 msgid "No Languages found"
 msgstr ""
 
@@ -1728,6 +1797,9 @@ msgid "No Themes match your search"
 msgstr ""
 
 msgid "No Widgets are available for this area."
+msgstr ""
+
+msgid "No Widgets are configured for this area."
 msgstr ""
 
 msgid "No active Networks."
@@ -1778,6 +1850,9 @@ msgstr ""
 msgid "No matching admin page."
 msgstr ""
 
+msgid "No matching blocks in this content."
+msgstr ""
+
 msgid "No matching tables."
 msgstr ""
 
@@ -1812,6 +1887,9 @@ msgid "No revisions yet."
 msgstr ""
 
 msgid "No roles found"
+msgstr ""
+
+msgid "No settings are available."
 msgstr ""
 
 msgid "No subscriptions match this view"
@@ -2068,6 +2146,12 @@ msgstr ""
 msgid "Plugin navigation is temporarily unavailable. Core administration remains available."
 msgstr ""
 
+msgid "Plugin roles keep their declarations. Removing them clears local permissions; other roles are deleted."
+msgstr ""
+
+msgid "Plugin roles remain available; this removes only local permissions."
+msgstr ""
+
 msgid "Plugin status"
 msgstr ""
 
@@ -2284,6 +2368,12 @@ msgstr ""
 msgid "Remove URL alias {number}"
 msgstr ""
 
+msgid "Remove Widget"
+msgstr ""
+
+msgid "Remove a Widget before adding another."
+msgstr ""
+
 msgid "Remove cover image"
 msgstr ""
 
@@ -2294,6 +2384,9 @@ msgid "Remove file"
 msgstr ""
 
 msgid "Remove link"
+msgstr ""
+
+msgid "Remove this saved override?"
 msgstr ""
 
 msgid "Renews {date}"
@@ -2317,6 +2410,12 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
+msgid "Reset this setting? Its saved translations will also be removed."
+msgstr ""
+
+msgid "Reset translation"
+msgstr ""
+
 msgid "Responses received by {name}"
 msgstr ""
 
@@ -2324,6 +2423,12 @@ msgid "Responses unavailable"
 msgstr ""
 
 msgid "Restore"
+msgstr ""
+
+msgid "Restore the Plugin or remove this Widget."
+msgstr ""
+
+msgid "Result"
 msgstr ""
 
 msgid "Retry"
@@ -2341,10 +2446,16 @@ msgstr ""
 msgid "Review autosave"
 msgstr ""
 
+msgid "Review drafts"
+msgstr ""
+
 msgid "Review recent activity"
 msgstr ""
 
 msgid "Review the plan and access state before applying this Platform-level change."
+msgstr ""
+
+msgid "Review your drafts before starting another."
 msgstr ""
 
 msgid "Revision loaded. Review your changes, then save."
@@ -2383,6 +2494,9 @@ msgstr ""
 msgid "Rows per page"
 msgstr ""
 
+msgid "Run"
+msgstr ""
+
 msgid "Running"
 msgstr ""
 
@@ -2416,7 +2530,19 @@ msgstr ""
 msgid "Save form"
 msgstr ""
 
+msgid "Save setting"
+msgstr ""
+
 msgid "Save this content as a draft before adding featured media."
+msgstr ""
+
+msgid "Saved for this Site"
+msgstr ""
+
+msgid "Saved translation"
+msgstr ""
+
+msgid "Saving creates this {locale} translation. Leaving without saving creates nothing."
 msgstr ""
 
 msgid "Saving draft…"
@@ -2465,6 +2591,9 @@ msgid "Search loaded rows…"
 msgstr ""
 
 msgid "Search members"
+msgstr ""
+
+msgid "Search published content"
 msgstr ""
 
 msgid "Search results for {query}"
@@ -2518,6 +2647,9 @@ msgstr ""
 msgid "Selected"
 msgstr ""
 
+msgid "Selected content"
+msgstr ""
+
 msgid "Selected table diagnostics"
 msgstr ""
 
@@ -2542,7 +2674,19 @@ msgstr ""
 msgid "Set this subscription to Active and save before changing its plan."
 msgstr ""
 
+msgid "Setting"
+msgstr ""
+
+msgid "Setting saved."
+msgstr ""
+
 msgid "Settings"
+msgstr ""
+
+msgid "Settings could not be loaded."
+msgstr ""
+
+msgid "Settings could not be refreshed."
 msgstr ""
 
 msgid "Settings could not be saved. Try again."
@@ -2680,6 +2824,9 @@ msgstr ""
 msgid "Slug"
 msgstr ""
 
+msgid "Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving."
+msgstr ""
+
 msgid "Some source formatting could not be shown visually. Correct it in Code view."
 msgstr ""
 
@@ -2687,6 +2834,9 @@ msgid "Sort by"
 msgstr ""
 
 msgid "Source"
+msgstr ""
+
+msgid "Source block"
 msgstr ""
 
 msgid "Source mode"
@@ -2702,6 +2852,12 @@ msgid "Standard"
 msgstr ""
 
 msgid "Standard signed-in access."
+msgstr ""
+
+msgid "Start another draft"
+msgstr ""
+
+msgid "Start another draft?"
 msgstr ""
 
 msgid "Start the block canvas"
@@ -2860,6 +3016,15 @@ msgstr ""
 msgid "The description is optional and may be shown by the active theme."
 msgstr ""
 
+msgid "The draft could not be created. Try again."
+msgstr ""
+
+msgid "The extension changed. Reload before running again."
+msgstr ""
+
+msgid "The extension screen could not be loaded."
+msgstr ""
+
 msgid "The form will accept responses wherever it is embedded."
 msgstr ""
 
@@ -2876,6 +3041,12 @@ msgid "The primary language uses the Site address without a language directory. 
 msgstr ""
 
 msgid "The primary language uses the Site root."
+msgstr ""
+
+msgid "The request could not be completed."
+msgstr ""
+
+msgid "The result could not be confirmed. Reload before saving again."
 msgstr ""
 
 msgid "The same fields are shown in a print-ready layout. Choose “Save as PDF” in the print dialog."
@@ -2915,6 +3086,9 @@ msgid "These settings changed after you opened them. Reload the page before savi
 msgstr ""
 
 msgid "This address is used for Site administration notices."
+msgstr ""
+
+msgid "This block is unavailable. Its content is preserved."
 msgstr ""
 
 msgid "This capability does not yet have an authoritative data contract and is not available for management."
@@ -2959,7 +3133,16 @@ msgstr ""
 msgid "This removes the selected content and cannot be undone."
 msgstr ""
 
+msgid "This setting changed. Reload before saving."
+msgstr ""
+
 msgid "This table has no rows."
+msgstr ""
+
+msgid "This translation and its blocks will be deleted. The primary-language fallback will be restored."
+msgstr ""
+
+msgid "This translation is missing. The primary-language content is read-only."
 msgstr ""
 
 msgid "Time Zone"
@@ -2978,6 +3161,15 @@ msgid "Top level"
 msgstr ""
 
 msgid "Translate"
+msgstr ""
+
+msgid "Translate {title}"
+msgstr ""
+
+msgid "Translation missing. Primary text is shown."
+msgstr ""
+
+msgid "Translations unavailable. Original text is shown."
 msgstr ""
 
 msgid "Trash"
@@ -3023,6 +3215,9 @@ msgid "Unapprove"
 msgstr ""
 
 msgid "Unavailable"
+msgstr ""
+
+msgid "Unavailable Widget"
 msgstr ""
 
 msgid "Underline"
@@ -3223,6 +3418,9 @@ msgstr ""
 msgid "Visibility"
 msgstr ""
 
+msgid "Visible"
+msgstr ""
+
 msgid "We could not create this Site. Check the details and try again."
 msgstr ""
 
@@ -3244,6 +3442,9 @@ msgstr ""
 msgid "Worker status"
 msgstr ""
 
+msgid "Workspace"
+msgstr ""
+
 msgid "Write a reply"
 msgstr ""
 
@@ -3251,6 +3452,9 @@ msgid "Write a thoughtful comment…"
 msgstr ""
 
 msgid "Writing defaults"
+msgstr ""
+
+msgid "Yes"
 msgstr ""
 
 msgid "You appear to be offline"

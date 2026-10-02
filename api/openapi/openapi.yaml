@@ -7,6 +7,46 @@ servers:
   - url: /api/v1
 security: []
 paths:
+  /extensions/{pluginKey}/record-descriptors/{tableKey}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"schema":{"type":"string","pattern":"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$","maxLength":32},"in":"path","name":"tableKey","required":true}]
+    get: {"description":"Current activation identity for an independently installed record table. Requires its read capability; no application screen or Plugin management grant is required.","operationId":"getPluginRecordDescriptor","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"responses":{"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"400":{"$ref":"#/components/responses/Error"},"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordDescriptor"}}},"description":"Authorized current owner and table identity."},"404":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/records/{tableKey}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"name":"tableKey","in":"path","required":true,"schema":{"type":"string","maxLength":32,"pattern":"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"}},{"name":"X-Plugin-Version","in":"header","required":true,"schema":{"type":"string","maxLength":64}},{"required":true,"in":"header","schema":{"$ref":"#/components/schemas/PluginActivationGeneration"},"name":"X-Plugin-Activation-Generation"}]
+    get: {"operationId":"listPluginRecords","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"parameters":[{"name":"locale","in":"query","required":false,"schema":{"type":"string","maxLength":16,"pattern":"^[a-z]{2,3}(?:-[A-Z]{2})?$"}},{"name":"fields","in":"query","required":false,"schema":{"type":"string","maxLength":527}},{"name":"after_id","in":"query","required":false,"schema":{"type":"string","minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],"responses":{"200":{"description":"Authorized current Plugin-owned result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordPage"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    post: {"operationId":"createPluginRecord","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["idempotency_key","values"],"properties":{"idempotency_key":{"type":"string","minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"},"values":{"type":"object","minProperties":1,"maxProperties":16,"additionalProperties":{"type":["string","integer","boolean"]}}}}}}},"responses":{"200":{"description":"Authorized current Plugin-owned result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordSnapshot"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/records/{tableKey}/{recordId}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"name":"tableKey","in":"path","required":true,"schema":{"type":"string","maxLength":32,"pattern":"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"}},{"name":"recordId","in":"path","required":true,"schema":{"type":"string","minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}},{"name":"X-Plugin-Version","in":"header","required":true,"schema":{"type":"string","maxLength":64}},{"required":true,"in":"header","schema":{"$ref":"#/components/schemas/PluginActivationGeneration"},"name":"X-Plugin-Activation-Generation"}]
+    get: {"operationId":"getPluginRecord","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"parameters":[{"name":"locale","in":"query","required":false,"schema":{"type":"string","maxLength":16,"pattern":"^[a-z]{2,3}(?:-[A-Z]{2})?$"}}],"responses":{"200":{"description":"Authorized current Plugin-owned result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordSnapshot"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    put: {"operationId":"replacePluginRecord","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["revision","values"],"properties":{"revision":{"type":"string","pattern":"^[1-9][0-9]{0,15}$","maxLength":16},"values":{"type":"object","minProperties":1,"maxProperties":16,"additionalProperties":{"type":["string","integer","boolean"]}}}}}}},"responses":{"200":{"description":"Authorized current Plugin-owned result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordSnapshot"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    delete: {"operationId":"deletePluginRecord","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"parameters":[{"name":"revision","in":"query","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,15}$","maxLength":16}}],"responses":{"200":{"description":"Authorized current Plugin-owned result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordDeletion"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/records/{tableKey}/{recordId}/translations/{locale}/{fieldKey}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"name":"tableKey","in":"path","required":true,"schema":{"type":"string","maxLength":32,"pattern":"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"}},{"name":"recordId","in":"path","required":true,"schema":{"type":"string","minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}},{"name":"locale","in":"path","required":true,"schema":{"type":"string","maxLength":16,"pattern":"^[a-z]{2,3}(?:-[A-Z]{2})?$"}},{"name":"fieldKey","in":"path","required":true,"schema":{"type":"string","maxLength":32,"pattern":"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"}},{"name":"X-Plugin-Version","in":"header","required":true,"schema":{"type":"string","maxLength":64}},{"required":true,"in":"header","schema":{"$ref":"#/components/schemas/PluginActivationGeneration"},"name":"X-Plugin-Activation-Generation"}]
+    put: {"operationId":"translatePluginRecord","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["revision","value"],"properties":{"revision":{"type":"string","pattern":"^[1-9][0-9]{0,15}$","maxLength":16},"value":{"type":"string","maxLength":4096}}}}}},"responses":{"200":{"description":"Authorized current Plugin-owned result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordSnapshot"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    delete: {"operationId":"resetPluginRecordTranslation","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"parameters":[{"name":"revision","in":"query","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,15}$","maxLength":16}}],"responses":{"200":{"description":"Authorized current Plugin-owned result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginRecordSnapshot"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/ui/{generation}/ui.mjs:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"name":"generation","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-f0-9]{64}$"}}]
+    get: {"operationId":"getPluginUiAsset","description":"Reviewed trusted same-origin Plugin UI, authorized against current Site activation and immutable signed release generation. Browser execution is not a sandbox.","responses":{"200":{"description":"Integrity-verified immutable UI module; private no-store.","content":{"application/javascript":{"schema":{"type":"string","format":"binary"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions:
+    get: {"operationId":"listPluginApplications","description":"Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request.","responses":{"200":{"description":"Current validated application result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginApplicationPage"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/descriptor:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"}]
+    get: {"operationId":"getPluginApplication","description":"Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request.","responses":{"200":{"description":"Current validated application result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginApplicationDescriptor"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/settings/{fieldKey}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"name":"fieldKey","in":"path","required":true,"schema":{"type":"string","maxLength":48,"pattern":"^[a-z][a-z0-9_]*$"}}]
+    post: {"operationId":"mutatePluginApplicationSetting","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"description":"Explicit Site override/reset. A null locale selects the primary override; a selected locale requires an existing Site-owned text Setting. Inherited sources are never mutated. Reset primary removes its locale children. Stale revisions conflict before effects; recover uncertain outcomes by re-reading the owning view.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MutatePluginApplicationSettingInput"}}}},"responses":{"200":{"description":"Current owning Settings view.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginApplicationSettings"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/settings:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"}]
+    get: {"operationId":"getPluginApplicationSettings","parameters":[{"name":"locale","in":"query","required":false,"description":"Active compiled Site Language. Omit for each resource primary value; missing translations remain explicit primary fallbacks.","schema":{"type":"string","maxLength":20,"pattern":"^[a-z]{2,3}(?:-[A-Z]{2})?$"}}],"description":"Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request.","responses":{"200":{"description":"Current validated application result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginApplicationSettings"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    put: {"operationId":"replacePluginApplicationSettings","description":"Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReplacePluginApplicationSettingsInput"}}}},"responses":{"200":{"description":"Current validated application result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginApplicationSettings"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/operations/{operationKey}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"name":"operationKey","in":"path","required":true,"schema":{"type":"string","maxLength":113,"pattern":"^[a-z][a-z0-9_-]{0,63}\\.[a-z][a-z0-9_]{0,47}$"}}]
+    post: {"operationId":"invokePluginApplicationOperation","description":"Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/InvokePluginApplicationInput"}}}},"responses":{"200":{"description":"Current validated application result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginApplicationResult"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}/tasks/{taskKey}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"},{"name":"taskKey","in":"path","required":true,"schema":{"type":"string","maxLength":129,"pattern":"^[a-z][a-z0-9_-]{0,63}\\.[a-z][a-z0-9_-]{0,63}$"}},{"name":"X-Plugin-Version","in":"header","required":true,"schema":{"type":"string","maxLength":64}},{"name":"X-Plugin-Activation-Generation","in":"header","required":true,"schema":{"$ref":"#/components/schemas/PluginActivationGeneration"}}]
+    post: {"operationId":"enqueuePluginTask","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"description":"Authenticated bounded requester Task admission for a runtime Plugin, including runtime-only packages. Scheduled origin is host-owned and cannot be requested over HTTP.","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["idempotency_key","payload"],"properties":{"idempotency_key":{"type":"string","minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"},"payload":{"type":"object","maxProperties":16,"additionalProperties":{"type":["string","integer","boolean"]}},"delay_ms":{"type":"integer","minimum":0,"maximum":86400000}}}}}},"responses":{"202":{"description":"Task accepted or exact idempotent duplicate.","content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["accepted"],"properties":{"accepted":{"type":"boolean"}}}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /extensions/{pluginKey}:
+    parameters: [{"$ref":"#/components/parameters/PluginKey"}]
+    delete: {"operationId":"removePluginApplication","description":"Authenticated, bounded installed Plugin application; authorization and effective Site activation are checked on every request.","responses":{"202":{"description":"Removal accepted or already completed.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PluginApplicationRemoval"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
   /info:
     get:
       operationId: getApiInfo
@@ -433,12 +473,17 @@ paths:
         schema: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
     get:
       operationId: getLanguageCatalog
+      parameters:
+        - name: text_domain
+          in: query
+          schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,63}$', default: platform}
       responses:
         '200':
           description: Parsed Gettext messages for an active Language on the resolved Site.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/LanguageMessageCatalog'}
+        '400': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /presentation:
@@ -492,7 +537,7 @@ paths:
             Cache-Control: {$ref: '#/components/headers/CacheControl'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/BlockTree'}
+              schema: {$ref: '#/components/schemas/PublicBlockTree'}
         '304':
           description: The published block revision has not changed.
           headers:
@@ -1043,13 +1088,16 @@ paths:
             schema: {$ref: '#/components/schemas/CreatePost'}
       responses:
         '201':
-          description: Draft post created.
+          description: Draft created or the current authorized result of an exact creation-command replay.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Post'}
         '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/posts/editor-options:
     get:
       operationId: getAdminPostEditorOptions
@@ -3397,6 +3445,25 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorResponse'}
   schemas:
+    PluginRecordDescriptor: {"type":"object","additionalProperties":false,"properties":{"plugin_key":{"$ref":"#/components/schemas/PluginKey"},"version":{"maxLength":64,"type":"string"},"activation_generation":{"$ref":"#/components/schemas/PluginActivationGeneration"},"table_key":{"type":"string","pattern":"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$","maxLength":32}},"required":["plugin_key","table_key","version","activation_generation"]}
+    PluginRecordSnapshot: {"type":"object","additionalProperties":false,"required":["id","revision","primary_locale","locale","values","translation_state"],"properties":{"id":{"type":"string","minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"},"revision":{"type":"string","pattern":"^[1-9][0-9]{0,15}$","maxLength":16},"primary_locale":{"type":"string","maxLength":16},"locale":{"type":"string","maxLength":16},"values":{"type":"object","maxProperties":16,"additionalProperties":{"type":["string","integer","boolean"]}},"translation_state":{"type":"object","maxProperties":16,"additionalProperties":{"type":"string","enum":["primary","saved","missing"]}}}}
+    PluginRecordPage: {"type":"object","additionalProperties":false,"required":["items","next_after_id"],"properties":{"items":{"type":"array","maxItems":100,"items":{"$ref":"#/components/schemas/PluginRecordSnapshot"}},"next_after_id":{"type":["string","null"],"minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}}}
+    PluginRecordDeletion: {"type":"object","additionalProperties":false,"required":["deleted"],"properties":{"deleted":{"type":"boolean","const":true}}}
+    PluginUiDescriptor: {"type":"object","additionalProperties":false,"required":["sdk_version","generation","sha256","bytes","url","screens","text_domain"],"properties":{"sdk_version":{"type":"integer","enum":[1]},"generation":{"type":"string","pattern":"^[a-f0-9]{64}$"},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"bytes":{"type":"integer","minimum":1,"maximum":1048576},"url":{"type":"string","maxLength":200,"pattern":"^/api/v1/extensions/[a-z][a-z0-9_-]{0,63}/ui/[a-f0-9]{64}/ui\\.mjs$"},"screens":{"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":{"type":"string","maxLength":113}},"text_domain":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,63}$"}}}
+    PluginApplicationField: {"type":"object","additionalProperties":false,"required":["key","label","kind"],"properties":{"key":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,47}$","maxLength":48},"label":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"kind":{"type":"string","enum":["text","integer","boolean"]},"maxLength":{"type":"integer","minimum":1,"maximum":32768},"minimum":{"type":"integer","minimum":-1000000000,"maximum":1000000000},"maximum":{"type":"integer","minimum":-1000000000,"maximum":1000000000}}}
+    PluginApplicationSetting: {"oneOf":[{"type":"object","required":["key","label","kind","default","maxLength"],"additionalProperties":false,"properties":{"key":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,47}$","maxLength":48},"maxLength":{"type":"integer","minimum":1,"maximum":32768},"label":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"kind":{"type":"string","const":"text"},"default":{"type":"string","const":""}}},{"type":"object","required":["key","label","kind","default","minimum","maximum"],"additionalProperties":false,"properties":{"label":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"default":{"type":"integer","minimum":-1000000000,"maximum":1000000000},"maximum":{"type":"integer","minimum":-1000000000,"maximum":1000000000},"minimum":{"type":"integer","minimum":-1000000000,"maximum":1000000000},"key":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,47}$","maxLength":48},"kind":{"type":"string","const":"integer"}}},{"type":"object","required":["key","label","kind","default"],"additionalProperties":false,"properties":{"key":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,47}$","maxLength":48},"default":{"type":"boolean"},"label":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"kind":{"type":"string","const":"boolean"}}}]}
+    PluginApplicationOperation: {"type":"object","additionalProperties":false,"required":["key","label","input","output"],"properties":{"key":{"type":"string","maxLength":113,"pattern":"^[a-z][a-z0-9_-]{0,63}\\.[a-z][a-z0-9_]{0,47}$"},"label":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"input":{"type":"array","minItems":0,"maxItems":16,"items":{"$ref":"#/components/schemas/PluginApplicationField"}},"output":{"type":"array","minItems":1,"maxItems":16,"items":{"$ref":"#/components/schemas/PluginApplicationField"}}}}
+    PluginApplication: {"type":"object","additionalProperties":false,"required":["sdkVersion","label","messages","operations","settings","screens","hooks"],"properties":{"sdkVersion":{"type":"integer","enum":[1]},"label":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"messages":{"type":"array","minItems":0,"maxItems":128,"items":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"uniqueItems":true},"operations":{"type":"array","minItems":1,"maxItems":16,"items":{"$ref":"#/components/schemas/PluginApplicationOperation"}},"settings":{"type":"array","minItems":0,"maxItems":16,"items":{"$ref":"#/components/schemas/PluginApplicationSetting"}},"screens":{"type":"array","minItems":0,"maxItems":16,"items":{"type":"object","additionalProperties":false,"required":["key","label","operationKey"],"properties":{"key":{"type":"string","maxLength":113,"pattern":"^[a-z][a-z0-9_-]{0,63}\\.[a-z][a-z0-9_]{0,47}$"},"label":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[^\\u0000-\\u001f\\u007f]+$"},"operationKey":{"type":"string","maxLength":113,"pattern":"^[a-z][a-z0-9_-]{0,63}\\.[a-z][a-z0-9_]{0,47}$"}}}},"hooks":{"type":"array","minItems":0,"maxItems":32,"items":{"type":"object","additionalProperties":false,"required":["key","kind","priority"],"properties":{"key":{"type":"string","maxLength":113,"pattern":"^[a-z][a-z0-9_-]{0,63}\\.[a-z][a-z0-9_]{0,47}$"},"kind":{"type":"string","enum":["action","filter"]},"priority":{"type":"integer","minimum":-1000,"maximum":1000}}}}}}
+    PluginApplicationDescriptor: {"type":"object","additionalProperties":false,"required":["plugin_key","version","application","can_manage_settings","text_domain","activation_generation"],"properties":{"plugin_key":{"$ref":"#/components/schemas/PluginKey"},"version":{"type":"string","maxLength":64},"application":{"$ref":"#/components/schemas/PluginApplication"},"can_manage_settings":{"type":"boolean","description":"Server-derived presentation hint; PUT authorization is checked independently."},"ui":{"$ref":"#/components/schemas/PluginUiDescriptor"},"text_domain":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,63}$"},"activation_generation":{"$ref":"#/components/schemas/PluginActivationGeneration"}}}
+    PluginActivationGeneration: {"pattern":"^[1-9][0-9]{0,18}$","description":"Database-owned positive PostgreSQL BIGINT activation identity. Changes on reactivation; stable across process restart.","type":"string","maxLength":19}
+    PluginApplicationPage: {"type":"object","additionalProperties":false,"required":["items"],"properties":{"items":{"type":"array","minItems":0,"maxItems":100,"items":{"$ref":"#/components/schemas/PluginApplicationDescriptor"}}}}
+    PluginApplicationSettings: {"type":"object","additionalProperties":false,"required":["revision","values","locale","primary_locale","fields"],"properties":{"revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},"values":{"type":"object","maxProperties":16,"additionalProperties":{"oneOf":[{"type":"integer","minimum":-1000000000,"maximum":1000000000},{"type":"boolean"},{"type":"string","maxLength":32768,"description":"UTF-8 text without NUL or lone UTF-16 surrogates."}]},"description":"Validated signed settings. The complete values object is limited to 262144 bytes when serialized as UTF-8 JSON.","x-max-utf8-json-bytes":262144},"locale":{"description":"Null selects each Setting resource primary value. An explicit locale is a requested language view.","maxLength":20,"type":["string","null"],"pattern":"^[a-z]{2,3}(-[A-Z]{2})?$"},"primary_locale":{"description":"Current Site primary Language, null when the declaration has no text settings.","maxLength":20,"type":["string","null"],"pattern":"^[a-z]{2,3}(-[A-Z]{2})?$"},"fields":{"additionalProperties":{"$ref":"#/components/schemas/PluginSettingFieldState"},"type":"object","maxProperties":16}}}
+    PluginSettingFieldState: {"additionalProperties":false,"required":["source","primary_locale","translation_state"],"type":"object","properties":{"translation_state":{"type":"string","enum":["none","primary","saved","missing"]},"primary_locale":{"maxLength":20,"type":["string","null"],"pattern":"^[a-z]{2,3}(-[A-Z]{2})?$"},"source":{"type":"string","enum":["default","platform","network","site"]}}}
+    MutatePluginApplicationSettingInput: {"oneOf":[{"type":"object","additionalProperties":false,"required":["revision","locale","action","value"],"properties":{"revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},"locale":{"type":["string","null"],"maxLength":20,"pattern":"^[a-z]{2,3}(?:-[A-Z]{2})?$"},"action":{"const":"override"},"value":{"oneOf":[{"type":"string","maxLength":32768},{"type":"integer","minimum":-1000000000,"maximum":1000000000},{"type":"boolean"}]}}},{"type":"object","additionalProperties":false,"required":["revision","locale","action","value"],"properties":{"revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},"locale":{"type":["string","null"],"maxLength":20,"pattern":"^[a-z]{2,3}(?:-[A-Z]{2})?$"},"action":{"const":"reset"},"value":{"type":"null"}}}]}
+    ReplacePluginApplicationSettingsInput: {"additionalProperties":false,"required":["revision","values"],"type":"object","properties":{"revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},"values":{"type":"object","maxProperties":16,"additionalProperties":{"oneOf":[{"type":"integer","minimum":-1000000000,"maximum":1000000000},{"type":"boolean"},{"type":"string","maxLength":32768,"description":"UTF-8 text without NUL or lone UTF-16 surrogates."}]},"description":"Validated signed settings. The complete values object is limited to 262144 bytes when serialized as UTF-8 JSON.","x-max-utf8-json-bytes":262144}}}
+    InvokePluginApplicationInput: {"type":"object","additionalProperties":false,"required":["revision","input","idempotency_key"],"properties":{"revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},"idempotency_key":{"type":"string","format":"uuid","minLength":36,"maxLength":36,"pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$","description":"Stable command identity. Retain the same UUID when retrying the same operation, input and settings revision after an unknown result."},"input":{"type":"object","maxProperties":16,"additionalProperties":{"oneOf":[{"type":"string","maxLength":32768},{"type":"integer","minimum":-1000000000,"maximum":1000000000},{"type":"boolean"}]}}}}
+    PluginApplicationResult: {"type":"object","additionalProperties":false,"required":["version","output"],"properties":{"version":{"type":"string","maxLength":64},"output":{"type":"object","maxProperties":16,"additionalProperties":{"oneOf":[{"type":"string","maxLength":32768},{"type":"integer","minimum":-1000000000,"maximum":1000000000},{"type":"boolean"}]}}}}
+    PluginApplicationRemoval: {"type":"object","additionalProperties":false,"required":["plugin_key","status","task_id"],"properties":{"plugin_key":{"$ref":"#/components/schemas/PluginKey"},"status":{"type":"string","enum":["removing","removed"]},"task_id":{"type":["string","null"],"pattern":"^[1-9][0-9]*$","maxLength":20}}}
     Id:
       type: string
       pattern: '^[1-9][0-9]*$'
@@ -3508,12 +3575,45 @@ components:
       properties:
         settings: {$ref: '#/components/schemas/BackgroundQueueSettings'}
         worker: {$ref: '#/components/schemas/BackgroundQueueWorker'}
+    ProcessResourceSnapshot:
+      type: object
+      additionalProperties: false
+      required: [uptime_seconds, rss_bytes, heap_used_bytes, heap_total_bytes, external_bytes, array_buffer_bytes, cpu_user_microseconds, cpu_system_microseconds, event_loop_p95_ms, event_loop_p99_ms, event_loop_max_ms, pool_available, pool_total, pool_idle, pool_waiting, plugin_workers]
+      properties:
+        uptime_seconds: {type: number, minimum: 0}
+        rss_bytes: {type: integer, format: int64, minimum: 0}
+        heap_used_bytes: {type: integer, format: int64, minimum: 0}
+        heap_total_bytes: {type: integer, format: int64, minimum: 0}
+        external_bytes: {type: integer, format: int64, minimum: 0}
+        array_buffer_bytes: {type: integer, format: int64, minimum: 0}
+        cpu_user_microseconds: {type: integer, format: int64, minimum: 0}
+        cpu_system_microseconds: {type: integer, format: int64, minimum: 0}
+        event_loop_p95_ms: {type: number, minimum: 0}
+        event_loop_p99_ms: {type: number, minimum: 0}
+        event_loop_max_ms: {type: number, minimum: 0}
+        pool_available: {type: boolean}
+        pool_total: {type: integer, minimum: 0}
+        pool_idle: {type: integer, minimum: 0}
+        pool_waiting: {type: integer, minimum: 0}
+        plugin_workers:
+          type: object
+          additionalProperties: false
+          required: [workers, starting, healthy, reserved_heap_mib, invocations, host_operations]
+          description: Process-local worker admission counters. Reserved V8 heap is not a hard RSS or CPU quota.
+          properties:
+            workers: {type: integer, minimum: 0}
+            starting: {type: integer, minimum: 0}
+            healthy: {type: integer, minimum: 0}
+            reserved_heap_mib: {type: integer, minimum: 0}
+            invocations: {type: integer, minimum: 0}
+            host_operations: {type: integer, minimum: 0}
     PlatformOperationalHealth:
       type: object
       additionalProperties: false
-      required: [generated_at, queues, settings, worker, request_metrics]
+      required: [generated_at, queues, settings, worker, request_metrics, resources]
       properties:
         generated_at: {type: string, format: date-time}
+        resources: {$ref: '#/components/schemas/ProcessResourceSnapshot'}
         settings: {$ref: '#/components/schemas/BackgroundQueueSettings'}
         worker: {$ref: '#/components/schemas/BackgroundQueueWorker'}
         queues:
@@ -4965,6 +5065,30 @@ components:
         schema: {type: object, additionalProperties: true, maxProperties: 100}
         editor_schema: {$ref: '#/components/schemas/BlockEditorSchema'}
         render_type: {type: string, enum: [component, markdown, html]}
+        presentation:
+          type: object
+          additionalProperties: false
+          required: [sdk_version, text_domain, generation, fields, defaults, templates, entry, widgets]
+          properties:
+            sdk_version: {type: integer, enum: [1]}
+            text_domain: {type: string, pattern: '^[a-z][a-z0-9-]{0,63}$'}
+            generation: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+            fields: {type: array, maxItems: 16, items: {$ref: '#/components/schemas/PluginApplicationField'}}
+            defaults: {type: object, maxProperties: 16, additionalProperties: {type: [string, integer, boolean]}}
+            templates: {type: object, minProperties: 1, maxProperties: 8, additionalProperties: {type: string, maxLength: 65536}}
+            entry: {type: string, maxLength: 100}
+            shortcode_tag: {type: string, pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$', maxLength: 113}
+            widgets:
+              type: array
+              maxItems: 16
+              items:
+                type: object
+                additionalProperties: false
+                required: [key, label, sidebar_id]
+                properties:
+                  key: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$', maxLength: 160}
+                  label: {type: string, minLength: 1, maxLength: 160}
+                  sidebar_id: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$', maxLength: 100}
     BlockEditorSchema:
       type: object
       additionalProperties: false
@@ -5027,6 +5151,15 @@ components:
         post_id: {type: string, pattern: '^[1-9][0-9]*$'}
         blocks: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Block'}}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    PublicBlockTree:
+      type: object
+      additionalProperties: false
+      required: [post_id, blocks, revision, content_mode]
+      properties:
+        post_id: {$ref: '#/components/schemas/BlockTree/properties/post_id'}
+        blocks: {$ref: '#/components/schemas/BlockTree/properties/blocks'}
+        revision: {$ref: '#/components/schemas/BlockTree/properties/revision'}
+        content_mode: {type: string, enum: [blocks, markdown], description: Authored source mode before extension availability filtering.}
     ReplaceBlocks:
       type: object
       additionalProperties: false
@@ -5460,8 +5593,9 @@ components:
     CreatePost:
       type: object
       additionalProperties: false
-      required: [post_type, locale, parent_post_id, menu_order, translation_post_id, visibility, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids]
+      required: [command_key, post_type, locale, parent_post_id, menu_order, translation_post_id, visibility, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids]
       properties:
+        command_key: {type: string, format: uuid, minLength: 36, maxLength: 36, pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$', description: "UUIDv7 creation command. Exact retries within its bounded lifetime return the current authorized Post; changed payload conflicts and expired commands cannot create again."}
         post_type: {$ref: '#/components/schemas/PostTypeKey'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
@@ -5534,6 +5668,7 @@ components:
       properties:
         key: {$ref: '#/components/schemas/PostTypeKey'}
         owner: {type: string, minLength: 1, maxLength: 160, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
+        text_domain: {type: string, maxLength: 64, pattern: '^[a-z][a-z0-9-]{0,63}$'}
         labels: {$ref: '#/components/schemas/PostTypeLabels'}
         capability_key: {type: string, minLength: 1, maxLength: 160, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
         public: {type: boolean}
@@ -5689,9 +5824,10 @@ components:
     LanguageMessageCatalog:
       type: object
       additionalProperties: false
-      required: [locale, plural_forms, messages]
+      required: [locale, text_domain, plural_forms, messages]
       properties:
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        text_domain: {type: string, pattern: '^[a-z][a-z0-9-]{0,63}$'}
         plural_forms: {type: string, minLength: 1, maxLength: 300}
         messages:
           type: object
@@ -6005,7 +6141,8 @@ components:
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
     RoleKey:
       type: string
-      pattern: '^(admin|user|guest|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$'
+      maxLength: 80
+      pattern: '^(admin|user|guest|[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$'
       description: Platform and Network authority roles are intentionally absent from the management contract.
     AssetKind:
       type: string
@@ -6115,6 +6252,7 @@ components:
       required: [key, name, description, capabilities]
       properties:
         key: {type: string, minLength: 1, maxLength: 160}
+        text_domain: {type: string, maxLength: 64, pattern: '^[a-z][a-z0-9-]{0,63}$'}
         name: {type: string, minLength: 1, maxLength: 120}
         description: {type: string, maxLength: 500}
         capabilities:
@@ -6132,6 +6270,8 @@ components:
         reserved: {type: boolean}
         editable: {type: boolean}
         custom: {type: boolean}
+        plugin_owner: {type: string, maxLength: 64, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}
+        text_domain: {type: string, maxLength: 64, pattern: '^[a-z][a-z0-9-]{0,63}$'}
         deletable: {type: boolean}
         default: {type: boolean}
         base_role_key: {oneOf: [{$ref: '#/components/schemas/RoleKey'}, {type: 'null'}]}
@@ -6160,6 +6300,8 @@ components:
         reserved: {type: boolean}
         editable: {type: boolean}
         custom: {type: boolean}
+        plugin_owner: {type: string, maxLength: 64, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}
+        text_domain: {type: string, maxLength: 64, pattern: '^[a-z][a-z0-9-]{0,63}$'}
         deletable: {type: boolean}
         default: {type: boolean}
         base_role_key: {oneOf: [{$ref: '#/components/schemas/RoleKey'}, {type: 'null'}]}
@@ -6524,12 +6666,15 @@ components:
     SiteWidgetPlacement:
       type: object
       additionalProperties: false
-      required: [widget_key, sidebar_id, position, visible]
+      required: [placement_id, widget_key, sidebar_id, position, visible, source_post_id, source_client_id]
       properties:
+        placement_id: {type: string, format: uuid, minLength: 36, maxLength: 36, pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
         widget_key: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$', maxLength: 160}
         sidebar_id: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$', maxLength: 100}
         position: {type: integer, minimum: 0, maximum: 99}
         visible: {type: boolean}
+        source_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        source_client_id: {type: [string, 'null'], pattern: '^[a-zA-Z0-9_-]{1,100}$', maxLength: 100}
     SiteHomepagePost:
       type: object
       additionalProperties: false

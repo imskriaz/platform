@@ -5,13 +5,27 @@
   "author": "Platform Core Team",
   "version": "1.0.0",
   "hostApi": 1,
-  "allowedScopes": ["platform", "network", "site"],
+  "allowedScopes": [
+    "platform",
+    "network",
+    "site"
+  ],
   "dependencies": [],
   "locale": "bn",
   "flagEmoji": "🇧🇩",
   "pathSegment": "bd",
-  "textDomain": "platform",
-  "templateEntry": "platform.pot",
-  "sourceEntry": "platform-bn.po",
-  "translationEntry": "platform-bn.mo"
+  "catalogs": [
+    {
+      "textDomain": "platform",
+      "templateEntry": "platform.pot",
+      "sourceEntry": "platform-bn.po",
+      "translationEntry": "platform-bn.mo"
+    },
+    {
+      "textDomain": "text-tools",
+      "templateEntry": "text-tools.pot",
+      "sourceEntry": "text-tools-bn.po",
+      "translationEntry": "text-tools-bn.mo"
+    }
+  ]
 }

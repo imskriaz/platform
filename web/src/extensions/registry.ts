@@ -4,6 +4,7 @@ import {
   type ThemeWidgetContribution,
 } from '@platform/ui/site-theme';
 import { Bell } from 'lucide-react';
+import { CORE_WIDGET_DEFINITIONS } from '@platform/extensions';
 import { createElement, type ReactNode } from 'react';
 import { usePublicLocalization } from '../components/PublicLocalization.ts';
 function FormsShortcode({ attributes, children, context }: { attributes: Readonly<Record<string, string>>; children: ReactNode; context: { siteHref?: (path: string) => string } }) {
@@ -23,15 +24,9 @@ export type SiteWidgetDefinition = ThemeWidgetContribution & Readonly<{
   description: string;
 }>;
 
-export const siteWidgets = Object.freeze([
-  {
-    key: 'core.important',
-    sidebarId: 'member.right',
-    label: 'Important links',
-    description: 'A compact link to recent notifications.',
-    render: ImportantLinksWidget,
-  },
-] satisfies readonly SiteWidgetDefinition[]);
+export const siteWidgets = Object.freeze(CORE_WIDGET_DEFINITIONS.map((definition): SiteWidgetDefinition => ({
+  ...definition, render: ImportantLinksWidget,
+})));
 
 export const siteExtensionRegistry = createSiteExtensionRegistry([
   createSitePlugin('core', (api) => {

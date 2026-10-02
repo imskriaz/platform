@@ -15,6 +15,7 @@
     "./theme-template": "./src/theme-template.ts",
     "./admin-theme": "./src/admin-theme.ts",
     "./site-theme": "./src/site-theme.ts",
+    "./theme-surfaces.css": "./src/theme-surfaces.css",
     "./generate-theme-tokens": "./scripts/generate-theme-tokens.mjs"
   },
   "scripts": {

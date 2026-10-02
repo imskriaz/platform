@@ -8,8 +8,10 @@ PostgreSQL/direct `pg`, forced RLS, OpenAPI, task/outbox, design-system, and
 declarative-template authorities. React keeps the editor/UI ecosystem while
 removing the Next.js build/runtime boundary.
 
-Status: this is an architecture-fit plan, not measured parity or an implemented
-replacement. Before deleting Next.js, run the equal complete-journey comparison
+Status: replacement implementation is active on `feat/node-react-cutover`, with
+the original runtime retained at `cutover-next-baseline-20261001`. The cutover is
+unaccepted and comparative parity is unmeasured. Before accepting removal of
+Next.js from the release, run the equal complete-journey comparison
 against Vue and Svelte for Plugin, Theme, editor, SSR, live recovery, and resource
 usage. Use the [architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md) for
 evidence and alternatives, and the [cutover plan](26-NODE_REACT_CUTOVER_PLAN.md)

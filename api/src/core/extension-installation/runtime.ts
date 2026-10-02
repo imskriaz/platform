@@ -1,11 +1,9 @@
 import { createHash } from 'node:crypto';
-import { compareExtensionVersions, MAX_EXTENSION_RUNTIME_RELEASES, newestExtensionRelease, validExtensionVersion, type ExtensionUpdateChannel } from '@platform/extensions';
+import { compareExtensionVersions, MAX_EXTENSION_RUNTIME_RELEASES, newestExtensionRelease, validExtensionVersion,
+  parsePluginManifest, parseThemeManifest, parseLanguageManifest, type ExtensionUpdateChannel } from '@platform/extensions';
 import {
   MAX_MARKETPLACE_ARTIFACT_BYTES,
   createMarketplaceReleaseVerifier,
-  FileLanguageArtifactStore,
-  FilePluginArtifactStore,
-  FileThemeArtifactStore,
   type LanguageArtifactStore,
   type LanguageInstallCandidate,
   type LanguageManifest,
@@ -17,6 +15,10 @@ import {
   type ThemeArtifactStore,
   type ThemeInstallCandidate,
   type ThemeManifest,
+  type StoredMarketplaceArtifact,
+  type ArchiveExtractionBudget,
+  createArchiveExtractionBudget,
+  ArchiveExtractionLimitError,
 } from '@platform/marketplace-client';
 import type {
   MarketplaceLanguagePage,
@@ -31,12 +33,19 @@ import type {
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { OutboundHttpClient } from '../http/outbound.ts';
+import { installationResourceConfiguration, type InstallationResourceConfiguration } from './configuration.ts';
+import { InstallationOperations, type InstallationOperation } from './operations.ts';
+import { managedPluginArtifacts, managedThemeArtifacts, managedLanguageArtifacts } from './storage.ts';
+import { MarketplaceClientInputError, MarketplaceClientUnavailableError, MarketplaceInstallBusyError,
+  MarketplaceClientIntegrityError, MarketplaceInstallationConflictError } from './errors.ts';
+export { MarketplaceClientInputError, MarketplaceClientUnavailableError, MarketplaceInstallBusyError,
+  MarketplaceClientIntegrityError, MarketplaceInstallationConflictError,
+  MarketplaceInstallationTimeoutError, MarketplaceInstallationUnresponsiveError } from './errors.ts';
 
 const EXTENSION_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const RELEASE_ID = /^[1-9][0-9]{0,38}$/u;
 const SHA256 = /^[a-f0-9]{64}$/u;
 const MAX_JSON_BYTES = 1024 * 1024;
-const MAX_CONCURRENT_INSTALLATIONS = 2;
 const MAX_DEPENDENCY_PLAN_RELEASES = MAX_EXTENSION_RUNTIME_RELEASES;
 const AUTOMATIC_UPDATE_CHECK_BATCH_SIZE = 10;
 const AUTOMATIC_UPDATE_AUTHORITIES = ['plugin', 'theme', 'language'] as const;
@@ -88,60 +97,64 @@ class MarketplaceTransport {
     this.#outbound = outboundClient ?? new OutboundHttpClient({ timeoutMs: 30_000, fetchImpl: fetchImplementation });
   }
 
-  async json<T>(pathname: string, query: MarketplaceListQuery = {}): Promise<T> {
+  async json<T>(pathname: string, query: MarketplaceListQuery = {}, operationSignal?: AbortSignal): Promise<T> {
     const target = new URL(pathname, this.#baseURL);
     if (query.search) target.searchParams.set('search', query.search);
     target.searchParams.set('limit', String(query.limit ?? 20));
     target.searchParams.set('offset', String(query.offset ?? 0));
-    const response = await this.#outbound.request(target.toString(), {
+    return this.#outbound.requestBody(target.toString(), {
       headers: { Accept: 'application/json' },
       redirect: 'error',
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new MarketplaceClientUnavailableError();
-    await validateDeclaredLength(response, MAX_JSON_BYTES, () => new MarketplaceClientUnavailableError());
-    const content = await boundedBody(response, MAX_JSON_BYTES, () => new MarketplaceClientUnavailableError());
-    try {
-      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(content)) as T;
-    } catch {
-      throw new MarketplaceClientUnavailableError();
-    }
+      signal: operationSignal ? AbortSignal.any([operationSignal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
+    }, async (response, signal) => {
+      if (!response.ok) throw new MarketplaceClientUnavailableError();
+      const content = await boundedBody(response, signal, MAX_JSON_BYTES, () => new MarketplaceClientUnavailableError());
+      try {
+        return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(content)) as T;
+      } catch {
+        throw new MarketplaceClientUnavailableError();
+      }
+    }, { waitForSettlement: operationSignal !== undefined });
   }
 
-  async download(pathname: string): Promise<Buffer> {
+  async download(pathname: string, expectedBytes: number, operationSignal: AbortSignal): Promise<Buffer> {
+    if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 4 || expectedBytes > MAX_MARKETPLACE_ARTIFACT_BYTES) throw new MarketplaceClientIntegrityError();
     const target = new URL(pathname, this.#baseURL);
-    const response = await this.#outbound.request(target.toString(), {
+    return this.#outbound.requestBody(target.toString(), {
       headers: { Accept: 'application/zip' },
       redirect: 'error',
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) throw new MarketplaceClientUnavailableError();
-    await validateDeclaredLength(response, MAX_MARKETPLACE_ARTIFACT_BYTES, () => new MarketplaceClientIntegrityError());
-    const content = await boundedBody(response, MAX_MARKETPLACE_ARTIFACT_BYTES, () => new MarketplaceClientIntegrityError());
-    if (content.length < 4 || content.length > MAX_MARKETPLACE_ARTIFACT_BYTES) throw new MarketplaceClientIntegrityError();
-    return content;
+      signal: operationSignal,
+    }, async (response, signal) => {
+      if (!response.ok) throw new MarketplaceClientUnavailableError();
+      const content = await boundedBody(response, signal, expectedBytes, () => new MarketplaceClientIntegrityError(), MAX_MARKETPLACE_ARTIFACT_BYTES);
+      if (content.length !== expectedBytes) throw new MarketplaceClientIntegrityError();
+      return content;
+    }, { waitForSettlement: true });
   }
 }
 
 export class PluginMarketplaceClientService {
+  readonly #resources: InstallationResourceConfiguration;
   readonly #transport: MarketplaceTransport;
   readonly #artifacts: PluginArtifactStore;
   readonly #runTransaction: InstallationTransactionRunner;
   readonly #verifier: MarketplaceReleaseVerifier;
-  readonly #inFlight = new Map<string, { releaseId: string; promise: Promise<PluginMarketplaceInstallation> }>();
-  #activeInstallations = 0;
+  readonly #operations: InstallationOperations;
 
   constructor(
     environment: NodeJS.ProcessEnv = process.env,
-    artifacts: PluginArtifactStore = new FilePluginArtifactStore(),
+    artifacts: PluginArtifactStore = managedPluginArtifacts(environment),
     fetchImplementation: typeof fetch = fetch,
     runTransaction: InstallationTransactionRunner = withTransaction,
     verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment),
+    operations?: InstallationOperations,
   ) {
     this.#transport = new MarketplaceTransport(environment, fetchImplementation);
     this.#artifacts = artifacts;
     this.#runTransaction = runTransaction;
     this.#verifier = verifier;
+    this.#resources = installationResourceConfiguration(environment);
+    this.#operations = operations ?? new InstallationOperations(this.#resources);
   }
 
   async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplacePluginPage> {
@@ -158,125 +171,168 @@ export class PluginMarketplaceClientService {
 
   async install(userId: string, slug: string, releaseId: string): Promise<PluginMarketplaceInstallation> {
     if (!EXTENSION_KEY.test(slug) || !validDatabaseId(releaseId)) throw new MarketplaceClientInputError();
-    return await this.#runExclusive(slug, releaseId, () => this.#install(userId, slug, releaseId));
+    return this.#operations.run('plugin', slug, releaseId, (operation) => this.#artifacts.withPin
+      ? this.#artifacts.withPin(() => this.#install(userId, slug, releaseId, operation)) : this.#install(userId, slug, releaseId, operation));
   }
 
-  async #install(userId: string, slug: string, releaseId: string): Promise<PluginMarketplaceInstallation> {
+  async #install(userId: string, slug: string, releaseId: string, operation: InstallationOperation): Promise<PluginMarketplaceInstallation> {
     const releasePath = `/api/v1/marketplace/plugins/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`;
-    const release = approvedPluginRelease(await this.#transport.json<unknown>(releasePath), releaseId);
+    const release = approvedPluginRelease(await this.#transport.json<unknown>(releasePath, {}, operation.signal), releaseId);
+    operation.assertActive();
     assertReleaseAttestation('plugin', release, this.#verifier);
-    const plan = await dependencyPlan(release, slug, 'plugin', this.#transport, approvedPluginDependency);
-    let state: InstallationState = 'staged';
-    for (const planned of plan) state = await this.#stageRelease(userId, planned.slug, planned.release);
+    const plan = await dependencyPlan(release, slug, 'plugin', this.#transport, this.#resources, operation, (value, key, version) => {
+      const dependency = approvedPluginDependency(value, key, version);
+      assertReleaseAttestation('plugin', dependency, this.#verifier); return dependency;
+    });
+    const prepared: PreparedInstallation[] = [];
+    const extractionBudget = installationExtractionBudget(this.#resources.maxPlanExpandedBytes);
+    for (const planned of plan) prepared.push(await this.#prepareRelease(userId, planned.slug, planned.release, operation, extractionBudget));
+    const state = await stageInstallationPlan(this.#runTransaction, 'plugin', userId, prepared, operation);
     return { plugin_key: release.plugin_key, version: release.version, status: state, activation_pending: state === 'staged' };
   }
 
-  async #stageRelease(userId: string, slug: string, release: PluginInstallCandidate): Promise<InstallationState> {
-    assertReleaseAttestation('plugin', release, this.#verifier);
-    const expected = await this.#snapshot(userId, release.plugin_key);
+  async #prepareRelease(userId: string, slug: string, release: PluginInstallCandidate, operation: InstallationOperation, extractionBudget: ArchiveExtractionBudget): Promise<PreparedInstallation> {
+    operation.assertActive();
+    const expected = await this.#snapshot(userId, release.plugin_key, operation);
     const path = `/api/v1/marketplace/plugins/${encodeURIComponent(slug)}/releases/${encodeURIComponent(release.release_id)}`;
-    const content = await this.#transport.download(`${path}/download`);
+    const content = await this.#transport.download(`${path}/download`, release.artifact_size, operation.signal);
+    operation.assertActive();
     if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
+    operation.assertActive();
     const stored = await this.#artifacts.put(content);
+    operation.assertActive();
+    assertStoredReleaseArtifact(stored, release);
     const candidate: PluginInstallCandidate = { ...release, artifact_object_key: stored.object_key };
-    await this.#artifacts.prepareInstallation(candidate);
-    return this.#stage(userId, candidate, expected, slug);
+    operation.assertActive();
+    await this.#artifacts.prepareInstallation(candidate, extractionBudget);
+    operation.assertActive();
+    return { key: candidate.plugin_key, slug, candidate, expected };
   }
 
-  #runExclusive<T>(key: string, releaseId: string, operation: () => Promise<T>): Promise<T> {
-    const existing = this.#inFlight.get(key);
-    if (existing) {
-      if (existing.releaseId === releaseId) return existing.promise as Promise<T>;
-      throw new MarketplaceInstallBusyError();
-    }
-    if (this.#activeInstallations >= MAX_CONCURRENT_INSTALLATIONS) throw new MarketplaceInstallBusyError();
-    this.#activeInstallations += 1;
-    const promise = operation();
-    this.#inFlight.set(key, { releaseId, promise: promise as Promise<PluginMarketplaceInstallation> });
-    return promise.finally(() => { this.#inFlight.delete(key); this.#activeInstallations -= 1; });
-  }
-
-  #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> {
-    return this.#runTransaction({ userId, platformAdmin: true }, async (client) => {
+  #snapshot(userId: string, key: string, operation: InstallationOperation): Promise<InstallationRow | undefined> {
+    return this.#runTransaction({ userId, platformAdmin: true, signal: operation.signal, assertActive: operation.assertActive }, async (client) => {
+      operation.assertActive();
       const result = await client.query<InstallationRow>(`${pluginInstallationSelect} WHERE installation.plugin_key = $1`, [key]);
+      operation.assertActive();
       return result.rows[0];
     });
   }
 
-  #stage(userId: string, candidate: PluginInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> {
-    return stageInstallation(this.#runTransaction, 'plugin', userId, slug, candidate.plugin_key, candidate, expected);
-  }
 }
 
 export class ThemeMarketplaceClientService {
+  readonly #resources: InstallationResourceConfiguration;
   readonly #transport: MarketplaceTransport;
   readonly #artifacts: ThemeArtifactStore;
   readonly #runTransaction: InstallationTransactionRunner;
   readonly #verifier: MarketplaceReleaseVerifier;
-  readonly #inFlight = new Map<string, { releaseId: string; promise: Promise<ThemeMarketplaceInstallation> }>();
-  #activeInstallations = 0;
+  readonly #operations: InstallationOperations;
 
-  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: ThemeArtifactStore = new FileThemeArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction, verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment)) {
-    this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; this.#verifier = verifier;
+  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: ThemeArtifactStore = managedThemeArtifacts(environment), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction, verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment), operations?: InstallationOperations) {
+    this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; this.#verifier = verifier; this.#resources = installationResourceConfiguration(environment);
+    this.#operations = operations ?? new InstallationOperations(this.#resources);
   }
   async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplaceThemePage> { const page = await this.#transport.json<MarketplaceThemePage>('/api/v1/marketplace/themes', query); return enrichMarketplacePage(this.#runTransaction, userId, page, 'theme', 'theme_key'); }
   updatePolicy(userId: string, key: string, input: ExtensionUpdatePolicyInput): Promise<ExtensionUpdatePolicy> { return saveUpdatePolicy(this.#runTransaction, userId, 'theme', key, input); }
   async updateCandidate(userId: string, slug: string, channel: ExtensionUpdateChannel): Promise<{ releaseId: string; version: string } | undefined> { return selectMarketplaceRelease(await this.#transport.json<unknown>(`/api/v1/marketplace/themes/${encodeURIComponent(slug)}`), channel); }
   async install(userId: string, slug: string, releaseId: string): Promise<ThemeMarketplaceInstallation> {
     if (!EXTENSION_KEY.test(slug) || !validDatabaseId(releaseId)) throw new MarketplaceClientInputError();
-    const existing = this.#inFlight.get(slug); if (existing) { if (existing.releaseId === releaseId) return existing.promise; throw new MarketplaceInstallBusyError(); }
-    if (this.#activeInstallations >= MAX_CONCURRENT_INSTALLATIONS) throw new MarketplaceInstallBusyError(); this.#activeInstallations += 1;
-    const promise = this.#install(userId, slug, releaseId); this.#inFlight.set(slug, { releaseId, promise });
-    try { return await promise; } finally { this.#inFlight.delete(slug); this.#activeInstallations -= 1; }
+    return this.#operations.run('theme', slug, releaseId, (operation) => this.#artifacts.withPin
+      ? this.#artifacts.withPin(() => this.#install(userId, slug, releaseId, operation)) : this.#install(userId, slug, releaseId, operation));
   }
-  async #install(userId: string, slug: string, releaseId: string): Promise<ThemeMarketplaceInstallation> {
+  async #install(userId: string, slug: string, releaseId: string, operation: InstallationOperation): Promise<ThemeMarketplaceInstallation> {
     const releasePath = `/api/v1/marketplace/themes/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`;
-    const release = approvedThemeRelease(await this.#transport.json<unknown>(releasePath), releaseId);
+    const release = approvedThemeRelease(await this.#transport.json<unknown>(releasePath, {}, operation.signal), releaseId);
+    operation.assertActive();
     assertReleaseAttestation('theme', release, this.#verifier);
-    const plan = await dependencyPlan(release, slug, 'theme', this.#transport, approvedThemeDependency);
-    let state: InstallationState = 'staged';
-    for (const planned of plan) state = await this.#stageRelease(userId, planned.slug, planned.release);
+    const plan = await dependencyPlan(release, slug, 'theme', this.#transport, this.#resources, operation, (value, key, version) => {
+      const dependency = approvedThemeDependency(value, key, version);
+      assertReleaseAttestation('theme', dependency, this.#verifier); return dependency;
+    });
+    const prepared: PreparedInstallation[] = [];
+    const extractionBudget = installationExtractionBudget(this.#resources.maxPlanExpandedBytes);
+    for (const planned of plan) prepared.push(await this.#prepareRelease(userId, planned.slug, planned.release, operation, extractionBudget));
+    const state = await stageInstallationPlan(this.#runTransaction, 'theme', userId, prepared, operation);
     return { theme_key: release.theme_key, version: release.version, status: state, activation_pending: state === 'staged' };
   }
-  async #stageRelease(userId: string, slug: string, release: ThemeInstallCandidate): Promise<InstallationState> {
-    assertReleaseAttestation('theme', release, this.#verifier); const expected = await this.#snapshot(userId, release.theme_key);
+  async #prepareRelease(userId: string, slug: string, release: ThemeInstallCandidate, operation: InstallationOperation, extractionBudget: ArchiveExtractionBudget): Promise<PreparedInstallation> {
+    operation.assertActive();
+    const expected = await this.#snapshot(userId, release.theme_key, operation);
     const path = `/api/v1/marketplace/themes/${encodeURIComponent(slug)}/releases/${encodeURIComponent(release.release_id)}`;
-    const content = await this.#transport.download(`${path}/download`); if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
-    const stored = await this.#artifacts.put(content); const candidate: ThemeInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate);
-    return this.#stage(userId, candidate, expected, slug);
+    const content = await this.#transport.download(`${path}/download`, release.artifact_size, operation.signal);
+    operation.assertActive();
+    if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
+    operation.assertActive();
+    const stored = await this.#artifacts.put(content); operation.assertActive();
+    assertStoredReleaseArtifact(stored, release);
+    const candidate: ThemeInstallCandidate = { ...release, artifact_object_key: stored.object_key };
+    operation.assertActive();
+    await this.#artifacts.prepareInstallation(candidate, extractionBudget); operation.assertActive();
+    return { key: candidate.theme_key, slug, candidate, expected };
   }
-  #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(`${themeInstallationSelect} WHERE installation.theme_key = $1`, [key])).rows[0]); }
-  #stage(userId: string, candidate: ThemeInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> {
-    return stageInstallation(this.#runTransaction, 'theme', userId, slug, candidate.theme_key, candidate, expected);
+  #snapshot(userId: string, key: string, operation: InstallationOperation): Promise<InstallationRow | undefined> {
+    return this.#runTransaction({ userId, platformAdmin: true, signal: operation.signal, assertActive: operation.assertActive }, async (client) => {
+      operation.assertActive();
+      const result = await client.query<InstallationRow>(`${themeInstallationSelect} WHERE installation.theme_key = $1`, [key]);
+      operation.assertActive(); return result.rows[0];
+    });
   }
 }
 
 export class LanguageMarketplaceClientService {
+  readonly #resources: InstallationResourceConfiguration;
   readonly #transport: MarketplaceTransport;
   readonly #artifacts: LanguageArtifactStore;
   readonly #runTransaction: InstallationTransactionRunner;
   readonly #verifier: MarketplaceReleaseVerifier;
-  readonly #inFlight = new Map<string, { releaseId: string; promise: Promise<LanguageInstallation> }>();
-  #activeInstallations = 0;
-  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: LanguageArtifactStore = new FileLanguageArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction, verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment)) { this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; this.#verifier = verifier; }
+  readonly #operations: InstallationOperations;
+  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: LanguageArtifactStore = managedLanguageArtifacts(environment), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction, verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment), operations?: InstallationOperations) {
+    this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; this.#verifier = verifier; this.#resources = installationResourceConfiguration(environment);
+    this.#operations = operations ?? new InstallationOperations(this.#resources);
+  }
   async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplaceLanguagePage> { const page = await this.#transport.json<MarketplaceLanguagePage>('/api/v1/marketplace/languages', query); return enrichMarketplacePage(this.#runTransaction, userId, page, 'language', 'language_key'); }
   updatePolicy(userId: string, key: string, input: ExtensionUpdatePolicyInput): Promise<ExtensionUpdatePolicy> { return saveUpdatePolicy(this.#runTransaction, userId, 'language', key, input); }
   async updateCandidate(userId: string, slug: string, channel: ExtensionUpdateChannel): Promise<{ releaseId: string; version: string } | undefined> { return selectMarketplaceRelease(await this.#transport.json<unknown>(`/api/v1/marketplace/languages/${encodeURIComponent(slug)}`), channel); }
   async install(userId: string, slug: string, releaseId: string): Promise<LanguageInstallation> {
-    if (!EXTENSION_KEY.test(slug) || !validDatabaseId(releaseId)) throw new MarketplaceClientInputError(); const existing = this.#inFlight.get(slug); if (existing) { if (existing.releaseId === releaseId) return existing.promise; throw new MarketplaceInstallBusyError(); } if (this.#activeInstallations >= MAX_CONCURRENT_INSTALLATIONS) throw new MarketplaceInstallBusyError(); this.#activeInstallations += 1; const promise = this.#install(userId, slug, releaseId); this.#inFlight.set(slug, { releaseId, promise }); try { return await promise; } finally { this.#inFlight.delete(slug); this.#activeInstallations -= 1; }
+    if (!EXTENSION_KEY.test(slug) || !validDatabaseId(releaseId)) throw new MarketplaceClientInputError();
+    return this.#operations.run('language', slug, releaseId, (operation) => this.#artifacts.withPin
+      ? this.#artifacts.withPin(() => this.#install(userId, slug, releaseId, operation)) : this.#install(userId, slug, releaseId, operation));
   }
-  async #install(userId: string, slug: string, releaseId: string): Promise<LanguageInstallation> {
-    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`; const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath), releaseId); assertReleaseAttestation('language', release, this.#verifier);
-    const plan = await dependencyPlan(release, slug, 'language', this.#transport, approvedLanguageDependency);
-    let state: InstallationState = 'staged'; for (const planned of plan) state = await this.#stageRelease(userId, planned.slug, planned.release);
+  async #install(userId: string, slug: string, releaseId: string, operation: InstallationOperation): Promise<LanguageInstallation> {
+    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`;
+    const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath, {}, operation.signal), releaseId);
+    operation.assertActive(); assertReleaseAttestation('language', release, this.#verifier);
+    const plan = await dependencyPlan(release, slug, 'language', this.#transport, this.#resources, operation, (value, key, version) => {
+      const dependency = approvedLanguageDependency(value, key, version);
+      assertReleaseAttestation('language', dependency, this.#verifier); return dependency;
+    });
+    const prepared: PreparedInstallation[] = [];
+    const extractionBudget = installationExtractionBudget(this.#resources.maxPlanExpandedBytes);
+    for (const planned of plan) prepared.push(await this.#prepareRelease(userId, planned.slug, planned.release, operation, extractionBudget));
+    const state = await stageInstallationPlan(this.#runTransaction, 'language', userId, prepared, operation);
     return { language_key: release.language_key, version: release.version, status: state, activation_pending: state === 'staged' };
   }
-  async #stageRelease(userId: string, slug: string, release: LanguageInstallCandidate): Promise<InstallationState> {
-    assertReleaseAttestation('language', release, this.#verifier); const expected = await this.#snapshot(userId, release.language_key); const path = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(release.release_id)}`; const content = await this.#transport.download(`${path}/download`); if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError(); const stored = await this.#artifacts.put(content); const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate); return this.#stage(userId, candidate, expected, slug);
+  async #prepareRelease(userId: string, slug: string, release: LanguageInstallCandidate, operation: InstallationOperation, extractionBudget: ArchiveExtractionBudget): Promise<PreparedInstallation> {
+    operation.assertActive();
+    const expected = await this.#snapshot(userId, release.language_key, operation);
+    const path = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(release.release_id)}`;
+    const content = await this.#transport.download(`${path}/download`, release.artifact_size, operation.signal);
+    operation.assertActive();
+    if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
+    operation.assertActive();
+    const stored = await this.#artifacts.put(content); operation.assertActive();
+    assertStoredReleaseArtifact(stored, release);
+    const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key };
+    operation.assertActive();
+    await this.#artifacts.prepareInstallation(candidate, extractionBudget); operation.assertActive();
+    return { key: candidate.language_key, slug, candidate, expected };
   }
-  #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(`${languageInstallationSelect} WHERE installation.language_key = $1`, [key])).rows[0]); }
-  #stage(userId: string, candidate: LanguageInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> {
-    return stageInstallation(this.#runTransaction, 'language', userId, slug, candidate.language_key, candidate, expected);
+  #snapshot(userId: string, key: string, operation: InstallationOperation): Promise<InstallationRow | undefined> {
+    return this.#runTransaction({ userId, platformAdmin: true, signal: operation.signal, assertActive: operation.assertActive }, async (client) => {
+      operation.assertActive();
+      const result = await client.query<InstallationRow>(`${languageInstallationSelect} WHERE installation.language_key = $1`, [key]);
+      operation.assertActive(); return result.rows[0];
+    });
   }
 }
 
@@ -289,6 +345,13 @@ type InstallCandidate = Readonly<{
 }>;
 
 type DependencyCandidate = PluginInstallCandidate | ThemeInstallCandidate | LanguageInstallCandidate;
+function installationExtractionBudget(maximumBytes: number): ArchiveExtractionBudget {
+  const budget = createArchiveExtractionBudget(maximumBytes);
+  return Object.freeze({ reserveExpandedBytes(identity: string, bytes: number): void {
+    try { budget.reserveExpandedBytes(identity, bytes); }
+    catch (error) { if (error instanceof ArchiveExtractionLimitError) throw new MarketplaceClientIntegrityError(); throw error; }
+  } });
+}
 type PlannedDependency<Candidate extends DependencyCandidate> = Readonly<{ slug: string; release: Candidate }>;
 
 async function dependencyPlan<Candidate extends DependencyCandidate>(
@@ -296,24 +359,42 @@ async function dependencyPlan<Candidate extends DependencyCandidate>(
   rootSlug: string,
   family: 'plugin' | 'theme' | 'language',
   transport: MarketplaceTransport,
+  resources: InstallationResourceConfiguration,
+  operation: InstallationOperation,
   parse: (value: unknown, expectedKey: string, expectedVersion: string) => Candidate,
 ): Promise<readonly PlannedDependency<Candidate>[]> {
   const result: PlannedDependency<Candidate>[] = [];
   const selected = new Map<string, string>();
+  let planBytes = 0;
   const visiting = new Set<string>();
   const visited = new Set<string>();
+  const resolved = new Map<string, Candidate>([[`${root.manifest.key}@${root.manifest.version}`, root]]);
   const visit = async (release: Candidate, slug: string): Promise<void> => {
+    operation.assertActive();
     const existing = selected.get(release.manifest.key);
     if (existing && existing !== release.manifest.version) throw new MarketplaceClientIntegrityError();
     if (!existing && selected.size >= MAX_DEPENDENCY_PLAN_RELEASES) throw new MarketplaceClientIntegrityError();
+    if (!existing) {
+      planBytes += release.artifact_size;
+      if (planBytes > resources.maxPlanBytes) throw new MarketplaceClientIntegrityError();
+    }
     selected.set(release.manifest.key, release.manifest.version);
     const identity = `${release.manifest.key}@${release.manifest.version}`;
     if (visiting.has(identity)) throw new MarketplaceClientIntegrityError();
     if (visited.has(identity)) return;
     visiting.add(identity);
     for (const dependency of release.manifest.dependencies) {
-      const path = `/api/v1/marketplace/${family}s/by-key/${encodeURIComponent(dependency.key)}/versions/${encodeURIComponent(dependency.version)}`;
-      const candidate = parse(await transport.json<unknown>(path), dependency.key, dependency.version);
+      const selectedVersion = selected.get(dependency.key);
+      if (selectedVersion && selectedVersion !== dependency.version || !selectedVersion && selected.size >= MAX_DEPENDENCY_PLAN_RELEASES) throw new MarketplaceClientIntegrityError();
+      const dependencyIdentity = `${dependency.key}@${dependency.version}`;
+      if (visiting.has(dependencyIdentity)) throw new MarketplaceClientIntegrityError();
+      let candidate = resolved.get(dependencyIdentity);
+      if (!candidate) {
+        const path = `/api/v1/marketplace/${family}s/by-key/${encodeURIComponent(dependency.key)}/versions/${encodeURIComponent(dependency.version)}`;
+        candidate = parse(await transport.json<unknown>(path, {}, operation.signal), dependency.key, dependency.version);
+        operation.assertActive();
+        resolved.set(dependencyIdentity, candidate);
+      }
       await visit(candidate, dependencySlug(candidate));
     }
     visiting.delete(identity);
@@ -330,63 +411,100 @@ function dependencySlug(candidate: DependencyCandidate): string {
   return value.marketplace_slug;
 }
 
-function stageInstallation(
+type PreparedInstallation = Readonly<{ key: string; slug: string; candidate: InstallCandidate; expected: InstallationRow | undefined }>;
+
+function guardedInstallationClient(client: PoolClient, operation: InstallationOperation): PoolClient {
+  const query = async (...arguments_: unknown[]) => {
+    operation.assertActive();
+    const result: unknown = await Reflect.apply(client.query, client, arguments_);
+    operation.assertActive();
+    return result;
+  };
+  return new Proxy(client, { get(target, property) {
+    return property === 'query' ? query : Reflect.get(target, property, target);
+  } });
+}
+
+function stageInstallationPlan(
   runTransaction: InstallationTransactionRunner,
   authority: 'plugin' | 'theme' | 'language',
   userId: string,
-  slug: string,
-  key: string,
-  candidate: InstallCandidate,
-  expected: InstallationRow | undefined,
+  plan: readonly PreparedInstallation[],
+  operation: InstallationOperation,
+): Promise<InstallationState> {
+  if (!plan.length || plan.length > MAX_DEPENDENCY_PLAN_RELEASES || new Set(plan.map(({ key }) => key)).size !== plan.length) throw new MarketplaceClientIntegrityError();
+  operation.assertActive();
+  return runTransaction({ userId, platformAdmin: true, signal: operation.signal, assertActive: operation.assertActive }, async (unguardedClient) => {
+    operation.assertActive();
+    const client = guardedInstallationClient(unguardedClient, operation);
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${authority}-reconciliation`]);
+    for (const key of plan.map(({ key }) => key).sort()) await installationLock(client, authority, key);
+    let state: InstallationState = 'staged';
+    for (const entry of plan) state = await stagePreparedInstallation(client, authority, userId, entry);
+    operation.assertActive();
+    return state;
+  });
+}
+
+async function stagePreparedInstallation(
+  client: PoolClient,
+  authority: 'plugin' | 'theme' | 'language',
+  userId: string,
+  { slug, key, candidate, expected }: PreparedInstallation,
 ): Promise<InstallationState> {
   const keyName = `${authority}_key`;
   const installationTable = `${authority}_installations`;
   const releaseTable = `${authority}_installation_releases`;
-  return runTransaction({ userId, platformAdmin: true }, async (client) => {
-    await installationLock(client, authority, key);
-    const current = (await client.query<InstallationRow>(
-      `${installationSelect(authority)} WHERE installation.${keyName} = $1 FOR UPDATE OF installation`,
-      [key],
-    )).rows[0];
-    if (current && current.status !== 'quarantined'
-      && sameRelease(current, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256)) {
-      return current.status;
-    }
-    rejectNonUpgrade(current, candidate.version);
-    if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError();
+  if (authority === 'plugin') {
+    const tombstone = await client.query<{ removal_requested_at: Date | null; removed_at: Date | null }>(
+      'SELECT removal_requested_at, removed_at FROM plugin_installations WHERE plugin_key = $1 FOR UPDATE', [key]);
+    const removal = tombstone.rows[0];
+    if (removal?.removal_requested_at && !removal.removed_at) throw new MarketplaceInstallBusyError();
+  }
+  const current = (await client.query<InstallationRow>(
+    `${installationSelect(authority)} WHERE installation.${keyName} = $1 FOR UPDATE OF installation`,
+    [key],
+  )).rows[0];
+  if (current && current.status !== 'quarantined'
+    && sameRelease(current, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256)) {
+    return current.status;
+  }
+  rejectNonUpgrade(current, candidate.version);
+  if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError();
 
-    if (current) {
-      const updated = await client.query(
-        `UPDATE ${installationTable} SET marketplace_slug = $2 WHERE ${keyName} = $1 AND revision = $3::BIGINT`,
-        [key, slug, current.revision],
-      );
-      if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError();
-    } else {
-      const inserted = await client.query(
-        `INSERT INTO ${installationTable} (${keyName}, marketplace_slug) VALUES ($1, $2) ON CONFLICT (${keyName}) DO NOTHING`,
-        [key, slug],
-      );
-      if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError();
-    }
+  if (current) {
+    const updated = await client.query(
+      `UPDATE ${installationTable} SET marketplace_slug = $2 WHERE ${keyName} = $1 AND revision = $3::BIGINT`,
+      [key, slug, current.revision],
+    );
+    if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError();
+  } else {
+    const inserted = await client.query(
+      `INSERT INTO ${installationTable} (${keyName}, marketplace_slug) VALUES ($1, $2) ON CONFLICT (${keyName}) DO NOTHING`,
+      [key, slug],
+    );
+    if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError();
+  }
 
-    await client.query(
-      `UPDATE ${releaseTable} SET state = 'retired', retired_at = NOW(), activated_at = NULL, quarantined_at = NULL, diagnostic_code = NULL WHERE ${keyName} = $1 AND state = 'staged' AND marketplace_release_id <> $2`,
-      [key, candidate.release_id],
-    );
-    const staged = await client.query(
-      `INSERT INTO ${releaseTable} (${keyName}, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, state, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6::JSONB, 'staged', $7::BIGINT)
-       ON CONFLICT (marketplace_release_id) DO UPDATE SET state = 'staged', installed_by_user_id = EXCLUDED.installed_by_user_id, staged_at = NOW(), activated_at = NULL, quarantined_at = NULL, retired_at = NULL, diagnostic_code = NULL
-       WHERE ${releaseTable}.${keyName} = EXCLUDED.${keyName}
-         AND ${releaseTable}.version = EXCLUDED.version
-         AND ${releaseTable}.artifact_object_key = EXCLUDED.artifact_object_key
-         AND ${releaseTable}.artifact_sha256 = EXCLUDED.artifact_sha256
-         AND ${releaseTable}.manifest = EXCLUDED.manifest
-         AND ${releaseTable}.state IN ('quarantined', 'retired')`,
-      [key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId],
-    );
-    if (staged.rowCount !== 1) throw new MarketplaceInstallationConflictError();
-    return 'staged';
-  });
+  await client.query(
+    `UPDATE ${releaseTable} SET state = 'retired', retired_at = NOW(), activated_at = NULL, quarantined_at = NULL, diagnostic_code = NULL WHERE ${keyName} = $1 AND state = 'staged' AND marketplace_release_id <> $2`,
+    [key, candidate.release_id],
+  );
+  const staged = await client.query(
+    `INSERT INTO ${releaseTable} (${keyName}, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, state, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6::JSONB, 'staged', $7::BIGINT)
+     ON CONFLICT (marketplace_release_id) DO UPDATE SET state = 'staged', installed_by_user_id = EXCLUDED.installed_by_user_id, staged_at = NOW(), activated_at = NULL, quarantined_at = NULL, retired_at = NULL, diagnostic_code = NULL
+     WHERE ${releaseTable}.${keyName} = EXCLUDED.${keyName}
+       AND ${releaseTable}.version = EXCLUDED.version
+       AND ${releaseTable}.artifact_object_key = EXCLUDED.artifact_object_key
+       AND ${releaseTable}.artifact_sha256 = EXCLUDED.artifact_sha256
+       AND ${releaseTable}.manifest = EXCLUDED.manifest
+       AND ${releaseTable}.state IN ('quarantined', 'retired')`,
+    [key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId],
+  );
+  if (staged.rowCount !== 1) throw new MarketplaceInstallationConflictError();
+  if (authority === 'plugin') await client.query(`UPDATE plugin_installations
+    SET removal_requested_at = NULL, removed_at = NULL, removal_task_id = NULL WHERE plugin_key = $1`, [key]);
+  return 'staged';
 }
 
 type MarketplacePage = {
@@ -458,9 +576,28 @@ function selectMarketplaceRelease(value: unknown, channel: ExtensionUpdateChanne
   return selected;
 }
 
-export function createPluginMarketplaceClientService(): PluginMarketplaceClientService { return new PluginMarketplaceClientService(); }
-export function createThemeMarketplaceClientService(): ThemeMarketplaceClientService { return new ThemeMarketplaceClientService(); }
-export function createLanguageMarketplaceClientService(): LanguageMarketplaceClientService { return new LanguageMarketplaceClientService(); }
+type MarketplaceRuntimeState = typeof globalThis & { platformMarketplaceClients?: {
+  plugin?: PluginMarketplaceClientService; theme?: ThemeMarketplaceClientService; language?: LanguageMarketplaceClientService;
+  operations?: InstallationOperations;
+} };
+function marketplaceClients() {
+  return (globalThis as MarketplaceRuntimeState).platformMarketplaceClients ??= {};
+}
+function sharedInstallationOperations(): InstallationOperations {
+  return marketplaceClients().operations ??= new InstallationOperations(installationResourceConfiguration(process.env));
+}
+/** Registry refresh does not reset installation admission or detach a live
+ * dependency request. These clients depend on startup configuration, not on
+ * Plugin/Theme/Language registry snapshots. */
+export function createPluginMarketplaceClientService(artifacts?: PluginArtifactStore): PluginMarketplaceClientService {
+  return marketplaceClients().plugin ??= new PluginMarketplaceClientService(undefined, artifacts, undefined, undefined, undefined, sharedInstallationOperations());
+}
+export function createThemeMarketplaceClientService(artifacts?: ThemeArtifactStore): ThemeMarketplaceClientService {
+  return marketplaceClients().theme ??= new ThemeMarketplaceClientService(undefined, artifacts, undefined, undefined, undefined, sharedInstallationOperations());
+}
+export function createLanguageMarketplaceClientService(artifacts?: LanguageArtifactStore): LanguageMarketplaceClientService {
+  return marketplaceClients().language ??= new LanguageMarketplaceClientService(undefined, artifacts, undefined, undefined, undefined, sharedInstallationOperations());
+}
 
 /** Checks opted-in installations and stages at most `limit` verified updates per run. */
 export async function runAutomaticExtensionUpdates(
@@ -489,7 +626,7 @@ export async function runAutomaticExtensionUpdates(
         completed += 1;
       } catch (error) {
         if (error instanceof MarketplaceInstallBusyError || error instanceof MarketplaceClientUnavailableError) continue;
-        console.error(`Automatic ${authority} update failed for ${row.key}.`, error);
+        console.error('Automatic extension update failed.', { authority, code: 'extension_update_failed' });
       }
     }
   }
@@ -515,15 +652,11 @@ async function runAutomaticRows(userId: string, authority: 'plugin' | 'theme' | 
   });
 }
 
-export class MarketplaceClientInputError extends Error {}
-export class MarketplaceClientUnavailableError extends Error {}
-export class MarketplaceInstallBusyError extends MarketplaceClientUnavailableError {}
-export class MarketplaceClientIntegrityError extends Error {}
-export class MarketplaceInstallationConflictError extends MarketplaceClientIntegrityError {}
-
 function approvedPluginRelease(value: unknown, expectedReleaseId: string): PluginInstallCandidate {
-  const raw = releaseObject(value, expectedReleaseId, 'plugin_key', 'plugin_id'); const manifest = raw.manifest as PluginManifest;
-  if (manifest.key !== raw.plugin_key || manifest.version !== raw.version || typeof manifest.serverEntry !== 'string') throw new MarketplaceClientIntegrityError();
+  const raw = releaseObject(value, expectedReleaseId, 'plugin_key', 'plugin_id');
+  let manifest: PluginManifest;
+  try { manifest = parsePluginManifest(raw.manifest); } catch (error) { throw new MarketplaceClientIntegrityError('The Plugin manifest is invalid.', { cause: error }); }
+  if (manifest.key !== raw.plugin_key || manifest.version !== raw.version) throw new MarketplaceClientIntegrityError();
   return raw as unknown as PluginInstallCandidate;
 }
 function approvedPluginDependency(value: unknown, expectedKey: string, expectedVersion: string): PluginInstallCandidate {
@@ -533,8 +666,10 @@ function approvedPluginDependency(value: unknown, expectedKey: string, expectedV
   return Object.freeze({ ...candidate, marketplace_slug: raw.marketplace_slug }) as PluginInstallCandidate;
 }
 function approvedThemeRelease(value: unknown, expectedReleaseId: string): ThemeInstallCandidate {
-  const raw = releaseObject(value, expectedReleaseId, 'theme_key', 'theme_id'); const manifest = raw.manifest as ThemeManifest;
-  if (manifest.key !== raw.theme_key || manifest.version !== raw.version || manifest.styleEntry !== 'style.css' || manifest.themeConfigEntry !== 'theme.json') throw new MarketplaceClientIntegrityError();
+  const raw = releaseObject(value, expectedReleaseId, 'theme_key', 'theme_id');
+  let manifest: ThemeManifest;
+  try { manifest = parseThemeManifest(raw.manifest); } catch (error) { throw new MarketplaceClientIntegrityError('The Theme manifest is invalid.', { cause: error }); }
+  if (manifest.key !== raw.theme_key || manifest.version !== raw.version) throw new MarketplaceClientIntegrityError();
   return raw as unknown as ThemeInstallCandidate;
 }
 function approvedThemeDependency(value: unknown, expectedKey: string, expectedVersion: string): ThemeInstallCandidate {
@@ -544,8 +679,10 @@ function approvedThemeDependency(value: unknown, expectedKey: string, expectedVe
   return Object.freeze({ ...candidate, marketplace_slug: raw.marketplace_slug }) as ThemeInstallCandidate;
 }
 function approvedLanguageRelease(value: unknown, expectedReleaseId: string): LanguageInstallCandidate {
-  const raw = releaseObject(value, expectedReleaseId, 'language_key', 'language_id'); const manifest = raw.manifest as LanguageManifest;
-  if (manifest.key !== raw.language_key || manifest.version !== raw.version || typeof manifest.translationEntry !== 'string' || !manifest.translationEntry.endsWith('.mo')) throw new MarketplaceClientIntegrityError();
+  const raw = releaseObject(value, expectedReleaseId, 'language_key', 'language_id');
+  let manifest: LanguageManifest;
+  try { manifest = parseLanguageManifest(raw.manifest); } catch (error) { throw new MarketplaceClientIntegrityError('The Language manifest is invalid.', { cause: error }); }
+  if (manifest.key !== raw.language_key || manifest.version !== raw.version) throw new MarketplaceClientIntegrityError();
   return raw as unknown as LanguageInstallCandidate;
 }
 function approvedLanguageDependency(value: unknown, expectedKey: string, expectedVersion: string): LanguageInstallCandidate {
@@ -568,6 +705,10 @@ function releaseObject(value: unknown, expectedReleaseId: string, keyName: 'plug
 function assertReleaseAttestation(authority: MarketplaceReleaseAuthority, release: PluginInstallCandidate | ThemeInstallCandidate | LanguageInstallCandidate, verifier: MarketplaceReleaseVerifier): void {
   const extensionKey = 'plugin_key' in release ? release.plugin_key : 'theme_key' in release ? release.theme_key : release.language_key;
   if (!verifier.verify({ authority, extension_key: extensionKey, version: release.version, artifact_sha256: release.artifact_sha256, artifact_size: release.artifact_size, manifest: release.manifest }, { attestation_key_id: release.attestation_key_id, attestation_signature: release.attestation_signature })) throw new MarketplaceClientIntegrityError();
+}
+function assertStoredReleaseArtifact(stored: StoredMarketplaceArtifact, release: Readonly<{ artifact_sha256: string; artifact_size: number }>): void {
+  if (!stored || stored.sha256 !== release.artifact_sha256 || stored.size !== release.artifact_size
+    || stored.object_key !== `${release.artifact_sha256.slice(0, 2)}/${release.artifact_sha256.slice(2)}`) throw new MarketplaceClientIntegrityError();
 }
 function sameRelease(row: InstallationRow, releaseId: string, version: string, objectKey: string, checksum: string): boolean { return row.marketplace_release_id === releaseId && row.version === version && row.artifact_object_key === objectKey && row.artifact_sha256 === checksum; }
 function rejectNonUpgrade(current: InstallationRow | undefined, candidateVersion: string): void {
@@ -616,6 +757,45 @@ function installationSelect(authority: 'plugin' | 'theme' | 'language'): string 
             ON active_release.${keyName} = installation.${keyName}
            AND active_release.state = 'active'`;
 }
-async function boundedBody(response: Response, maximumBytes: number, invalid: () => Error): Promise<Buffer> { const reader = response.body?.getReader(); if (!reader) throw invalid(); const chunks: Uint8Array[] = []; let total = 0; try { while (true) { const next = await reader.read(); if (next.done) break; if (!next.value) continue; total += next.value.byteLength; if (total > maximumBytes) { try { await reader.cancel(); } catch {} throw invalid(); } chunks.push(next.value); } } finally { reader.releaseLock(); } return Buffer.concat(chunks, total); }
-async function validateDeclaredLength(response: Response, maximumBytes: number, invalid: () => Error): Promise<void> { const raw = response.headers.get('content-length'); if (raw === null) return; const value = Number(raw); if (Number.isSafeInteger(value) && value >= 0 && value <= maximumBytes) return; try { await response.body?.cancel(); } catch {} throw invalid(); }
+async function boundedBody(response: Response, signal: AbortSignal, maximumBytes: number, invalid: () => Error, maximumWireBytes = maximumBytes): Promise<Buffer> {
+  signal.throwIfAborted();
+  const rawLength = response.headers.get('content-length');
+  const wireLength = rawLength === null ? undefined : Number(rawLength);
+  if (rawLength !== null && (!/^(?:0|[1-9]\d*)$/u.test(rawLength) || !Number.isSafeInteger(wireLength) || wireLength! > maximumWireBytes)) throw invalid();
+  // Fetch decodes compressed HTTP bodies while retaining the wire headers.
+  // Decoded bytes always have their own ceiling; only identity lengths can be
+  // compared to them. Archive integrity also checks its signed decoded size.
+  const encoding = response.headers.get('content-encoding')?.trim().toLowerCase();
+  const declaredLength = !encoding || encoding === 'identity' ? wireLength : undefined;
+  if (declaredLength !== undefined && declaredLength > maximumBytes) throw invalid();
+  const reader = response.body?.getReader();
+  if (!reader) throw invalid();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let cancellation: Promise<void> | undefined;
+  const cancel = () => {
+    cancellation ??= reader.cancel(signal.reason).catch(() => {});
+  };
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    signal.throwIfAborted();
+    while (true) {
+      const next = await reader.read();
+      signal.throwIfAborted();
+      if (next.done) break;
+      total += next.value.byteLength;
+      if (total > maximumBytes || (declaredLength !== undefined && total > declaredLength)) throw invalid();
+      chunks.push(next.value);
+    }
+    if (declaredLength !== undefined && total !== declaredLength) throw invalid();
+    return Buffer.concat(chunks, total);
+  } catch {
+    cancel();
+    throw signal.aborted ? signal.reason : invalid();
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    if (cancellation) await cancellation;
+    reader.releaseLock();
+  }
+}
 function marketplaceURL(raw: string | undefined): URL { if (!raw) throw new Error('MARKETPLACE_URL is required.'); const result = new URL(raw); if (result.protocol !== 'https:' || result.port || result.username || result.password || result.pathname !== '/' || result.search || result.hash || result.origin !== raw) throw new Error('MARKETPLACE_URL must be a canonical HTTPS origin without a public port.'); return result; }

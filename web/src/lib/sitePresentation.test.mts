@@ -23,8 +23,8 @@ test('renders only visible Widgets assigned to the requested Theme area', () => 
     widgets: () => widgets,
   };
   const configured = configuredWidgetRegistry(registry, [
-    { widget_key: 'core.first', sidebar_id: 'member.right', position: 1, visible: true },
-    { widget_key: 'core.second', sidebar_id: 'member.right', position: 0, visible: false },
+    { placement_id: '11111111-1111-4111-8111-111111111111', widget_key: 'core.first', sidebar_id: 'member.right', position: 1, visible: true, source_post_id: null, source_client_id: null },
+    { placement_id: '22222222-2222-4222-8222-222222222222', widget_key: 'core.second', sidebar_id: 'member.right', position: 0, visible: false, source_post_id: null, source_client_id: null },
   ]);
   assert.deepEqual(configured.widgets('member.right').map((widget) => widget.key), ['core.first']);
 });

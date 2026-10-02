@@ -3,6 +3,8 @@ import test from 'node:test';
 import { publicPresentationRevision, routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { revisionEtag } from '../core/http/cache.ts';
 import { MemberProfileProjectionError, ProfileInactiveError } from '../plugins/profile/index.ts';
+import { DEFAULT_LANGUAGE_TEXT_DOMAIN } from '@platform/extensions';
+import { LanguageCatalogService } from '../core/languages/catalog-service.ts';
 
 const tenant = {
   network_id: '1',
@@ -51,7 +53,7 @@ function services(authenticated = true): PublicRouteServices {
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
     languages: { list: async () => [] },
-    languageCatalogs: { get: async (_tenant, locale) => ({ locale, plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} }) },
+    languageCatalogs: { get: async (_tenant, locale, text_domain = DEFAULT_LANGUAGE_TEXT_DOMAIN) => ({ locale, text_domain, plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} }) },
     settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' }, navigation_items: [], widgets: [], active_plugin_keys: [], revision: 'A'.repeat(43) }) },
     notifications: {
       list: async () => ({
@@ -104,7 +106,7 @@ function services(authenticated = true): PublicRouteServices {
     },
     blocks: {
       types: async () => ({ items: [] }),
-      getPublic: async (_tenant, postId) => ({ post_id: postId, blocks: [], revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }),
+      getPublic: async (_tenant, postId) => ({ post_id: postId, content_mode: 'blocks', blocks: [], revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }),
     },
     comments: {
       listApproved: async (_tenant, _postId, _viewer, input) => ({ items: [], page: { limit: input.limit, total: 0 } }),
@@ -167,6 +169,22 @@ test('routes public resources through generated shapes and strict queries', asyn
     services(),
   );
   assert.equal(invalid.status, 400);
+});
+
+test('Language catalog route isolates owner domains and rejects malformed or duplicated selection', async () => {
+  const runtime = services();
+  runtime.languageCatalogs = new LanguageCatalogService({ list: async () => [{ locale: 'bn' }] as never }, {
+    catalog: async (locale, domain = DEFAULT_LANGUAGE_TEXT_DOMAIN) => domain === 'missing' ? undefined
+      : { locale, text_domain: domain, plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} },
+  });
+  const get = (query: string) => routePublicOperation('getLanguageCatalog',
+    new Request(`http://site.localhost/api/v1/languages/bn/catalog${query}`), tenant, runtime, { locale: 'bn' });
+  assert.equal((await (await get('?text_domain=text-tools')).json()).text_domain, 'text-tools');
+  assert.equal((await (await get('')).json()).text_domain, DEFAULT_LANGUAGE_TEXT_DOMAIN);
+  for (const query of ['?text_domain=', '?text_domain=bad_domain', '?text_domain=one&text_domain=two', '?unknown=1']) {
+    assert.equal((await get(query)).status, 400);
+  }
+  assert.equal((await get('?text_domain=missing')).status, 404);
 });
 
 test('validates Profile connection queries, bodies, and authentication at the route boundary', async () => {

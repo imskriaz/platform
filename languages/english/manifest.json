@@ -9,5 +9,6 @@
   "locale": "en",
   "flagEmoji": "🇬🇧",
   "pathSegment": "en",
-  "allowedScopes": ["platform", "network", "site"]
+  "allowedScopes": ["platform", "network", "site"],
+  "catalogs": []
 }

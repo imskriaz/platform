@@ -1,3 +1,5 @@
+import type { PoolClient } from 'pg';
+import { createPostCommandKey } from '@platform/api-client/post-creation-command';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {
@@ -73,9 +75,10 @@ function post(overrides: Partial<Post> = {}): Post {
   };
 }
 
+const commandKey = createPostCommandKey();
 function createPostInput() {
   return {
-    post_type: 'post', locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, visibility: 'public' as const,
+    command_key: commandKey, post_type: 'post', locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, visibility: 'public' as const,
     title: '  Hello  ', slug: 'Hello', excerpt: undefined, body_markdown: 'Body',
     category_term_ids: ['3', '2'], tag_term_ids: [], distribution_site_ids: [],
   };
@@ -101,7 +104,7 @@ test('normalizes mutation payloads using the OpenAPI bounds and canonical id ord
 test('permits parents only through hierarchical compiled post type definitions', async () => {
   let created = false;
   const mutation: AdminPostMutationRepository = {
-    create: async () => { created = true; return post({ parent_post_id: '10', menu_order: 4 }); },
+    create: async () => { created = true; return { post: post({ parent_post_id: '10', menu_order: 4 }), created: true }; },
     getForMutation: async () => undefined,
     update: async () => post(), delete: async () => undefined, owner: async () => undefined,
     assignment: async () => ({ taxonomy: 'category', term_ids: [] }),
@@ -122,7 +125,7 @@ test('permits parents only through hierarchical compiled post type definitions',
 
 test('rejects values for editor features the post type did not register', async () => {
   const mutation: AdminPostMutationRepository = {
-    create: async () => post(), getForMutation: async () => undefined, update: async () => post(),
+    create: async () => ({ post: post(), created: true }), getForMutation: async () => undefined, update: async () => post(),
     delete: async () => undefined, owner: async () => undefined,
     assignment: async () => ({ taxonomy: 'category', term_ids: [] }),
     replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
@@ -142,7 +145,7 @@ test('authorizes and routes post creation through the mutation repository', asyn
   const mutation: AdminPostMutationRepository = {
     create: async (_tenant, _userId, input) => {
       received = input;
-      return post();
+      return { post: post(), created: true };
     },
     getForMutation: async () => undefined,
     update: async () => post(),
@@ -162,7 +165,7 @@ test('authorizes and routes post creation through the mutation repository', asyn
 
 test('rejects post mutation without the compiled capability', async () => {
   const mutation: AdminPostMutationRepository = {
-    create: async () => post(), getForMutation: async () => undefined, update: async () => post(),
+    create: async () => ({ post: post(), created: true }), getForMutation: async () => undefined, update: async () => post(),
     delete: async () => undefined, owner: async () => undefined,
     assignment: async () => ({ taxonomy: 'category', term_ids: [] }),
     replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
@@ -192,4 +195,107 @@ test('authorizes term creation and uses the term mutation repository', async () 
   const service = new DefaultAdminTermService(Object.assign(reads, mutation), new AllowAllRoles());
   assert.equal((await service.create(tenant, actor, { taxonomy: 'category', locale: 'en', name: ' News ', slug: 'News', description: '', sort_order: 0 })).id, '5');
   assert.deepEqual(received, { taxonomy: 'category', locale: 'en', parent_term_id: null, translation_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0 });
+});
+
+
+test('creation replay rechecks current read/private policy and never emits a duplicate creation action', async () => {
+  const committed = post({ visibility: 'private' });
+  let created = true;
+  let hooks = 0;
+  let deniedRead = false;
+  const calls: string[] = [];
+  const client = { query: async (sql: string) => ({ rows: sql.includes('lock_current_requester') ? [{ platform_admin: false, network_admin: false }] : [] }) } as unknown as PoolClient;
+  const mutation = {
+    create: async (_tenant: TenantContext, _user: string, _input: unknown, authorize: (client: PoolClient, replay?: Post) => Promise<void>) => {
+      await authorize(client);
+      if (!created) await authorize(client, committed);
+      return { post: committed, created };
+    }, getForMutation: async () => undefined, update: async () => post(), delete: async () => undefined,
+    owner: async () => undefined, assignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+    replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+  } satisfies AdminPostMutationRepository;
+  const roles: RoleAuthorization = { allowed: async (current, _scope, _capability, action, _context, transaction) => {
+    if (transaction) {
+      assert.equal(transaction, client); assert.equal(current.platformAdmin, false);
+      calls.push(action);
+      if (deniedRead && action === 'read_private') return false;
+    }
+    return true;
+  } };
+  const service = new DefaultAdminPostService(Object.assign(new PostReads(), mutation), roles, { types: () => [definition] },
+    { list: async () => [{ locale: 'en', label: 'English' }] as never },
+    { doAction: async () => { hooks += 1; } } as never);
+  await service.create(tenant, { ...actor, platformAdmin: true }, createPostInput());
+  assert.equal(hooks, 1);
+  created = false;
+  await service.create(tenant, actor, createPostInput());
+  assert.equal(hooks, 1);
+  assert.ok(calls.includes('read_own')); assert.ok(calls.includes('read_private'));
+  deniedRead = true;
+  await assert.rejects(service.create(tenant, actor, createPostInput()), AdminContentForbiddenError);
+  assert.equal(hooks, 1);
+});
+
+test('malformed creation commands fail admission before repository effects', () => {
+  for (const command_key of [createPostCommandKey(0), createPostCommandKey(Date.now() + 60_000), '', 'not-a-command', '00000000-0000-4000-8000-000000000000']) {
+    assert.throws(() => normalizeCreatePost({ ...createPostInput(), command_key }), InvalidAdminContentInputError);
+  }
+});
+
+
+test('every Post mutation rechecks current roles and active type in the owning transaction before effects', async () => {
+  const client = { query: async (sql: string) => ({ rows: sql.includes('lock_current_requester') ? [{ platform_admin: false, network_admin: false }] : [] }) } as unknown as PoolClient;
+  const current = post({ status: 'archived' });
+  let denyCurrent = false;
+  let active = true;
+  let effects = 0;
+  const controller = new AbortController();
+  const roles: RoleAuthorization = { allowed: async (_actor, _scope, _capability, _action, _context, transaction) => !transaction || !denyCurrent };
+  const runEffect = async (authorize: (client: PoolClient, owner: Post) => Promise<void>, signal?: AbortSignal) => {
+    assert.equal(signal, controller.signal);
+    signal?.throwIfAborted(); await authorize(client, current); effects += 1;
+  };
+  const repository = Object.assign(new PostReads(), {
+    create: async () => ({ post: current, created: true }), getForMutation: async () => ({ ...current, origin_post_id: current.id, inherited: false }),
+    owner: async () => ({ authorUserId: current.author_user_id, postType: current.post_type }),
+    assignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+    update: async (_tenant: unknown, _user: string, _post: string, _input: unknown, authorize: (client: PoolClient, owner: Post) => Promise<void>, signal?: AbortSignal) => { await runEffect(authorize, signal); return current; },
+    delete: async (_tenant: unknown, _user: string, _post: string, _revision: string, authorize: (client: PoolClient, owner: Post) => Promise<void>, signal?: AbortSignal) => runEffect(authorize, signal),
+    replaceAutosave: async (_tenant: unknown, _user: string, _post: string, base: string, snapshot: unknown, authorize: (client: PoolClient, owner: Post) => Promise<void>, signal?: AbortSignal) => { await runEffect(authorize, signal); return { post_id: current.id, base_revision: base, snapshot, updated_at: current.updated_at }; },
+    deleteAutosave: async (_tenant: unknown, _user: string, _post: string, authorize: (client: PoolClient, owner: Post) => Promise<void>, signal?: AbortSignal) => runEffect(authorize, signal),
+    replaceAssignment: async (_tenant: unknown, _user: string, _post: string, input: { taxonomy: string; term_ids: string[] }, authorize: (client: PoolClient, owner: Post) => Promise<void>, signal?: AbortSignal) => { await runEffect(authorize, signal); return { taxonomy: input.taxonomy, term_ids: input.term_ids }; },
+  });
+  const service = new DefaultAdminPostService(repository as never, roles, { types: () => [definition] },
+    { list: async () => [{ locale: 'en', label: 'English' }] as never }, undefined,
+    { effectiveTypes: async (_tenant, transaction) => transaction && !active ? [] : [definition] });
+  const snapshot = { revision: current.revision, locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null,
+    title: current.title, slug: current.slug, excerpt: '', body_markdown: '', status: 'draft' as const, visibility: 'public' as const,
+    published_at: null, expected_category_term_ids: [], expected_tag_term_ids: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [] };
+  const operations = [
+    () => service.update(tenant, actor, current.id, snapshot, controller.signal),
+    () => service.delete(tenant, actor, current.id, current.revision, controller.signal),
+    () => service.replaceAutosave(tenant, actor, current.id, { base_revision: current.revision, snapshot }, controller.signal),
+    () => service.deleteAutosave(tenant, actor, current.id, controller.signal),
+    () => service.replaceAssignment(tenant, actor, current.id, { taxonomy: 'category', expected_term_ids: [], term_ids: [] }, controller.signal),
+  ];
+  for (const operation of operations) {
+    await operation(); const before = effects;
+    denyCurrent = true; await assert.rejects(operation(), AdminContentForbiddenError); assert.equal(effects, before);
+    denyCurrent = false; active = false; await assert.rejects(operation(), AdminContentForbiddenError); assert.equal(effects, before);
+    active = true;
+  }
+  controller.abort(new Error('request cancelled'));
+  for (const operation of operations) await assert.rejects(operation(), /request cancelled/u);
+});
+
+
+test('malformed Post and assignment values fail safely before string normalization', () => {
+  for (const key of ['post_type', 'locale', 'title', 'slug', 'body_markdown', 'visibility', 'excerpt', 'template_key', 'post_format', 'parent_post_id']) {
+    for (const value of [null, 3, {}, []]) {
+      if (key === 'parent_post_id' && value === null) continue;
+      assert.throws(() => normalizeCreatePost({ ...createPostInput(), [key]: value } as never), InvalidAdminContentInputError);
+    }
+  }
+  assert.throws(() => normalizeUpdatePost(null as never), InvalidAdminContentInputError);
+  assert.throws(() => normalizeAssignment({ taxonomy: 3, term_ids: [], expected_term_ids: [] } as never), InvalidAdminContentInputError);
 });

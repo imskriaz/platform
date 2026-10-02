@@ -28,10 +28,10 @@ test('prevents disabling a dependency of the selected Site primary locale', asyn
   } as never;
   const repository = new PostgreSQLLanguageRepository([{
     key: 'language-base', name: 'Base', summary: 'Base language.', author: 'Test', version: '1.0.0', hostApi: 1,
-    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'zz', flagEmoji: '🇬🇧', pathSegment: 'zz',
+    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'zz', flagEmoji: '🇬🇧', pathSegment: 'zz', catalogs: [],
   }, {
     key: 'bangla', name: 'বাংলা', summary: 'Bangla.', author: 'Test', version: '1.0.0', hostApi: 1,
-    allowedScopes: ['platform', 'network', 'site'], dependencies: [{ key: 'language-base', version: '1.0.0' }], locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bn',
+    allowedScopes: ['platform', 'network', 'site'], dependencies: [{ key: 'language-base', version: '1.0.0' }], locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bn', catalogs: [],
   }], async (_context, operation) => operation(client));
   await assert.rejects(
     () => repository.replaceStates(
@@ -76,7 +76,7 @@ test('allows inheriting a primary language when the effective parent state remai
   } as never;
   const repository = new PostgreSQLLanguageRepository([{
     key: 'english', name: 'English', summary: 'English.', author: 'Test', version: '1.0.0', hostApi: 1,
-    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en', flagEmoji: '🇬🇧', pathSegment: 'en',
+    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en', flagEmoji: '🇬🇧', pathSegment: 'en', catalogs: [],
   }], async (_context, operation) => operation(client));
 
   await repository.replaceStates(

@@ -1,8 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { validateDeclarativeThemeAssets } from '../src/declarative-theme.ts';
-import { hasLanguageCatalog, parseLanguageManifest, parsePluginManifest, parseThemeManifest } from '../src/manifest.ts';
+import { DECLARATIVE_THEME_SLOTS, validateDeclarativeThemeAssets } from '../src/declarative-theme.ts';
+import { hasLanguageCatalog, MAX_LANGUAGE_CATALOG_CACHE_BYTES, parseLanguageManifest, parsePluginManifest, parseThemeManifest } from '../src/manifest.ts';
+import { GETTEXT_CATALOG_MAX_BYTES, validateGettextCatalogSet } from '../../i18n/src/index.ts';
 
 const REQUIRED_THEME_TEMPLATES = Object.freeze([
   'index', 'single', 'page', 'archive', 'category', 'tag', 'author', 'search', 'singular', 'not-found',
@@ -69,15 +70,22 @@ async function validateThemePackage(theme) {
     themeConfig: await fs.readFile(path.join(root, theme.themeConfigEntry), 'utf8'),
     stylesheet: await fs.readFile(path.join(root, theme.styleEntry), 'utf8'),
     templates,
-    slots: ['content'],
+    slots: DECLARATIVE_THEME_SLOTS,
   });
 }
 
 async function validateLanguagePackage(language) {
   if (!hasLanguageCatalog(language)) return;
-  await requireFile(language.templateEntry);
-  await requireFile(language.sourceEntry);
-  await requireFile(language.translationEntry);
+  let bytes = 0;
+  for (const catalog of language.catalogs) {
+    for (const entry of [catalog.templateEntry, catalog.sourceEntry, catalog.translationEntry]) {
+      await requireFile(entry);
+      if ((await fs.stat(path.join(root, entry))).size > GETTEXT_CATALOG_MAX_BYTES) throw new Error('The Language catalog exceeds its size limit.');
+    }
+    bytes += (await fs.stat(path.join(root, catalog.translationEntry))).size;
+    if (bytes > MAX_LANGUAGE_CATALOG_CACHE_BYTES) throw new Error('The Language catalogs exceed their aggregate size limit.');
+    validateGettextCatalogSet({ manifest: { locale: language.locale, ...catalog }, pot: await fs.readFile(path.join(root, catalog.templateEntry), 'utf8'), po: await fs.readFile(path.join(root, catalog.sourceEntry), 'utf8'), mo: await fs.readFile(path.join(root, catalog.translationEntry)) });
+  }
 }
 async function requireFile(relative) {
   // Resolve both the manifest root and asset through the filesystem so a

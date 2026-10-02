@@ -29,7 +29,12 @@ export type TransactionContext = {
   notificationWorker?: boolean;
   taskProducer?: boolean;
   taskWorker?: boolean;
+  /** Host-only scheduler admission marker; never accepted from extension input. */
+  taskScheduler?: boolean;
   sessionTokenHash?: string;
+  /** Trusted host operation lifetime; these fields are never SQL/identity data. */
+  signal?: AbortSignal;
+  assertActive?: () => void;
 };
 
 export function databasePool(): Pool {
@@ -38,11 +43,16 @@ export function databasePool(): Pool {
 
   const configuration = databaseConfiguration(process.env.DATABASE_URL);
   const pool = new Pool(configuration);
-  pool.on('error', (error) => {
-    console.error('PostgreSQL pool reported an idle client failure.', error);
+  pool.on('error', () => {
+    console.error('PostgreSQL pool reported an idle client failure.');
   });
   state.platformDatabasePool = pool;
   return pool;
+}
+
+/** Cleanup must not create a new pool after an early startup failure. */
+export async function closeDatabasePool(): Promise<void> {
+  await (globalThis as PoolState).platformDatabasePool?.end();
 }
 
 export async function withTransaction<T>(
@@ -64,29 +74,43 @@ async function runTransaction<T>(
   readOnly: boolean,
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
+  assertTransactionActive(context);
   const client = await databasePool().connect();
   let transactionStarted = false;
+  let discard = false;
   try {
-    await client.query('BEGIN');
+    assertTransactionActive(context);
     transactionStarted = true;
+    await client.query('BEGIN');
+    assertTransactionActive(context);
     if (readOnly) await client.query('SET TRANSACTION READ ONLY');
+    assertTransactionActive(context);
     await setTransactionContext(client, context);
+    assertTransactionActive(context);
     const result = await operation(client);
+    assertTransactionActive(context);
     await client.query('COMMIT');
     transactionStarted = false;
+    assertTransactionActive(context);
     return result;
   } catch (error) {
     if (transactionStarted) {
       try {
         await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        console.error('PostgreSQL transaction rollback failed.', rollbackError);
+      } catch {
+        discard = true;
+        console.error('PostgreSQL transaction rollback failed.');
       }
     }
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
+}
+
+function assertTransactionActive(context: TransactionContext): void {
+  context.assertActive?.();
+  context.signal?.throwIfAborted();
 }
 
 export async function databaseReady(): Promise<boolean> {

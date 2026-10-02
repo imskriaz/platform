@@ -1,5 +1,6 @@
 import { withReadOnlyTransaction, withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { PoolClient } from 'pg';
+import { configureTaskAdmission } from '../tasks/repository.ts';
 
 export type QueueTaskStatus = 'pending' | 'running' | 'completed' | 'failed';
 
@@ -162,33 +163,37 @@ export class QueueManagementService {
     const context = { ...taskAdminContext(actor), taskWorker: true };
     const id = requiredId(taskId);
     return this.writeTransaction(context, async (client) => {
+      await configureTaskAdmission(client);
       const result = await client.query<Record<string, unknown>>(`
         UPDATE background_tasks
         SET status = 'pending', available_at = NOW(), lease_token = NULL,
-          lease_expires_at = NULL, last_error_code = NULL, updated_at = NOW()
-        WHERE id = $1 AND status = 'failed'
+          lease_expires_at = NULL, last_error_code = NULL, updated_at = NOW(),
+          max_attempts = GREATEST(max_attempts, attempt_count + 1)
+        WHERE id = $1 AND status = 'failed' AND attempt_count < 20
         RETURNING *
       `, [id]);
       const row = result.rows[0];
       if (!row) {
         const exists = await client.query('SELECT 1 FROM background_tasks WHERE id = $1', [id]);
         if (exists.rowCount === 0) throw new QueueTaskNotFoundError();
-        throw new QueueTaskMutationRejectedError('Only failed tasks can be retried.');
+        throw new QueueTaskMutationRejectedError('Only failed tasks with remaining attempt capacity can be retried.');
       }
       return toSummary(row);
-    });
+    }).catch(rethrowQueueCapacity);
   }
 
   async replay(actor: QueueTaskActor, taskId: string): Promise<QueueTaskSummary> {
     const context = { ...taskAdminContext(actor), taskWorker: true };
     const id = requiredId(taskId);
     return this.writeTransaction(context, async (client) => {
+      await configureTaskAdmission(client);
       const source = await client.query<Record<string, unknown>>(`
-        SELECT task_type, queue_key, payload, network_id, site_id, priority, max_attempts
+        SELECT task_type, queue_key, payload, network_id, site_id, priority, max_attempts, status
         FROM background_tasks WHERE id = $1
       `, [id]);
       const row = source.rows[0];
       if (!row) throw new QueueTaskNotFoundError();
+      if (row.status !== 'completed' && row.status !== 'failed') throw new QueueTaskMutationRejectedError('Only terminal tasks can be replayed.');
       await client.query(`
         INSERT INTO background_tasks (task_type, queue_key, payload, network_id, site_id, priority, max_attempts, available_at, deduplication_key)
         VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, NOW(), NULL)
@@ -197,8 +202,15 @@ export class QueueManagementService {
       const created = await client.query<Record<string, unknown>>(`SELECT * FROM background_tasks WHERE id = $1`, [identity.rows[0]?.id]);
       if (!created.rows[0]) throw new QueueTaskMutationRejectedError('The replay could not be read back.');
       return toSummary(created.rows[0]);
-    });
+    }).catch(rethrowQueueCapacity);
   }
+}
+
+function rethrowQueueCapacity(error: unknown): never {
+  if (error && typeof error === 'object' && 'code' in error && error.code === 'PQT01') {
+    throw new QueueTaskMutationRejectedError('The background queue is full. Retry after existing work is processed.');
+  }
+  throw error;
 }
 
 function toSummary(row: Record<string, unknown>): QueueTaskSummary {

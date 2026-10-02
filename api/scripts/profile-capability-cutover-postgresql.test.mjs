@@ -4,7 +4,7 @@ import test from 'node:test';
 import pg from 'pg';
 import { migrationSQL } from './migrate.mjs';
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.MIGRATION_DATABASE_URL;
 const source = await readFile(
   new URL('../db/migrations/00033_profile_capability_cutover.sql', import.meta.url),
   'utf8',
@@ -12,7 +12,7 @@ const source = await readFile(
 const cutover = migrationSQL(source);
 
 test('Profile capability cutover deterministically merges matching rows and rejects conflicts', {
-  skip: connectionString ? false : 'DATABASE_URL is not configured.',
+  skip: connectionString ? false : 'MIGRATION_DATABASE_URL is required for migration-owner acceptance.',
   timeout: 30_000,
 }, async () => {
   const client = new pg.Client({
@@ -39,12 +39,15 @@ test('Profile capability cutover deterministically merges matching rows and reje
     `, [roleId]);
 
     await client.query(cutover);
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', TRUE)");
     const merged = await client.query(`
       SELECT capability_key, effect
       FROM role_capabilities
       WHERE role_id=$1::BIGINT AND capability_action='cutover_same'
     `, [roleId]);
     assert.deepEqual(merged.rows, [{ capability_key: 'profile.profiles', effect: true }]);
+    await client.query('RESET ROLE');
 
     await client.query('SAVEPOINT conflicting_cutover');
     await client.query(`

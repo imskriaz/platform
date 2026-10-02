@@ -1,0 +1,23 @@
+{
+  "name": "@platform/plugin-ui-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./v1": "./src/v1.ts", "./ui.css": "./src/ui.css" },
+  "scripts": { "check-types": "tsc --noEmit", "test": "node --import tsx --test src/*.test.mts" },
+  "dependencies": {
+    "@platform/ui": "workspace:*",
+    "@platform/api-client": "workspace:*",
+    "@platform/extensions": "workspace:*"
+  },
+  "peerDependencies": { "react": "^19.2.8", "react-dom": "^19.2.8" },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "tsx": "4.23.15",
+    "typescript": "catalog:"
+  }
+}

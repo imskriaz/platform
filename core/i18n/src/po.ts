@@ -1,6 +1,5 @@
-import { compileGettextPluralForms, parseMO, type GettextCatalog } from './mo.ts';
+import { compileGettextPluralForms, parseMO, GETTEXT_CATALOG_MAX_BYTES, type GettextCatalog } from './mo.ts';
 
-const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_MAX_MESSAGES = 100_000;
 const DEFAULT_MAX_STRING_BYTES = 1024 * 1024;
 const TEXT_DOMAIN = /^[a-z][a-z0-9-]{0,63}$/u;
@@ -51,7 +50,7 @@ export function parseGettextPO(
   source: string,
   options: Readonly<{ maxBytes?: number; maxMessages?: number; maxStringBytes?: number; template?: boolean }> = {},
 ): GettextPOCatalog {
-  if (typeof source !== 'string' || Buffer.byteLength(source) > (options.maxBytes ?? DEFAULT_MAX_BYTES)) {
+  if (typeof source !== 'string' || Buffer.byteLength(source) > (options.maxBytes ?? GETTEXT_CATALOG_MAX_BYTES)) {
     return invalidPO('The PO file size is invalid.');
   }
   const maxMessages = options.maxMessages ?? DEFAULT_MAX_MESSAGES;

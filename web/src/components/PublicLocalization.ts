@@ -7,13 +7,13 @@ import { resolveBrowserLocale } from '../lib/publicLocalization.ts';
 
 const PublicLocalizationContext = createContext({ locale: 'en', translate: messageTranslator() });
 
-export function PublicLocalizationProvider({ children }: { children: React.ReactNode }) {
+export function PublicLocalizationProvider({ children, initialLocale }: { children: React.ReactNode; initialLocale?: string }) {
   const info = useApiInfo();
   const privateSite = info.data?.status === 'private';
   const session = useAuthSession({ enabled: privateSite, retry: false });
   const languagesEnabled = info.isSuccess && (!privateSite || session.data?.authenticated === true);
   const activeLanguages = useActiveLanguages({ enabled: languagesEnabled, retry: false });
-  const [browserLocale, setBrowserLocale] = useState<string>();
+  const [browserLocale, setBrowserLocale] = useState<string | undefined>(initialLocale);
 
   useEffect(() => {
     setBrowserLocale(resolveBrowserLocale(

@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
-import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
@@ -26,7 +25,7 @@ import type {
 
 const MAXIMUM_PAGE_SIZE = 100;
 const MAXIMUM_SEARCH_LENGTH = 120;
-const OBJECT_REMOVAL_TIMEOUT_MS = 5_000;
+const ASSET_IO_CHUNK_BYTES = 64 * 1024;
 export const MAX_FILE_ASSET_BYTES = 10 * 1024 * 1024;
 export const MAX_VIDEO_ASSET_BYTES = 32 * 1024 * 1024;
 export const MAX_ASSET_BYTES = MAX_VIDEO_ASSET_BYTES;
@@ -40,6 +39,15 @@ export class AssetTooLargeError extends Error {}
 export class AssetRevisionConflictError extends Error {}
 export class AssetStateConflictError extends Error {}
 
+export type AssetStorageConfiguration = Readonly<{ operationTimeoutMs: number }>;
+
+export function assetStorageConfiguration(environment: NodeJS.ProcessEnv = process.env): AssetStorageConfiguration {
+  const raw = environment.ASSET_OPERATION_TIMEOUT_MS;
+  const operationTimeoutMs = raw === undefined || raw === '' ? 5_000 : Number(raw);
+  if (!Number.isSafeInteger(operationTimeoutMs) || operationTimeoutMs < 250 || operationTimeoutMs > 30_000) throw new Error('ASSET_OPERATION_TIMEOUT_MS must be 250-30000 milliseconds.');
+  return Object.freeze({ operationTimeoutMs });
+}
+
 export function contentDisposition(asset: Pick<AssetMetadata, 'file_name' | 'kind'>): string {
   const disposition = asset.kind === 'image' || asset.kind === 'video' ? 'inline' : 'attachment';
   const encodedName = encodeURIComponent(asset.file_name).replace(/[!'()*]/gu, (character) => `%${character.codePointAt(0)?.toString(16).toUpperCase()}`);
@@ -48,7 +56,7 @@ export function contentDisposition(asset: Pick<AssetMetadata, 'file_name' | 'kin
 
 type AssetRow = {
   id: string; object_key: string; file_name: string; mime_type: string;
-  size_bytes: number; checksum_sha256: string; alt_text: string; status: 'active' | 'deleted';
+  size_bytes: string | number; checksum_sha256: string; alt_text: string; status: 'active' | 'deleted';
   purge_started_at: Date | null; created_at: Date; updated_at: Date;
 };
 type CountRow = { total: string };
@@ -57,7 +65,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
   async list(client: PoolClient, tenant: TenantContext, input: AssetListInput): Promise<AssetPage> {
     const search = escapeLike(input.search ?? '');
     const args = [tenant.network_id, tenant.site_id, input.status ?? 'active', input.kind ?? 'all', search];
-    const where = `network_id=$1::BIGINT AND site_id=$2::BIGINT AND status=$3
+    const where = `network_id=$1::BIGINT AND site_id=$2::BIGINT AND status=$3 AND storage_state='ready'
       AND ($4='all'
         OR ($4='image' AND mime_type LIKE 'image/%')
         OR ($4='video' AND mime_type IN ('video/mp4', 'video/webm'))
@@ -84,7 +92,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
   async active(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined> {
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
       size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
-      FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='active'`,
+      FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='active' AND storage_state='ready'`,
     [assetId, tenant.network_id, tenant.site_id]);
     const row = result.rows[0];
     return row ? { ...assetFromRow(row), object_key: row.object_key } : undefined;
@@ -96,8 +104,8 @@ export class AdminAssetRepository implements AssetMutationRepository {
 
   async create(client: PoolClient, tenant: TenantContext, actor: AssetActor, input: AssetUploadInput, metadata: StoredAsset): Promise<AssetMetadata> {
     const result = await client.query<AssetRow>(`INSERT INTO assets
-      (network_id, site_id, uploaded_by_user_id, object_key, file_name, mime_type, size_bytes, checksum_sha256, alt_text)
-      VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6, $7, $8, NULLIF($9, ''))
+      (network_id, site_id, uploaded_by_user_id, object_key, file_name, mime_type, size_bytes, checksum_sha256, alt_text, storage_state)
+      VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6, $7, $8, NULLIF($9, ''), 'staged')
       RETURNING id::TEXT AS id, object_key, file_name, mime_type, size_bytes, checksum_sha256,
         COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at`,
     [tenant.network_id, tenant.site_id, actor.userId, metadata.object_key, input.file_name, metadata.mime_type,
@@ -105,6 +113,16 @@ export class AdminAssetRepository implements AssetMutationRepository {
     const row = result.rows[0];
     if (!row) throw new Error('Asset metadata was not created.');
     return { ...assetFromRow(row), object_key: row.object_key };
+  }
+
+  async finalizeUpload(client: PoolClient, tenant: TenantContext, assetId: string, objectKey: string): Promise<AssetMetadata> {
+    const finalized = await client.query(`UPDATE assets SET storage_state='ready'
+      WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND object_key=$4
+        AND storage_state='staged' AND status='active' AND purge_started_at IS NULL`,
+    [assetId, tenant.network_id, tenant.site_id, objectKey]);
+    const result = await this.readMetadata(client, tenant, assetId, false);
+    if (!result || (finalized.rowCount !== 1 && result.object_key !== objectKey)) throw new AssetStateConflictError('Upload state changed.');
+    return result;
   }
 
   async updateMetadata(client: PoolClient, tenant: TenantContext, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata> {
@@ -125,7 +143,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
     const ids = input.items.map((item) => item.id);
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
       size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
-      FROM assets WHERE id=ANY($1::BIGINT[]) AND network_id=$2::BIGINT AND site_id=$3::BIGINT ORDER BY id FOR UPDATE`,
+      FROM assets WHERE id=ANY($1::BIGINT[]) AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND storage_state='ready' ORDER BY id FOR UPDATE`,
     [ids, tenant.network_id, tenant.site_id]);
     if (result.rows.length !== input.items.length) throw new AssetNotFoundError('Asset was not found.');
     const items = result.rows.map((row) => ({ ...assetFromRow(row), object_key: row.object_key }));
@@ -179,7 +197,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
   private async readMetadata(client: PoolClient, tenant: TenantContext, assetId: string, lock: boolean): Promise<AssetMetadata | undefined> {
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
       size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
-      FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT ${lock ? 'FOR UPDATE' : ''}`,
+      FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND storage_state='ready' ${lock ? 'FOR UPDATE' : ''}`,
     [assetId, tenant.network_id, tenant.site_id]);
     const row = result.rows[0];
     return row ? { ...assetFromRow(row), object_key: row.object_key } : undefined;
@@ -194,32 +212,44 @@ export class FileAssetObjectStore implements AssetObjectStore {
   }
 
   async open(objectKey: string): Promise<Buffer> {
-    const resolved = safeObjectPath(this.root, objectKey);
     try {
-      const content = await fs.readFile(resolved);
-      if (content.byteLength > MAX_ASSET_BYTES) throw new Error('Asset exceeds the configured content limit.');
-      return content;
+      const file = await fs.open(await confinedObjectPath(this.root, objectKey), 'r');
+      try {
+        const info = await file.stat();
+        if (!info.isFile() || info.size > MAX_ASSET_BYTES) throw new Error('Asset exceeds the configured content limit.');
+        const content = Buffer.alloc(info.size);
+        let offset = 0;
+        while (offset < content.length) {
+          const { bytesRead } = await file.read(content, offset, content.length - offset, offset);
+          if (bytesRead === 0) throw new Error('Asset content changed during read.');
+          offset += bytesRead;
+        }
+        const extra = await file.read(Buffer.alloc(1), 0, 1, offset);
+        if (extra.bytesRead !== 0) throw new Error('Asset content changed during read.');
+        return content;
+      } finally { await file.close(); }
     } catch (error) {
       throw new AssetContentUnavailableError('Asset content is unavailable.', { cause: error });
     }
   }
 
   async openStream(objectKey: string, range?: { start: number; end: number }): Promise<NodeJS.ReadableStream> {
-    const resolved = safeObjectPath(this.root, objectKey);
+    let file: Awaited<ReturnType<typeof fs.open>> | undefined;
     try {
-      const info = await fs.stat(resolved);
+      file = await fs.open(await confinedObjectPath(this.root, objectKey), 'r');
+      const info = await file.stat();
       if (!info.isFile() || info.size > MAX_ASSET_BYTES) throw new Error('Asset content is unavailable.');
       if (range && (range.start < 0 || range.end < range.start || range.end >= info.size)) throw new Error('Asset range is unavailable.');
-      return createReadStream(resolved, range ? { start: range.start, end: range.end } : undefined);
+      return file.createReadStream({ start: range?.start ?? 0, end: range?.end ?? Math.max(0, info.size - 1), autoClose: true, highWaterMark: ASSET_IO_CHUNK_BYTES });
     } catch (error) {
+      await file?.close();
       throw new AssetContentUnavailableError('Asset content is unavailable.', { cause: error });
     }
   }
 
   async stat(objectKey: string): Promise<{ size: number }> {
-    const resolved = safeObjectPath(this.root, objectKey);
     try {
-      const info = await fs.stat(resolved);
+      const info = await fs.stat(await confinedObjectPath(this.root, objectKey));
       if (!info.isFile() || info.size > MAX_ASSET_BYTES) throw new Error('Asset content is unavailable.');
       return { size: info.size };
     } catch (error) {
@@ -227,38 +257,72 @@ export class FileAssetObjectStore implements AssetObjectStore {
     }
   }
 
-  async put(networkId: string, siteId: string, content: Buffer): Promise<{ object_key: string; size_bytes: number; checksum_sha256: string }> {
+  async put(networkId: string, siteId: string, content: Buffer, objectKey = newAssetObjectKey(networkId, siteId), signal?: AbortSignal): Promise<{ object_key: string; size_bytes: number; checksum_sha256: string }> {
     if (!/^[1-9][0-9]*$/u.test(networkId) || !/^[1-9][0-9]*$/u.test(siteId)) throw new InvalidAssetInputError('Asset scope is invalid.');
-    if (content.byteLength === 0) throw new InvalidAssetInputError('The file is empty.');
+    if (!Buffer.isBuffer(content) || content.byteLength === 0) throw new InvalidAssetInputError('The file is empty.');
     if (content.byteLength > MAX_ASSET_BYTES) throw new AssetTooLargeError('The file is too large.');
-    const now = new Date();
-    const objectKey = `${networkId}/${siteId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
-    const resolved = safeObjectPath(this.root, objectKey);
+    signal?.throwIfAborted();
+    if (!objectKey.startsWith(`${networkId}/${siteId}/`) || !CANONICAL_ASSET_OBJECT_KEY.test(objectKey)) throw new InvalidAssetInputError('Asset object scope is invalid.');
+    await fs.mkdir(this.root, { recursive: true, mode: 0o750 });
+    const resolved = await confinedObjectPath(this.root, objectKey);
     await fs.mkdir(path.dirname(resolved), { recursive: true, mode: 0o750 });
+    await confinedObjectPath(this.root, objectKey);
     const temporary = `${resolved}.upload-${randomUUID()}`;
+    const hash = createHash('sha256');
     try {
       const file = await fs.open(temporary, 'wx', 0o640);
       try {
-        await file.writeFile(content);
+        let offset = 0;
+        while (offset < content.byteLength) {
+          signal?.throwIfAborted();
+          const chunk = Buffer.from(content.subarray(offset, offset + ASSET_IO_CHUNK_BYTES));
+          let written = 0;
+          while (written < chunk.length) {
+            signal?.throwIfAborted();
+            const result = await file.write(chunk, written, chunk.length - written, offset + written);
+            if (result.bytesWritten < 1) throw new AssetContentUnavailableError('Asset storage could not complete the upload.');
+            written += result.bytesWritten;
+          }
+          hash.update(chunk);
+          offset += chunk.length;
+        }
         await file.sync();
       } finally {
         await file.close();
       }
-      await fs.rename(temporary, resolved);
-    } catch (error) {
+      signal?.throwIfAborted();
+      // Link publishes the fully synced inode atomically and refuses to
+      // replace an existing immutable object, including concurrent writers.
+      await fs.link(temporary, resolved);
       await fs.rm(temporary, { force: true });
+    } catch (error) {
+      try { await fs.rm(temporary, { force: true }); } catch { /* Durable staged metadata and the recovery scan retain cleanup ownership. */ }
       throw error;
     }
-    return { object_key: objectKey, size_bytes: content.byteLength, checksum_sha256: createHash('sha256').update(content).digest('hex') };
+    return { object_key: objectKey, size_bytes: content.byteLength, checksum_sha256: hash.digest('hex') };
   }
 
   async exists(objectKey: string): Promise<boolean> {
-    try { await fs.access(safeObjectPath(this.root, objectKey)); return true; }
+    try { await fs.access(await confinedObjectPath(this.root, objectKey)); return true; }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false; throw error; }
   }
 
   async remove(objectKey: string): Promise<void> {
-    await fs.rm(safeObjectPath(this.root, objectKey), { force: true });
+    try { await fs.rm(await confinedObjectPath(this.root, objectKey), { force: true }); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  }
+
+  async verify(objectKey: string, size: number, checksum: string): Promise<boolean> {
+    let stream: NodeJS.ReadableStream;
+    try { stream = await this.openStream(objectKey); } catch (error) {
+      const cause = error instanceof Error ? error.cause : undefined;
+      if (cause && typeof cause === 'object' && 'code' in cause && cause.code === 'ENOENT') return false;
+      throw error;
+    }
+    const hash = createHash('sha256');
+    let bytes = 0;
+    for await (const chunk of stream as AsyncIterable<Buffer>) { bytes += chunk.byteLength; hash.update(chunk); }
+    return bytes === size && hash.digest('hex') === checksum;
   }
 }
 
@@ -320,9 +384,13 @@ export class AdminAssetMutationService {
   private readonly repository: AssetMutationRepository;
   private readonly objectStore: AssetMutationObjectStore;
   private readonly runTransaction: TransactionRunner;
+  private readonly configuration: AssetStorageConfiguration;
   constructor(repository: AssetMutationRepository = new AdminAssetRepository(),
-    objectStore: AssetMutationObjectStore = new FileAssetObjectStore(), runTransaction: TransactionRunner = withTransaction) {
+    objectStore: AssetMutationObjectStore = new FileAssetObjectStore(), runTransaction: TransactionRunner = withTransaction,
+    configuration = assetStorageConfiguration()) {
+    if (!Number.isSafeInteger(configuration.operationTimeoutMs) || configuration.operationTimeoutMs < 1 || configuration.operationTimeoutMs > 30_000) throw new Error('Invalid asset operation deadline.');
     this.repository = repository; this.objectStore = objectStore; this.runTransaction = runTransaction;
+    this.configuration = Object.freeze({ ...configuration });
   }
 
   list(tenant: TenantContext, actor: AssetActor, input: AssetListInput): Promise<AssetPage> {
@@ -340,15 +408,22 @@ export class AdminAssetMutationService {
   async upload(tenant: TenantContext, actor: AssetActor, input: AssetUploadInput): Promise<AssetMetadata> {
     requireActor(actor);
     const inspected = inspectUpload(input);
-    const stored = await this.objectStore.put(tenant.network_id, tenant.site_id, inspected.content);
+    // Reserve the canonical metadata before touching storage. A reboot or an
+    // ambiguous COMMIT leaves recoverable intent rather than an orphan file;
+    // compensation must never delete a successfully committed ready object.
+    const objectKey = newAssetObjectKey(tenant.network_id, tenant.site_id);
+    const metadata = { object_key: objectKey, size_bytes: inspected.content.byteLength,
+      checksum_sha256: createHash('sha256').update(inspected.content).digest('hex'), mime_type: inspected.mime_type };
+    const reserved = await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.create(client, tenant, actor, inspected, metadata));
+    let stored: Awaited<ReturnType<AssetMutationObjectStore['put']>>;
     try {
-      return await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.create(client, tenant, actor, inspected, {
-        object_key: stored.object_key, size_bytes: stored.size_bytes, checksum_sha256: stored.checksum_sha256, mime_type: inspected.mime_type,
-      }));
-    } catch (error) {
-      try { await this.objectStore.remove(stored.object_key); } catch (cleanupError) { console.error('Asset cleanup failed.', cleanupError); }
-      throw error;
+      stored = await withTimeout(this.objectStore.put(tenant.network_id, tenant.site_id, inspected.content, objectKey,
+        AbortSignal.timeout(this.configuration.operationTimeoutMs)), this.configuration.operationTimeoutMs);
+    } catch (error) { throw new AssetContentUnavailableError('Asset storage could not complete the upload.', { cause: error }); }
+    if (stored.object_key !== objectKey || stored.size_bytes !== metadata.size_bytes || stored.checksum_sha256 !== metadata.checksum_sha256) {
+      throw new AssetContentUnavailableError('Stored upload integrity is unavailable.');
     }
+    return this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.finalizeUpload(client, tenant, reserved.id, objectKey));
   }
 
   async updateMetadata(tenant: TenantContext, actor: AssetActor, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata> {
@@ -368,7 +443,12 @@ export class AdminAssetMutationService {
     const seen = new Set<string>();
     for (const item of input.items) { requireId(item.id); validateRevision(item.revision); if (seen.has(item.id)) throw new InvalidAssetInputError('Asset state input is invalid.'); seen.add(item.id); }
     return this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.changeState(client, tenant, input, async (items) => {
-      if (input.status === 'active') for (const item of items) if (!(await this.objectStore.exists(item.object_key))) throw new AssetStateConflictError('Asset content is unavailable.');
+      if (input.status === 'active') for (const item of items) {
+        const valid = this.objectStore.verify ? await this.objectStore.verify(item.object_key, item.size_bytes, item.checksum_sha256)
+          : await this.objectStore.open(item.object_key).then((body) => body.byteLength === item.size_bytes
+            && createHash('sha256').update(body).digest('hex') === item.checksum_sha256);
+        if (!valid) throw new AssetStateConflictError('Asset content is unavailable.');
+      }
     }));
   }
 
@@ -376,7 +456,7 @@ export class AdminAssetMutationService {
     requireActor(actor); requireId(assetId); validateRevision(revision);
     const claimed = await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.beginPurge(client, tenant, assetId, revision));
     try {
-      await withTimeout(this.objectStore.remove(claimed.object_key), OBJECT_REMOVAL_TIMEOUT_MS);
+      await withTimeout(this.objectStore.remove(claimed.object_key), this.configuration.operationTimeoutMs);
     } catch (error) {
       throw new AssetContentUnavailableError('Asset content could not be removed.', { cause: error });
     }
@@ -411,15 +491,27 @@ function requireActor(actor: AssetActor): void {
 
 function assetFromRow(row: AssetRow): AssetMetadata {
   const kind = assetKindForMimeType(row.mime_type);
+  const sizeBytes = assetSizeFromDatabase(row.size_bytes);
   const value = {
     id: row.id, file_name: row.file_name, mime_type: row.mime_type, kind,
-    size_bytes: row.size_bytes, alt_text: row.alt_text, status: row.status, checksum_sha256: row.checksum_sha256,
-    content_url: `/api/v1/assets/${row.id}/content`, revision: revision(row),
+    size_bytes: sizeBytes, alt_text: row.alt_text, status: row.status, checksum_sha256: row.checksum_sha256,
+    content_url: `/api/v1/assets/${row.id}/content`, revision: revision({ ...row, size_bytes: sizeBytes }),
     purge_started_at: row.purge_started_at === null ? null : asDate(row.purge_started_at),
     created_at: asDate(row.created_at), updated_at: asDate(row.updated_at),
     object_key: row.object_key,
   } as AssetMetadata;
   return value;
+}
+
+function assetSizeFromDatabase(raw: string | number): number {
+  if (typeof raw !== 'number' && (typeof raw !== 'string' || !/^[1-9][0-9]*$/u.test(raw))) {
+    throw new AssetContentUnavailableError('Asset content is unavailable.');
+  }
+  const size = Number(raw);
+  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_ASSET_BYTES) {
+    throw new AssetContentUnavailableError('Asset content is unavailable.');
+  }
+  return size;
 }
 
 export function publicAsset(item: AssetMetadata): AssetPage['items'][number] {
@@ -443,6 +535,30 @@ function safeObjectPath(root: string, key: string): string {
   if (!key || key.includes('\0') || path.isAbsolute(key)) throw new AssetContentUnavailableError('Asset content is unavailable.');
   const resolved = path.resolve(root, key);
   if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) throw new AssetContentUnavailableError('Asset content is unavailable.');
+  return resolved;
+}
+
+export const CANONICAL_ASSET_OBJECT_KEY = /^[1-9][0-9]*\/[1-9][0-9]*\/[0-9]{4}\/(?:0[1-9]|1[0-2])\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+export function newAssetObjectKey(networkId: string, siteId: string, now = new Date()): string {
+  if (!/^[1-9][0-9]*$/u.test(networkId) || !/^[1-9][0-9]*$/u.test(siteId)) throw new InvalidAssetInputError('Asset scope is invalid.');
+  return `${networkId}/${siteId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
+}
+
+/** Storage children must not redirect reads, writes or deletion outside the configured root. */
+async function confinedObjectPath(root: string, key: string): Promise<string> {
+  const resolved = safeObjectPath(root, key);
+  const relative = path.relative(root, resolved);
+  let current = root;
+  for (const part of relative.split(path.sep)) {
+    if (!part || part === '.') continue;
+    current = path.join(current, part);
+    try {
+      if ((await fs.lstat(current)).isSymbolicLink()) throw new AssetContentUnavailableError('Asset content is unavailable.');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
   return resolved;
 }
 

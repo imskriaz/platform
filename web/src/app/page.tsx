@@ -46,6 +46,7 @@ export default function HomePage() {
     type: post.post_type,
     status: post.status,
     slug: post.slug,
+    permalinkPath: post.permalink_path,
     publishedLabel: post.published_at ? formatMediumDate(post.published_at, "") : "",
   }));
 

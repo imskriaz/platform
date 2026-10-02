@@ -1,6 +1,9 @@
 import { AdminEntry } from '@/components/admin-v2/AdminEntry';
 
-export default async function EditSitePagePage({ params }: { params: Promise<{ postId: string }> }) {
-  const { postId } = await params;
+import { useParams } from 'react-router';
+
+export default function EditSitePagePage() {
+  const { postId } = useParams();
+  if (!postId) throw new Response(null, { status: 404 });
   return <AdminEntry destination="pages" contentId={postId} />;
 }

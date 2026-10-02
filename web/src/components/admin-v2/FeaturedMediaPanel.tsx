@@ -10,7 +10,6 @@ import {
 } from '@platform/api-client';
 import { Button, Input } from '@platform/ui';
 import { ChevronDown, ChevronUp, Images, Video } from 'lucide-react';
-import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { useAdminTranslations } from './adminLocalization';
@@ -144,7 +143,7 @@ export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string;
             <li key={item.asset_id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 border border-[var(--border)] bg-slate-50 p-2">
               <div className="relative grid aspect-square place-items-center overflow-hidden bg-slate-900 text-white">
                 {item.asset.kind === 'image'
-                  ? <Image unoptimized fill sizes="64px" className="object-cover" src={item.asset.content_url} alt={item.asset.alt_text || ''} />
+                  ? <img sizes="64px" className="absolute inset-0 size-full object-cover" src={item.asset.content_url} alt={item.asset.alt_text || ''} />
                   : <Video className="size-7" aria-hidden="true" />}
               </div>
               <div className="min-w-0 space-y-2">

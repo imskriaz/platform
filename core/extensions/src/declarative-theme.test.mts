@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseDeclarativeThemeRuntimeSnapshot, validateDeclarativeThemeAssets } from './declarative-theme.ts';
+import { DECLARATIVE_THEME_CLASSES, DECLARATIVE_THEME_SLOTS, parseDeclarativeThemeRuntimeSnapshot, validateDeclarativeThemeAssets } from './declarative-theme.ts';
 import type { ThemeManifest } from './manifest.ts';
 
 const manifest: ThemeManifest = {
@@ -49,4 +49,19 @@ test('runtime-validates the generated HTTP Theme snapshot', () => {
     ...input,
     custom_properties: { '--site-primary': 'url(https://example.test)' },
   }), /custom properties/u);
+});
+
+test('publishes bounded trusted slots and semantic classes while rejecting executable or unbuilt styling', () => {
+  const valid = { manifest, themeConfig: '{"version":3}', stylesheet: ':root { --site-primary: #123456; }', slots: DECLARATIVE_THEME_SLOTS };
+  const templates = { index: `<main class="${DECLARATIVE_THEME_CLASSES.join(' ')}">@slot('brand')@slot('navigation')@slot('body')</main>` };
+  assert.ok(validateDeclarativeThemeAssets({ ...valid, templates }));
+  for (const source of [
+    '<div class="tenant-red">Body</div>', '<div style="color:red">Body</div>',
+    '<div onclick="run()">Body</div>', '<script>run()</script>',
+    "@slot('unregistered')", "{{ (() => 1)() }}", "{{ unsafe(title) }}",
+  ]) {
+    assert.throws(() => validateDeclarativeThemeAssets({ ...valid, templates: { index: source } }), /templates are invalid/u, source);
+  }
+  assert.ok(Object.isFrozen(DECLARATIVE_THEME_SLOTS));
+  assert.ok(Object.isFrozen(DECLARATIVE_THEME_CLASSES));
 });

@@ -44,7 +44,8 @@ import {
 import { AdminWorkspace } from './AdminWorkspace';
 import { adminPath, type AdminArea } from './adminNavigation';
 import { useUnsavedChanges } from './useUnsavedChanges';
-import { useAdminTranslations } from './adminLocalization';
+import { useAdminLocale, useAdminTranslations } from './adminLocalization';
+import { useOwnerCatalogs } from '@/extensions/owner-localization';
 
 type RoleWorkspaceArea = Extract<AdminArea, 'site' | 'network' | 'platform'>;
 type ActionKey = string;
@@ -60,7 +61,7 @@ type DraftChange = {
 type RoleReviewChange = { key: string; label: string; detail: string };
 type RoleCapability = AdminRole['groups'][number]['capabilities'][number];
 
-const roleKeyPattern = /^(?:admin|user|guest|custom\.[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)$/;
+const roleKeyPattern = /^(?:admin|user|guest|[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/;
 
 export function RolesWorkspace({
   area,
@@ -94,6 +95,8 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
   const [createDefault, setCreateDefault] = useState(false);
   const [error, setError] = useState('');
   const items = roles.data?.items ?? [];
+  const ownerTranslators = useOwnerCatalogs(useAdminLocale(), items.flatMap((role) => role.text_domain ? [role.text_domain] : []));
+  const roleText = (role: typeof items[number], value: string) => role.text_domain ? ownerTranslators.get(role.text_domain)?.(value) ?? value : role.custom ? value : __(value);
   const deleting = deleteRole.isPending || bulkDelete.isPending;
 
   async function create() {
@@ -167,7 +170,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
   const columns: Array<AdminListColumn<(typeof items)[number]>> = [
     {
       key: 'role', header: __('Role'), primary: true, headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top',
-      render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{__(role.name)}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{__(role.description)}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{__(role.editable ? 'Edit' : 'View')}</SiteLink>{role.deletable && <button type="button" className="text-red-700" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>{__('Delete')}</button>}</AdminListRowActions></>,
+      render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{roleText(role, role.name)}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{roleText(role, role.description)}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{__(role.editable ? 'Edit' : 'View')}</SiteLink>{role.deletable && <button type="button" className="text-red-700" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>{__(role.plugin_owner ? 'Reset' : 'Delete')}</button>}</AdminListRowActions></>,
     },
     { key: 'capabilities', header: __('Capabilities'), className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.capability_count },
     { key: 'allowed', header: __('Allowed actions'), className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.allowed_action_count },
@@ -192,7 +195,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       {roles.data?.items.length === 0 && <AdminListEmpty title={__('No roles found')} description={__('Add the first role for this administration level.')} />}
       {roles.data && roles.data.items.length > 0 && (
         <>
-        <AdminListTable listId={`${area}-roles`} caption={__('Roles available at the {scope} level', { scope: __(scopeLabel(area)) })} items={items} getRowKey={(role) => role.key} columns={columns} selection={{ selectedKeys: [...selected], onSelectionChange: (keys) => setSelected(new Set(keys.map(String) as RoleKey[])), getLabel: (role) => __(role.name), isDisabled: (role) => !role.deletable }} className="min-w-[700px]" />
+        <AdminListTable listId={`${area}-roles`} caption={__('Roles available at the {scope} level', { scope: __(scopeLabel(area)) })} items={items} getRowKey={(role) => role.key} columns={columns} selection={{ selectedKeys: [...selected], onSelectionChange: (keys) => setSelected(new Set(keys.map(String) as RoleKey[])), getLabel: (role) => roleText(role, role.name), isDisabled: (role) => !role.deletable }} className="min-w-[700px]" />
         <AdminListBottomControls actions={bulkControls}><span /></AdminListBottomControls>
         </>
       )}
@@ -221,7 +224,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
           <DialogHeader>
             <DialogTitle>{__('Delete {roles}?', { roles: deleteKeys.length === 1 ? __('role') : __('{count} roles', { count: deleteKeys.length }) })}</DialogTitle>
             <DialogDescription>
-              {__('Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted.')}
+              {items.some((role) => deleteKeys.includes(role.key) && role.plugin_owner) ? __('Plugin roles keep their declarations. Removing them clears local permissions; other roles are deleted.') : __('Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted.')}
             </DialogDescription>
           </DialogHeader>
           {error && <DialogBody><p className="text-sm text-red-700" role="alert">{__(error)}</p></DialogBody>}
@@ -341,6 +344,13 @@ function CreateRoleDialog({
 function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleKey: RoleKey }) {
   const scope = useMemo<AdminRoleScopeQuery>(() => ({ scope_type: area }), [area]);
   const role = useAdminRole(roleKey, scope);
+  const __ = useAdminTranslations();
+  const ownerTranslators = useOwnerCatalogs(useAdminLocale(), [...(role.data?.text_domain ? [role.data.text_domain] : []), ...(role.data?.groups.flatMap((group) => group.text_domain ? [group.text_domain] : []) ?? [])]);
+  const roleText = (value: string) => role.data?.text_domain ? ownerTranslators.get(role.data.text_domain)?.(value) ?? value : value;
+  const presentedRole = role.data ? { ...role.data, groups: role.data.groups.map((group) => {
+    const translate = group.text_domain ? ownerTranslators.get(group.text_domain) : undefined;
+    return translate ? { ...group, name: translate(group.name), description: translate(group.description), capabilities: group.capabilities.map((capability) => ({ ...capability, name: translate(capability.name), description: translate(capability.description), actions: capability.actions.map((action) => ({ ...action, name: translate(action.name), description: translate(action.description) })) })) } : group;
+  }) } : undefined;
   const updateRole = useUpdateAdminRole();
   const deleteRole = useDeleteAdminRole();
   const siteHref = useSiteHref();
@@ -440,8 +450,8 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
 
   return (
     <AdminWorkspace
-      title={role.data?.name ?? 'Role'}
-      description={role.data?.description ?? `Review ${scopeLabel(area)} role permissions.`}
+      title={roleText(role.data?.name ?? 'Role')}
+      description={roleText(role.data?.description ?? `Review ${scopeLabel(area)} role permissions.`)}
       help={roleHelp(area)}
       action={
         <Button asChild variant="outline" size="sm" className="rounded-none">
@@ -492,7 +502,8 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
             ariaLabel={`${role.data.name} role editor`}
             panels={roleEditorPanels({
               area,
-              role: role.data,
+              role: presentedRole ?? role.data,
+              translate: __,
               draft,
               draftName,
               draftDescription,
@@ -577,15 +588,15 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
       <Dialog open={deleteOpen} onOpenChange={(open) => !deleteRole.isPending && setDeleteOpen(open)}>
         <DialogContent closeDisabled={deleteRole.isPending}>
           <DialogHeader>
-            <DialogTitle>Delete {role.data?.name ?? 'role'}?</DialogTitle>
+            <DialogTitle>{role.data?.plugin_owner ? __('Reset') : __('Delete')} {roleText(role.data?.name ?? 'role')}?</DialogTitle>
             <DialogDescription>
-              This permanently removes the role. It can be deleted only when no one is assigned and it is not a default.
+              {role.data?.plugin_owner ? __('Plugin roles remain available; this removes only local permissions.') : 'This permanently removes the role. It can be deleted only when no one is assigned and it is not a default.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={deleteRole.isPending} onClick={() => setDeleteOpen(false)}>Cancel</Button>
             <Button type="button" variant="destructive" disabled={deleteRole.isPending} onClick={removeRole}>
-              {deleteRole.isPending ? 'Deleting…' : 'Delete permanently'}
+              {deleteRole.isPending ? 'Deleting…' : role.data?.plugin_owner ? __('Reset') : 'Delete permanently'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -604,6 +615,7 @@ function UnavailableRoleWorkspace({ area }: { area: RoleWorkspaceArea }) {
 }
 
 function roleEditorPanels({
+  translate,
   area,
   role,
   draft,
@@ -617,6 +629,7 @@ function roleEditorPanels({
   onDefaultChange,
   onDelete,
 }: {
+  translate: (value: string) => string;
   area: RoleWorkspaceArea;
   role: AdminRole;
   draft: Draft;
@@ -659,7 +672,7 @@ function roleEditorPanels({
       immovable: true,
       content: (
         <div>
-          {role.editable && (
+          {role.editable && !role.plugin_owner && (
             <div className="space-y-3 border-b border-[var(--border)] p-3">
               <div>
                 <label className="mb-1 block text-xs font-medium" htmlFor="role-name">Name</label>
@@ -716,7 +729,7 @@ function roleEditorPanels({
           {role.deletable && (
             <div className="border-t border-[var(--border)] p-3">
               <Button type="button" variant="link" size="sm" className="h-auto min-h-0 rounded-none p-0 text-red-700" onClick={onDelete}>
-                Delete role
+                {translate(role.plugin_owner ? 'Reset' : 'Delete')}
               </Button>
             </div>
           )}

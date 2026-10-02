@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import yauzl from 'yauzl';
 import { buildPluginReleaseArtifact } from './build-plugin-marketplace.mjs';
+import { PLUGIN_UI_SDK_IMPORT, PLUGIN_UI_MAX_BYTES } from '../src/plugin-ui.ts';
 
 const pluginRoot = path.resolve(import.meta.dirname, '../../../plugins/whatsapp-baileys');
 
@@ -49,6 +50,43 @@ test('accepts valid Plugin manifest properties in any JSON key order', async () 
       writeFile(path.join(packageRoot, 'src.mjs'), 'export const registration = {};\n'),
     ]);
     await assert.doesNotReject(buildPluginReleaseArtifact({ packageRoot, entryPoint: 'src.mjs', outputPath: path.join(directory, 'release.zip') }));
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('independently builds a signed-archive-ready React UI with one host SDK external and no duplicate React', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'platform-plugin-ui-'));
+  try {
+    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-tools');
+    const first = await buildPluginReleaseArtifact({ packageRoot: reference, outputPath: path.join(directory, 'first.zip') });
+    const second = await buildPluginReleaseArtifact({ packageRoot: reference, outputPath: path.join(directory, 'second.zip') });
+    assert.equal(first.sha256, second.sha256);
+    const entries = await readZip(first.outputPath);
+    assert.ok(entries.has('ui.mjs'));
+    const source = entries.get('ui.mjs').toString('utf8');
+    assert.ok(Buffer.byteLength(source) <= PLUGIN_UI_MAX_BYTES);
+    assert.ok(source.includes(PLUGIN_UI_SDK_IMPORT));
+    assert.doesNotMatch(source, /react\/jsx-runtime|node_modules|react\.production|createRoot/u);
+    assert.deepEqual(JSON.parse(entries.get('manifest.json').toString('utf8')).ui.screens, ['text-tools.analyzer']);
+    assert.ok(JSON.parse(entries.get('manifest.json').toString('utf8')).ui.messages.includes('The request could not be completed.'));
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('UI artifact packaging rejects undeclared and stale source catalog entries', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'platform-plugin-ui-catalog-'));
+  try {
+    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-tools');
+    const manifest = JSON.parse(await readFile(path.join(reference, 'manifest.json'), 'utf8'));
+    await mkdir(path.join(directory, 'ui'));
+    await Promise.all([
+      writeFile(path.join(directory, 'src.mjs'), 'export const registration = {};'),
+      writeFile(path.join(directory, 'LICENSE'), 'license'),
+      writeFile(path.join(directory, 'ui/index.tsx'), await readFile(path.join(reference, 'ui/index.tsx'))),
+      writeFile(path.join(directory, 'ui/records.tsx'), await readFile(path.join(reference, 'ui/records.tsx'))),
+    ]);
+    for (const messages of [manifest.ui.messages.slice(1), [...manifest.ui.messages, 'Unused UI label']]) {
+      await writeFile(path.join(directory, 'manifest.json'), JSON.stringify({ ...manifest, ui: { ...manifest.ui, messages } }));
+      await assert.rejects(buildPluginReleaseArtifact({ packageRoot: directory, entryPoint: 'src.mjs', outputPath: path.join(directory, 'invalid.zip') }), /complete literal source catalog/u);
+    }
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

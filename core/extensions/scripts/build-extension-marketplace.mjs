@@ -4,8 +4,9 @@ import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { ZipFile } from 'yazl';
-import { validateDeclarativeThemeAssets } from '../src/declarative-theme.ts';
-import { hasLanguageCatalog, parseLanguageManifest, parseThemeManifest } from '../src/manifest.ts';
+import { DECLARATIVE_THEME_SLOTS, validateDeclarativeThemeAssets } from '../src/declarative-theme.ts';
+import { hasLanguageCatalog, MAX_EXTENSION_ARCHIVE_UNCOMPRESSED_BYTES, MAX_LANGUAGE_CATALOG_CACHE_BYTES, parseLanguageManifest, parseThemeManifest } from '../src/manifest.ts';
+import { GETTEXT_CATALOG_MAX_BYTES, validateGettextCatalogSet } from '../../i18n/src/index.ts';
 
 const fixedTimestamp = new Date('1980-01-01T00:00:00.000Z');
 const REQUIRED_THEME_TEMPLATES = Object.freeze([
@@ -24,7 +25,19 @@ export async function buildLanguageReleaseArtifact({ packageRoot, outputPath }) 
   const root = path.resolve(packageRoot);
   const manifest = parseLanguageManifest(JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8')));
   if (!hasLanguageCatalog(manifest)) throw new Error('A Marketplace Language release requires a complete Gettext catalog.');
-  const entries = await collectFiles(root, ['manifest.json', manifest.templateEntry, manifest.sourceEntry, manifest.translationEntry], []);
+  let totalBytes = 0; let translationBytes = 0;
+  for (const catalog of manifest.catalogs) for (const entry of [catalog.templateEntry, catalog.sourceEntry, catalog.translationEntry]) {
+    const stat = await lstat(path.join(root, entry)).catch(() => undefined);
+    if (!stat?.isFile() || stat.isSymbolicLink()) throw new Error(`Language catalog is missing or invalid: ${entry}`);
+    const size = stat.size;
+    if (size > GETTEXT_CATALOG_MAX_BYTES) throw new Error('The Language catalog exceeds its size limit.');
+    totalBytes += size;
+    if (entry === catalog.translationEntry) translationBytes += size;
+    if (totalBytes > MAX_EXTENSION_ARCHIVE_UNCOMPRESSED_BYTES || translationBytes > MAX_LANGUAGE_CATALOG_CACHE_BYTES) throw new Error('The Language catalogs exceed their aggregate size limit.');
+  }
+  const entries = await collectFiles(root, ['manifest.json', ...manifest.catalogs.flatMap((catalog) => [catalog.templateEntry, catalog.sourceEntry, catalog.translationEntry])], [], GETTEXT_CATALOG_MAX_BYTES, MAX_EXTENSION_ARCHIVE_UNCOMPRESSED_BYTES);
+  if (manifest.catalogs.reduce((sum, catalog) => sum + entries.get(catalog.translationEntry).byteLength, 0) > MAX_LANGUAGE_CATALOG_CACHE_BYTES) throw new Error('The Language catalogs exceed their aggregate size limit.');
+  for (const catalog of manifest.catalogs) validateGettextCatalogSet({ manifest: { locale: manifest.locale, ...catalog }, pot: entries.get(catalog.templateEntry).toString('utf8'), po: entries.get(catalog.sourceEntry).toString('utf8'), mo: entries.get(catalog.translationEntry) });
   return writeArtifact(root, outputPath ?? path.join(root, 'dist', `${manifest.key}-${manifest.version}.zip`), entries, manifest);
 }
 
@@ -51,11 +64,11 @@ function validateThemeRelease(entries, manifest) {
     themeConfig: entries.get(manifest.themeConfigEntry).toString('utf8'),
     stylesheet: entries.get(manifest.styleEntry).toString('utf8'),
     templates,
-    slots: ['content'],
+    slots: DECLARATIVE_THEME_SLOTS,
   });
 }
 
-async function collectFiles(root, required, directories) {
+async function collectFiles(root, required, directories, maxBytes = Number.POSITIVE_INFINITY, maxTotalBytes = Number.POSITIVE_INFINITY) {
   const rootReal = await realpath(root);
   const names = new Set(required);
   for (const directory of directories) {
@@ -64,6 +77,7 @@ async function collectFiles(root, required, directories) {
     for (const file of await walk(root, target)) names.add(file);
   }
   const entries = new Map();
+  let totalBytes = 0;
   for (const name of [...names].sort((left, right) => left.localeCompare(right))) {
     const target = path.resolve(root, name);
     const targetReal = await realpath(target).catch(() => undefined);
@@ -72,6 +86,9 @@ async function collectFiles(root, required, directories) {
     if (!targetReal || !stat?.isFile() || stat.isSymbolicLink() || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
       throw new Error(`Extension asset is missing, not a file, or escapes the package root: ${name}`);
     }
+    if (stat.size > maxBytes) throw new Error(`Extension asset exceeds its size limit: ${name}`);
+    totalBytes += stat.size;
+    if (totalBytes > maxTotalBytes) throw new Error('Extension assets exceed their aggregate size limit.');
     entries.set(name.replaceAll(path.sep, '/'), await readFile(target));
   }
   return entries;
