@@ -185,6 +185,14 @@ UI above are not implemented yet. Keep the current exclusive installation fence
 until Task dedup races, lifecycle writer coverage and contention gates are closed;
 a shared-reader switch alone would make exact-envelope admission unsafe.
 
+The browser portion of this slice now retains an unresolved Plugin operation key
+and exact input/settings signature in bounded `sessionStorage`, scoped by Plugin
+version and activation generation. A refresh can retry the same mounted operation
+with the same key; corrupt or oversized state fails closed, and changed input or
+settings requires an explicit discard. This is a browser recovery improvement,
+not the server command ledger or atomic effect guarantee required for final
+Analyzer acceptance.
+
 ## Post creation recovery acceptance record
 
 The outcome is an authorized editor recovering one draft creation after an unknown
