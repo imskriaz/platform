@@ -686,7 +686,6 @@ function productionWebFiles(repositoryRootInput = repositoryRoot) {
     'package.json',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
-    'turbo.json',
     'api/package.json',
     'api/tsconfig.json',
     'web/package.json',

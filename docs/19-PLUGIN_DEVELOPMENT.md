@@ -475,10 +475,10 @@ The shared CLI can scaffold and verify a Plugin with the same release checks
 used by CI (generated code requires an explicit MIT license):
 
 ```text
-corepack pnpm extension create --family plugin --root plugins/acme-delivery --key acme-delivery --name "Acme Delivery" --author "Acme" --license MIT
-corepack pnpm extension check --family plugin --root plugins/acme-delivery
-corepack pnpm extension pack --family plugin --root plugins/acme-delivery
-corepack pnpm extension inspect --family plugin --archive plugins/acme-delivery/dist/acme-delivery-1.0.0.zip
+pnpm extension create --family plugin --root plugins/acme-delivery --key acme-delivery --name "Acme Delivery" --author "Acme" --license MIT
+pnpm extension check --family plugin --root plugins/acme-delivery
+pnpm extension pack --family plugin --root plugins/acme-delivery
+pnpm extension inspect --family plugin --archive plugins/acme-delivery/dist/acme-delivery-1.0.0.zip
 ```
 
 `inspect` re-parses the ZIP and prints its SHA-256 before publishing. Generated
@@ -487,11 +487,11 @@ Marketplace Plugins still expose only the isolated worker descriptor surface.
 From the repository root, use the actual package name:
 
 ```text
-corepack pnpm --filter @platform/whatsapp-baileys check:manifest
-corepack pnpm --filter @platform/whatsapp-baileys check-types
-corepack pnpm --filter @platform/whatsapp-baileys test
-corepack pnpm --filter @platform/whatsapp-baileys build:marketplace
-corepack pnpm --filter @platform/whatsapp-baileys check:release
+pnpm --filter @platform/whatsapp-baileys check:manifest
+pnpm --filter @platform/whatsapp-baileys check-types
+pnpm --filter @platform/whatsapp-baileys test
+pnpm --filter @platform/whatsapp-baileys build:marketplace
+pnpm --filter @platform/whatsapp-baileys check:release
 ```
 
 `check:manifest` validates the manifest, package-version parity, source registration entry, and license. `build:marketplace` derives `dist/<key>-<version>.zip`, bundles one ESM worker, generates notices from bundled dependencies, and emits deterministic bytes. The archive has exactly:
@@ -506,10 +506,10 @@ THIRD_PARTY_NOTICES.txt
 Run repository gates after focused checks:
 
 ```text
-corepack pnpm lint
-corepack pnpm check-types
-corepack pnpm test:all
-corepack pnpm build
+pnpm lint
+pnpm check-types
+pnpm test:all
+pnpm build
 ```
 
 If the change alters HTTP, run the OpenAPI checks and regenerate the client. If it alters rendered UI, use the committed Playwright configuration at 1920×1080, 1440×900, 1024×768, and 390×844, including keyboard, overflow, console, and failed-request checks.

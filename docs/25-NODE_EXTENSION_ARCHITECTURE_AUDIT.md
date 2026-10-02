@@ -406,11 +406,11 @@ current code, not acceptance of the proposed architecture.
 | Check | Result and boundary |
 |---|---|
 | Documentation | Local Markdown links resolve; `git diff --check` passes. Only claimed files changed; dependency inventory remains ignored. |
-| Root tools | `corepack pnpm test` passed. |
+| Root tools | `pnpm test` passed. |
 | Omitted renderer coverage | `node --test web/src/components/public/PublicPostBlocks.test.mts themes/twentytwentyfive/src/block-theme.test.mts` passed separately; this does not repair the configured discovery omission. |
-| Full configured workspace regression | `corepack pnpm test:all` passed: 1,127 tests passed, eight API database-dependent tests skipped. API 639 passed/8 skipped; web 296; UI 48; field 34; API client 7; i18n 6; extension contracts 15; Marketplace client 12; Marketplace server 35; WhatsApp 35. Theme/Language test scripts also validated/built their declared release assets. OpenAPI checker ran through the API test script. |
-| Lint | `corepack pnpm lint` passed; the configured web lint task was cached. |
-| Types | `corepack pnpm check-types` failed on the existing owned `api/src/plugins/profile/connection-service.test.mts:18` TS7060 generic-arrow syntax; 11 tasks passed/cached and the API task failed. No waiver or source repair applied. |
+| Full configured workspace regression | `pnpm test:all` passed: 1,127 tests passed, eight API database-dependent tests skipped. API 639 passed/8 skipped; web 296; UI 48; field 34; API client 7; i18n 6; extension contracts 15; Marketplace client 12; Marketplace server 35; WhatsApp 35. Theme/Language test scripts also validated/built their declared release assets. OpenAPI checker ran through the API test script. |
+| Lint | `pnpm lint` passed; the configured web lint task was cached. |
+| Types | `pnpm check-types` failed on the existing owned `api/src/plugins/profile/connection-service.test.mts:18` TS7060 generic-arrow syntax; 11 tasks passed/cached and the API task failed. No waiver or source repair applied. |
 | Production build | Not run: root build depends on the failing type prerequisite; no executable code or build configuration changed in this slice. Migration baseline must resolve that gate first. |
 | DB/RLS/live/browser/performance | Not run for this documentation-only slice. Eight existing DB regression skips are disclosed, not accepted as production evidence. No replacement application exists for comparative measurements; required cutover gates remain open. |
 

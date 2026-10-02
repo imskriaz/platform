@@ -38,13 +38,13 @@ The current locale contract accepts a two- or three-letter lowercase language wi
 Use the shared generator; do not introduce another catalog format or runtime:
 
 ```text
-corepack pnpm --filter @platform/language-bangla generate:gettext
-corepack pnpm --filter @platform/language-bangla check:gettext
-corepack pnpm --filter @platform/language-bangla check:manifest
-corepack pnpm --filter @platform/language-bangla check:coverage
-corepack pnpm --filter @platform/language-bangla test
-corepack pnpm --filter @platform/language-bangla build:marketplace
-corepack pnpm --filter @platform/language-bangla check:release
+pnpm --filter @platform/language-bangla generate:gettext
+pnpm --filter @platform/language-bangla check:gettext
+pnpm --filter @platform/language-bangla check:manifest
+pnpm --filter @platform/language-bangla check:coverage
+pnpm --filter @platform/language-bangla test
+pnpm --filter @platform/language-bangla build:marketplace
+pnpm --filter @platform/language-bangla check:release
 ```
 
 The generator validates quoted PO syntax, unique context plus message IDs, plural headers/indexes, locale identity, deterministic ordering, and deterministic MO bytes. `check:gettext` fails when POT or MO output is stale. `check:manifest` validates package-version parity and confined declared assets. `build:marketplace` derives `dist/<key>-<version>.zip` containing only the manifest and three catalogs.
@@ -52,7 +52,7 @@ The generator validates quoted PO syntax, unique context plus message IDs, plura
 English is deliberately different:
 
 ```text
-corepack pnpm --filter @platform/language-english check:release
+pnpm --filter @platform/language-english check:release
 ```
 
 Do not add a Marketplace build command to a source-only Language.
@@ -62,10 +62,10 @@ The shared CLI creates a synchronized catalog Language by default. Pass
 Marketplace artifact:
 
 ```text
-corepack pnpm extension create --family language --root languages/acme-bn --key acme-bn --name "Acme বাংলা" --author "Acme" --locale bn --flag "🇧🇩"
-corepack pnpm extension check --family language --root languages/acme-bn
-corepack pnpm extension pack --family language --root languages/acme-bn
-corepack pnpm extension inspect --family language --archive languages/acme-bn/dist/acme-bn-1.0.0.zip
+pnpm extension create --family language --root languages/acme-bn --key acme-bn --name "Acme বাংলা" --author "Acme" --locale bn --flag "🇧🇩"
+pnpm extension check --family language --root languages/acme-bn
+pnpm extension pack --family language --root languages/acme-bn
+pnpm extension inspect --family language --archive languages/acme-bn/dist/acme-bn-1.0.0.zip
 ```
 
 `inspect` parses POT, PO, and MO and cross-checks message identities, plural

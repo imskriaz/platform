@@ -10,7 +10,7 @@ Audit date: 2026-09-01. Scope: Core extension contracts, compiled Plugins, Theme
 | Themes | `twentytwentyfive` (safe default), `community` | `api/src/core/themes/registry.ts`, `web/src/themes/registry.ts` |
 | Languages | `english`, `bangla` | `api/src/core/languages/registry.ts`, `languages/*/manifest.json` |
 
-The three families have separate manifests, registries, lifecycle authorities, storage roots, and Marketplace validation. No Language executable entry point is present. Generated workspace links and `.turbo` files are development artifacts.
+The three families have separate manifests, registries, lifecycle authorities, storage roots, and Marketplace validation. No Language executable entry point is present. Generated workspace links are development artifacts.
 
 ## Current verification evidence
 

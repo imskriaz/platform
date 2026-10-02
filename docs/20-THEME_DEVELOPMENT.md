@@ -107,10 +107,10 @@ manifest, template, semantic CSS, archive, and ZIP inspection checks used by
 CI:
 
 ```text
-corepack pnpm extension create --family theme --root themes/acme-site --key acme-site --name "Acme Site" --author "Acme"
-corepack pnpm extension check --family theme --root themes/acme-site
-corepack pnpm extension pack --family theme --root themes/acme-site
-corepack pnpm extension inspect --family theme --archive themes/acme-site/dist/acme-site-1.0.0.zip
+pnpm extension create --family theme --root themes/acme-site --key acme-site --name "Acme Site" --author "Acme"
+pnpm extension check --family theme --root themes/acme-site
+pnpm extension pack --family theme --root themes/acme-site
+pnpm extension inspect --family theme --archive themes/acme-site/dist/acme-site-1.0.0.zip
 ```
 
 Child Themes may omit inherited templates only when the exact parent is an
@@ -118,13 +118,13 @@ installed Marketplace release. The archive inspector rejects executable or
 unknown files and validates the effective declarative asset contract.
 
 ```text
-corepack pnpm --filter @platform/theme-community generate:tokens
-corepack pnpm --filter @platform/theme-community check:tokens
-corepack pnpm --filter @platform/theme-community check:theme-assets
-corepack pnpm --filter @platform/theme-community check-types
-corepack pnpm --filter @platform/theme-community test
-corepack pnpm --filter @platform/theme-community build:marketplace
-corepack pnpm --filter @platform/theme-community check:release
+pnpm --filter @platform/theme-community generate:tokens
+pnpm --filter @platform/theme-community check:tokens
+pnpm --filter @platform/theme-community check:theme-assets
+pnpm --filter @platform/theme-community check-types
+pnpm --filter @platform/theme-community test
+pnpm --filter @platform/theme-community build:marketplace
+pnpm --filter @platform/theme-community check:release
 ```
 
 `check:theme-assets` verifies manifest/package version parity, root-template completeness, file confinement, template syntax, bounded `theme.json`, and semantic CSS. `build:marketplace` repeats semantic validation and derives `dist/<key>-<version>.zip`. It includes `manifest.json`, `style.css`, `theme.json`, templates, and any present `parts/`, `patterns/`, or `styles/`; it excludes compiled source.

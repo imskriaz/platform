@@ -1,15 +1,15 @@
 # Platform
 
-Node.js/Next.js/PostgreSQL multi-Network, multi-Site platform.
+Node.js/React/Vite/Fastify/PostgreSQL multi-Network, multi-Site platform.
 
 Authorities: migrations for schema, OpenAPI for HTTP, compiled registries for capabilities, code/tests for implementation, `AGENTS.md` for work rules, and `PROJECT_LOG.md` for coordination. Do not duplicate implemented behavior in prose.
 
 ```powershell
 Copy-Item .env.example .env
-corepack enable
-corepack pnpm install --frozen-lockfile
+# Install pnpm 11 once on the machine, then use the repository-pinned package manager.
+pnpm install --frozen-lockfile
 node tools/platform.mjs doctor
-corepack pnpm db:migrate
+pnpm db:migrate
 npm run dev
 ```
 
@@ -23,7 +23,7 @@ Keep browser checks close to the change:
 
 ```powershell
 # Start the managed local stack
-corepack pnpm dev
+pnpm dev
 
 # Open a route and inspect it with the free Playwright CLI
 npx --yes --package @playwright/cli playwright-cli open http://localhost:3000/

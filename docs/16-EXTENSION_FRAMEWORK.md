@@ -58,7 +58,7 @@ Plugin and Theme settings use the same per-language editing experience as Core-o
 - Plugin data lifecycle is owner-defined but host-controlled: migrations are append-only and dependency-ordered, install/upgrade callbacks run only after the required migration prefix, and uninstall is an explicit idempotent removal hook for Plugin-owned data. Large cleanup resumes through the durable task ledger; shared identity, Core data, legal/audit records, lifecycle ledgers, and diagnostic evidence are retained. Content-addressed extension files are garbage-collected only when no active or rollback release references them and the retention policy permits removal.
 - Translation identity and fallback behavior belong to each resource authority, while locale catalogs belong to the Language registry. Do not store editable translations in an opaque global meta blob or duplicate the same message in Core, a Plugin, a Theme, and a Language.
 - A release is compliant only when every user-facing Core/Plugin/Theme string is catalog-addressable and every supported editable object has explicit per-locale coverage states (override, fallback, or unavailable) with safe reset and conflict handling.
-- Plugin and Theme source code may use the single shared Core extension TypeScript config; per-family configs contain only local include globs. Generated `node_modules/` links and `.turbo/` caches are workspace artifacts, ignored by Git, and are never release contents.
+- Plugin and Theme source code may use the single shared Core extension TypeScript config; per-family configs contain only local include globs. Generated `node_modules/` links are workspace artifacts, ignored by Git, and are never release contents.
 
 ## Cross-family compatibility contract
 
