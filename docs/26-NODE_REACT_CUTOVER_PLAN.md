@@ -145,15 +145,13 @@ were also mixed, including +20.29% public-list p95 in trial two and +10.26%
 admin p99 in trial one. Preserve all trials rather than selecting favorable
 results; full frontend/extension journeys and resource/recovery gates stay open.
 
-The independent Text tools journey audit found a separate unresolved recovery
-contract: Plugin operation keys are currently in memory, and refresh can create
-another record/Task after an unknown result. Host record creation and Task enqueue
-commit in separate broker transactions, so queue rejection can leave a saved
-record. Per-effect deduplication does not establish atomic operation completion.
-Generic browser recovery alone is insufficient: a bounded server command/payload
-and effect-replay authority is needed before safe durable operation replay can be
-accepted. Scope must include requester, Site, owner, operation and generation;
-expiry must remain valid after pruning and downstream Task retention. Complete
+The Text tools journey audit identified operation recovery as an acceptance gap.
+Browser keys now survive refresh, and the broker has a shared effect/receipt
+transaction. These changes still need real database and complete browser failure
+acceptance. Pending-command recovery, expiry after pruning, and transactional
+replay authorization remain open; per-effect deduplication alone does not prove
+safe operation replay. Scope includes requester, Site, owner, operation and
+generation; expiry must remain valid after downstream Task retention. Complete
 Settings/Analyzer/record translation-reset-delete browser and failure acceptance
 remains open; the Post recovery result must not be applied to this surface.
 
@@ -170,6 +168,7 @@ the shared UI owns bounded session-local recovery. No Plugin receives a client.
 | Case | Required behavior |
 |---|---|
 | Exact retry/concurrency/response loss/refresh | Preserve original command/payload; completed authorized replay returns the stored receipt without rerunning callbacks or Tasks. |
+| Several Record creations in one command | Bound and distinguish effect identities; independent rows in the same collection must not collide, while retries preserve each identity. The current invocation-only record namespace permits one creation per collection and needs an owning SDK/broker contract. |
 | Queue full, invalid output, host failure, timeout or process death | Roll back PostgreSQL effects; seal and drain admitted host work, release connection/resources within bounded lifetimes. A swallowed host error cannot become success. |
 | Payload/revision/scope/requester/generation change | Explicit conflict or denial; never substitute current input/settings or adopt another activation. |
 | Expiry, pruning and downstream Task cleanup | Immutable deadline still rejects after pruning; completed replay cannot enqueue a Task again when its older dedup row is gone. |
@@ -189,13 +188,36 @@ on its client. Keep the current exclusive installation fence
 until Task dedup races, lifecycle writer coverage and contention gates are closed;
 a shared-reader switch alone would make exact-envelope admission unsafe.
 
-Pending receipts are deliberately fail-closed on a later retry if the process
-dies before the transaction settles; retrying a command whose first process may
-have committed only some host effects could duplicate a Record, Task, or
-outbox reservation. Expired rows are pruned in bounded batches before the
+Pending receipts currently fail closed on a later retry. Admission commits
+separately from the effect transaction, so a failed invocation can leave a pending
+row with no usable recovery path. This is unfinished recovery, not an accepted
+reliability guarantee. Expired rows are pruned in bounded batches before the
 per-requester command ceiling is checked. The request hash canonicalizes nested
 JSON object key order and the UUID constraint matches the published versions
-1–8 command identity contract.
+1–8 command identity contract. An immutable deadline enforced after pruning is
+still required to prevent an old identity from being admitted as a new command.
+
+The broker now pins requester/policy and Language locks before installation/Site,
+resets Task/notification RLS flags for each host service, bounds host-call count,
+seals admission and drains active work before rollback. Any host failure taints
+settlement even if Plugin code catches it. Rollback invalidates owner-derived
+cache; staging cache publication until commit remains an open requirement.
+
+The next clean cutover moves ledger admission, current operation authorization,
+settings revision validation, invocation and receipt into this same client.
+Use `readPluginApplicationSettings` on that client; opening another settings
+transaction while holding the installation lock can deadlock. Require the
+broker session and transaction-only ledger APIs; remove optional standalone
+fallbacks. Operation-specific UUIDv7 identities will carry immutable creation
+time, following the shared Post creation command pattern; generic Task/record
+UUID contracts remain separate. Update OpenAPI, generated clients, browser
+recovery and a forward migration together. Existing uncertain pending commands
+remain explicit conflicts until their immutable expiry can be established.
+Replay needs bounded exercised-capability and final Record-state witnesses so
+revocation, edits and deletion cannot expose stale output. Both declarative and
+trusted UI recovery must bind requester and tenant and persist intent before
+submission. Real PostgreSQL concurrency/rollback and rendered refresh/retry
+journeys are required to accept this slice.
 
 Plugin Task admission now also takes a narrower transaction advisory lock derived
 from the canonical owner/generation/Site/task/requester/deduplication identity
@@ -204,13 +226,18 @@ lookup race while preserving the existing exclusive lifecycle fence. The
 completed operation receipt remains the recovery authority after a committed
 session; an unresolved pending row is never replayed as a new invocation.
 
-The browser portion of this slice now retains an unresolved Plugin operation key
-and exact input/settings signature in bounded `sessionStorage`, scoped by Plugin
-version and activation generation. A refresh can retry the same mounted operation
-with the same key; corrupt or oversized state fails closed, and changed input or
-settings requires an explicit discard. This is a browser recovery improvement,
-not the server command ledger or atomic effect guarantee required for final
-Analyzer acceptance.
+The trusted UI currently stores an unresolved key and input/settings signature
+in `sessionStorage`, scoped only by Plugin version/generation. It does not store
+the original payload or restore it after refresh; declarative forms remain
+memory-only. An initial failed storage write can leave a memory entry that
+bypasses persistence on retry, and unavailable storage silently falls back to
+memory. Input edits discard intent automatically, and callers clear receipts
+before validating response version. These are acceptance failures. The owning
+fix must use existing `AdminEnvironment` requester/Network/Site identity, persist
+the complete bounded original command before admission, expose exact recovery
+and confirmed discard in both UIs, and preserve intent on storage, cancellation
+or response-validation failure. Current browser code does not prove safe
+refresh/retry recovery.
 
 ## Post creation recovery acceptance record
 
