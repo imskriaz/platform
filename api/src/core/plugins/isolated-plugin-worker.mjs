@@ -1,22 +1,33 @@
 import { pathToFileURL } from 'node:url';
+import { isAllowedPluginSql, PLUGIN_SQL_RELATIONS } from './plugin-sql-policy.mjs';
+import { validPluginCommandIdentity } from '../../../../core/extensions/src/plugin-command-identity.mjs';
+
+process.once('disconnect', () => process.exit(1));
 
 const PROTOCOL_VERSION = 2;
 const MAX_CONTRIBUTIONS = 32;
-const MAX_ACTIVE_INVOCATIONS = 16;
 const MAX_MESSAGE_BYTES = 1024 * 1024;
-const MAX_SQL_BYTES = 16 * 1024;
 const MAX_SQL_PARAMETERS = 64;
 const MAX_CREDENTIAL_BYTES = 44 * 1024;
 const MAX_CIPHERTEXT_BYTES = 64 * 1024;
-const FORBIDDEN_SQL = /\b(?:copy|set\s+role|create|alter|drop|grant|revoke|vacuum|truncate|call)\b/iu;
-const ANONYMOUS_DO_SQL = /^(?:(?:\s+)|(?:--[^\r\n]*(?:\r?\n|$))|(?:\/\*[\s\S]*?\*\/))*do\b/iu;
 const PLUGIN_KEY = /^[a-z][a-z0-9-]{0,63}$/u;
 const CONTRIBUTION_KEY = /^[a-z][a-z0-9-]{0,63}(?:\.[a-z][a-z0-9-]{0,63})+$/u;
 const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
 const TRANSPORT = /^[a-z][a-z0-9_]{0,31}(?:\.[a-z][a-z0-9_]{0,31})?$/u;
 const CONTRACT_ID = /^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9.-]{0,63}$/u;
 
-const [entryPath, expectedKey, expectedVersion] = process.argv.slice(2);
+const [entryPath, expectedKey, expectedVersion, resourceArgument] = process.argv.slice(2);
+let workerResources;
+try {
+  workerResources = JSON.parse(resourceArgument);
+  if (!workerResources || typeof workerResources !== 'object' || Array.isArray(workerResources)
+    || Object.keys(workerResources).length !== 3
+    || !Number.isSafeInteger(workerResources.maxInvocations) || workerResources.maxInvocations < 1
+    || !Number.isSafeInteger(workerResources.maxPendingRequests) || workerResources.maxPendingRequests < 1
+    || !Number.isSafeInteger(workerResources.maxHostServices) || workerResources.maxHostServices < 1
+    || workerResources.maxHostServices > MAX_CONTRIBUTIONS) fail('worker.input_invalid');
+  workerResources = Object.freeze(workerResources);
+} catch { fail('worker.input_invalid'); }
 if (!entryPath || !PLUGIN_KEY.test(expectedKey ?? '') || !VERSION.test(expectedVersion ?? '')) {
   fail('worker.input_invalid');
 }
@@ -30,7 +41,7 @@ try {
   if (!registration || typeof registration !== 'object' || Array.isArray(registration)) {
     fail('registration.invalid');
   }
-  const allowed = new Set(['registerNotificationDrivers', 'registerManagedChannelConnections', 'registerContracts']);
+  const allowed = new Set(['registerNotificationDrivers', 'registerManagedChannelConnections', 'registerContracts', 'registerApplication', 'registerRuntime']);
   const names = Object.keys(registration);
   if (names.length === 0 || names.some((name) => !allowed.has(name) || typeof registration[name] !== 'function')) {
     fail('registration.surface_invalid');
@@ -41,6 +52,12 @@ try {
   const contractInstances = new Map();
   const notificationDriverInstances = new Map();
   const managedConnectionInstances = new Map();
+  const applicationOperations = new Map();
+  const applicationHooks = new Map();
+  let application;
+  let runtime;
+  const taskHandlers = new Map();
+  const hostHookHandlers = new Map();
   const invocationContext = new (await import('node:async_hooks')).AsyncLocalStorage();
   const runTransaction = (context, operation) => {
     const invocation = invocationContext.getStore();
@@ -97,7 +114,48 @@ try {
       },
     }));
   }
-  if (notificationDrivers.length + managedConnections.length + contractDescriptors.length === 0) fail('registration.empty');
+  if (typeof registration.registerApplication === 'function') {
+    registration.registerApplication(Object.freeze({
+      register(descriptor, handlers) {
+        if (application || !descriptor || descriptor.sdkVersion !== 1 || !Array.isArray(descriptor.operations)
+          || descriptor.operations.length < 1 || descriptor.operations.length > 16 || !Array.isArray(descriptor.hooks)
+          || descriptor.hooks.length > 32 || !handlers || typeof handlers !== 'object') fail('registration.application_invalid');
+        application = descriptor;
+        for (const operation of descriptor.operations) {
+          if (typeof operation.key !== 'string' || !operation.key.startsWith(`${expectedKey}.`)
+            || applicationOperations.has(operation.key) || typeof handlers.operations?.[operation.key] !== 'function') fail('registration.application_invalid');
+          applicationOperations.set(operation.key, handlers.operations[operation.key]);
+        }
+        for (const hook of descriptor.hooks) {
+          if (typeof hook.key !== 'string' || !hook.key.startsWith(`${expectedKey}.`) || applicationHooks.has(hook.key)
+            || !['action', 'filter'].includes(hook.kind) || typeof handlers.hooks?.[hook.key] !== 'function') fail('registration.application_invalid');
+          applicationHooks.set(hook.key, { ...hook, handle: handlers.hooks[hook.key] });
+        }
+        if (Object.keys(handlers.operations).length !== applicationOperations.size
+          || Object.keys(handlers.hooks ?? {}).length !== applicationHooks.size) fail('registration.application_invalid');
+      },
+    }));
+  }
+  if (typeof registration.registerRuntime === 'function') {
+    registration.registerRuntime(Object.freeze({ register(descriptor, handlers) {
+      if (runtime || !descriptor || descriptor.sdkVersion !== 1 || !Array.isArray(descriptor.tasks) || descriptor.tasks.length > 16
+        || !Array.isArray(descriptor.services) || descriptor.services.length > workerResources.maxHostServices || !handlers || typeof handlers !== 'object') fail('registration.runtime_invalid');
+      runtime = descriptor;
+      for (const task of descriptor.tasks) {
+        if (typeof task.key !== 'string' || !task.key.startsWith(`${expectedKey}.`) || taskHandlers.has(task.key)
+          || typeof handlers.tasks?.[task.key] !== 'function') fail('registration.runtime_invalid');
+        taskHandlers.set(task.key, handlers.tasks[task.key]);
+      }
+      if (!Array.isArray(descriptor.hooks) || descriptor.hooks.length > 8) fail('registration.runtime_invalid');
+      for (const hook of descriptor.hooks) {
+        if (typeof hook.key !== 'string' || !hook.key.startsWith(`${expectedKey}.`) || hostHookHandlers.has(hook.key)
+          || typeof handlers.hooks?.[hook.key] !== 'function') fail('registration.runtime_invalid');
+        hostHookHandlers.set(hook.key, { kind: hook.kind, handle: handlers.hooks[hook.key] });
+      }
+      if (Object.keys(handlers.tasks ?? {}).length !== taskHandlers.size || Object.keys(handlers.hooks ?? {}).length !== hostHookHandlers.size) fail('registration.runtime_invalid');
+    } }));
+  }
+  if (!application && !runtime && notificationDrivers.length + managedConnections.length + contractDescriptors.length === 0) fail('registration.empty');
   send({
     type: 'ready',
     protocolVersion: PROTOCOL_VERSION,
@@ -106,6 +164,8 @@ try {
       notificationDrivers,
       managedConnections,
       contractDescriptors,
+      ...(application ? { application } : {}),
+      ...(runtime ? { runtime } : {}),
   });
   const invocations = new Map();
   process.on('message', (message) => {
@@ -118,7 +178,7 @@ try {
     } else if (message.type === 'cancel' && typeof message.id === 'string') {
       invocations.get(message.id)?.abort(new Error('Plugin invocation was cancelled.'));
     } else if (message.type === 'invoke') {
-      void invoke(message, notificationDriverInstances, managedConnectionInstances, contractInstances, invocations, invocationContext, runTransaction);
+      void invoke(message, notificationDriverInstances, managedConnectionInstances, contractInstances, invocations, invocationContext, runTransaction, applicationOperations, applicationHooks, taskHandlers, runtime, hostHookHandlers);
     }
   });
 } catch (error) {
@@ -127,19 +187,24 @@ try {
     : 'registration.load_failed');
 }
 
-async function invoke(message, notificationDrivers, managedConnections, contracts, invocations, invocationContext, runTransaction) {
+async function invoke(message, notificationDrivers, managedConnections, contracts, invocations, invocationContext, runTransaction, applicationOperations, applicationHooks, taskHandlers, runtime, hostHookHandlers) {
   const id = typeof message.id === 'string' && /^[A-Za-z0-9-]{1,64}$/u.test(message.id) ? message.id : '';
-  if (!id || invocations.has(id) || invocations.size >= MAX_ACTIVE_INVOCATIONS
+  if (!id || invocations.has(id)
     || !Array.isArray(message.args) || jsonBytes(message.args) > MAX_MESSAGE_BYTES
     || !Number.isSafeInteger(message.deadlineAt) || message.deadlineAt <= Date.now()
     || message.deadlineAt > Date.now() + 120_000) {
     return send({ type: 'result', id, ok: false, error: { code: 'invocation.invalid' } });
   }
+  if (invocations.size >= workerResources.maxInvocations) return send({ type: 'result', id, ok: false, error: { code: 'worker.overloaded', retryable: true } });
   const controller = new AbortController();
   invocations.set(id, controller);
   const timeout = setTimeout(() => controller.abort(new Error('Plugin invocation deadline exceeded.')), Math.max(1, message.deadlineAt - Date.now()));
   try {
     let operation;
+    const host = Object.freeze({ call(service, input) {
+      if (!runtime?.services.includes(service) || controller.signal.aborted) throw coded('host.unavailable');
+      return request({ type: 'host-call', invocationId: id, service, input });
+    } });
     if (message.target === 'notificationDriver' && message.method === 'send') {
       const driver = notificationDrivers.get(message.key);
       if (!driver || message.args.length !== 2) throw coded('invocation.unavailable');
@@ -158,13 +223,49 @@ async function invoke(message, notificationDrivers, managedConnections, contract
         ...(message.args[1] && typeof message.args[1] === 'object' ? message.args[1] : {}),
         signal: controller.signal,
       }));
+    } else if (message.target === 'pluginOperation' && message.method === 'invoke') {
+      const handler = applicationOperations.get(message.key);
+      const context = message.args[1];
+      if (!handler || message.args.length !== 2 || !context || context.version !== expectedVersion
+        || !validPluginCommandIdentity(context.idempotencyKey)) throw coded('invocation.unavailable');
+      let activeHooks = 0;
+      const hook = async (kind, key, value) => {
+        const definition = applicationHooks.get(key);
+        if (!definition || definition.kind !== kind || activeHooks >= 8 || controller.signal.aborted) throw coded('invocation.hook_invalid');
+        activeHooks += 1;
+        try {
+          const result = await definition.handle(value, Object.freeze({ signal: controller.signal }));
+          if (kind === 'filter' && jsonBytes(result) > MAX_MESSAGE_BYTES) throw coded('invocation.result_too_large');
+          return kind === 'filter' ? result : undefined;
+        } finally { activeHooks -= 1; }
+      };
+      operation = () => handler(message.args[0], Object.freeze({
+        settings: Object.freeze({ ...context.settings }), idempotencyKey: context.idempotencyKey,
+        signal: controller.signal, ...(runtime ? { host } : {}),
+        applyFilters: (key, value) => hook('filter', key, value),
+        doAction: (key, value) => hook('action', key, value),
+      }));
+    } else if (message.target === 'pluginTask' && message.method === 'invoke') {
+      const handler = taskHandlers.get(message.key); const context = message.args[1];
+      if (!handler || message.args.length !== 2 || context?.version !== expectedVersion
+        || typeof context.idempotencyKey !== 'string' || context.idempotencyKey.length < 1
+        || context.idempotencyKey.length > 192) throw coded('invocation.unavailable');
+      operation = () => handler(message.args[0], Object.freeze({ signal: controller.signal, idempotencyKey: context.idempotencyKey, host }));
+    } else if (message.target === 'pluginHook' && message.method === 'invoke') {
+      const definition = hostHookHandlers.get(message.key);
+      if (!definition || message.args.length !== 2 || message.args[1]?.version !== expectedVersion) throw coded('invocation.unavailable');
+      operation = async () => {
+        const result = await definition.handle(message.args[0], Object.freeze({ signal: controller.signal }));
+        return definition.kind === 'action' ? null : result;
+      };
     } else {
       throw coded('invocation.unavailable');
     }
-    const value = await invocationContext.run({ id }, async () => Promise.race([
-      Promise.resolve().then(() => operation()),
-      new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })),
-    ]));
+    // Never acknowledge cancellation while the operation is still running.
+    // Cooperative handlers settle; the supervisor terminates an uncooperative
+    // process after its bounded cancellation grace period.
+    const value = await invocationContext.run({ id }, async () => operation());
+    controller.signal.throwIfAborted();
     if (jsonBytes(value) > MAX_MESSAGE_BYTES) throw coded('invocation.result_too_large');
     send({ type: 'result', id, ok: true, value });
   } catch (error) {
@@ -172,6 +273,12 @@ async function invoke(message, notificationDrivers, managedConnections, contract
   } finally {
     clearTimeout(timeout);
     invocations.delete(id);
+    controller.abort(coded('host.unavailable'));
+    for (const [requestId, pending] of requests) {
+      if (pending.invocationId !== id) continue;
+      requests.delete(requestId);
+      pending.reject(coded('host.unavailable'));
+    }
   }
 }
 
@@ -181,8 +288,7 @@ async function transactionRpc(invocationId, operation) {
   await request({ type: 'transaction-begin', id, invocationId });
   const client = Object.freeze({
     query: async (sql, values = []) => {
-      if (typeof sql !== 'string' || sql.length === 0 || Buffer.byteLength(sql, 'utf8') > MAX_SQL_BYTES
-        || FORBIDDEN_SQL.test(sql) || ANONYMOUS_DO_SQL.test(sql) || sql.includes(';') || !Array.isArray(values)
+      if (!isAllowedPluginSql(sql, PLUGIN_SQL_RELATIONS) || !Array.isArray(values)
         || values.length > MAX_SQL_PARAMETERS || jsonBytes(values) > MAX_MESSAGE_BYTES) {
         throw coded('transaction.query_invalid');
       }
@@ -228,12 +334,20 @@ function validCredentialBinding(value) {
 const requests = new Map();
 let requestCounter = 0;
 function request(message) {
-  if (requests.size >= MAX_ACTIVE_INVOCATIONS * 4) return Promise.reject(coded('host.overloaded'));
+  if (requests.size >= workerResources.maxPendingRequests) {
+    const rejected = Promise.reject(coded('host.overloaded', true));
+    void rejected.catch(() => undefined);
+    return rejected;
+  }
   const requestId = `${process.pid}-${++requestCounter}`;
-  return new Promise((resolvePromise, reject) => {
-    requests.set(requestId, { resolve: resolvePromise, reject });
+  const pending = new Promise((resolvePromise, reject) => {
+    requests.set(requestId, { resolve: resolvePromise, reject, invocationId: message.invocationId });
     send({ ...message, requestId });
   });
+  // A Plugin may deliberately omit await. Observe rejection internally without
+  // changing the returned promise or hiding failure from an awaiting handler.
+  void pending.catch(() => undefined);
+  return pending;
 }
 
 process.on('message', (message) => {
@@ -256,9 +370,10 @@ function safeError(error) {
   });
 }
 
-function coded(code) {
+function coded(code, retryable) {
   const error = new Error('Plugin invocation failed.');
   error.code = code;
+  if (typeof retryable === 'boolean') error.retryable = retryable;
   return error;
 }
 

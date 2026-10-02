@@ -6,6 +6,216 @@ into an executable delivery sequence. It is a planning authority, not evidence
 that the replacement has been implemented or that it is faster than the current
 application.
 
+## Implementation status
+
+The cutover is active on `feat/node-react-cutover`; the rollback control point
+is `cutover-next-baseline-20261001`. The work covers the full plan, including
+independent extensions and recovery, rather than only replacing the web build.
+The current worktree is implementation in progress and is not an accepted release.
+
+| Area | Current state | Required before acceptance |
+|---|---|---|
+| Node HTTP and React browser cutover | Production build,211-operation parity, startup/shutdown and general browser gates passed | Complete extension journeys, fault recovery and comparative gates |
+| Real-time transport | Authorized Socket.IO hints, bounded connected-Site inheritance/distribution projection and HTTP resynchronization authored | Restricted-role/query-plan, isolation, revocation, reconnect, saturation and restart evidence |
+| Installed Plugins and Themes | Independent application/UI packages, owner catalogs, safe Post hooks, typed records, declarative blocks/widgets/shortcodes and Theme reference authored | Remaining general SDK surfaces; complete lifecycle, browser and recovery acceptance |
+| Tasks, outbox and assets | Restricted PostgreSQL admission/recovery checks passed | Actual process death, reboot and backup/restore evidence |
+| Resource use and performance | Bounds and monitoring implemented; baseline dependencies provisioned | Reproducible comparative measurements and recovery gates |
+| Release | No cutover acceptance yet | Full regression, database, security, Playwright, documentation, commit and push |
+
+Passing a framework build or a reference Plugin alone does not close any remaining
+SDK row or establish performance or reliability parity.
+
+Current implementation and evidence:
+
+- Settings now have signed bounded declarations, inherited source/revision metadata,
+  explicit missing/saved-empty locale state, field override/reset commands, URL
+  selection, draft recovery and a real independently packaged reference UI.
+  Focused browser/API/artifact and restricted database concurrency checks pass;
+  process restart and complete Settings Playwright acceptance remain open.
+- Installed records use database-owned activation generations and owner permission
+  checks; declarative blocks/widgets/shortcodes and owner catalogs are authored.
+  Focused broker/task and packaging checks pass after fixture/runtime repairs.
+  Full lifecycle and browser acceptance remain open.
+- Installation has bounded admission, deadlines, shared expanded archive budgets,
+  transactional dependency staging and awaited file cleanup. Tasks/live transport
+  have recovery implementations. Comparative resource/restart evidence remains open.
+- Verification on 2026-10-02: full API PostgreSQL regression passed 988/988
+  with zero skips; the selected restricted database suite passed 31/31 and a
+  disposable clean reset/seed applied all 75 migrations. Root tooling passed
+  52/52; workspace regression passed (API 957 with 27 unconfigured database
+  skips, browser 374/374). Node implements all 211 OpenAPI operations and generated
+  types have no drift. Lint passed; production build passed all 16 tasks.
+- Authenticated production Playwright covered public, admin and Plugins routes at
+  all four required viewports, with keyboard, overflow, console and request checks.
+  This does not cover every extension journey. Full extension lifecycle/browser
+  acceptance remains open.
+  The dedicated Post committed-response-loss drill also passed all four viewports:
+  exact command replay returned one result, with zero console errors and complete
+  canonical archive/delete cleanup. Three DELETE transport cancellation events
+  were reconciled against their confirmed HTTP 204 results. Navigation-cancelled
+  GETs were excluded; four intentional POST failures were recorded.
+- The browser drill exposed an ambiguous PostgreSQL status parameter during Post
+  updates. Explicit VARCHAR typing fixes archive/publish SQL; owning checks passed
+  22/22 and the rebuilt production artifact passed all 16 build tasks. Subsequent
+  workspace regression, lint, web types and browser recovery gates passed.
+
+Remaining acceptance includes complete browser/lifecycle coverage of independent
+role/Post-type contributions, cache/media/requester-notification brokers, tasks,
+and aggregate artifact storage, plus actual process restart and backup/restore.
+Their owning restricted database cases passed; this does not replace those gates.
+Post creation now has bounded UUIDv7 command metadata, exact-payload replay,
+current authorized result reads, transactional quota/cleanup and session-local
+editor recovery. Restricted database and four-viewport lost-response browser
+coverage passed. Actual web-process death/restart also passed: the same session
+and command returned the same Post, with one list result and canonical cleanup. Expired or corrupt local commands require an explicit
+new-draft decision after reviewing existing drafts.
+Both creation entry points retain a confirmed Post and its latest revision if a
+later update or browser recovery-storage cleanup fails. Corrupt recovery fields
+are rejected before network admission. The authored four-viewport browser drill
+drops a response only after a confirmed commit, refreshes, retries the same
+command and checks canonical cleanup; this drill passed on 2026-10-02.
+Post revisions remain opaque hashes. A mutation receipt may replace only its
+scoped pre-save detail, using exact revision equality; newer refetched detail
+for the same Post takes authority. A confirmed translation keeps its separate
+Post identity during partial recovery. Ignored storage removals also fail closed
+and preserve the command for retry.
+Task requester identity and dispatch security corrections are now authored,
+including current policy/requester transaction fences and atomic durable scheduler
+progress. Migration00072 applied and restricted database authority checks passed;
+actual process restart and complete security acceptance remain open.
+All database, browser, security, resource comparison, final regression and cutover
+gates below remain mandatory. No milestone is accepted or published yet.
+
+## Runtime recovery and first comparative evidence
+
+On 2026-10-02, an isolated production-runtime drill committed one Post, killed
+the owning web process, restarted it with the same configuration and retried the
+same command/session. The result retained its identity and the list contained
+exactly one Post. A separate owning notification-worker death made readiness
+unavailable after 13,844 ms against a configured 15,000 ms stale-heartbeat limit;
+worker replacement restored readiness and the Post remained readable. Canonical
+archive/delete and logout completed; all owned child processes settled. This
+establishes those process cases, not operating-system reboot or backup restore.
+
+The extended drill then cleanly stopped the exact isolated PostgreSQL cluster,
+confirmed readiness failure within the request deadline, restarted the same
+cluster and confirmed readiness recovery. The same authenticated Post command
+again returned the original result. Latest worker-stale detection was 14,840 ms
+against the same 15,000 ms limit; canonical cleanup succeeded. This covers a real
+database stop/start and retained data, not backup consistency or restoration of
+extension/media/publisher storage.
+
+The first clean paired HTTP experiment used the pinned Next baseline and current
+replacement, the same isolated seeded database/canonical Site and a shared audit
+notification worker. Three alternating rounds measured 120 reads per scenario
+per target at concurrency four; all sampled bodies matched and both targets had
+zero request errors. Replacement-versus-baseline latency deltas were:
+
+| Identical GET workload | p50 | p95 | p99 |
+|---|---:|---:|---:|
+| Platform info | -33.14% | -36.81% | -37.35% |
+| Public Post list | -23.90% | -50.75% | -33.11% |
+| Authorized admin Post list | -8.08% | +210.77% | +170.82% |
+
+The admin tail-latency regression is unresolved. These small samples are not
+sufficient to choose a frontend or establish performance parity. The runner
+correctly reports inconclusive because the whole-product equivalence record is
+missing. Repeated larger runs and resource attribution must investigate the
+variance; no faster-platform claim is accepted from these measurements.
+
+A larger follow-up used 600 reads per scenario/target (3,600 total HTTP reads).
+All sampled responses matched with zero errors. Deltas remained mixed: info
+p99 +26.20%, public-list p50 +2.49%, and admin p95 +5.88% / p99 +16.51%.
+Windows owning web-process CPU during the paired experiment was 17.33 seconds
+for Next and 14.41 seconds for the replacement. Working-set samples grew from
+62.1 to 99.1 MiB for Next and 94.9 to 174.6 MiB for the replacement. These are
+before/after samples, not memory peaks or complete system totals; the shared
+worker/database and descendant processes are excluded. Higher replacement
+memory remains unresolved pending repeated same-process/steady-state checks.
+No resource-parity gate is accepted.
+
+Three additional same-process trials each ran 3,600 paired HTTP reads. All
+responses matched and both targets had zero errors. Owning web CPU was lower
+for the replacement in each trial (12.30/11.05/10.98 seconds versus
+17.23/14.61/14.33 seconds). Final working sets varied with both processes:
+replacement 135.8/106.5/155.2 MiB; Next 142.5/138.3/169.0 MiB. The earlier
+higher-memory sample did not repeat consistently, but these samples establish
+neither a steady-state plateau nor whole-system resource parity. Tail deltas
+were also mixed, including +20.29% public-list p95 in trial two and +10.26%
+admin p99 in trial one. Preserve all trials rather than selecting favorable
+results; full frontend/extension journeys and resource/recovery gates stay open.
+
+The independent Text tools journey audit found a separate unresolved recovery
+contract: Plugin operation keys are currently in memory, and refresh can create
+another record/Task after an unknown result. Host record creation and Task enqueue
+commit in separate broker transactions, so queue rejection can leave a saved
+record. Per-effect deduplication does not establish atomic operation completion.
+Generic browser recovery alone is insufficient: a bounded server command/payload
+and effect-replay authority is needed before safe durable operation replay can be
+accepted. Scope must include requester, Site, owner, operation and generation;
+expiry must remain valid after pruning and downstream Task retention. Complete
+Settings/Analyzer/record translation-reset-delete browser and failure acceptance
+remains open; the Post recovery result must not be applied to this surface.
+
+## Generic operation recovery: next complete slice
+
+The bounded outcome is one authorized Plugin operation with a durable receipt:
+record writes, Task admission and notification outbox reservation commit together;
+unknown responses recover that original command. A command migration/RLS owns
+scope, requester, owner, operation, payload identity, generation, deadline and
+result. OpenAPI/generated clients own HTTP admission; the broker owns effect
+permissions and transaction execution; the supervisor owns host-call settlement;
+the shared UI owns bounded session-local recovery. No Plugin receives a client.
+
+| Case | Required behavior |
+|---|---|
+| Exact retry/concurrency/response loss/refresh | Preserve original command/payload; completed authorized replay returns the stored receipt without rerunning callbacks or Tasks. |
+| Queue full, invalid output, host failure, timeout or process death | Roll back PostgreSQL effects; seal and drain admitted host work, release connection/resources within bounded lifetimes. A swallowed host error cannot become success. |
+| Payload/revision/scope/requester/generation change | Explicit conflict or denial; never substitute current input/settings or adopt another activation. |
+| Expiry, pruning and downstream Task cleanup | Immutable deadline still rejects after pruning; completed replay cannot enqueue a Task again when its older dedup row is gone. |
+| Capacity or recovery-storage failure | Deny before effects; bounded command count/bytes/cleanup. Corrupt state and ignored storage removal remain explicit recovery states. |
+| Permission loss, edited/deleted result or partial recovery | Reauthorize before receipt/effect access; retain unresolved intent and provide review/recovery rather than silently issue another command. |
+| Parallel calls and shared pool | Serialize service context changes; preacquire policy/Language/lifecycle locks in writer-compatible order; reserve capacity for ordinary HTTP/readiness. |
+| Cache and external work | Stage derived cache changes until commit; failed publication invalidates cache without reexecuting committed effects. Provider/filesystem delivery uses its owning outbox/idempotency contract. |
+
+Supervisor settlement is now implemented and focused checks passed 36/36. Full
+PostgreSQL regression passed 988/988 zero skips; types, lint and workspace regression
+passed after that change. The command authority, atomic broker session and recovery
+UI above are not implemented yet. Keep the current exclusive installation fence
+until Task dedup races, lifecycle writer coverage and contention gates are closed;
+a shared-reader switch alone would make exact-envelope admission unsafe.
+
+## Post creation recovery acceptance record
+
+The outcome is an authorized editor recovering one draft creation after an unknown
+response, including a browser refresh. Migration00075 owns bounded recovery
+metadata; the Post remains the sole content authority. `CreatePost.command_key`
+is the HTTP contract, and `post-creation-command.ts` owns deadline/admission
+policy and the shared Post JSON body bound (including worst-case escaping).
+Create/update/autosave and local creation recovery consume that same bound.
+All creation entry points use one session-local command per authenticated
+user, Site and editor intent. The current transaction rechecks requester policy
+and effective Post-type availability before effects and replay reads.
+
+| Case | Required result and evidence |
+|---|---|
+| Normal and exact concurrent retry | One committed Post; every exact retry returns its current authorized result. Six independent database clients and production browser flow required. |
+| Offline, timeout, response loss and refresh | Retain original payload/key before dispatch; recover that command before applying later edits. Browser network interruption/refresh required. |
+| Changed payload or expired key | Conflict; never infer identity from a slug or silently issue another command. Unit and database checks required. |
+| Missing/deleted result | Fail closed; retain the command tombstone until expiry. Review existing drafts before explicit new intent. Database and browser checks required. |
+| Permission/identity/type revocation | Current same-transaction fences deny creation or replay; no quota consumption or Post effects. Concurrent revocation coverage required. |
+| Partial creation/publication | Creation metadata and Post effects commit together. Failed later publication/reconciliation keeps edits and the confirmed Post in context. Browser failure evidence required. |
+| Command capacity and storage full | Bounded metadata admission and cleanup; database/file failure rolls back; local command-storage failure prevents dispatch. Injected database/local-storage checks required. |
+| Reboot and reconnect | New process/client sees committed metadata; lost response is recovered from canonical HTTP state. Cross-client fixtures alone do not prove actual restart. |
+| Queue full and hook failure | Creation introduces no queue. Existing action admission can fail after a durable Post commit; retry recovers the Post and does not repeat the creation action. Owning hook/outbox gates remain separate. |
+| Cleanup and recovery | Prune only a bounded expired batch; immutable key expiry prevents recreation after pruning. Explicit user confirmation is required to discard an unresolved local command. |
+
+This slice does not change publishing, translation, block, media, notification or
+Plugin data authorities. Their current contracts and cutover acceptance gates
+remain required. Restricted database, four-viewport response-loss and actual web-process restart
+evidence passed. Remaining failure/lifecycle gates stay open; exactly-once hook
+delivery is not claimed.
+
 ## Outcome
 
 Deliver one Node.js application that preserves the existing PostgreSQL, OpenAPI,
@@ -91,6 +301,62 @@ Admission control must reject or shed work before those ceilings are exceeded;
 cleanup must return resources after cancellation, timeout, disconnect, failed
 activation, restart, and rollback. Measurements must not include secrets,
 personal data, or unbounded diagnostic payloads.
+
+Artifact cleanup must distinguish Platform download/extraction ownership
+from Marketplace publisher ownership. The authored cutover now gives Platform
+stores `EXTENSION_STORAGE_ROOT` and binds publisher upload/download stores
+explicitly to `MARKETPLACE_STORAGE_ROOT`. Media retains `ASSET_STORAGE_ROOT`.
+One shared typed validator rejects missing, relative, filesystem-root, equal
+or nested paths at Platform startup; publisher startup requires its own root.
+There is no old-root fallback or automatic filesystem move. Restore each owner
+from a consistent snapshot and validate active/rollback releases before restart.
+The authored listener startup also resolves existing ancestors without creating
+storage, rejecting symlink/junction equal or nested roots, dangling aliases,
+loops and filesystem-root targets. Destructive retention still requires fresh
+physical-target checks and reference locks; startup validation alone does not
+authorize pruning. Bounded retention and restore/restart acceptance remain
+required before deletion can be enabled. Ownership/default-root, configuration
+and physical alias cases are authored, unrun. Production
+installer clients now have authored process-lifetime ownership so registry
+refresh retains live admission; the held-request acceptance case is unrun.
+The authored shared HTTP body operation now retains its deadline and admission
+through metadata/archive consumption and cancellation settlement. Decoded bytes
+are bounded independently from compressed wire lengths; archives stop at their
+signed byte ceiling. Invalid or partial bodies never trigger transport replay.
+An unresponsive provider fails readiness after bounded cleanup grace and keeps
+its physical slot until actual settlement; replacing the process is required.
+Body, late-response, cleanup, circuit and all-family metadata cases are authored
+but unrun. The authored installation lifetime now also covers graph traversal,
+snapshots, archive download, file storage/preparation and guarded database
+staging. `EXTENSION_INSTALL_TIMEOUT_MS` defaults to 180,000 ms (50–600,000);
+cleanup grace defaults to 1,000 ms (50–5,000). Production Plugin/Theme/Language
+families share one process-lifetime admission map with concurrency two (1–8)
+through `EXTENSION_INSTALL_CONCURRENCY`; there is no waiting queue. Duplicate
+owner/release work coalesces, conflicting/full work fails before another fetch,
+and nested HTTP operations await actual settlement before returning the outer
+lease. Monotonic checks prevent another phase or a new commit after expiry.
+Existing database bounds remain unchanged. A late commit response remains
+uncertain and requires the existing exact-release recovery; no rollback is
+claimed for an already committed result. Non-responsive work keeps its slot,
+fails readiness once and requires process replacement. Unit, all-family phase,
+default-reporter and restricted PostgreSQL expiry cases are authored, unrun.
+Artifact retention remains unfinished.
+
+The authored installation resource configuration caps distinct signed archive
+bytes across each dependency plan before file preparation or database staging.
+`EXTENSION_INSTALL_MAX_PLAN_BYTES` defaults to 100 MiB with a 1 MiB–1 GiB range;
+an over-budget dependency is rejected before expanding its children. Shared
+diamond nodes count once, and the exact ceiling remains admissible. Startup
+policy is frozen per client. Public all-family boundary/restart cases are
+authored, unrun. A separate `EXTENSION_INSTALL_MAX_EXPANDED_BYTES` ceiling now
+reserves validated uncompressed ZIP totals before extraction: default 200 MiB,
+range 1 MiB–2 GiB, alongside the existing 100 MiB per-archive limit. Each immutable
+release counts once across preparation, cached reuse and race retry. Sequential
+inspection/extraction/integrity readers await stream/file cleanup before returning.
+Expanded boundary, identity and delayed storage-failure cases are authored, unrun.
+These plan limits do not bound retained orphan bytes or total filesystem usage;
+retention/global quota, measured admission/deadline overhead and recovery acceptance
+remain open.
 
 The comparison report must show both absolute usage and the delta from the
 Next.js baseline under the same workload. Accept the replacement only when no
@@ -207,6 +473,23 @@ already active generation until validation and activation succeed.
    business state.
 6. Test duplicate commands, stale revisions, partial delivery, process restart,
    cross-worker fanout, and recovery after database/provider failure.
+
+Post/block hints retain source identifiers only inside the host. One read-only
+batch projects connected Sites through the existing Network ancestry and exact
+Post distribution records; it publishes only a `content` cache hint. Site
+availability uses the same projection. Direct distribution changes stay local
+to their target, and rare topology changes force fresh authorization and HTTP
+resynchronization. No durable event replay or second hierarchy is introduced.
+
+`LIVE_CONTENT_SOURCES` bounds each coalesced source batch (default 32, maximum
+256). There is one active lookup and one bounded pending batch per process;
+candidate Sites are bounded by connection admission. `LIVE_CONTENT_TIMEOUT_MS`
+defaults to 5,000 ms and is bounded from 1,000 to 10,000 ms. Overflow, lookup
+failure, deadline, listener loss and shutdown revoke pending hints and require
+resynchronization. A lookup retains its slot until actual settlement, including
+after its clients disconnect. Unit, restricted PostgreSQL projection/query-plan
+and Socket.IO recovery cases are authored and unrun; representative load and
+full browser/production recovery evidence remain required.
 
 ## Phase 6: reliability completion
 
