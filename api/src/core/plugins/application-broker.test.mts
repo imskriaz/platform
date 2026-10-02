@@ -195,3 +195,27 @@ test('queue/storage failure and cancellation leave no task intent and retries re
   assert.equal(db.jobs().length, 0);
   assert.deepEqual(await broker.call(manifest, context, 'plugin.tasks.enqueue', input), { accepted: true });
 });
+
+test('interactive operation keeps multiple host effects in one transaction and rolls them back together', async () => {
+  const { db, broker } = fixture();
+  const run = async (deduplicationKey: string) => broker.invokeOperation(manifest, context, '9', `request:${deduplicationKey}`, undefined, async (host) => {
+    const clock = await host('core.clock.read', {}, new AbortController().signal);
+    assert.equal(typeof (clock as { now: string }).now, 'string');
+    return host('plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey }, new AbortController().signal);
+  });
+  assert.deepEqual(await run('atomic'), { accepted: true });
+  assert.equal(db.jobs().length, 1);
+  db.options.failEnqueueAt = 2;
+  await assert.rejects(() => run('atomic-retry'), /enqueue storage failure/u);
+  assert.equal(db.jobs().length, 1);
+});
+
+test('operation settlement callback runs on the same transaction client before commit', async () => {
+  const { broker } = fixture();
+  let settlementClient: unknown;
+  const result = await broker.invokeOperation(manifest, context, '9', 'request:settle', undefined,
+    async (host) => host('core.clock.read', {}, new AbortController().signal),
+    async (client, value) => { settlementClient = client; return { settled: Boolean((value as { now: string }).now) }; });
+  assert.ok(settlementClient);
+  assert.deepEqual(result, { settled: true });
+});

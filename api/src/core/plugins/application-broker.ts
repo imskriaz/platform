@@ -57,6 +57,20 @@ export class PluginApplicationBroker {
     return generation;
   }
   async call(manifest: PluginManifest, context: AdminRequestContext, service: string, input: unknown, signal?: AbortSignal, expectedGeneration?: string, invocationKey?: string, taskKey?: string): Promise<unknown> {
+    try {
+      return await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
+        userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin,
+        siteAdmin: service.startsWith('plugin.records.') || PLUGIN_BOUNDED_HOST_SERVICES.includes(service as PluginBoundedHostService) ? context.transactionContext?.siteAdmin : true,
+        taskProducer: service === 'plugin.tasks.enqueue', notificationDelivery: service === 'plugin.notifications.enqueue', ...(signal ? { signal } : {}) },
+        (client) => this.callInTransaction(client, manifest, context, service, input, signal, expectedGeneration, invocationKey, taskKey));
+    } catch (error) {
+      if (PLUGIN_BOUNDED_HOST_SERVICES.includes(service as PluginBoundedHostService) && service.startsWith('plugin.cache.')) this.hostServices.cache.removeOwner(manifest.key);
+      throw error;
+    }
+  }
+
+  async callInTransaction(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, service: string, input: unknown,
+    signal?: AbortSignal, expectedGeneration?: string, invocationKey?: string, taskKey?: string): Promise<unknown> {
     signal?.throwIfAborted();
     if (!manifest.runtime?.services.includes(service as typeof manifest.runtime.services[number])) throw new PluginApplicationUnavailableError();
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('The host service input is invalid.');
@@ -67,10 +81,7 @@ export class PluginApplicationBroker {
     const boundedInput=bounded?boundedHostInput(service as PluginBoundedHostService,input):undefined;
     const recordInput = records ? pluginRecordInput(service as PluginRecordOperation, input, invocationKey) : undefined;
     if (!records && !bounded && Object.keys(value).some((key) => !(enqueue ? ['key', 'payload', 'deduplicationKey', 'delayMs'] : []).includes(key))) throw new TypeError('The host service input is invalid.');
-    const result=await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
-      userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin,
-      siteAdmin: records||bounded ? context.transactionContext?.siteAdmin : true, taskProducer: enqueue,
-      notificationDelivery:service==='plugin.notifications.enqueue', ...(signal ? { signal } : {}) }, async (client) => {
+    const result = await (async () => {
       // Acquire policy/requester fences before Site/hierarchy row locks, matching
       // policy writer ordering and pinning authorization through commit.
       if (taskKey) context = await this.authorizeTask(client, manifest, context, taskKey);
@@ -147,10 +158,36 @@ export class PluginApplicationBroker {
         payload: envelope, pluginAuthority: { origin, ownerKey: manifest.key, version: manifest.version, generation, taskKey: task.key, ...(origin === 'requester' ? { requesterUserId: context.actor.userId } : {}) } });
       signal?.throwIfAborted();
       return { accepted: taskId !== null };
-    }).catch(error=>{if(bounded&&service.startsWith('plugin.cache.'))this.hostServices.cache.removeOwner(manifest.key);throw error;});
+    })();
     try{signal?.throwIfAborted();context.transactionContext?.assertActive?.();}
     catch(error){if(bounded&&service.startsWith('plugin.cache.'))this.hostServices.cache.removeOwner(manifest.key);throw error;}
     return result;
+  }
+  /** Runs an interactive Plugin operation and all host effects in one database
+   * transaction. Host calls are serialized because one PoolClient is the
+   * operation's authoritative transaction boundary. */
+  async invokeOperation<T>(manifest: PluginManifest, context: AdminRequestContext, expectedGeneration: string,
+    invocationKey: string, signal: AbortSignal | undefined,
+    invoke: (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>) => Promise<T>,
+    settle?: (client: PoolClient, value: T) => Promise<T>): Promise<T> {
+    return this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
+      userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin, siteAdmin: false,
+      ...(signal ? { signal } : {}) }, async (client) => {
+      const generation = await this.fence(client, manifest, context, expectedGeneration);
+      let serial: Promise<unknown> = Promise.resolve();
+      const hostCall = (service: string, input: unknown, hostSignal: AbortSignal) => {
+        const result = serial.then(() => this.callInTransaction(client, manifest, context, service, input,
+          hostSignal, generation, invocationKey));
+        serial = result.then(() => undefined, () => undefined);
+        return result;
+      };
+      const result = await invoke(hostCall);
+      await serial;
+      const settled = settle ? await settle(client, result) : result;
+      signal?.throwIfAborted();
+      context.transactionContext?.assertActive?.();
+      return settled;
+    });
   }
   async recordDescriptor(manifest: PluginManifest, context: AdminRequestContext, tableKey: string, signal?: AbortSignal): Promise<PluginRecordDescriptor> {
     signal?.throwIfAborted();

@@ -178,21 +178,19 @@ the shared UI owns bounded session-local recovery. No Plugin receives a client.
 | Parallel calls and shared pool | Serialize service context changes; preacquire policy/Language/lifecycle locks in writer-compatible order; reserve capacity for ordinary HTTP/readiness. |
 | Cache and external work | Stage derived cache changes until commit; failed publication invalidates cache without reexecuting committed effects. Provider/filesystem delivery uses its owning outbox/idempotency contract. |
 
-Supervisor settlement is now implemented and focused checks passed 36/36. Full
-PostgreSQL regression passed 988/988 zero skips; types, lint and workspace regression
-passed after that change. The command authority, atomic broker session and recovery
-UI above are not implemented yet. The durable operation command authority and
-completed-receipt replay are now implemented in migrations 00076-00078 and the
-shared application service. It persists the scoped requester, owner, version,
-generation, request hash, and expiry before invocation, then returns a validated
-completed receipt on exact retry. Host Record and Task effects still commit in
-their own authorities, so this is not yet an atomic broker session. Keep the
-current exclusive installation fence
+Supervisor settlement is now implemented and focused checks passed 36/36. The
+durable operation command authority and completed-receipt replay are implemented
+in migrations 00076-00078 and the shared application service. It persists the
+scoped requester, owner, version, generation, request hash, and expiry before
+invocation, then returns a validated completed receipt on exact retry. The
+atomic broker session is implemented: Record, Task, notification outbox, and
+receipt settlement share one fenced transaction, and host calls are serialized
+on its client. Keep the current exclusive installation fence
 until Task dedup races, lifecycle writer coverage and contention gates are closed;
 a shared-reader switch alone would make exact-envelope admission unsafe.
 
-Pending receipts are deliberately fail-closed on a later retry until the
-atomic broker session is available; retrying a command whose first process may
+Pending receipts are deliberately fail-closed on a later retry if the process
+dies before the transaction settles; retrying a command whose first process may
 have committed only some host effects could duplicate a Record, Task, or
 outbox reservation. Expired rows are pruned in bounded batches before the
 per-requester command ceiling is checked. The request hash canonicalizes nested
@@ -202,9 +200,9 @@ JSON object key order and the UUID constraint matches the published versions
 Plugin Task admission now also takes a narrower transaction advisory lock derived
 from the canonical owner/generation/Site/task/requester/deduplication identity
 before reading or inserting the envelope. This closes the concurrent equal-key
-lookup race while preserving the existing exclusive lifecycle fence. It does not
-make Record plus Task effects atomic; the completed operation receipt remains the
-recovery authority while the future atomic broker session is separately gated.
+lookup race while preserving the existing exclusive lifecycle fence. The
+completed operation receipt remains the recovery authority after a committed
+session; an unresolved pending row is never replayed as a new invocation.
 
 The browser portion of this slice now retains an unresolved Plugin operation key
 and exact input/settings signature in bounded `sessionStorage`, scoped by Plugin

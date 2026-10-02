@@ -19,13 +19,13 @@ export class PluginApplicationService {
   readonly #authorization: Pick<RoleAuthorizationService, 'allowed'>;
   readonly #settings: PluginApplicationSettingsStore;
   readonly #unavailable: (keys: readonly string[]) => Promise<ReadonlySet<string>>;
-  readonly #broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor'>;
+  readonly #broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor'> & Partial<Pick<PluginApplicationBroker, 'invokeOperation'>>;
   readonly #generations: typeof activePluginApplicationGenerations;
   readonly #operationCommands: PluginOperationCommandLedger;
   constructor(registrations: readonly MarketplacePluginRegistration[], activation: PluginActivationRepository,
     authorization: Pick<RoleAuthorizationService, 'allowed'>, settings: PluginApplicationSettingsStore,
     unavailable?: (keys: readonly string[]) => Promise<ReadonlySet<string>>,
-    broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor'> = new PluginApplicationBroker(activation),
+    broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor'> & Partial<Pick<PluginApplicationBroker, 'invokeOperation'>> = new PluginApplicationBroker(activation),
     generations: typeof activePluginApplicationGenerations = activePluginApplicationGenerations,
     operationCommands: PluginOperationCommandLedger = new PluginOperationCommandLedger()) {
     this.#registrations = new Map(registrations.map((registration) => [registration.manifest.key, registration]));
@@ -126,16 +126,32 @@ export class PluginApplicationService {
       if (replay) return replay;
       if (!settings) throw new PluginApplicationConflictError();
       signal?.throwIfAborted();
-      output = await process.invoke({ target: 'pluginOperation', method: 'invoke', key: operation.key,
-        args: [value, { version: manifest.version, settings: settings.values, idempotencyKey }], deadlineAt: Date.now() + 5_000,
-        ...(signal ? { signal } : {}),
-        ...(manifest.runtime ? { hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => this.#broker.call(manifest, context, service, input,
-          signal ? AbortSignal.any([signal, hostSignal]) : hostSignal, generation, idempotencyKey) } : {}),
+      const invoke = (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>) => process.invoke({ target: 'pluginOperation', method: 'invoke', key: operation.key,
+        args: [value, { version: manifest.version, settings: settings!.values, idempotencyKey }], deadlineAt: Date.now() + 5_000,
+        ...(signal ? { signal } : {}), ...(manifest.runtime ? { hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => hostCall(service, input,
+          signal ? AbortSignal.any([signal, hostSignal]) : hostSignal) } : {}),
       });
+      const settle = async (_client: unknown, raw: unknown) => {
+        let result: PluginApplicationResult;
+        try { result = { version: manifest.version, output: { ...validatePluginValues(operation.output, raw) } }; }
+        catch (error) { throw new IsolatedPluginError('invocation.output_invalid', { cause: error }); }
+        if (!command) throw new PluginApplicationConflictError();
+        if (this.#operationCommands.completeInTransaction) await this.#operationCommands.completeInTransaction(_client as never, command, result);
+        else await this.#operationCommands.complete(context, command, result, signal);
+        return result;
+      };
+      output = this.#broker.invokeOperation
+        ? await this.#broker.invokeOperation(manifest, context, generation, idempotencyKey, signal, invoke, settle)
+        : await process.invoke({ target: 'pluginOperation', method: 'invoke', key: operation.key,
+          args: [value, { version: manifest.version, settings: settings.values, idempotencyKey }], deadlineAt: Date.now() + 5_000,
+          ...(signal ? { signal } : {}), ...(manifest.runtime ? { hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => this.#broker.call(manifest, context, service, input,
+            signal ? AbortSignal.any([signal, hostSignal]) : hostSignal, generation, idempotencyKey) } : {}),
+        });
       signal?.throwIfAborted();
       await this.#broker.capture(manifest, context, signal, generation);
       signal?.throwIfAborted();
     } catch (error) { if (error instanceof PluginTaskRetiredError) throw new PluginApplicationUnavailableError(); throw error; }
+    if (this.#broker.invokeOperation) return output as unknown as PluginApplicationResult;
     let result: PluginApplicationResult;
     try { result = { version: manifest.version, output: { ...validatePluginValues(operation.output, output) } }; }
     catch (error) { throw new IsolatedPluginError('invocation.output_invalid', { cause: error }); }

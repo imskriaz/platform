@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import type { PluginApplicationResult } from '@platform/api-client';
 import type { AdminRequestContext } from '../admin-control/types.ts';
 import type { PluginManifest } from './types.ts';
@@ -85,14 +86,19 @@ export class PluginOperationCommandLedger {
     signal?.throwIfAborted();
     await this.run({ ...context.transactionContext, networkId: command.networkId, siteId: command.siteId, userId: command.requesterUserId,
       platformAdmin: context.actor.platformAdmin, siteAdmin: false, ...(signal ? { signal } : {}) }, async (client) => {
-      const updated = await client.query(
-        `UPDATE plugin_operation_command
-            SET status='completed', result=$1::JSONB, completed_at=NOW()
-          WHERE network_id=$2 AND site_id=$3 AND requester_user_id=$4 AND owner_key=$5 AND operation_key=$6 AND command_key=$7::UUID
-            AND request_hash=$8 AND owner_version=$9 AND activation_generation=$10::NUMERIC AND status='pending'`,
-        [JSON.stringify(result), command.networkId, command.siteId, command.requesterUserId, command.ownerKey, command.operationKey,
-          command.commandKey, command.requestHash, command.ownerVersion, command.generation]);
-      if (updated.rowCount !== 1) throw new PluginApplicationConflictError();
+      await this.completeInTransaction(client, command, result);
     });
+  }
+
+  async completeInTransaction(client: PoolClient, command: PluginOperationCommand, result: PluginApplicationResult): Promise<void> {
+    if (Buffer.byteLength(JSON.stringify(result), 'utf8') > PLUGIN_OPERATION_COMMAND_LIMITS.maxResultBytes) throw new PluginApplicationConflictError();
+    const updated = await client.query(
+      `UPDATE plugin_operation_command
+          SET status='completed', result=$1::JSONB, completed_at=NOW()
+        WHERE network_id=$2 AND site_id=$3 AND requester_user_id=$4 AND owner_key=$5 AND operation_key=$6 AND command_key=$7::UUID
+          AND request_hash=$8 AND owner_version=$9 AND activation_generation=$10::NUMERIC AND status='pending'`,
+      [JSON.stringify(result), command.networkId, command.siteId, command.requesterUserId, command.ownerKey, command.operationKey,
+        command.commandKey, command.requestHash, command.ownerVersion, command.generation]);
+    if (updated.rowCount !== 1) throw new PluginApplicationConflictError();
   }
 }
