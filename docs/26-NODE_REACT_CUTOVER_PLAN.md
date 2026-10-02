@@ -185,6 +185,13 @@ UI above are not implemented yet. Keep the current exclusive installation fence
 until Task dedup races, lifecycle writer coverage and contention gates are closed;
 a shared-reader switch alone would make exact-envelope admission unsafe.
 
+Plugin Task admission now also takes a narrower transaction advisory lock derived
+from the canonical owner/generation/Site/task/requester/deduplication identity
+before reading or inserting the envelope. This closes the concurrent equal-key
+lookup race while preserving the existing exclusive lifecycle fence. It does not
+replace the future operation command ledger or make record plus Task effects
+atomic.
+
 The browser portion of this slice now retains an unresolved Plugin operation key
 and exact input/settings signature in bounded `sessionStorage`, scoped by Plugin
 version and activation generation. A refresh can retry the same mounted operation

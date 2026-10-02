@@ -1,0 +1,204 @@
+import { createHash } from 'node:crypto';
+import type { PoolClient } from 'pg';
+import { validatePluginValues, validPluginActivationGeneration, PLUGIN_BOUNDED_HOST_SERVICES, type PluginBoundedHostService, type LanguageManifest } from '@platform/extensions';
+import {PluginBoundedHostServices,boundedHostInput} from './application-host-services.ts';
+import {lockPluginHostMessageLanguages} from './application-host-messages.ts';
+import { withTransaction } from '../../database/pool.ts';
+import type { AdminRequestContext } from '../admin-control/types.ts';
+import { TaskRepository } from '../tasks/repository.ts';
+import { taskResourceConfiguration, taskWorkerConfiguration } from '../tasks/configuration.ts';
+import type { PluginActivationRepository } from './activation.ts';
+import type { PluginManifest, PluginTransactionRunner } from './types.ts';
+import { PluginApplicationUnavailableError, PluginApplicationConflictError, readPluginApplicationSettings, siteScope } from './application-settings.ts';
+import { isDeepStrictEqual } from 'node:util';
+import type { RoleAuthorizationService } from '../roles/service.ts';
+import { lockPrimaryLocaleAvailability, lockPrimaryLocaleSite } from '../languages/primary-locale.ts';
+import { PluginRecordRepository, pluginRecordInput, type PluginRecordOperation } from './application-persistence.ts';
+import { PluginApplicationForbiddenError } from './application-settings.ts';
+import type { PluginRecordDescriptor } from '@platform/api-client';
+import { lockActiveSite } from '../tenancy/active-site-lock.ts';
+
+export const PLUGIN_DISPATCH_TASK = 'plugins.dispatch';
+export class PluginTaskRetiredError extends Error {
+  readonly code = 'plugin_generation_retired';
+  readonly retryable = false;
+}
+export class PluginTaskAuthorizationRevokedError extends Error {
+  readonly code = 'plugin_task_authorization_revoked';
+  readonly retryable = false;
+}
+
+/** Invocation identity is supplied by the host. Downloaded code may supply
+ * only exact bounded service inputs; SQL, actor and tenant are never inputs. */
+export class PluginApplicationBroker {
+  readonly activation: PluginActivationRepository;
+  readonly runTransaction: PluginTransactionRunner;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly recordRepository: PluginRecordRepository;
+  readonly hostServices:PluginBoundedHostServices;
+  readonly dependencies: Readonly<{ authorization?: Pick<RoleAuthorizationService, 'allowed'>; languageManifests?: () => readonly LanguageManifest[];hostServices?:PluginBoundedHostServices }>;
+  constructor(activation: PluginActivationRepository, runTransaction: PluginTransactionRunner = withTransaction,
+    environment: NodeJS.ProcessEnv = process.env,
+    dependencies: Readonly<{ authorization?: Pick<RoleAuthorizationService, 'allowed'>; languageManifests?: () => readonly LanguageManifest[];hostServices?:PluginBoundedHostServices }> = {}) {
+    this.activation = activation; this.runTransaction = runTransaction; this.environment = environment;
+    this.dependencies = dependencies; this.recordRepository = new PluginRecordRepository(environment);
+    this.hostServices=dependencies.hostServices??new PluginBoundedHostServices();
+  }
+  async capture(manifest: PluginManifest, context: AdminRequestContext, signal?: AbortSignal, expectedGeneration?: string): Promise<string> {
+    signal?.throwIfAborted();
+    const generation = await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id,
+      siteId: context.tenant.site_id, userId: context.actor.userId || undefined,
+      platformAdmin: context.actor.platformAdmin, siteAdmin: true, ...(signal ? { signal } : {}) }, async (client) => {
+      const generation = await this.fence(client, manifest, context, expectedGeneration);
+      signal?.throwIfAborted();
+      return generation;
+    });
+    signal?.throwIfAborted();
+    return generation;
+  }
+  async call(manifest: PluginManifest, context: AdminRequestContext, service: string, input: unknown, signal?: AbortSignal, expectedGeneration?: string, invocationKey?: string, taskKey?: string): Promise<unknown> {
+    signal?.throwIfAborted();
+    if (!manifest.runtime?.services.includes(service as typeof manifest.runtime.services[number])) throw new PluginApplicationUnavailableError();
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('The host service input is invalid.');
+    const value = input as Record<string, unknown>;
+    const enqueue = service === 'plugin.tasks.enqueue';
+    const records = service.startsWith('plugin.records.');
+    const bounded=PLUGIN_BOUNDED_HOST_SERVICES.includes(service as PluginBoundedHostService);
+    const boundedInput=bounded?boundedHostInput(service as PluginBoundedHostService,input):undefined;
+    const recordInput = records ? pluginRecordInput(service as PluginRecordOperation, input, invocationKey) : undefined;
+    if (!records && !bounded && Object.keys(value).some((key) => !(enqueue ? ['key', 'payload', 'deduplicationKey', 'delayMs'] : []).includes(key))) throw new TypeError('The host service input is invalid.');
+    const result=await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
+      userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin,
+      siteAdmin: records||bounded ? context.transactionContext?.siteAdmin : true, taskProducer: enqueue,
+      notificationDelivery:service==='plugin.notifications.enqueue', ...(signal ? { signal } : {}) }, async (client) => {
+      // Acquire policy/requester fences before Site/hierarchy row locks, matching
+      // policy writer ordering and pinning authorization through commit.
+      if (taskKey) context = await this.authorizeTask(client, manifest, context, taskKey);
+      if(bounded){
+        const permission=manifest.runtime!.hostPermissions?.find(({service:declared})=>declared===service);
+        if(!permission)throw new PluginApplicationForbiddenError();
+        if(context.actor.userId)context=await this.authorizeRequester(client,context,permission.capabilityKey,permission.action);
+        else{
+          const task=manifest.runtime!.tasks.find(({key})=>key===taskKey);
+          if(!taskKey||service==='plugin.notifications.enqueue'||!task?.origins.includes('scheduled')||!context.transactionContext?.taskWorker
+            ||task.capabilityKey!==permission.capabilityKey||task.action!==permission.action)throw new PluginApplicationForbiddenError();
+        }
+        if(service.startsWith('plugin.media.')&&context.actor.userId&&!(await this.dependencies.authorization?.allowed(context.actor,siteScope(context),'core.assets','view',context.transactionContext,client)))throw new PluginApplicationForbiddenError();
+      }
+      if (enqueue && context.actor.userId && typeof value.key === 'string') {
+        if (!manifest.runtime!.tasks.some(({key})=>key===value.key)) throw new PluginApplicationUnavailableError();
+        context = await this.authorizeTask(client, manifest, context, value.key);
+      }
+      if(service==='plugin.notifications.enqueue')await lockPluginHostMessageLanguages(client,context);
+      if (records) {
+        await lockPrimaryLocaleAvailability(client, context.tenant.network_id);
+        await lockPrimaryLocaleSite(client, context.tenant);
+      }
+      const generation = await this.fence(client, manifest, context, expectedGeneration);
+      signal?.throwIfAborted();
+      if(bounded){
+        if(service.startsWith('plugin.cache.'))return this.hostServices.cacheCall(manifest,context,generation,service as PluginBoundedHostService,boundedInput!);
+        return this.hostServices.call(client,manifest,context,generation,service as PluginBoundedHostService,boundedInput!,invocationKey);
+      }
+      if (records) {
+        const table = this.recordRepository.table(manifest, recordInput!.tableKey);
+        const permission = ['plugin.records.list', 'plugin.records.get'].includes(service) ? table.permissions.read : table.permissions.write;
+        const declaration = taskKey ? manifest.runtime?.tasks.find(({ key }) => key === taskKey) : undefined;
+        const trustedTask = Boolean(declaration?.origins.includes('scheduled') && context.transactionContext?.taskWorker === true
+          && !context.actor.userId && table.scope === 'site' && declaration.capabilityKey === permission.capabilityKey && declaration.action === permission.action);
+        if (!trustedTask && (!context.actor.userId || !(await this.dependencies.authorization?.allowed(context.actor, siteScope(context),
+          permission.capabilityKey, permission.action, context.transactionContext, client)))) throw new PluginApplicationForbiddenError();
+        const result = await this.recordRepository.execute(client, manifest, context, service as PluginRecordOperation, recordInput!,
+          this.dependencies.languageManifests?.() ?? [], signal);
+        signal?.throwIfAborted();
+        return result;
+      }
+      if (service === 'core.clock.read') return { now: new Date().toISOString() };
+      if (service === 'plugin.settings.read') {
+        if (!manifest.application) throw new PluginApplicationUnavailableError();
+        return readPluginApplicationSettings(client, manifest, context);
+      }
+      if (!enqueue || typeof value.key !== 'string' || typeof value.deduplicationKey !== 'string'
+        || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(value.deduplicationKey)
+        || (value.delayMs !== undefined && (!Number.isSafeInteger(value.delayMs) || Number(value.delayMs) < 0 || Number(value.delayMs) > 86_400_000))) throw new TypeError('The host service input is invalid.');
+      const task = manifest.runtime!.tasks.find(({ key }) => key === value.key);
+      if (!task) throw new PluginApplicationUnavailableError();
+      const origin = context.actor.userId ? 'requester' : context.transactionContext?.taskScheduler ? 'scheduled' : undefined;
+      if (!origin || !task.origins.includes(origin)) throw new PluginApplicationForbiddenError();
+      const payload = validatePluginValues(task.input, value.payload);
+      const identity = createHash('sha256').update(JSON.stringify([manifest.key, generation, context.tenant.network_id, context.tenant.site_id, task.key, origin, context.actor.userId || null, value.deduplicationKey])).digest('hex');
+      const envelope = { pluginKey: manifest.key, version: manifest.version, generation, taskKey: task.key, input: payload };
+      // The owner installation fence protects lifecycle changes. This narrower
+      // identity fence also serializes lookup plus enqueue so a concurrent
+      // equal-key request cannot both observe absence and rely on a swallowed
+      // unique-key conflict without comparing the winning envelope.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`plugin-task-dedup:${identity}`]);
+      signal?.throwIfAborted();
+      const existing = await client.query<{ payload: unknown }>('SELECT payload FROM background_tasks WHERE deduplication_key = $1 LIMIT 1', [`plugin:${identity}`]);
+      if (existing.rows[0]) {
+        if (!isDeepStrictEqual(existing.rows[0].payload, envelope)) throw new PluginApplicationConflictError();
+        return { accepted: false };
+      }
+      const repository = new TaskRepository(taskResourceConfiguration(this.environment), { write: (_context, operation) => operation(client) });
+      signal?.throwIfAborted();
+      const taskId = await repository.enqueue({ taskType: PLUGIN_DISPATCH_TASK, queueKey: taskWorkerConfiguration(this.environment).queueKey,
+        networkId: context.tenant.network_id, siteId: context.tenant.site_id, maxAttempts: task.maxAttempts,
+        availableAt: new Date(Date.now() + Number(value.delayMs ?? 0)), deduplicationKey: `plugin:${identity}`,
+        payload: envelope, pluginAuthority: { origin, ownerKey: manifest.key, version: manifest.version, generation, taskKey: task.key, ...(origin === 'requester' ? { requesterUserId: context.actor.userId } : {}) } });
+      signal?.throwIfAborted();
+      return { accepted: taskId !== null };
+    }).catch(error=>{if(bounded&&service.startsWith('plugin.cache.'))this.hostServices.cache.removeOwner(manifest.key);throw error;});
+    try{signal?.throwIfAborted();context.transactionContext?.assertActive?.();}
+    catch(error){if(bounded&&service.startsWith('plugin.cache.'))this.hostServices.cache.removeOwner(manifest.key);throw error;}
+    return result;
+  }
+  async recordDescriptor(manifest: PluginManifest, context: AdminRequestContext, tableKey: string, signal?: AbortSignal): Promise<PluginRecordDescriptor> {
+    signal?.throwIfAborted();
+    const table = this.recordRepository.table(manifest, tableKey);
+    if (!manifest.runtime?.services.includes('plugin.records.list')) throw new PluginApplicationUnavailableError();
+    const result = await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
+      userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin,
+      ...(signal ? { signal } : {}) }, async (client) => {
+      const generation = await this.fence(client, manifest, context);
+      if (table.scope === 'user' && !context.actor.userId || !(await this.dependencies.authorization?.allowed(context.actor,
+        siteScope(context), table.permissions.read.capabilityKey, table.permissions.read.action, context.transactionContext, client))) {
+        throw new PluginApplicationForbiddenError();
+      }
+      signal?.throwIfAborted();
+      return { plugin_key: manifest.key, table_key: table.key, version: manifest.version, activation_generation: generation };
+    });
+    signal?.throwIfAborted(); return result;
+  }
+  async fence(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, expectedGeneration?: string): Promise<string> {
+    if (!context.tenant.network_id || !context.tenant.site_id) throw new PluginTaskRetiredError();
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`plugin-installation:${manifest.key}`]);
+    const generation = (await client.query<{ generation: string | null }>('SELECT plugin_application_generation($1, $2) AS generation', [manifest.key, manifest.version])).rows[0]?.generation;
+    if (!validPluginActivationGeneration(generation) || (expectedGeneration !== undefined && expectedGeneration !== generation)
+      || !(await this.activation.enabled(siteScope(context), manifest, client))) throw new PluginTaskRetiredError();
+    if (!(await lockActiveSite(client, context.tenant, context.transactionContext?.signal))) throw new PluginTaskRetiredError();
+    return generation;
+  }
+  async authorizeTask(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, taskKey: string): Promise<AdminRequestContext> {
+    const definition = manifest.runtime?.tasks.find(({ key }) => key === taskKey);
+    const origin = context.actor.userId ? 'requester' : 'scheduled';
+    if (!definition?.origins.includes(origin)) throw new PluginTaskAuthorizationRevokedError();
+    if (origin === 'scheduled') {
+      if (!context.transactionContext?.taskWorker && !context.transactionContext?.taskScheduler) throw new PluginTaskAuthorizationRevokedError();
+      return context;
+    }
+    return this.authorizeRequester(client,context,definition.capabilityKey,definition.action);
+  }
+  async authorizeRequester(client:PoolClient,context:AdminRequestContext,capabilityKey:string,action:string):Promise<AdminRequestContext>{
+    const principal = (await client.query<{ platform_admin: boolean; network_admin: boolean }>(
+      'SELECT * FROM lock_current_requester($1::BIGINT,$2::BIGINT,$3::BIGINT)',
+      [context.actor.userId, context.tenant.network_id, context.tenant.site_id])).rows;
+    if (principal.length !== 1 || typeof principal[0]?.platform_admin !== 'boolean' || typeof principal[0]?.network_admin !== 'boolean') throw new PluginTaskAuthorizationRevokedError();
+    const current = { ...context, actor: { userId: context.actor.userId, networkId: context.tenant.network_id,
+      platformAdmin: principal[0].platform_admin, networkAdmin: principal[0].network_admin },
+      transactionContext: { ...context.transactionContext, platformAdmin: principal[0].platform_admin, networkAdmin: principal[0].network_admin, siteAdmin: false } };
+    await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.is_network_admin',$2,true),set_config('app.is_site_admin','false',true)",
+      [String(current.actor.platformAdmin), String(current.actor.networkAdmin)]);
+    if (!(await this.dependencies.authorization?.allowed(current.actor, siteScope(current), capabilityKey, action, current.transactionContext, client))) throw new PluginTaskAuthorizationRevokedError();
+    return current;
+  }
+}
