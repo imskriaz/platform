@@ -16,6 +16,20 @@ function manifest(){const source=structuredClone(applicationManifest) as any;
   source.runtime.notifications=[{key:'text-tools.complete',subjectMessage:'Complete',bodyMessage:'Work complete'}];source.runtime.messages.push('Complete','Work complete');
   return parsePluginManifest(source);}
 const asset={id:'7',file_name:'image.png',mime_type:'image/png',kind:'image' as const,size_bytes:123,alt_text:'Image',content_url:'/api/v1/assets/7/content',revision:'revision',status:'active' as const,created_at:'date',updated_at:'date',object_key:'private/path',checksum_sha256:'secret-hash',purge_started_at:null};
+test('operation rollback invalidates derived cache after worker or settlement failure',async()=>{
+  const db=applicationDatabase(),owner=manifest(),cache=new PluginDerivedCache();
+  const broker=new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([owner],db.runTransaction),db.runTransaction,{},
+    {hostServices:new PluginBoundedHostServices(cache),authorization:{allowed:async()=>true}});
+  for(const duringSettlement of [false,true]){
+    await assert.rejects(broker.invokeOperation(owner,applicationContext,'9','cache-rollback',undefined,async(host)=>{
+      assert.deepEqual(await host('plugin.cache.set',{key:'metrics',value:{count:2},ttlMs:1000},new AbortController().signal),{stored:true});
+      assert.deepEqual(await host('plugin.cache.get',{key:'metrics'},new AbortController().signal),{hit:true,value:{count:2}});
+      if(!duringSettlement)throw new Error('operation failed');
+      return {};
+    },async()=>{throw new Error('operation failed');}),/operation failed/u);
+    assert.equal(cache.resources().entries,0);
+  }
+});
 test('broker cache and media preserve owner/requester fences and expose only canonical active metadata',async()=>{
   const db=applicationDatabase(),owner=manifest(),cache=new PluginDerivedCache();let permitted=true,reads=0;
   const services=new PluginBoundedHostServices(cache,{active:async(_client,tenant,id)=>{assert.equal(tenant.site_id,'2');reads++;return id==='7'?asset:undefined;},list:async()=>({items:[asset],page:{total:1,offset:0,limit:16}})});

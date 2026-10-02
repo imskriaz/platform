@@ -221,22 +221,33 @@ export class OutboundHttpClient {
   async #perform<T>(url: string, init: RequestInit, signal: AbortSignal, deadline: number,
     consume: (response: Response, signal: AbortSignal) => Promise<T>, halfOpenProbe: boolean): Promise<T> {
     const idempotent = methodIsIdempotent(init.method ?? 'GET'); let attempt = 0;
-    const backoff = async () => {
-      await this.#sleep(Math.min(250 * (2 ** attempt), Math.max(1, deadline - this.#now())), signal);
+    const assertDeadline = () => {
       signal.throwIfAborted();
+      if (this.#now() >= deadline) throw new OutboundTimeoutError();
+    };
+    const backoff = async () => {
+      const remaining = deadline - this.#now();
+      const delay = 250 * (2 ** attempt);
+      await this.#sleep(Math.min(delay, Math.max(1, remaining)), signal);
+      signal.throwIfAborted();
+      // A timer may fire fractionally early. Waiting out the entire remaining
+      // budget cannot grant another attempt before the deadline timer runs.
+      if (remaining <= delay) throw new OutboundTimeoutError();
+      assertDeadline();
     };
     while (true) {
-      signal.throwIfAborted();
+      assertDeadline();
       let response: Response;
       try { response = await this.#fetch(url, { ...init, signal }); }
       catch (error) {
         this.#recordFailure(halfOpenProbe);
+        assertDeadline();
         if (!idempotent || attempt >= this.#maxRetries || this.#now() >= deadline || signal.aborted) throw error;
         await backoff(); attempt += 1; continue;
       }
-      if (signal.aborted) {
+      if (signal.aborted || this.#now() >= deadline) {
         try { await response.body?.cancel(); } catch { /* cancellation remains authoritative */ }
-        signal.throwIfAborted();
+        assertDeadline();
       }
       const retryable = statusIsRetryable(response.status);
       if (retryable) {
@@ -246,7 +257,7 @@ export class OutboundHttpClient {
         }
       }
       try {
-        const result = await consume(response, signal); signal.throwIfAborted();
+        const result = await consume(response, signal); assertDeadline();
         if (!retryable && (!this.#halfOpenProbe || halfOpenProbe)) this.#recordSuccess();
         return result;
       } catch (error) {

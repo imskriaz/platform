@@ -3,6 +3,7 @@ import test from 'node:test';
 import { PluginApplicationBroker, PluginTaskRetiredError, PluginTaskAuthorizationRevokedError } from './application-broker.ts';
 import { PluginApplicationConflictError, PluginApplicationUnavailableError, PluginApplicationForbiddenError } from './application-settings.ts';
 import type { TransactionContext } from '../../database/pool.ts';
+import type { PoolClient } from 'pg';
 import { PostgreSQLPluginActivationRepository } from './activation.ts';
 import { TaskQueueFullError } from '../tasks/repository.ts';
 import { applicationManifest as manifest, applicationContext as context, applicationDatabase } from './application-test-fixture.mts';
@@ -218,4 +219,85 @@ test('operation settlement callback runs on the same transaction client before c
     async (client, value) => { settlementClient = client; return { settled: Boolean((value as { now: string }).now) }; });
   assert.ok(settlementClient);
   assert.deepEqual(result, { settled: true });
+});
+
+test('caught host failures taint the whole operation and prevent settlement', async () => {
+  const { db, broker } = fixture(); let settled = false;
+  await assert.rejects(broker.invokeOperation(manifest, context, '9', 'caught', undefined, async (host) => {
+    await host('plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'caught' }, new AbortController().signal);
+    await host('core.database.query', {}, new AbortController().signal).catch(() => undefined);
+    return { ok: true };
+  }, async (_client, result) => { settled = true; return result; }), PluginApplicationUnavailableError);
+  assert.equal(settled, false); assert.equal(db.jobs().length, 0);
+});
+
+test('invocation failure drains active host work before rollback and skips queued effects', async () => {
+  const { broker } = fixture();
+  let release!: () => void; let entered!: () => void;
+  const active = new Promise<void>((resolve) => { entered = resolve; });
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  let finished = false; let calls = 0; let exited = false;
+  broker.callInTransaction = async () => { calls += 1; entered(); await blocked; finished = true; return {}; };
+  const running = broker.invokeOperation(manifest, context, '9', 'drain', undefined, async (host) => {
+    const first = host('core.clock.read', {}, new AbortController().signal);
+    const second = host('core.clock.read', {}, new AbortController().signal);
+    void first.catch(() => undefined); void second.catch(() => undefined);
+    await active;
+    throw new Error('worker failed');
+  }).finally(() => { exited = true; });
+  await active;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(exited, false);
+  release();
+  await assert.rejects(running, /worker failed/u);
+  assert.equal(finished, true); assert.equal(calls, 1);
+});
+
+test('operation host admission is bounded and sealed before settlement', async () => {
+  const db = applicationDatabase();
+  const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], db.runTransaction), db.runTransaction,
+    { PLUGIN_MAX_INVOCATION_HOST_CALLS: '1' });
+  let effects = 0; broker.callInTransaction = async () => { effects += 1; return {}; };
+  await assert.rejects(broker.invokeOperation(manifest, context, '9', 'bounded', undefined, async (host) => {
+    await host('core.clock.read', {}, new AbortController().signal);
+    await host('core.clock.read', {}, new AbortController().signal).catch(() => undefined);
+    return {};
+  }), PluginApplicationUnavailableError);
+  assert.equal(effects, 1);
+  let retained!: Parameters<Parameters<typeof broker.invokeOperation>[5]>[0];
+  await broker.invokeOperation(manifest, context, '9', 'sealed', undefined, async (host) => { retained = host; return {}; });
+  await assert.rejects(retained('core.clock.read', {}, new AbortController().signal), PluginApplicationUnavailableError);
+  assert.equal(effects, 1);
+});
+
+test('parent cancellation applies to host work even with an independent host signal', async () => {
+  const { db, broker } = fixture(); const controller = new AbortController(); let calls = 0;
+  broker.callInTransaction = async (_client, _manifest, _context, _service, _input, signal) => {
+    calls += 1; signal!.throwIfAborted(); return {};
+  };
+  await assert.rejects(broker.invokeOperation(manifest, context, '9', 'cancel', controller.signal, async (host) => {
+    controller.abort(new Error('request cancelled'));
+    await host('core.clock.read', {}, new AbortController().signal).catch(() => undefined);
+    return {};
+  }), /request cancelled/u);
+  assert.equal(calls, 0); assert.equal(db.jobs().length, 0);
+});
+
+test('operation pins requester and Language before installation and resets service RLS flags', async () => {
+  const db = applicationDatabase(); const queries: { sql: string; values: readonly unknown[] }[] = [];
+  const run: typeof db.runTransaction = (scope, operation) => db.runTransaction(scope, (client) => operation({
+    query: async (sql: string, values: readonly unknown[] = []) => { queries.push({ sql, values }); return client.query(sql, values as unknown[]); },
+  } as unknown as PoolClient));
+  const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], run), run, {}, { authorization: { allowed: async () => true } });
+  await broker.invokeOperation(manifest, context, '9', 'flags', undefined, async (host) => {
+    await host('plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'flags' }, new AbortController().signal);
+    return host('core.clock.read', {}, new AbortController().signal);
+  });
+  const position = (match: (query: typeof queries[number]) => boolean) => queries.findIndex(match);
+  assert.ok(position(({ sql }) => sql.includes('lock_current_requester')) < position(({ values }) => values[0] === 'languages:platform'));
+  assert.ok(position(({ values }) => values[0] === 'languages:site:1:2') < position(({ values }) => values[0] === 'plugin-installation:text-tools'));
+  const flags = queries.filter(({ sql }) => sql.includes("set_config('app.task_producer'"));
+  assert.deepEqual(flags.map(({ values }) => values), [['true', 'false'], ['false', 'false']]);
+  db.options.requesterActive = false;
+  await assert.rejects(broker.invokeOperation(manifest, context, '9', 'revoked', undefined, async () => ({})), PluginTaskAuthorizationRevokedError);
 });

@@ -314,6 +314,34 @@ test('native retry backoff cancels its timer and returns physical admission', as
   assert.equal(client.snapshot().unresponsive, false);
 });
 
+test('backoff consuming the remaining budget cannot retry when its timer fires early', async () => {
+  let now = 0; let attempts = 0; let cancelled = 0;
+  const delays: number[] = [];
+  const client = new OutboundHttpClient({ timeoutMs: 50, maxRetries: 1, now: () => now,
+    sleep: async (delay) => { delays.push(delay); now += delay - 1; },
+    fetchImpl: async () => { attempts += 1; return new Response(new ReadableStream({ cancel: () => { cancelled += 1; } }), { status: 503 }); },
+  });
+  await assert.rejects(client.request('https://dependency.invalid'), OutboundTimeoutError);
+  assert.deepEqual(delays, [50]); assert.equal(attempts, 1); assert.equal(cancelled, 1);
+  assert.equal(client.snapshot().active, 0); assert.equal(client.snapshot().unresponsive, false);
+});
+
+test('elapsed deadlines reject late transport and body success without waiting for timer dispatch', async () => {
+  for (const phase of ['transport', 'body'] as const) {
+    let now = 0; let cancelled = 0;
+    const client = new OutboundHttpClient({ timeoutMs: 50, now: () => now,
+      fetchImpl: async () => {
+        if (phase === 'transport') now = 50;
+        return new Response(new ReadableStream({ cancel: () => { cancelled += 1; } }));
+      },
+    });
+    await assert.rejects(client.requestBody('https://dependency.invalid', {}, async () => { now = 50; return 'late'; }), OutboundTimeoutError);
+    assert.equal(cancelled, 1); assert.equal(client.snapshot().active, 0);
+    now = 0;
+    assert.equal((await client.request('https://dependency.invalid').catch((error) => error)) instanceof OutboundTimeoutError, phase === 'transport');
+  }
+});
+
 test('caller cancellation remains the owning error throughout cleanup grace', async () => {
   const caller = new AbortController();
   let finish!: (response: Response) => void;

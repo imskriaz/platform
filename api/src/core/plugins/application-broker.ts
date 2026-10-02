@@ -17,6 +17,7 @@ import { PluginRecordRepository, pluginRecordInput, type PluginRecordOperation }
 import { PluginApplicationForbiddenError } from './application-settings.ts';
 import type { PluginRecordDescriptor } from '@platform/api-client';
 import { lockActiveSite } from '../tenancy/active-site-lock.ts';
+import { pluginSupervisorResourceConfiguration } from './supervisor-configuration.ts';
 
 export const PLUGIN_DISPATCH_TASK = 'plugins.dispatch';
 export class PluginTaskRetiredError extends Error {
@@ -107,6 +108,10 @@ export class PluginApplicationBroker {
       }
       const generation = await this.fence(client, manifest, context, expectedGeneration);
       signal?.throwIfAborted();
+      // Reset both flags on each shared-client call, matching standalone RLS
+      // context without carrying a previous service's authority forward.
+      await client.query("SELECT set_config('app.task_producer',$1,true),set_config('app.notification_delivery',$2,true)",
+        [String(enqueue), String(service === 'plugin.notifications.enqueue')]);
       if(bounded){
         if(service.startsWith('plugin.cache.'))return this.hostServices.cacheCall(manifest,context,generation,service as PluginBoundedHostService,boundedInput!);
         return this.hostServices.call(client,manifest,context,generation,service as PluginBoundedHostService,boundedInput!,invocationKey);
@@ -170,24 +175,68 @@ export class PluginApplicationBroker {
     invocationKey: string, signal: AbortSignal | undefined,
     invoke: (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>) => Promise<T>,
     settle?: (client: PoolClient, value: T) => Promise<T>): Promise<T> {
-    return this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
-      userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin, siteAdmin: false,
-      ...(signal ? { signal } : {}) }, async (client) => {
-      const generation = await this.fence(client, manifest, context, expectedGeneration);
-      let serial: Promise<unknown> = Promise.resolve();
-      const hostCall = (service: string, input: unknown, hostSignal: AbortSignal) => {
-        const result = serial.then(() => this.callInTransaction(client, manifest, context, service, input,
-          hostSignal, generation, invocationKey));
-        serial = result.then(() => undefined, () => undefined);
-        return result;
-      };
-      const result = await invoke(hostCall);
-      await serial;
-      const settled = settle ? await settle(client, result) : result;
-      signal?.throwIfAborted();
-      context.transactionContext?.assertActive?.();
-      return settled;
-    });
+    const limits = pluginSupervisorResourceConfiguration(this.environment);
+    try {
+      return await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
+        userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin, siteAdmin: false,
+        ...(signal ? { signal } : {}) }, async (client) => {
+        signal?.throwIfAborted();
+        // Policy/requester, Language hierarchy, then installation/Site is the
+        // writer-compatible order. Later host calls reacquire these held locks.
+        if (!context.actor.userId) throw new PluginApplicationForbiddenError();
+        context = await this.currentRequester(client, context);
+        if (manifest.runtime?.services.some((service) => service.startsWith('plugin.records.') || service === 'plugin.notifications.enqueue')) {
+          await lockPrimaryLocaleAvailability(client, context.tenant.network_id);
+          await lockPrimaryLocaleSite(client, context.tenant);
+        }
+        const generation = await this.fence(client, manifest, context, expectedGeneration);
+        let serial: Promise<unknown> = Promise.resolve();
+        let accepting = true;
+        let calls = 0;
+        let failed = false;
+        let failure: unknown;
+        const fail = (error: unknown) => {
+          if (!failed) { failed = true; failure = error; }
+        };
+        const hostCall = (service: string, input: unknown, hostSignal: AbortSignal) => {
+          if (!accepting || failed || ++calls > limits.maxHostCallsPerInvocation) {
+            const error = new PluginApplicationUnavailableError();
+            fail(error);
+            return Promise.reject(error);
+          }
+          const result = serial.then(() => {
+            if (failed) throw failure;
+            const combined = signal ? AbortSignal.any([signal, hostSignal]) : hostSignal;
+            combined.throwIfAborted();
+            return this.callInTransaction(client, manifest, context, service, input,
+              combined, generation, invocationKey);
+          });
+          serial = result.then(() => undefined, fail);
+          return result;
+        };
+        let result: T;
+        try { result = await invoke(hostCall); }
+        catch (error) { fail(error); throw error; }
+        finally {
+          accepting = false;
+          // Even when invoke fails while a host call is running, finish draining
+          // before rollback/releasing the PoolClient. Never start queued effects
+          // after the first failure.
+          await serial;
+        }
+        if (failed) throw failure;
+        const settled = settle ? await settle(client, result) : result;
+        if (failed) throw failure;
+        signal?.throwIfAborted();
+        context.transactionContext?.assertActive?.();
+        return settled;
+      });
+    } catch (error) {
+      // Derived entries are disposable; no value from a rolled-back operation
+      // may survive as a cached success.
+      this.hostServices.cache.removeOwner(manifest.key);
+      throw error;
+    }
   }
   async recordDescriptor(manifest: PluginManifest, context: AdminRequestContext, tableKey: string, signal?: AbortSignal): Promise<PluginRecordDescriptor> {
     signal?.throwIfAborted();
@@ -226,6 +275,11 @@ export class PluginApplicationBroker {
     return this.authorizeRequester(client,context,definition.capabilityKey,definition.action);
   }
   async authorizeRequester(client:PoolClient,context:AdminRequestContext,capabilityKey:string,action:string):Promise<AdminRequestContext>{
+    const current = await this.currentRequester(client, context);
+    if (!(await this.dependencies.authorization?.allowed(current.actor, siteScope(current), capabilityKey, action, current.transactionContext, client))) throw new PluginTaskAuthorizationRevokedError();
+    return current;
+  }
+  private async currentRequester(client: PoolClient, context: AdminRequestContext): Promise<AdminRequestContext> {
     const principal = (await client.query<{ platform_admin: boolean; network_admin: boolean }>(
       'SELECT * FROM lock_current_requester($1::BIGINT,$2::BIGINT,$3::BIGINT)',
       [context.actor.userId, context.tenant.network_id, context.tenant.site_id])).rows;
@@ -235,7 +289,6 @@ export class PluginApplicationBroker {
       transactionContext: { ...context.transactionContext, platformAdmin: principal[0].platform_admin, networkAdmin: principal[0].network_admin, siteAdmin: false } };
     await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.is_network_admin',$2,true),set_config('app.is_site_admin','false',true)",
       [String(current.actor.platformAdmin), String(current.actor.networkAdmin)]);
-    if (!(await this.dependencies.authorization?.allowed(current.actor, siteScope(current), capabilityKey, action, current.transactionContext, client))) throw new PluginTaskAuthorizationRevokedError();
     return current;
   }
 }
