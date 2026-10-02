@@ -8,6 +8,7 @@ import { FilePluginArtifactStore } from '@platform/marketplace-client';
 import { IsolatedPluginError, IsolatedPluginSupervisor, type IsolatedPluginProcess } from './supervisor.ts';
 import { CompiledPluginRegistry } from './registry.ts';
 import { PluginApplicationService } from './application-service.ts';
+import type { PluginOperationCommandLedger } from './operation-command-ledger.ts';
 import { PluginTaskRetiredError } from './application-broker.ts';
 import { pluginSettingsRevision, PluginApplicationForbiddenError, PluginApplicationConflictError, PluginApplicationUnavailableError, type PluginSettingsSnapshot } from './application-settings.ts';
 import type { AdminRequestContext } from '../admin-control/types.ts';
@@ -94,7 +95,8 @@ function service(process: IsolatedPluginProcess, options: { enabled?: boolean; a
     if (operation === 'plugin.settings.read') return snapshot;
     return { now: '2026-10-01T00:00:00.000Z' };
   } }, async (identities) => new Map(options.removed || options.generation === null ? []
-    : identities.map(({ key }) => [key, options.generation ?? '9'])));
+    : identities.map(({ key }) => [key, options.generation ?? '9'])),
+    { admit: async (_context: unknown, _command: unknown, _signal: unknown, validateNew: () => Promise<void>) => { await validateNew(); return undefined; }, complete: async () => undefined } as unknown as PluginOperationCommandLedger);
 }
 
 test('Settings language and request lifetime reach the store only after owning access checks', async () => {

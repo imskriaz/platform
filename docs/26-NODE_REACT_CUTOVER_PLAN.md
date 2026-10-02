@@ -181,16 +181,30 @@ the shared UI owns bounded session-local recovery. No Plugin receives a client.
 Supervisor settlement is now implemented and focused checks passed 36/36. Full
 PostgreSQL regression passed 988/988 zero skips; types, lint and workspace regression
 passed after that change. The command authority, atomic broker session and recovery
-UI above are not implemented yet. Keep the current exclusive installation fence
+UI above are not implemented yet. The durable operation command authority and
+completed-receipt replay are now implemented in migrations 00076-00078 and the
+shared application service. It persists the scoped requester, owner, version,
+generation, request hash, and expiry before invocation, then returns a validated
+completed receipt on exact retry. Host Record and Task effects still commit in
+their own authorities, so this is not yet an atomic broker session. Keep the
+current exclusive installation fence
 until Task dedup races, lifecycle writer coverage and contention gates are closed;
 a shared-reader switch alone would make exact-envelope admission unsafe.
+
+Pending receipts are deliberately fail-closed on a later retry until the
+atomic broker session is available; retrying a command whose first process may
+have committed only some host effects could duplicate a Record, Task, or
+outbox reservation. Expired rows are pruned in bounded batches before the
+per-requester command ceiling is checked. The request hash canonicalizes nested
+JSON object key order and the UUID constraint matches the published versions
+1–8 command identity contract.
 
 Plugin Task admission now also takes a narrower transaction advisory lock derived
 from the canonical owner/generation/Site/task/requester/deduplication identity
 before reading or inserting the envelope. This closes the concurrent equal-key
 lookup race while preserving the existing exclusive lifecycle fence. It does not
-replace the future operation command ledger or make record plus Task effects
-atomic.
+make Record plus Task effects atomic; the completed operation receipt remains the
+recovery authority while the future atomic broker session is separately gated.
 
 The browser portion of this slice now retains an unresolved Plugin operation key
 and exact input/settings signature in bounded `sessionStorage`, scoped by Plugin

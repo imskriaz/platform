@@ -11,7 +11,7 @@
   },
   "scripts": {
     "worker:notifications": "node src/workers/notification-delivery-worker.ts",
-    "test": "node --test src/**/*.test.mts scripts/*.test.mjs && node scripts/check-openapi-operations.mjs",
+    "test": "node --test --test-concurrency=1 src/**/*.test.mts scripts/*.test.mjs && node scripts/check-openapi-operations.mjs",
     "check-types": "tsc --noEmit",
     "check:contracts": "node scripts/check-openapi-operations.mjs",
     "check:parity": "node scripts/check-openapi-operations.mjs --require-complete",

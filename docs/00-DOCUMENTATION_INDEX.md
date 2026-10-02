@@ -7,6 +7,7 @@ This index is the short entry point for humans and coding agents. Read this file
 | Need | Authority | Use it for |
 | --- | --- | --- |
 | Repository workflow and safety | [`AGENTS.md`](../AGENTS.md) | Editing, verification, ownership, and delivery rules |
+| Detailed engineering rules | [`28-ENGINEERING_RULES.md`](28-ENGINEERING_RULES.md) | Full architecture, data, UI, recovery, and delivery requirements referenced by AGENTS.md |
 | Current delivery status | [`09-ROADMAP.md`](09-ROADMAP.md) | Ordered work, acceptance gates, and known gaps |
 | Runtime, deployment, recovery | [`10-OPERATIONS.md`](10-OPERATIONS.md) | Node process, resources, migrations, and operations |
 | Node/React architecture | [`25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md`](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md) | Stack decision, evidence, and extension constraints |
