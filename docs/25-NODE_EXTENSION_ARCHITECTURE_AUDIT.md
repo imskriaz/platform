@@ -426,3 +426,18 @@ frontend selection and comparative gates pass. The backend proposals remain
 architecture-fit recommendations. Product readiness, performance parity,
 real-time delivery and migration acceptance remain open implementation outcomes;
 documentation acceptance does not close them.
+
+## Bounded HTTP comparison runner
+
+`tools/compare-runtime.mjs` supplies reproducible paired loopback GET measurements
+for pinned baseline/replacement revisions. It alternates round order and reports
+exact status/media/body-digest equivalence, bounded errors, transferred bytes and
+p50/p95/p99 latency. Canonical authentication/session validation/logout is
+bounded; credentials, cookies and response bodies are never retained. Six owning
+tests passed; full root tooling passed 52/52. Configuration and invocation are
+documented in the [cutover plan](26-NODE_REACT_CUTOVER_PLAN.md).
+
+Missing reviewed equivalence, unequal/dynamic responses, transport/authentication
+or cleanup failures make the result inconclusive. The runner establishes only
+its sampled HTTP evidence; complete frontend candidate journeys, CPU/RSS,
+database pressure and fault recovery remain separate mandatory comparisons.

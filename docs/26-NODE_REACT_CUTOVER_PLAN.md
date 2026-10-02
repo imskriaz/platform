@@ -98,6 +98,26 @@ material unexplained regression appears in latency, throughput, CPU, memory,
 database pressure, browser memory/bytes, storage growth, bandwidth, or recovery
 time. Resource limits and observed variance belong in the release runbook.
 
+## Comparative HTTP measurement
+
+Run `node tools/compare-runtime.mjs` against two pinned loopback HTTP origins.
+Set `COMPARE_OLD_URL`, `COMPARE_NEW_URL`, `COMPARE_OLD_REVISION` and
+`COMPARE_NEW_REVISION`; use `COMPARE_OLD_HOST`/`COMPARE_NEW_HOST` when the
+canonical Site authority differs from the listener. `COMPARE_SCENARIOS` is a
+JSON array of `{path, authenticated}` GET scenarios. Authenticated scenarios
+require `COMPARE_IDENTITY` and `COMPARE_PASSWORD` supplied through the process
+environment; credentials and session cookies stay in memory and logout is
+required. Do not put credentials in command history or retained reports.
+
+Defaults are 40 requests per scenario/target, three alternating rounds, four
+concurrent requests, a five-second request timeout, a 60-second overall deadline
+and a 2 MiB response bound. Configuration validates explicit upper limits.
+Reports retain only numbered scenarios, response equivalence, bytes, errors and
+p50/p95/p99 latency deltas. `COMPARE_EQUIVALENCE_SHA256` identifies the separately
+reviewed product-equivalence record; without it the result is inconclusive.
+An inconclusive CLI run exits 1. Equal sampled bodies do not establish product,
+resource, security or recovery parity; those gates require their own evidence.
+
 ## Phase 1: contracts and extension SDK
 
 Define and validate the versioned contracts before moving feature code:
