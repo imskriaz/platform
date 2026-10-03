@@ -7,8 +7,8 @@ import type { TenantContext } from '../core/tenancy/resolver.ts';
 
 const tenant = { network_id: '1', site_id: '2', url: 'http://platform.localhost:3000' } as TenantContext;
 const id = '12345678-1234-4123-8123-123456789abc';
-const parameters = { pluginKey: 'text-tools', tableKey: 'analyses', recordId: id, locale: 'bn', fieldKey: 'note' };
-const base = 'http://platform.localhost:3000/api/v1/extensions/text-tools/records/analyses';
+const parameters = { pluginKey: 'text-analysis', tableKey: 'analyses', recordId: id, locale: 'bn', fieldKey: 'note' };
+const base = 'http://platform.localhost:3000/api/v1/extensions/text-analysis/records/analyses';
 const snapshot = { id, revision: '1', primary_locale: 'en', locale: 'en', values: { note: 'Saved' }, translation_state: { note: 'primary' } };
 function fixture(options: { authenticated?: boolean; error?: Error } = {}) {
   const calls: unknown[] = [];
@@ -52,7 +52,7 @@ test('record routes preserve canonical CRUD, command identity, translation/reset
     const { calls, services } = fixture();
     const result = await routePluginRecordOperation(operation, req, tenant, parameters, services);
     assert.equal(result.status, 200); assert.equal(result.headers.get('cache-control'), 'private, no-store');
-    assert.deepEqual(calls, [{ key: 'text-tools', service, input, command }]);
+    assert.deepEqual(calls, [{ key: 'text-analysis', service, input, command }]);
   }
 });
 
@@ -60,8 +60,8 @@ test('record discovery requires authentication and owning permission but no vers
   const { calls, services } = fixture();
   const response = await routePluginRecordOperation('getPluginRecordDescriptor', new Request(base), tenant, parameters, services);
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'private, no-store');
-  assert.deepEqual(await response.json(), { plugin_key: 'text-tools', table_key: 'analyses', version: '1.0.0', activation_generation: '9' });
-  assert.deepEqual(calls, [{ key: 'text-tools', tableKey: 'analyses' }]);
+  assert.deepEqual(await response.json(), { plugin_key: 'text-analysis', table_key: 'analyses', version: '1.0.0', activation_generation: '9' });
+  assert.deepEqual(calls, [{ key: 'text-analysis', tableKey: 'analyses' }]);
   const invalid = fixture();
   assert.equal((await routePluginRecordOperation('getPluginRecordDescriptor', request('GET', '?site_id=4'), tenant, parameters, invalid.services)).status, 400);
   assert.equal(invalid.calls.length, 0);

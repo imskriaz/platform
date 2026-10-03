@@ -19,7 +19,7 @@ function fixture() {
 
 test('requester admission rechecks current identity and denied capability without queue effects', async () => {
   const { db, broker } = fixture();
-  const input = { key:'text-tools.verify', payload:{words:1,characters:1}, deduplicationKey:'revoked-request' };
+  const input = { key:'text-analysis.verify', payload:{words:1,characters:1}, deduplicationKey:'revoked-request' };
   db.options.requesterActive = false;
   await assert.rejects(broker.call(manifest,context,'plugin.tasks.enqueue',input),PluginTaskAuthorizationRevokedError);
   assert.equal(db.jobs().length,0);
@@ -36,15 +36,15 @@ test('scheduled record effects require the exact signed task permission and reje
   const worker={...context,actor:{userId:''},transactionContext:{networkId:'1',siteId:'2',taskWorker:true}};
   await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'}),PluginApplicationForbiddenError);
   assert.equal(effects,0);
-  await broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-tools.verify');
+  await broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-analysis.verify');
   assert.equal(effects,1);
   await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'other.task'),PluginTaskAuthorizationRevokedError);
   assert.equal(effects,1);
   const declaredTable=broker.recordRepository.table(manifest,'analyses');
-  broker.recordRepository.table=()=>({...declaredTable,permissions:{...declaredTable.permissions,read:{capabilityKey:'text-tools.other',action:'analyze'}}});
-  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-tools.verify'),PluginApplicationForbiddenError);
+  broker.recordRepository.table=()=>({...declaredTable,permissions:{...declaredTable.permissions,read:{capabilityKey:'text-analysis.other',action:'analyze'}}});
+  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-analysis.verify'),PluginApplicationForbiddenError);
   broker.recordRepository.table=()=>({...declaredTable,scope:'user'});
-  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-tools.verify'),PluginApplicationForbiddenError);
+  await assert.rejects(broker.call(manifest,worker,'plugin.records.list',{tableKey:'analyses'},undefined,'9',undefined,'text-analysis.verify'),PluginApplicationForbiddenError);
   assert.equal(effects,1);
 });
 
@@ -89,7 +89,7 @@ test('record broker checks owning capability in the fenced client without elevat
     async (scope, operation) => { scopes.push(scope); return db.runTransaction(scope, operation); }, process.env, {
       authorization: { allowed: async (actor, scope, capability, action, _context, client) => {
         assert.equal(actor.userId, context.actor.userId); assert.equal(scope.siteId, context.tenant.site_id);
-        assert.equal(capability, 'text-tools.analysis'); assert.equal(action, 'analyze'); assert.ok(client);
+        assert.equal(capability, 'text-analysis.analysis'); assert.equal(action, 'analyze'); assert.ok(client);
         return authorized;
       } },
     });
@@ -131,7 +131,7 @@ test('record discovery checks the table read capability in the fenced client wit
   const db = applicationDatabase(); let allowed = false; let effects = 0;
   const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], db.runTransaction), db.runTransaction,
     process.env, { authorization: { allowed: async (_actor, _scope, capability, action, _context, client) => {
-      assert.equal(capability, 'text-tools.analysis'); assert.equal(action, 'analyze'); assert.ok(client); return allowed;
+      assert.equal(capability, 'text-analysis.analysis'); assert.equal(action, 'analyze'); assert.ok(client); return allowed;
     } } });
   broker.recordRepository.execute = async () => { effects += 1; throw new Error('Discovery must not read business rows.'); };
   await assert.rejects(broker.recordDescriptor(manifest, context, 'analyses'), PluginApplicationForbiddenError);
@@ -156,13 +156,13 @@ test('host broker exposes exact safe projections and owner enqueue with tenant a
   assert.ok(Number.isFinite(Date.parse(clock.now)));
   const settings = await broker.call(manifest, context, 'plugin.settings.read', {}) as { revision: string; values: unknown };
   assert.match(settings.revision, /^[a-f0-9]{64}$/u); assert.deepEqual(settings.values, { word_limit: 1000 });
-  const input = { key: 'text-tools.verify', payload: { words: 3, characters: 10 }, deduplicationKey: 'request:1' };
+  const input = { key: 'text-analysis.verify', payload: { words: 3, characters: 10 }, deduplicationKey: 'request:1' };
   assert.deepEqual(await broker.call(manifest, context, 'plugin.tasks.enqueue', input), { accepted: true });
   assert.deepEqual(await broker.call(manifest, context, 'plugin.tasks.enqueue', input), { accepted: false });
   assert.equal(db.jobs().length, 1);
   const job = db.jobs()[0]!;
   assert.equal(job.queue, 'server'); assert.equal(job.network, '1'); assert.equal(job.site, '2');
-  assert.equal(job.payload.generation, '9'); assert.equal(job.payload.pluginKey, 'text-tools');
+  assert.equal(job.payload.generation, '9'); assert.equal(job.payload.pluginKey, 'text-analysis');
   await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', { ...input, payload: { words: 4, characters: 10 } }), PluginApplicationConflictError);
 });
 
@@ -171,7 +171,7 @@ test('host broker rejects authority injection, undeclared services, stale/disabl
   await assert.rejects(() => broker.call(manifest, context, 'core.database.query', { sql: 'SELECT 1' }), PluginApplicationUnavailableError);
   await assert.rejects(() => broker.call(manifest, context, 'core.clock.read', { networkId: '9' }), TypeError);
   await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', { key: 'other.verify', payload: {}, deduplicationKey: 'x' }), PluginApplicationUnavailableError);
-  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1 }, deduplicationKey: 'x' }), TypeError);
+  await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', { key: 'text-analysis.verify', payload: { words: 1 }, deduplicationKey: 'x' }), TypeError);
   await assert.rejects(() => broker.call(manifest, context, 'core.clock.read', {}, undefined, 'old'), PluginTaskRetiredError);
   for (const option of ['enabled', 'activeSite'] as const) {
     db.options[option] = false;
@@ -185,7 +185,7 @@ test('host broker rejects authority injection, undeclared services, stale/disabl
 
 test('queue/storage failure and cancellation leave no task intent and retries recover safely', async () => {
   const { db, broker } = fixture();
-  const input = { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'request:1' };
+  const input = { key: 'text-analysis.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'request:1' };
   db.options.queueFull = true;
   await assert.rejects(() => broker.call(manifest, context, 'plugin.tasks.enqueue', input), TaskQueueFullError);
   assert.equal(db.jobs().length, 0);
@@ -203,7 +203,7 @@ test('interactive operation keeps multiple host effects in one transaction and r
   const run = async (deduplicationKey: string) => broker.invokeOperation(manifest, context, '9', `request:${deduplicationKey}`, undefined, async (host) => {
     const clock = await host('core.clock.read', {}, new AbortController().signal);
     assert.equal(typeof (clock as { now: string }).now, 'string');
-    return host('plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey }, new AbortController().signal);
+    return host('plugin.tasks.enqueue', { key: 'text-analysis.verify', payload: { words: 1, characters: 1 }, deduplicationKey }, new AbortController().signal);
   });
   assert.deepEqual(await run('atomic'), { accepted: true });
   assert.equal(db.jobs().length, 1);
@@ -231,14 +231,14 @@ test('operation admission rechecks signed operation and Core visibility on the p
   };
   await broker.invokeOperation(manifest, context, '9', 'admit', undefined, async (_host, client, current) => {
     assert.equal(current.transactionContext?.siteAdmin, false);
-    await broker.authorizeOperation(client, manifest, current, 'text-tools.analyze');
+    await broker.authorizeOperation(client, manifest, current, 'text-analysis.analyze');
   });
-  assert.deepEqual(calls, ['core.plugins:view', 'text-tools.analysis:analyze']);
+  assert.deepEqual(calls, ['core.plugins:view', 'text-analysis.analysis:analyze']);
   deny = 'core.plugins';
   await assert.rejects(broker.invokeOperation(manifest, context, '9', 'denied', undefined,
-    async (_host, client, current) => broker.authorizeOperation(client, manifest, current, 'text-tools.analyze')), PluginApplicationForbiddenError);
+    async (_host, client, current) => broker.authorizeOperation(client, manifest, current, 'text-analysis.analyze')), PluginApplicationForbiddenError);
   await assert.rejects(broker.invokeOperation(manifest, context, '9', 'missing', undefined,
-    async (_host, client, current) => broker.authorizeOperation(client, manifest, current, 'text-tools.missing')), PluginApplicationForbiddenError);
+    async (_host, client, current) => broker.authorizeOperation(client, manifest, current, 'text-analysis.missing')), PluginApplicationForbiddenError);
 });
 
 test('operation captures unique exercised capabilities and final record witnesses with distinct create identities', async () => {
@@ -259,7 +259,7 @@ test('operation captures unique exercised capabilities and final record witnesse
     return {};
   }, async (_client, value, captured) => { evidence = captured; return value; });
   assert.equal(identities.length, 2); assert.notEqual(identities[0], identities[1]);
-  assert.deepEqual(evidence.capabilities, [{ capabilityKey: 'text-tools.analysis', action: 'analyze' }]);
+  assert.deepEqual(evidence.capabilities, [{ capabilityKey: 'text-analysis.analysis', action: 'analyze' }]);
   assert.deepEqual(evidence.records.map(({ revision }) => revision), ['2', '1']);
 });
 
@@ -267,7 +267,7 @@ test('receipt replay reauthorizes exercised capabilities and rejects changed, er
   const { broker } = fixture();
   const reference = { tableKey: 'analyses', id: '12345678-1234-4123-8123-123456789abc', revision: '2', deleted: false };
   const receipt = { result: { version: manifest.version, activation_generation: '9', output: {} },
-    capabilities: [{ capabilityKey: 'text-tools.analysis', action: 'analyze' }], records: [reference] } satisfies PluginOperationReceipt;
+    capabilities: [{ capabilityKey: 'text-analysis.analysis', action: 'analyze' }], records: [reference] } satisfies PluginOperationReceipt;
   let state: PluginOperationEvidence['records'][number] = reference;
   broker.recordRepository.witness = async () => state;
   const replay = () => broker.invokeOperation(manifest, context, '9', 'replay', undefined,
@@ -299,7 +299,7 @@ test('operation record evidence is bounded across pages and overflow prevents se
 test('caught host failures taint the whole operation and prevent settlement', async () => {
   const { db, broker } = fixture(); let settled = false;
   await assert.rejects(broker.invokeOperation(manifest, context, '9', 'caught', undefined, async (host) => {
-    await host('plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'caught' }, new AbortController().signal);
+    await host('plugin.tasks.enqueue', { key: 'text-analysis.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'caught' }, new AbortController().signal);
     await host('core.database.query', {}, new AbortController().signal).catch(() => undefined);
     return { ok: true };
   }, async (_client, result) => { settled = true; return result; }), PluginApplicationUnavailableError);
@@ -365,12 +365,12 @@ test('operation pins requester and Language before installation and resets servi
   } as unknown as PoolClient));
   const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], run), run, {}, { authorization: { allowed: async () => true } });
   await broker.invokeOperation(manifest, context, '9', 'flags', undefined, async (host) => {
-    await host('plugin.tasks.enqueue', { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'flags' }, new AbortController().signal);
+    await host('plugin.tasks.enqueue', { key: 'text-analysis.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'flags' }, new AbortController().signal);
     return host('core.clock.read', {}, new AbortController().signal);
   });
   const position = (match: (query: typeof queries[number]) => boolean) => queries.findIndex(match);
   assert.ok(position(({ sql }) => sql.includes('lock_current_requester')) < position(({ values }) => values[0] === 'languages:platform'));
-  assert.ok(position(({ values }) => values[0] === 'languages:site:1:2') < position(({ values }) => values[0] === 'plugin-installation:text-tools'));
+  assert.ok(position(({ values }) => values[0] === 'languages:site:1:2') < position(({ values }) => values[0] === 'plugin-installation:text-analysis'));
   const flags = queries.filter(({ sql }) => sql.includes("set_config('app.task_producer'"));
   assert.deepEqual(flags.map(({ values }) => values), [['true', 'false'], ['false', 'false']]);
   db.options.requesterActive = false;

@@ -7,13 +7,13 @@ import { PluginApplicationConflictError } from './application-settings.ts';
 import type { PluginManifest } from './types.ts';
 import type { AdminRequestContext } from '../admin-control/types.ts';
 
-const manifest = { key: 'text-tools', version: '1.0.0' } as PluginManifest;
+const manifest = { key: 'text-analysis', version: '1.0.0' } as PluginManifest;
 const context = { tenant: { network_id: '3', site_id: '31' }, actor: { userId: '42', platformAdmin: false }, transactionContext: {} } as AdminRequestContext;
-const command = (key = createPluginOperationCommandKey()) => pluginOperationCommand(manifest, context, 'text-tools.analyze', '9', key,
+const command = (key = createPluginOperationCommandKey()) => pluginOperationCommand(manifest, context, 'text-analysis.analyze', '9', key,
   pluginOperationRequestHash({ revision: 'a'.repeat(64), value: { text: 'hello' } }));
 const result = { version: '1.0.0', activation_generation: '9', output: { words: 1 } };
 const record = { tableKey: 'entries', id: '018f0f2c-7b1a-8abc-8def-0123456789ab', revision: '2', deleted: false };
-const evidence: PluginOperationEvidence = { capabilities: [{ capabilityKey: 'text-tools.entries', action: 'read' }], records: [record] };
+const evidence: PluginOperationEvidence = { capabilities: [{ capabilityKey: 'text-analysis.entries', action: 'read' }], records: [record] };
 
 function fakeClient(options: { rows?: unknown[]; count?: unknown; rowCount?: number | null; onQuery?: (sql: string) => void } = {}) {
   const queries: { sql: string; values: unknown[] }[] = [];
@@ -43,7 +43,7 @@ test('canonical request hash includes revision and nested input order', () => {
 test('command requires authenticated Network and Site scope', () => {
   for (const invalid of [{ ...context, actor: { ...context.actor, userId: null } },
     { ...context, tenant: { ...context.tenant, site_id: null } }, { ...context, tenant: { ...context.tenant, network_id: null } }]) {
-    assert.throws(() => pluginOperationCommand(manifest, invalid as never, 'text-tools.analyze', '9', createPluginOperationCommandKey(), 'a'.repeat(64)), PluginApplicationConflictError);
+    assert.throws(() => pluginOperationCommand(manifest, invalid as never, 'text-analysis.analyze', '9', createPluginOperationCommandKey(), 'a'.repeat(64)), PluginApplicationConflictError);
   }
 });
 
@@ -55,7 +55,7 @@ test('admission and receipt use caller transaction, requester lock, bounded prun
   assert.equal(queries.length, 6);
   assert.deepEqual(queries[0]!.values, ['plugin-operation:3:31:42']);
   assert.match(queries[1]!.sql, /FOR UPDATE/u);
-  assert.deepEqual(queries[1]!.values, ['3', '31', '42', 'text-tools', 'text-tools.analyze', item.commandKey]);
+  assert.deepEqual(queries[1]!.values, ['3', '31', '42', 'text-analysis', 'text-analysis.analyze', item.commandKey]);
   assert.equal(queries[2]!.values[3], policy.cleanupBatch);
   assert.equal(queries[4]!.values[9], pluginOperationCommandExpiry(item.commandKey));
   assert.match(queries[4]!.sql, /'\[\]'::JSONB,'\[\]'::JSONB/u);
@@ -159,9 +159,9 @@ test('corrupt or oversized result and witnesses deny both completion and replay'
     { result: { ...result, output: [] } }, { result: { ...result, output: { words: Infinity } } },
     { result: { ...result, output: { nested: {} } } }, { result: { ...result, output: { text: '界'.repeat(22_000) } } },
     { capabilities: null }, { capabilities: [{ capabilityKey: 'bad', action: 'read' }] },
-    { capabilities: [{ capabilityKey: 'text-tools.entries', action: 'read\n' }] },
+    { capabilities: [{ capabilityKey: 'text-analysis.entries', action: 'read\n' }] },
     { capabilities: [...evidence.capabilities, ...evidence.capabilities] },
-    { capabilities: Array.from({ length: policy.maximumCapabilities + 1 }, (_, index) => ({ capabilityKey: `text-tools.a${index}`, action: 'read' })) },
+    { capabilities: Array.from({ length: policy.maximumCapabilities + 1 }, (_, index) => ({ capabilityKey: `text-analysis.a${index}`, action: 'read' })) },
     { records: null }, { records: [{ ...record, tableKey: 'unsafe.name' }] }, { records: [{ ...record, tableKey: 'entries\n' }] },
     { records: [{ ...record, id: 'bad' }] }, { records: [{ ...record, revision: '0' }] }, { records: [{ ...record, revision: '1\n' }] },
     { records: [{ ...record, revision: '9223372036854775808' }] }, { records: [{ ...record, revision: null, deleted: false }] },

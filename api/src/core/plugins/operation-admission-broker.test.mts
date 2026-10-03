@@ -116,7 +116,7 @@ test('cancellation after commit leaves committed effects intact and releases tru
   const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([manifest], run), run, environment,
     { authorization: { allowed: async () => true } });
   await assert.rejects(broker.invokeOperation(manifest, context, '9', 'committed', controller.signal, async host => host('plugin.tasks.enqueue',
-    { key: 'text-tools.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'committed' }, new AbortController().signal)), /commit response lost/u);
+    { key: 'text-analysis.verify', payload: { words: 1, characters: 1 }, deduplicationKey: 'committed' }, new AbortController().signal)), /commit response lost/u);
   assert.equal(db.jobs().length, 1);
   assert.deepEqual(pluginOperationResourceSnapshot(), before);
 });

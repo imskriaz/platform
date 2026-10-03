@@ -16,7 +16,7 @@ import type { PoolClient } from 'pg';
 import { createPluginOperationCommandKey } from '@platform/api-client/plugin-operation-command';
 import type { PluginApplicationResult, InvokePluginApplicationInput, MutatePluginApplicationSettingInput } from '@platform/api-client';
 
-const packageRoot = path.resolve(import.meta.dirname, '../../../../plugins/text-tools');
+const packageRoot = path.resolve(import.meta.dirname, '../../../../plugins/text-analysis');
 const descriptorManifest = parsePluginManifest(JSON.parse(await readFile(path.join(packageRoot, 'manifest.json'), 'utf8')));
 const context: AdminRequestContext = { tenant: { network_id: '1', site_id: '2', url: 'http://platform.localhost:3000' } as AdminRequestContext['tenant'],
   actor: { userId: '3', networkId: '1', platformAdmin: true } };
@@ -41,13 +41,13 @@ test('runtime-only Task admission uses its owner capability without requiring Pl
     async()=>new Set(),{invokeOperation:async()=>{throw new Error('No operations');},authorizeOperation:async()=>{throw new Error('No operations');},validateOperationReceipt:async()=>{throw new Error('No operations');},capture:async()=>{throw new Error('No capture');},recordDescriptor:async()=>{throw new Error('No records');},
       call:async(_owner,_context,service,input,_signal,generation)=>{
         assert.equal(service,'plugin.tasks.enqueue');assert.equal(generation,'9');
-        assert.deepEqual(input,{key:'text-tools.verify',payload:{words:1,characters:1},deduplicationKey:commandIdentity});
+        assert.deepEqual(input,{key:'text-analysis.verify',payload:{words:1,characters:1},deduplicationKey:commandIdentity});
         admitted+=1;return {accepted:true};
       }});
-  assert.deepEqual(await api.enqueueTask(context,manifest.key,'text-tools.verify',manifest.version,'9',{words:1,characters:1},commandIdentity),{accepted:true});
+  assert.deepEqual(await api.enqueueTask(context,manifest.key,'text-analysis.verify',manifest.version,'9',{words:1,characters:1},commandIdentity),{accepted:true});
   await assert.rejects(api.descriptor(context,manifest.key),PluginApplicationForbiddenError);
   await assert.rejects(api.enqueueTask(context,manifest.key,'missing',manifest.version,'9',{},commandIdentity),PluginApplicationUnavailableError);
-  await assert.rejects(api.enqueueTask(context,manifest.key,'text-tools.verify','0.0.0','9',{},commandIdentity),PluginApplicationConflictError);
+  await assert.rejects(api.enqueueTask(context,manifest.key,'text-analysis.verify','0.0.0','9',{},commandIdentity),PluginApplicationConflictError);
   assert.equal(admitted,1);
 });
 
@@ -67,8 +67,8 @@ function service(process: IsolatedPluginProcess, options: { enabled?: boolean; a
   let serial = Promise.resolve();
   return new PluginApplicationService([{ manifest: descriptorManifest, process }], {
     enabled: async () => options.enabled !== false,
-    enabledKeys: async () => options.enabled === false ? [] : ['text-tools'],
-  }, { allowed: async (_actor, _scope, capability) => options.allowed !== false && !(options.ownerDenied && capability === 'text-tools.analysis') }, {
+    enabledKeys: async () => options.enabled === false ? [] : ['text-analysis'],
+  }, { allowed: async (_actor, _scope, capability) => options.allowed !== false && !(options.ownerDenied && capability === 'text-analysis.analysis') }, {
     read: async (_manifest, _context, signal, locale) => {
       signal?.throwIfAborted(); options.settingReads?.push({ locale, signal }); return snapshot;
     },
@@ -79,7 +79,7 @@ function service(process: IsolatedPluginProcess, options: { enabled?: boolean; a
     mutateField: async (_manifest, _context, field, input, signal) => {
       signal?.throwIfAborted(); options.settingCommands?.push({ field, input, signal }); return snapshot;
     },
-  }, async () => new Set(options.removed ? ['text-tools'] : []), {
+  }, async () => new Set(options.removed ? ['text-analysis'] : []), {
     authorizeOperation: async (_client, _manifest, _context, operationKey) => {
       if (options.allowed === false || options.ownerDenied) throw new PluginApplicationForbiddenError();
       if (!descriptorManifest.runtime?.operationPermissions.some((permission) => permission.operationKey === operationKey)) throw new PluginApplicationForbiddenError();
@@ -98,7 +98,7 @@ function service(process: IsolatedPluginProcess, options: { enabled?: boolean; a
         const client = { query: async (sql: string) => {
           if (sql.includes('plugin_application_generation')) return {rows:[{generation:pinned}],rowCount:1};
           if (sql.includes('site.default_locale')) return {rows:[{locale:'en'}],rowCount:1};
-          if (sql.includes('effective_plugin_setting_sources')) return {rows:[{setting_key:'plugin.text-tools.setting.word_limit',setting_id:'1',setting_revision:'1',source_network_id:'1',source_site_id:'2',primary_locale:null,value_kind:'integer',value_integer:String(snapshot.values.word_limit),value_text:null,value_boolean:null,translation_locale:null,translation_value_text:null}],rowCount:1};
+          if (sql.includes('effective_plugin_setting_sources')) return {rows:[{setting_key:'plugin.text-analysis.setting.word_limit',setting_id:'1',setting_revision:'1',source_network_id:'1',source_site_id:'2',primary_locale:null,value_kind:'integer',value_integer:String(snapshot.values.word_limit),value_text:null,value_boolean:null,translation_locale:null,translation_value_text:null}],rowCount:1};
           return {rows:[],rowCount:1};
         }} as unknown as PoolClient;
         const result = await invoke(async (service, _input, hostSignal) => {
@@ -120,7 +120,7 @@ function service(process: IsolatedPluginProcess, options: { enabled?: boolean; a
     recordDescriptor: async (_manifest, _context, tableKey, signal) => {
       signal?.throwIfAborted();
       if (options.ownerDenied) throw new PluginApplicationForbiddenError();
-      return { plugin_key: 'text-tools', table_key: tableKey, version: '1.0.0', activation_generation: options.generation ?? '9' };
+      return { plugin_key: 'text-analysis', table_key: tableKey, version: '1.0.0', activation_generation: options.generation ?? '9' };
     },
     capture: async (_manifest, _context, signal, expected) => {
       signal?.throwIfAborted(); options.captured?.push(expected);
@@ -150,17 +150,17 @@ test('Settings language and request lifetime reach the store only after owning a
     ping: async () => undefined, stop: async () => undefined, invoke: async () => { throw new Error('Settings reads must not execute child code.'); } };
   const state = { enabled: true, allowed: true, removed: false, settingReads: [] as Array<{ locale: string | undefined; signal: AbortSignal | undefined }> };
   const api = service(process, state); const controller = new AbortController();
-  await api.settings(context, 'text-tools', controller.signal, 'bn');
+  await api.settings(context, 'text-analysis', controller.signal, 'bn');
   assert.deepEqual(state.settingReads, [{ locale: 'bn', signal: controller.signal }]);
-  state.allowed = false; await assert.rejects(api.settings(context, 'text-tools', controller.signal, 'bn'), PluginApplicationForbiddenError);
+  state.allowed = false; await assert.rejects(api.settings(context, 'text-analysis', controller.signal, 'bn'), PluginApplicationForbiddenError);
   state.allowed = true; state.enabled = false;
-  await assert.rejects(api.settings(context, 'text-tools', controller.signal, 'bn'), PluginApplicationUnavailableError);
+  await assert.rejects(api.settings(context, 'text-analysis', controller.signal, 'bn'), PluginApplicationUnavailableError);
   state.enabled = true; state.removed = true;
-  await assert.rejects(api.settings(context, 'text-tools', controller.signal, 'bn'), PluginApplicationUnavailableError);
+  await assert.rejects(api.settings(context, 'text-analysis', controller.signal, 'bn'), PluginApplicationUnavailableError);
   state.removed = false; controller.abort(new Error('read cancelled'));
-  await assert.rejects(api.settings(context, 'text-tools', controller.signal, 'bn'), /read cancelled/u);
+  await assert.rejects(api.settings(context, 'text-analysis', controller.signal, 'bn'), /read cancelled/u);
   assert.equal(state.settingReads.length, 1);
-  await api.settings(context, 'text-tools');
+  await api.settings(context, 'text-analysis');
   assert.deepEqual(state.settingReads[1], { locale: undefined, signal: undefined });
 });
 
@@ -171,7 +171,7 @@ test('field commands enforce owning management access before store effects', asy
   const state = { allowed: true, enabled: true, removed: false, settingCommands: [] as Array<{ field: string; input: MutatePluginApplicationSettingInput; signal: AbortSignal | undefined }> };
   const api = service(process, state); const controller = new AbortController();
   const input = { revision: 'a'.repeat(64), locale: null, action: 'override' as const, value: 30 };
-  const send = () => api.mutateSetting(context, 'text-tools', 'word_limit', input, controller.signal);
+  const send = () => api.mutateSetting(context, 'text-analysis', 'word_limit', input, controller.signal);
   await send(); assert.deepEqual(state.settingCommands, [{ field: 'word_limit', input, signal: controller.signal }]);
   state.allowed = false; await assert.rejects(send(), PluginApplicationForbiddenError);
   state.allowed = true; state.enabled = false; await assert.rejects(send(), PluginApplicationUnavailableError);
@@ -187,7 +187,7 @@ test('independent manifest-bound artifact installs, runs owner hooks, updates se
   const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 5_000 });
   let process: IsolatedPluginProcess | undefined;
   try {
-    const artifact = await buildPluginReleaseArtifact({ packageRoot, outputPath: path.join(root, 'text-tools.zip') });
+    const artifact = await buildPluginReleaseArtifact({ packageRoot, outputPath: path.join(root, 'text-analysis.zip') });
     const store = new FilePluginArtifactStore(path.join(root, 'storage'));
     const stored = await store.put(await readFile(artifact.outputPath));
     const candidate = { release_id: '1', plugin_id: '1', plugin_key: descriptorManifest.key, version: descriptorManifest.version,
@@ -197,35 +197,35 @@ test('independent manifest-bound artifact installs, runs owner hooks, updates se
     const registry = new CompiledPluginRegistry([], [{ manifest: descriptorManifest, process }]);
     assert.equal(registry.applicationRegistrations().length, 1);
     assert.equal(registry.blockRegistrations().length, 1);
-    assert.equal(registry.blocks().get('text-tools.callout')!.presentation!.entry, 'main');
-    assert.deepEqual(await process.invoke({ target: 'pluginHook', method: 'invoke', key: 'text-tools.post-order',
+    assert.equal(registry.blocks().get('text-analysis.callout')!.presentation!.entry, 'main');
+    assert.deepEqual(await process.invoke({ target: 'pluginHook', method: 'invoke', key: 'text-analysis.post-order',
       args: [{ ids: ['1', '2'] }, { version: '1.0.0' }], deadlineAt: Date.now() + 2_000 }), { ids: ['2', '1'] });
-    assert.equal(await process.invoke({ target: 'pluginHook', method: 'invoke', key: 'text-tools.post-change',
+    assert.equal(await process.invoke({ target: 'pluginHook', method: 'invoke', key: 'text-analysis.post-change',
       args: [{ change: 'deleted', post_id: '1' }, { version: '1.0.0' }], deadlineAt: Date.now() + 2_000 }), null);
     const api = service(process);
     assert.equal((await api.list(context)).items[0]!.can_manage_settings, true);
     const initial = await api.settings(context, descriptorManifest.key);
-    assert.deepEqual(await api.invoke(context, 'text-tools', 'text-tools.analyze', command(initial.revision, { text: ' one  two\nthree ' }, operationCommandIdentity)), {
+    assert.deepEqual(await api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(initial.revision, { text: ' one  two\nthree ' }, operationCommandIdentity)), {
       version: '1.0.0', activation_generation: '9', output: { words: 3, characters: 16, within_limit: false },
     });
-    assert.deepEqual(await process.invoke({ target: 'pluginTask', method: 'invoke', key: 'text-tools.verify',
+    assert.deepEqual(await process.invoke({ target: 'pluginTask', method: 'invoke', key: 'text-analysis.verify',
       args: [{ words: 3, characters: 16 }, { version: '1.0.0', idempotencyKey: 'scheduled:1' }], deadlineAt: Date.now() + 2_000,
       hostCall: async (operation) => operation === 'core.clock.read' ? { now: '2026-10-01T00:00:00.000Z' } : initial,
     }), { within_limit: false, checked_at: '2026-10-01T00:00:00.000Z' });
-    const updated = await api.replaceSettings(context, 'text-tools', initial.revision, { word_limit: 4, heading: '' });
-    await assert.rejects(() => api.invoke(context, 'text-tools', 'text-tools.analyze', command(initial.revision, { text: 'one' }, operationCommandIdentity)), PluginApplicationConflictError);
-    assert.equal((await api.invoke(context, 'text-tools', 'text-tools.analyze', command(updated.revision, { text: 'one two three' }, createPluginOperationCommandKey()))).output.within_limit, true);
+    const updated = await api.replaceSettings(context, 'text-analysis', initial.revision, { word_limit: 4, heading: '' });
+    await assert.rejects(() => api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(initial.revision, { text: 'one' }, operationCommandIdentity)), PluginApplicationConflictError);
+    assert.equal((await api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(updated.revision, { text: 'one two three' }, createPluginOperationCommandKey()))).output.within_limit, true);
     const retired = { generation: '10', commandKeys: [] as Array<string | undefined> };
     const generationApi = service(process, retired);
-    const generationSettings = await generationApi.settings(context, 'text-tools');
-    await assert.rejects(generationApi.invoke(context, 'text-tools', 'text-tools.analyze',
+    const generationSettings = await generationApi.settings(context, 'text-analysis');
+    await assert.rejects(generationApi.invoke(context, 'text-analysis', 'text-analysis.analyze',
       command(generationSettings.revision, { text: 'hello' })), PluginApplicationUnavailableError);
     assert.deepEqual(retired.commandKeys, [], 'stale descriptor cannot start executable work');
     await process.stop();
     process = await supervisor.start({ key: descriptorManifest.key, version: descriptorManifest.version, releasePath: installed.release_path, serverEntry: 'server.mjs' });
     const afterRestart = service(process);
-    const restored = await afterRestart.settings(context, 'text-tools');
-    assert.equal((await afterRestart.invoke(context, 'text-tools', 'text-tools.analyze', command(restored.revision, { text: '' }, operationCommandIdentity))).output.words, 0);
+    const restored = await afterRestart.settings(context, 'text-analysis');
+    assert.equal((await afterRestart.invoke(context, 'text-analysis', 'text-analysis.analyze', command(restored.revision, { text: '' }, operationCommandIdentity))).output.words, 0);
     await writeFile(path.join(installed.release_path, 'server.mjs'), 'export const registration = {};');
     await assert.rejects(() => store.prepareInstallation(candidate), /verification failed/u);
   } finally {
@@ -236,26 +236,26 @@ test('independent manifest-bound artifact installs, runs owner hooks, updates se
 
 test('application requests fail closed for missing permission, disabled scope, removal and unknown operation', async () => {
   let invocations = 0;
-  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-tools', version: '1.0.0',
+  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-analysis', version: '1.0.0',
     notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: descriptorManifest.application },
   ping: async () => undefined, stop: async () => undefined, invoke: async () => { invocations += 1; return {}; } };
-  await assert.rejects(() => service(process, { allowed: false }).descriptor(context, 'text-tools'), PluginApplicationForbiddenError);
+  await assert.rejects(() => service(process, { allowed: false }).descriptor(context, 'text-analysis'), PluginApplicationForbiddenError);
   for (const options of [{ enabled: false }, { removed: true }]) {
     const api = service(process, options);
     assert.deepEqual((await api.list(context)).items, []);
-    await assert.rejects(() => api.descriptor(context, 'text-tools'), PluginApplicationUnavailableError);
+    await assert.rejects(() => api.descriptor(context, 'text-analysis'), PluginApplicationUnavailableError);
   }
   const api = service(process);
-  await assert.rejects(() => service(process, { ownerDenied: true }).invoke(context, 'text-tools', 'text-tools.analyze', command('a'.repeat(64), { text: 'hello' }, operationCommandIdentity)), PluginApplicationForbiddenError);
-  await assert.rejects(() => api.invoke(context, 'text-tools', 'text-tools.missing', command('a'.repeat(64), {}, operationCommandIdentity)), PluginApplicationUnavailableError);
-  await assert.rejects(() => api.invoke(context, 'text-tools', 'text-tools.analyze', command('a'.repeat(64), { text: 'x'.repeat(32769) }, operationCommandIdentity)), TypeError);
+  await assert.rejects(() => service(process, { ownerDenied: true }).invoke(context, 'text-analysis', 'text-analysis.analyze', command('a'.repeat(64), { text: 'hello' }, operationCommandIdentity)), PluginApplicationForbiddenError);
+  await assert.rejects(() => api.invoke(context, 'text-analysis', 'text-analysis.missing', command('a'.repeat(64), {}, operationCommandIdentity)), PluginApplicationUnavailableError);
+  await assert.rejects(() => api.invoke(context, 'text-analysis', 'text-analysis.analyze', command('a'.repeat(64), { text: 'x'.repeat(32769) }, operationCommandIdentity)), TypeError);
   assert.equal(invocations, 0);
 });
 
 test('operation retries retain the command UUID through the child context and every host call without caching authorization', async () => {
   const workerKeys: string[] = [], hostKeys: Array<string | undefined> = [];
   let unknown = true;
-  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-tools', version: '1.0.0',
+  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-analysis', version: '1.0.0',
     notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: descriptorManifest.application },
     ping: async () => undefined, stop: async () => undefined, invoke: async (input) => {
       const context = input.args[1] as { idempotencyKey: string }; workerKeys.push(context.idempotencyKey);
@@ -264,38 +264,38 @@ test('operation retries retain the command UUID through the child context and ev
       return { words: 1, characters: 5, within_limit: true };
     } };
   const options = { commandKeys: hostKeys, enabled: true, ownerDenied: false };
-  const api = service(process, options); const current = await api.settings(context, 'text-tools');
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity)), IsolatedPluginError);
+  const api = service(process, options); const current = await api.settings(context, 'text-analysis');
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity)), IsolatedPluginError);
   unknown = false;
-  await Promise.all([api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity)),
-    api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity))]);
+  await Promise.all([api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity)),
+    api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity))]);
   assert.deepEqual(workerKeys, [operationCommandIdentity, operationCommandIdentity]);
   assert.deepEqual(hostKeys, workerKeys);
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'different' })), PluginApplicationConflictError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'different' })), PluginApplicationConflictError);
   options.ownerDenied = true;
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' })), PluginApplicationForbiddenError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' })), PluginApplicationForbiddenError);
   options.ownerDenied = false;
   options.enabled = false;
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity)), PluginApplicationUnavailableError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity)), PluginApplicationUnavailableError);
   assert.equal(workerKeys.length, 2);
 });
 
 test('malformed command identity, stale settings, input spoofing and pre-cancelled calls create no child work', async () => {
   let calls = 0;
-  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-tools', version: '1.0.0',
+  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-analysis', version: '1.0.0',
     notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: descriptorManifest.application },
     ping: async () => undefined, stop: async () => undefined, invoke: async () => { calls += 1; return {}; } };
-  const api = service(process); const current = await api.settings(context, 'text-tools');
+  const api = service(process); const current = await api.settings(context, 'text-analysis');
   for (const key of ['invalid', operationCommandIdentity.toUpperCase(), operationCommandIdentity + '\n', commandIdentity]) {
-    await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, key)), TypeError);
+    await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, key)), TypeError);
   }
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello', idempotencyKey: commandIdentity }, operationCommandIdentity)), TypeError);
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command('a'.repeat(64), { text: 'hello' }, operationCommandIdentity)), PluginApplicationConflictError);
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', { ...command(current.revision, { text: 'hello' }), version: '0.0.0' }), PluginApplicationConflictError);
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity, '10')), PluginApplicationUnavailableError);
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, createPluginOperationCommandKey(Date.now() - 86_400_001))), PluginApplicationConflictError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello', idempotencyKey: commandIdentity }, operationCommandIdentity)), TypeError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command('a'.repeat(64), { text: 'hello' }, operationCommandIdentity)), PluginApplicationConflictError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', { ...command(current.revision, { text: 'hello' }), version: '0.0.0' }), PluginApplicationConflictError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity, '10')), PluginApplicationUnavailableError);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, createPluginOperationCommandKey(Date.now() - 86_400_001))), PluginApplicationConflictError);
   const controller = new AbortController(); controller.abort(new Error('cancelled'));
-  await assert.rejects(api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity), controller.signal), /cancelled/u);
+  await assert.rejects(api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }, operationCommandIdentity), controller.signal), /cancelled/u);
   assert.equal(calls, 0);
 });
 
@@ -303,15 +303,15 @@ test('completed pinned generation returns its receipt and later stale descriptor
   for (const hostEffect of [false, true]) {
     const options = { generation: '9' as string | null, commandKeys: [] as Array<string | undefined> };
     let calls = 0;
-    const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-tools', version: '1.0.0',
+    const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-analysis', version: '1.0.0',
       notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: descriptorManifest.application },
       ping: async () => undefined, stop: async () => undefined, invoke: async (input) => {
         calls += 1;
         if (hostEffect) await input.hostCall!('core.clock.read', {}, new AbortController().signal);
         return { words: 1, characters: 5, within_limit: true };
       } };
-    const api = service(process, options); const current = await api.settings(context, 'text-tools');
-    const invoke = () => api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }));
+    const api = service(process, options); const current = await api.settings(context, 'text-analysis');
+    const invoke = () => api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }));
     assert.equal((await invoke()).activation_generation, '9');
     assert.equal((await invoke()).output.words, 1); assert.equal(calls, 1);
     options.generation = '10';
@@ -322,13 +322,13 @@ test('completed pinned generation returns its receipt and later stale descriptor
 test('operation fence failures and cancellation roll back admission and exact retries recover', async () => {
   const options = { generation: '9' as string | null, fenceFailure: true };
   let calls = 0; let afterStart: () => void = () => undefined;
-  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-tools', version: '1.0.0',
+  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-analysis', version: '1.0.0',
     notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: descriptorManifest.application },
     ping: async () => undefined, stop: async () => undefined, invoke: async () => {
       calls += 1; afterStart(); return { words: 1, characters: 5, within_limit: true };
     } };
-  const api = service(process, options); const current = await api.settings(context, 'text-tools');
-  const invoke = (signal?: AbortSignal) => api.invoke(context, 'text-tools', 'text-tools.analyze', command(current.revision, { text: 'hello' }), signal);
+  const api = service(process, options); const current = await api.settings(context, 'text-analysis');
+  const invoke = (signal?: AbortSignal) => api.invoke(context, 'text-analysis', 'text-analysis.analyze', command(current.revision, { text: 'hello' }), signal);
   await assert.rejects(invoke(), /storage unavailable/u); assert.equal(calls, 0);
   options.fenceFailure = false; options.generation = null;
   await assert.rejects(invoke(), PluginApplicationUnavailableError); assert.equal(calls, 0);
@@ -342,38 +342,38 @@ test('operation fence failures and cancellation roll back admission and exact re
 
 test('record routing delegates owning authorization to the broker without management grants, fences versions and avoids executable operations', async () => {
   let childCalls = 0;
-  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-tools', version: '1.0.0',
+  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-analysis', version: '1.0.0',
     notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: descriptorManifest.application },
     ping: async () => undefined, stop: async () => undefined, invoke: async () => { childCalls += 1; return {}; } };
   const api = service(process, { allowed: false });
-  assert.deepEqual(await api.record(context, 'text-tools', '1.0.0', '9', 'plugin.records.list', { tableKey: 'analyses' }), { items: [], next_after_id: null });
-  await assert.rejects(api.record(context, 'text-tools', '0.9.0', '9', 'plugin.records.list', { tableKey: 'analyses' }), PluginApplicationConflictError);
+  assert.deepEqual(await api.record(context, 'text-analysis', '1.0.0', '9', 'plugin.records.list', { tableKey: 'analyses' }), { items: [], next_after_id: null });
+  await assert.rejects(api.record(context, 'text-analysis', '0.9.0', '9', 'plugin.records.list', { tableKey: 'analyses' }), PluginApplicationConflictError);
   const disabled = service(process, { enabled: false });
-  await assert.rejects(disabled.record(context, 'text-tools', '1.0.0', '9', 'plugin.records.list', { tableKey: 'analyses' }), PluginApplicationUnavailableError);
+  await assert.rejects(disabled.record(context, 'text-analysis', '1.0.0', '9', 'plugin.records.list', { tableKey: 'analyses' }), PluginApplicationUnavailableError);
   assert.equal(childCalls, 0);
 });
 
 test('record commands remain bound to their descriptor activation across same-version retirement and retry', async () => {
   const calls: Array<string | undefined> = [];
   const state = { generation: '9', commandKeys: calls };
-  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-tools', version: '1.0.0',
+  const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: 'text-analysis', version: '1.0.0',
     notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: descriptorManifest.application },
     ping: async () => undefined, stop: async () => undefined, invoke: async () => { throw new Error('Record HTTP must not execute child code.'); } };
   const api = service(process, state);
-  assert.equal((await api.descriptor(context, 'text-tools')).activation_generation, '9');
+  assert.equal((await api.descriptor(context, 'text-analysis')).activation_generation, '9');
   const input = { tableKey: 'analyses', values: { note: 'Saved' } };
-  await api.record(context, 'text-tools', '1.0.0', '9', 'plugin.records.create', input, commandIdentity);
+  await api.record(context, 'text-analysis', '1.0.0', '9', 'plugin.records.create', input, commandIdentity);
   state.generation = '10';
-  assert.equal((await api.descriptor(context, 'text-tools')).activation_generation, '10');
+  assert.equal((await api.descriptor(context, 'text-analysis')).activation_generation, '10');
   assert.equal((await api.list(context)).items[0]!.activation_generation, '10');
-  await assert.rejects(api.record(context, 'text-tools', '1.0.0', '9', 'plugin.records.create', input, commandIdentity), PluginApplicationUnavailableError);
+  await assert.rejects(api.record(context, 'text-analysis', '1.0.0', '9', 'plugin.records.create', input, commandIdentity), PluginApplicationUnavailableError);
   assert.equal(calls.length, 1);
-  await api.record(context, 'text-tools', '1.0.0', '10', 'plugin.records.create', input, commandIdentity);
+  await api.record(context, 'text-analysis', '1.0.0', '10', 'plugin.records.create', input, commandIdentity);
   const restarted = service(process, state);
-  await restarted.record(context, 'text-tools', '1.0.0', '10', 'plugin.records.create', input, commandIdentity);
+  await restarted.record(context, 'text-analysis', '1.0.0', '10', 'plugin.records.create', input, commandIdentity);
   assert.deepEqual(calls, [commandIdentity, commandIdentity, commandIdentity]);
   for (const generation of ['', '0', '01', '9223372036854775808']) await assert.rejects(
-    api.record(context, 'text-tools', '1.0.0', generation, 'plugin.records.create', input, commandIdentity), TypeError);
+    api.record(context, 'text-analysis', '1.0.0', generation, 'plugin.records.create', input, commandIdentity), TypeError);
   assert.equal(calls.length, 3);
 });
 

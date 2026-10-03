@@ -1,6 +1,6 @@
 {
-  "key": "text-tools",
-  "name": "Text tools",
+  "key": "text-analysis",
+  "name": "Text analysis",
   "summary": "Analyze bounded text with an independently installed Plugin.",
   "author": "Platform Core Team",
   "version": "1.0.0",
@@ -17,9 +17,9 @@
       "view-note": "View note", "search-notes": "Search notes", "no-notes": "No notes found",
       "reviewer": "Reviewer", "reviewer-description": "Review notes with explicitly assigned permissions."
     },
-    "roles": [{ "key": "text-tools.reviewer", "name": "reviewer", "description": "reviewer-description", "scopes": ["site"] }],
+    "roles": [{ "key": "text-analysis.reviewer", "name": "reviewer", "description": "reviewer-description", "scopes": ["site"] }],
     "postTypes": [{
-      "key": "text-tools.note", "capabilityKey": "text-tools.notes",
+      "key": "text-analysis.note", "capabilityKey": "text-analysis.notes",
       "labels": { "name": "notes", "singular_name": "note", "add_new_item": "add-note", "edit_item": "edit-note", "view_item": "view-note", "search_items": "search-notes", "not_found": "no-notes" },
       "description": "", "public": true, "hierarchical": false, "showUi": true, "showInNavigation": true,
       "rewriteBase": "text-notes", "hasArchive": true, "supports": ["title", "editor", "revisions"], "taxonomies": ["category", "tag"]
@@ -28,7 +28,7 @@
   "persistence": {
     "sdkVersion": 1,
     "migrations": [{
-      "id": "text-tools.initial",
+      "id": "text-analysis.initial",
       "changes": [{
         "kind": "createTable",
         "table": {
@@ -40,15 +40,15 @@
             { "key": "note", "kind": "text", "maxLength": 4096, "default": "", "translatable": true }
           ],
           "permissions": {
-            "read": { "capabilityKey": "text-tools.analysis", "action": "analyze" },
-            "write": { "capabilityKey": "text-tools.analysis", "action": "analyze" }
+            "read": { "capabilityKey": "text-analysis.analysis", "action": "analyze" },
+            "write": { "capabilityKey": "text-analysis.analysis", "action": "analyze" }
           }
         }
       }]
     }]
   },
   "translation": {
-    "textDomain": "text-tools",
+    "textDomain": "text-analysis",
     "sourceRoots": [
       "src",
       "ui"
@@ -58,9 +58,9 @@
     "sdkVersion": 1,
     "messages": ["Callout", "Content", "Heading", "Text", "Callout widget"],
     "definitions": [{
-      "key": "text-tools.callout", "label": "Callout", "category": "Content", "icon": "text", "supports": [],
+      "key": "text-analysis.callout", "label": "Callout", "category": "Content", "icon": "text", "supports": [],
       "shortcode": true,
-      "widgets": [{ "key": "text-tools.callout-widget", "label": "Callout widget", "sidebarId": "public.footer" }],
+      "widgets": [{ "key": "text-analysis.callout-widget", "label": "Callout widget", "sidebarId": "public.footer" }],
       "fields": [
         { "key": "heading", "label": "Heading", "kind": "text", "maxLength": 160 },
         { "key": "text", "label": "Text", "kind": "text", "maxLength": 4096 }
@@ -72,9 +72,9 @@
   },
   "application": {
     "sdkVersion": 1,
-    "label": "Text tools",
+    "label": "Text analysis",
     "messages": [
-      "Text tools",
+      "Text analysis",
       "Analyze",
       "Text",
       "Words",
@@ -85,7 +85,7 @@
     ],
     "operations": [
       {
-        "key": "text-tools.analyze",
+        "key": "text-analysis.analyze",
         "label": "Analyze",
         "input": [
           {
@@ -137,19 +137,19 @@
     ],
     "screens": [
       {
-        "key": "text-tools.analyzer",
-        "label": "Text tools",
-        "operationKey": "text-tools.analyze"
+        "key": "text-analysis.analyzer",
+        "label": "Text analysis",
+        "operationKey": "text-analysis.analyze"
       }
     ],
     "hooks": [
       {
-        "key": "text-tools.words",
+        "key": "text-analysis.words",
         "kind": "filter",
         "priority": 10
       },
       {
-        "key": "text-tools.analyzed",
+        "key": "text-analysis.analyzed",
         "kind": "action",
         "priority": 10
       }
@@ -159,7 +159,7 @@
     "sdkVersion": 1,
     "entry": "ui.mjs",
     "screens": [
-      "text-tools.analyzer"
+      "text-analysis.analyzer"
     ],
     "messages": [
       "Text",
@@ -204,7 +204,7 @@
     ],
     "capabilities": [
       {
-        "key": "text-tools.notes", "label": "Notes",
+        "key": "text-analysis.notes", "label": "Notes",
         "actions": [
           { "key": "read_own", "label": "Read own" }, { "key": "read_others", "label": "Read others" },
           { "key": "read_private", "label": "Read private" }, { "key": "create", "label": "Create" },
@@ -214,7 +214,7 @@
         ]
       },
       {
-        "key": "text-tools.analysis",
+        "key": "text-analysis.analysis",
         "label": "Text analysis",
         "actions": [
           {
@@ -226,14 +226,14 @@
     ],
     "operationPermissions": [
       {
-        "operationKey": "text-tools.analyze",
-        "capabilityKey": "text-tools.analysis",
+        "operationKey": "text-analysis.analyze",
+        "capabilityKey": "text-analysis.analysis",
         "action": "analyze"
       }
     ],
     "tasks": [
       {
-        "key": "text-tools.verify",
+        "key": "text-analysis.verify",
         "input": [
           {
             "key": "words",
@@ -265,7 +265,7 @@
         ],
         "maxAttempts": 3,
         "origins": ["requester", "scheduled"],
-        "capabilityKey": "text-tools.analysis",
+        "capabilityKey": "text-analysis.analysis",
         "action": "analyze",
         "schedule": {
           "intervalMs": 60000,
@@ -289,8 +289,8 @@
       "plugin.records.reset"
     ],
     "hooks": [
-      { "key": "text-tools.post-order", "event": "core.posts.public.order.v1", "kind": "filter", "priority": 10 },
-      { "key": "text-tools.post-change", "event": "core.posts.changed.v1", "kind": "action", "priority": 10 }
+      { "key": "text-analysis.post-order", "event": "core.posts.public.order.v1", "kind": "filter", "priority": 10 },
+      { "key": "text-analysis.post-change", "event": "core.posts.changed.v1", "kind": "action", "priority": 10 }
     ]
   }
 }

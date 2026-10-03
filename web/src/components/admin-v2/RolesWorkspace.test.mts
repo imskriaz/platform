@@ -59,12 +59,12 @@ test('accepts canonical owner-scoped role details without exposing hidden author
   const declaration = source.match(/const roleKeyPattern = \/(.+)\/;/);
   assert.ok(declaration, 'the route must validate role keys before resolving details');
   const accepts = new RegExp(declaration[1]);
-  for (const key of ['admin', 'user', 'guest', 'custom.editor', 'text-tools.reviewer', 'my-plugin.content-reviewer']) {
+  for (const key of ['admin', 'user', 'guest', 'custom.editor', 'text-analysis.reviewer', 'my-plugin.content-reviewer']) {
     assert.equal(accepts.test(key), true, key);
   }
-  for (const key of ['platform_admin', 'network_admin', 'text-tools', 'text-tools.', '.reviewer',
-    'Text-tools.reviewer', 'text-tools.Reviewer', 'text-tools.review_more', 'text-tools.review.more',
-    'text-tools--bad.reviewer', 'text-tools.reviewer/', '../custom.editor']) {
+  for (const key of ['platform_admin', 'network_admin', 'text-analysis', 'text-analysis.', '.reviewer',
+    'Text-tools.reviewer', 'text-analysis.Reviewer', 'text-analysis.review_more', 'text-analysis.review.more',
+    'text-analysis--bad.reviewer', 'text-analysis.reviewer/', '../custom.editor']) {
     assert.equal(accepts.test(key), false, key);
   }
   assert.match(source, /roleKeyPattern\.test\(roleKey\)[\s\S]*<UnavailableRoleWorkspace/);

@@ -7,7 +7,7 @@ import { routePluginUiAsset } from './plugin-ui-routes.ts';
 
 const tenant = { network_id: '1', site_id: '2', url: 'http://platform.localhost:3000' } as TenantContext;
 const generation = 'a'.repeat(64);
-const url = `http://platform.localhost:3000/api/v1/extensions/text-tools/ui/${generation}/ui.mjs`;
+const url = `http://platform.localhost:3000/api/v1/extensions/text-analysis/ui/${generation}/ui.mjs`;
 function services(authenticated = true, error?: Error): Parameters<typeof routePluginUiAsset>[3] {
   return {
     authentication: { session: async () => ({ authenticated, user: authenticated ? { id: '3', platform_admin: false, network_role: 'member' } : undefined }) } as unknown as Parameters<typeof routePluginUiAsset>[3]['authentication'],
@@ -15,7 +15,7 @@ function services(authenticated = true, error?: Error): Parameters<typeof routeP
       assert.equal(context.actor.userId, '3'); assert.equal(context.actor.siteAdmin, false);
       assert.ok(context.transactionContext);
       assert.equal(context.transactionContext.siteId, '2');
-      assert.equal(key, 'text-tools'); assert.equal(requestedGeneration, generation);
+      assert.equal(key, 'text-analysis'); assert.equal(requestedGeneration, generation);
       if (error) throw error;
       return new Response('export const sdkVersion=1;', { headers: { 'Content-Type': 'application/javascript', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
     } },
@@ -23,7 +23,7 @@ function services(authenticated = true, error?: Error): Parameters<typeof routeP
 }
 
 test('UI endpoint authenticates before query validation and preserves verified module headers', async () => {
-  const parameters = { pluginKey: 'text-tools', generation };
+  const parameters = { pluginKey: 'text-analysis', generation };
   const anonymous = await routePluginUiAsset(new Request(`${url}?unknown=1`), tenant, parameters, services(false));
   assert.equal(anonymous.status, 401);
   assert.equal((await routePluginUiAsset(new Request(`${url}?unknown=1`), tenant, parameters, services())).status, 400);
@@ -41,7 +41,7 @@ test('UI endpoint distinguishes authorization, retirement, stale generation and 
     [new PluginApplicationConflictError('protected'), 409],
     [new PluginUiAssetUnavailableError('protected'), 503],
   ] as const) {
-    const response = await routePluginUiAsset(new Request(url), tenant, { pluginKey: 'text-tools', generation }, services(true, error));
+    const response = await routePluginUiAsset(new Request(url), tenant, { pluginKey: 'text-analysis', generation }, services(true, error));
     assert.equal(response.status, status);
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
     assert.ok(!(await response.text()).includes('protected'));

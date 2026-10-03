@@ -6,12 +6,12 @@ import { readPluginApplicationSettings, PluginApplicationUnavailableError, Postg
 import type { MutatePluginApplicationSettingInput } from '@platform/api-client';
 import { applicationManifest as manifest, applicationContext as context } from './application-test-fixture.mts';
 
-const stored = { setting_key: 'plugin.text-tools.setting.word_limit', setting_id: '8', setting_revision: '1',
+const stored = { setting_key: 'plugin.text-analysis.setting.word_limit', setting_id: '8', setting_revision: '1',
   source_network_id: '1', source_site_id: '2', primary_locale: null, value_kind: 'integer', value_text: null,
   value_integer: '20', value_boolean: null, translation_locale: null, translation_value_text: null };
 test('field commands reject malformed or undeclared writes before acquiring a transaction', () => {
   let transactions = 0;
-  const store = new PostgreSQLPluginApplicationSettings({ enabled: async () => true, enabledKeys: async () => ['text-tools'] },
+  const store = new PostgreSQLPluginApplicationSettings({ enabled: async () => true, enabledKeys: async () => ['text-analysis'] },
     async () => { transactions += 1; throw new Error('Invalid input must not acquire a transaction.'); });
   const command = { revision: 'a'.repeat(64), locale: null, action: 'override', value: 20 };
   for (const input of [null, [], {}, { ...command, revision: 'A'.repeat(64) }, { ...command, locale: undefined },
@@ -38,8 +38,8 @@ test('Settings reads use one bounded signed source lookup and bind revisions to 
   const source = sourceClient([stored]);
   const first = await readPluginApplicationSettings(source.client, manifest, context);
   assert.deepEqual(first.values, { word_limit: 20 }); assert.equal(source.calls.length, 2);
-  assert.deepEqual(source.calls[0]!.values, ['text-tools', '1.0.0']);
-  assert.deepEqual(source.calls[1]!.values, ['1', '2', 'text-tools', '1.0.0', ['word_limit'], null, 2]);
+  assert.deepEqual(source.calls[0]!.values, ['text-analysis', '1.0.0']);
+  assert.deepEqual(source.calls[1]!.values, ['1', '2', 'text-analysis', '1.0.0', ['word_limit'], null, 2]);
   assert.match(source.calls[1]!.sql, /effective_plugin_setting_sources/u);
   assert.ok(Object.isFrozen(first)); assert.ok(Object.isFrozen(first.values));
   for (const changed of [{ ...stored, setting_revision: '3' }, { ...stored, setting_id: '9' },
@@ -116,7 +116,7 @@ test('primary text reads preserve its own language identity, empty data and sour
     messages: [...manifest.application!.messages, 'Heading'] } });
   assert.deepEqual((await readPluginApplicationSettings(sourceClient([]).client, textManifest, context)).values,
     { word_limit: 1000, heading: '' });
-  const textSource = { ...stored, setting_key: 'plugin.text-tools.setting.heading', primary_locale: 'en',
+  const textSource = { ...stored, setting_key: 'plugin.text-analysis.setting.heading', primary_locale: 'en',
     value_kind: 'text', value_integer: null, value_text: 'বাংলা 😀' };
   const first = await readPluginApplicationSettings(sourceClient([textSource]).client, textManifest, context);
   assert.deepEqual(first.values, { word_limit: 1000, heading: 'বাংলা 😀' });
@@ -135,7 +135,7 @@ test('localized reads identify the owning source and never present a missing fal
   const textManifest = parsePluginManifest({ ...manifest, application: { ...manifest.application!,
     settings: [...manifest.application!.settings, { key: 'heading', label: 'Heading', kind: 'text', maxLength: 160, default: '' }],
     messages: [...manifest.application!.messages, 'Heading'] } });
-  const textSource = { ...stored, setting_key: 'plugin.text-tools.setting.heading', source_site_id: null,
+  const textSource = { ...stored, setting_key: 'plugin.text-analysis.setting.heading', source_site_id: null,
     primary_locale: 'en', value_kind: 'text', value_integer: null, value_text: 'Primary' };
   const missing = await readPluginApplicationSettings(sourceClient([textSource]).client, textManifest, context, 'bn');
   assert.equal(missing.values.heading, 'Primary'); assert.equal(missing.locale, 'bn'); assert.equal(missing.primary_locale, 'en');

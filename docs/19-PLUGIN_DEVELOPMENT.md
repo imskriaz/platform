@@ -4,7 +4,7 @@ Plugins extend Core through registered, bounded contracts. They do not fork Core
 
 ## Packaged roles and Post types
 
-The signed `contributions` SDK version 1 declares up to 16 owner-prefixed roles and 16 Post types, with at most 128 stable message identities. Labels resolve through the declared owner catalog. Post types reuse Core Posts, fields, taxonomies, routes and publishing actions; their capability must declare all nine existing publishing actions. Public rewrite bases cannot collide. The independently packaged Text tools reference declares Notes and Reviewer without trusted registrar code.
+The signed `contributions` SDK version 1 declares up to 16 owner-prefixed roles and 16 Post types, with at most 128 stable message identities. Labels resolve through the declared owner catalog. Post types reuse Core Posts, fields, taxonomies, routes and publishing actions; their capability must declare all nine existing publishing actions. Public rewrite bases cannot collide. The independently packaged Text analysis reference declares Notes and Reviewer without trusted registrar code.
 
 Plugin roles are Network/Site identities, never Platform authorities, Core administrator replacements, default roles or automatic grants. Discovery and activation do not write roles or assignments. Explicit administrator permission edits or assignments materialize an owner-tagged relational role; labels, base lineage and default status remain declaration-owned. Reset removes only unassigned local decisions; the signed role remains discoverable. Current assignment, membership, release generation, dependency versions and scope activation are rechecked under the caller transaction before effects.
 
@@ -112,7 +112,7 @@ on the owning declared table capability; it does not grant or require Plugin
 management privileges. Authenticated identity, effective Site activation and
 the current installed release are rechecked before the transaction. The typed
 UI SDK pins the owner/version and cancels work when its registration is revoked.
-The reference `text-tools` package stores metrics and a translatable note,
+The reference `text-analysis` package stores metrics and a translatable note,
 supports bounded list/detail pages and explicit save/override/reset/delete, and
 retains no submitted analysis text. HTTP JSON input is bounded at 512 KiB by the
 shared Plugin request reader, separately from per-field and record-page bounds.
@@ -240,7 +240,7 @@ and history guard unsaved/pending work, and context disposal cancels late result
 Workflow/direct-entry cases and catalog additions are authored; browser, actual
 concurrency/restart and complete release acceptance remain unrun.
 
-The actual `text-tools` reference now declares the bounded empty-default Heading
+The actual `text-analysis` reference now declares the bounded empty-default Heading
 Setting. Its registered UI consumes `localizedSettings`, the host-admitted viewer
 Language snapshot, for presentation; `settings` remains the primary configuration
 and operation revision. Numeric-only packages reuse the primary view without an
@@ -359,7 +359,7 @@ Use `plugins/<key>/` with `manifest.json`, `package.json`, `LICENSE`, `src/regis
 
 ## Marketplace registration
 
-Export exactly one immutable `registration` object. The worker rejects empty or unknown registrations, unowned contribution keys and duplicates. Each signed contribution family has its own validated bounds. See `plugins/text-tools` for operations, host-owned records, tasks, hooks, trusted UI and declarative blocks.
+Export exactly one immutable `registration` object. The worker rejects empty or unknown registrations, unowned contribution keys and duplicates. Each signed contribution family has its own validated bounds. See `plugins/text-analysis` for operations, host-owned records, tasks, hooks, trusted UI and declarative blocks.
 
 Managed connection results pass the shared Core response validator: published
 identifier/revision, date, polling and artifact bounds apply to compiled and

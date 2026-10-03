@@ -39,13 +39,13 @@ test('reference operation applies declared filters and actions without persistin
       await handlers.hooks![key]!(value, { signal });
     },
   };
-  const result = await handlers.operations['text-tools.analyze']!({ text: '  one\n two three  ' }, context);
+  const result = await handlers.operations['text-analysis.analyze']!({ text: '  one\n two three  ' }, context);
   assert.deepEqual(result, { words: 3, characters: 18, within_limit: false });
   assert.deepEqual(actions, [result]);
   assert.deepEqual(saved, [{ tableKey: 'analyses', values: { words: 3, characters: 18, within_limit: false, note: '' } }]);
-  assert.deepEqual(queued, [{ key: 'text-tools.verify', payload: { words: 3, characters: 18 }, deduplicationKey: `analysis:${context.idempotencyKey}` }]);
-  assert.deepEqual(await handlers.operations['text-tools.analyze']!({ text: '' }, context), { words: 0, characters: 0, within_limit: true });
-  assert.deepEqual(await handlers.operations['text-tools.analyze']!({ text: '🙂' }, context), { words: 1, characters: 1, within_limit: true });
+  assert.deepEqual(queued, [{ key: 'text-analysis.verify', payload: { words: 3, characters: 18 }, deduplicationKey: `analysis:${context.idempotencyKey}` }]);
+  assert.deepEqual(await handlers.operations['text-analysis.analyze']!({ text: '' }, context), { words: 0, characters: 0, within_limit: true });
+  assert.deepEqual(await handlers.operations['text-analysis.analyze']!({ text: '🙂' }, context), { words: 1, characters: 1, within_limit: true });
 });
 
 test('aborted work and malformed hook results fail before reporting success', async () => {
@@ -54,8 +54,8 @@ test('aborted work and malformed hook results fail before reporting success', as
   const context: PluginApplicationOperationContext = { settings: { word_limit: 2, heading: '' }, signal: controller.signal,
     idempotencyKey: '12345678-1234-4123-8123-123456789abc',
     applyFilters: async () => [], doAction: async () => undefined };
-  await assert.rejects(() => Promise.resolve(handlers.operations['text-tools.analyze']!({ text: 'one' }, context)), /cancelled/u);
-  await assert.rejects(() => Promise.resolve(handlers.operations['text-tools.analyze']!({ text: 'one' }, {
+  await assert.rejects(() => Promise.resolve(handlers.operations['text-analysis.analyze']!({ text: 'one' }, context)), /cancelled/u);
+  await assert.rejects(() => Promise.resolve(handlers.operations['text-analysis.analyze']!({ text: 'one' }, {
     ...context, signal: new AbortController().signal, applyFilters: async () => [3],
   })), /invalid result/u);
 });
@@ -63,14 +63,14 @@ test('aborted work and malformed hook results fail before reporting success', as
 test('reference scheduled task uses safe host services and the task idempotency identity', async () => {
   let handlers: Parameters<PluginRuntimeRegistrationScope['register']>[1] | undefined;
   registration.registerRuntime({ register(descriptor, implementation) {
-    assert.equal(descriptor.tasks[0]!.key, 'text-tools.verify'); handlers = implementation;
+    assert.equal(descriptor.tasks[0]!.key, 'text-analysis.verify'); handlers = implementation;
   } });
   const calls: string[] = [];
   const host: PluginHost = { async call<Service extends keyof PluginHostInputs>(service: Service, _input: PluginHostInputs[Service]): Promise<PluginHostOutputs[Service]> {
     calls.push(service);
     return (service === 'core.clock.read' ? { now: '2026-10-01T00:00:00.000Z' } : { revision: 'a'.repeat(64), values: { word_limit: 2, heading: '' } }) as PluginHostOutputs[Service];
   } };
-  assert.deepEqual(await handlers!.tasks['text-tools.verify']!({ words: 3, characters: 16 }, { host, signal: new AbortController().signal, idempotencyKey: 'schedule:1' }),
+  assert.deepEqual(await handlers!.tasks['text-analysis.verify']!({ words: 3, characters: 16 }, { host, signal: new AbortController().signal, idempotencyKey: 'schedule:1' }),
     { within_limit: false, checked_at: '2026-10-01T00:00:00.000Z' });
   assert.deepEqual(calls, ['core.clock.read', 'plugin.settings.read']);
 });
@@ -79,7 +79,7 @@ test('reference published hooks reorder authorized IDs and validate redacted pos
   let implementation: Parameters<PluginRuntimeRegistrationScope['register']>[1] | undefined;
   registration.registerRuntime({ register(_descriptor, handlers) { implementation = handlers; } });
   const context = { signal: new AbortController().signal };
-  assert.deepEqual(await implementation!.hooks['text-tools.post-order']!({ ids: ['1', '2'] }, context), { ids: ['2', '1'] });
-  assert.equal(await implementation!.hooks['text-tools.post-change']!({ change: 'deleted', post_id: '1' }, context), undefined);
-  assert.throws(() => implementation!.hooks['text-tools.post-change']!({ change: 'deleted', post_id: '1', actor: 'secret' } as never, context), /invalid/u);
+  assert.deepEqual(await implementation!.hooks['text-analysis.post-order']!({ ids: ['1', '2'] }, context), { ids: ['2', '1'] });
+  assert.equal(await implementation!.hooks['text-analysis.post-change']!({ change: 'deleted', post_id: '1' }, context), undefined);
+  assert.throws(() => implementation!.hooks['text-analysis.post-change']!({ change: 'deleted', post_id: '1', actor: 'secret' } as never, context), /invalid/u);
 });

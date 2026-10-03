@@ -11,9 +11,9 @@ import {PluginApplicationForbiddenError,PluginApplicationConflictError,PluginApp
 import type {UnboundPreparedQueuedNotification} from '../channels/types.ts';
 function manifest(){const source=structuredClone(applicationManifest) as any;
   const services=['plugin.cache.get','plugin.cache.set','plugin.cache.delete','plugin.media.list','plugin.media.get','plugin.notifications.enqueue'];
-  source.runtime.services.push(...services);source.runtime.hostPermissions=services.map(service=>({service,capabilityKey:'text-tools.analysis',action:'analyze'}));
+  source.runtime.services.push(...services);source.runtime.hostPermissions=services.map(service=>({service,capabilityKey:'text-analysis.analysis',action:'analyze'}));
   source.runtime.cache={maxTtlMs:1000,maxEntryBytes:1024,maxEntries:4,maxBytes:4096};
-  source.runtime.notifications=[{key:'text-tools.complete',subjectMessage:'Complete',bodyMessage:'Work complete'}];source.runtime.messages.push('Complete','Work complete');
+  source.runtime.notifications=[{key:'text-analysis.complete',subjectMessage:'Complete',bodyMessage:'Work complete'}];source.runtime.messages.push('Complete','Work complete');
   return parsePluginManifest(source);}
 const asset={id:'7',file_name:'image.png',mime_type:'image/png',kind:'image' as const,size_bytes:123,alt_text:'Image',content_url:'/api/v1/assets/7/content',revision:'revision',status:'active' as const,created_at:'date',updated_at:'date',object_key:'private/path',checksum_sha256:'secret-hash',purge_started_at:null};
 test('operation rollback invalidates derived cache after worker or settlement failure',async()=>{
@@ -68,8 +68,8 @@ test('broker cache and media preserve owner/requester fences and expose only can
   assert.equal(cache.resources().entries,0);db.options.requesterActive=true;
   const scheduled={...applicationContext,actor:{userId:''},transactionContext:{networkId:'1',siteId:'2',taskWorker:true}};
   await assert.rejects(broker.call(owner,scheduled,'plugin.media.get',{id:'7'}),PluginApplicationForbiddenError);
-  assert.deepEqual(await broker.call(owner,scheduled,'plugin.media.get',{id:'7'},undefined,'9',undefined,'text-tools.verify'),media);
-  await assert.rejects(broker.call(owner,scheduled,'plugin.notifications.enqueue',{key:'text-tools.complete',deduplicationKey:'one'},undefined,'9','invoke','text-tools.verify'),PluginApplicationForbiddenError);
+  assert.deepEqual(await broker.call(owner,scheduled,'plugin.media.get',{id:'7'},undefined,'9',undefined,'text-analysis.verify'),media);
+  await assert.rejects(broker.call(owner,scheduled,'plugin.notifications.enqueue',{key:'text-analysis.complete',deduplicationKey:'one'},undefined,'9','invoke','text-analysis.verify'),PluginApplicationForbiddenError);
   for(const input of [{id:'7',network:'9'},{id:'0'},{id:'9223372036854775808'}])assert.throws(()=>boundedHostInput('plugin.media.get',input));
   for(const input of [{limit:33},{offset:10001},{kind:'secret'},{path:'private/path'}])assert.throws(()=>boundedHostInput('plugin.media.list',input));
   db.options.failStorage=true;await assert.rejects(call('plugin.media.get',{id:'7'}),/storage unavailable/u);assert.equal(reads,3);
@@ -80,18 +80,18 @@ test('broker cache and media preserve owner/requester fences and expose only can
 });
 test('queued requester notifications use trusted owner catalog messages and durable duplicate before capacity or language reads',async()=>{
   const owner=manifest();let saved=false,full=false,translationReads=0,reservations=0;
-  const client={query:async(sql:string)=>({rows:sql.includes('SELECT id::TEXT,notification_type')&&saved?[{id:'11',notification_type:'text-tools.complete',recipient_user_id:'3'}]:[]})} as unknown as PoolClient;
+  const client={query:async(sql:string)=>({rows:sql.includes('SELECT id::TEXT,notification_type')&&saved?[{id:'11',notification_type:'text-analysis.complete',recipient_user_id:'3'}]:[]})} as unknown as PoolClient;
   const services=new PluginBoundedHostServices(undefined,undefined,{
     prepareQueuedNotification:async(_tenant,input)=>{assert.equal(input.type,'in_app');assert.equal(input.recipient,'user:3');assert.equal(input.body,'Translated work');assert.equal(input.deliveryMode,'queued');return {...input,subject:input.subject??'',deliveryBody:input.body,visibility:'delivery_only',sensitive:false,supersedePending:false,deliveryMode:'queued'} as any;},
     reservePreparedQueuedInTransaction:async(_client,_tenant,input,user)=>{assert.equal(user,'3');assert.equal(input.visibility,'inbox');if(full)throw new Error('outbox full');reservations++;saved=true;return {notificationId:'11',status:'in_progress',deduplicated:false};},
   },async(_client,_owner,_context,message)=>{translationReads++;return message==='Complete'?'Translated complete':'Translated work';});
-  const call=(key='text-tools.complete')=>services.call(client,owner,applicationContext,'9','plugin.notifications.enqueue',{key,deduplicationKey:'one'},'trusted-invocation');
+  const call=(key='text-analysis.complete')=>services.call(client,owner,applicationContext,'9','plugin.notifications.enqueue',{key,deduplicationKey:'one'},'trusted-invocation');
   full=true;await assert.rejects(call(),/outbox full/u);assert.equal(saved,false);
   full=false;assert.deepEqual(await call(),{notification_id:'11',deduplicated:false});
   full=true;assert.deepEqual(await call(),{notification_id:'11',deduplicated:true});assert.equal(reservations,1);assert.equal(translationReads,4);
-  const changed={...owner,runtime:{...owner.runtime!,notifications:[...owner.runtime!.notifications!,{key:'text-tools.changed',subjectMessage:'Complete',bodyMessage:'Work complete'}]}};
-  await assert.rejects(services.call(client,changed,applicationContext,'9','plugin.notifications.enqueue',{key:'text-tools.changed',deduplicationKey:'one'},'trusted-invocation'),PluginApplicationConflictError);
-  for(const injected of [{key:'text-tools.complete',deduplicationKey:'one',recipient:'other'},{key:'text-tools.complete',deduplicationKey:'one',body:'arbitrary'}])assert.throws(()=>boundedHostInput('plugin.notifications.enqueue',injected));
+  const changed={...owner,runtime:{...owner.runtime!,notifications:[...owner.runtime!.notifications!,{key:'text-analysis.changed',subjectMessage:'Complete',bodyMessage:'Work complete'}]}};
+  await assert.rejects(services.call(client,changed,applicationContext,'9','plugin.notifications.enqueue',{key:'text-analysis.changed',deduplicationKey:'one'},'trusted-invocation'),PluginApplicationConflictError);
+  for(const injected of [{key:'text-analysis.complete',deduplicationKey:'one',recipient:'other'},{key:'text-analysis.complete',deduplicationKey:'one',body:'arbitrary'}])assert.throws(()=>boundedHostInput('plugin.notifications.enqueue',injected));
 });
 
 test('notification preparation rejects every hook mutation outside the signed requester inbox ceiling before reservation',async()=>{
@@ -109,7 +109,7 @@ test('notification preparation rejects every hook mutation outside the signed re
     },
   },async(_client,_owner,_context,message)=>message);
   const call=()=>services.call(client,owner,applicationContext,'9','plugin.notifications.enqueue',
-    {key:'text-tools.complete',deduplicationKey:'mutation-check'},'trusted-invocation');
+    {key:'text-analysis.complete',deduplicationKey:'mutation-check'},'trusted-invocation');
   for(const changed of [
     {type:'mail'},{recipient:'user:4'},{notificationType:'other.complete'},{subject:'Changed'},
     {body:'Changed'},{deliveryBody:'Changed'},{deliveryMode:'sync'},{idempotencyKey:'Changed'},

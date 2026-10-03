@@ -11,10 +11,10 @@ test('activation identity is an exact positive PostgreSQL BIGINT string', () => 
   }
 });
 
-const manifest = JSON.parse(readFileSync(new URL('../../../plugins/text-tools/manifest.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(readFileSync(new URL('../../../plugins/text-analysis/manifest.json', import.meta.url), 'utf8'));
 test('runtime descriptor freezes exact capabilities, permission references, scoped jobs and allowlisted host services', () => {
   const parsed = parsePluginManifest(manifest);
-  assert.equal(parsed.runtime!.tasks[0]!.key, 'text-tools.verify');
+  assert.equal(parsed.runtime!.tasks[0]!.key, 'text-analysis.verify');
   assert.ok(Object.isFrozen(parsed.runtime!.tasks[0]!.schedule!.payload));
   assert.deepEqual(parsed.runtime!.services, ['core.clock.read', 'plugin.settings.read', 'plugin.tasks.enqueue',
     'plugin.records.list', 'plugin.records.get', 'plugin.records.create', 'plugin.records.replace',
@@ -24,27 +24,27 @@ test('runtime descriptor freezes exact capabilities, permission references, scop
 test('runtime descriptors reject privilege defaults, foreign namespace, SQL services, stale labels and invalid schedules', () => {
   const source = () => structuredClone(manifest.runtime);
   let value = source(); value.capabilities[0].defaults = { user: ['analyze'] };
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.capabilities[0].key = 'core.settings';
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.services.push('core.database.query');
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.operationPermissions[0].action = 'manage';
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.messages.push('Unused');
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.tasks[0].schedule.intervalMs = 1000;
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.tasks[0].schedule.payload = { words: 1 };
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.hooks[0].event = 'core.admin.posts.get';
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.hooks[0].kind = 'action';
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
   value = source(); value.hooks[0].key = 'other.order';
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
-  value = source(); value.hooks[0].key = `text-tools.${'a'.repeat(65)}`;
-  assert.throws(() => parsePluginRuntime(value, 'text-tools'), /invalid/u);
-  const modified = structuredClone(manifest); modified.runtime.operationPermissions[0].operationKey = 'text-tools.missing';
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
+  value = source(); value.hooks[0].key = `text-analysis.${'a'.repeat(65)}`;
+  assert.throws(() => parsePluginRuntime(value, 'text-analysis'), /invalid/u);
+  const modified = structuredClone(manifest); modified.runtime.operationPermissions[0].operationKey = 'text-analysis.missing';
   assert.throws(() => parsePluginManifest(modified), /invalid/u);
 });

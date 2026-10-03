@@ -42,14 +42,14 @@ function fixture(customManifest = manifest) {
 function queued(payload: Record<string, unknown>): BackgroundTask {
   return { id: '1', taskType: 'plugins.dispatch', queueKey: 'server', payload, networkId: '1', siteId: '2',
     priority: 5, status: 'running', attemptCount: 1, maxAttempts: 3, availableAt: new Date(), createdAt: new Date(), updatedAt: new Date(),
-    pluginAuthority: { origin: 'scheduled', ownerKey: 'text-tools', version: manifest.version, generation: String(payload.generation), taskKey: 'text-tools.verify' } };
+    pluginAuthority: { origin: 'scheduled', ownerKey: 'text-analysis', version: manifest.version, generation: String(payload.generation), taskKey: 'text-analysis.verify' } };
 }
 test('installed capability declarations enter canonical role policy with no automatic grants', () => {
   const { catalog } = fixture();
   const roles = new RoleCapabilityRegistry(catalog.roleContributions());
-  assert.deepEqual(roles.capability('text-tools.analysis')?.actions.map(({ key }) => key), ['analyze']);
-  assert.equal(roles.defaultAllowed('user', 'text-tools.analysis', 'analyze'), false);
-  assert.equal(roles.defaultAllowed('guest', 'text-tools.analysis', 'analyze'), false);
+  assert.deepEqual(roles.capability('text-analysis.analysis')?.actions.map(({ key }) => key), ['analyze']);
+  assert.equal(roles.defaultAllowed('user', 'text-analysis.analysis', 'analyze'), false);
+  assert.equal(roles.defaultAllowed('guest', 'text-analysis.analysis', 'analyze'), false);
 });
 test('bounded cron repeats/reboots deduplicate and dispatches through generation-fenced host services', async () => {
   const { db, service, invoked, catalog } = fixture();
@@ -134,28 +134,28 @@ test('queued requesters lose authority on current identity or permission revocat
 
 test('scheduler partial Site progress and completed Site fairness survive reboot within the per-task budget', async()=>{
   const task=manifest.runtime!.tasks[0]!;
-  const source={...manifest,runtime:{...manifest.runtime!,tasks:Array.from({length:15},(_,index)=>({...task,key:`text-tools.task-${index}`}))}};
+  const source={...manifest,runtime:{...manifest.runtime!,tasks:Array.from({length:15},(_,index)=>({...task,key:`text-analysis.task-${index}`}))}};
   const many=parsePluginManifest(source);
   const {db,service,catalog}=fixture(many); db.options.siteIds=['2','3'];
   const env={PLUGIN_TASK_ENQUEUES_PER_PULSE:'16'};
   const first=new PluginApplicationTaskService(()=>catalog,env,db.runTransaction);
   assert.equal(await first.scheduleDue(60_000),16);
-  assert.equal(db.cursors().get('text-tools:1:3')?.index,1);
+  assert.equal(db.cursors().get('text-analysis:1:3')?.index,1);
   const restarted=new PluginApplicationTaskService(()=>catalog,env,db.runTransaction);
   assert.equal(await restarted.scheduleDue(60_000),14);
   assert.equal(db.jobs().length,30);
-  assert.equal(db.cursors().get('text-tools:1:3')?.index,0);
+  assert.equal(db.cursors().get('text-analysis:1:3')?.index,0);
   assert.equal(await service.scheduleDue(60_000),0);
 });
 
 test('mid-Site enqueue failure rolls back both queue effects and durable cursor before retry',async()=>{
   const task=manifest.runtime!.tasks[0]!;
-  const many=parsePluginManifest({...manifest,runtime:{...manifest.runtime!,tasks:[task,{...task,key:'text-tools.second'}]}});
+  const many=parsePluginManifest({...manifest,runtime:{...manifest.runtime!,tasks:[task,{...task,key:'text-analysis.second'}]}});
   const {db,service}=fixture(many); db.options.failEnqueueAt=2;
   await assert.rejects(service.scheduleDue(60_000),/enqueue storage failure/u);
   assert.equal(db.jobs().length,0); assert.equal(db.cursors().size,0);
   db.options.failEnqueueAt=0;
-  assert.equal(await service.scheduleDue(60_000),2); assert.equal(db.cursors().get('text-tools:1:2')?.index,0);
+  assert.equal(await service.scheduleDue(60_000),2); assert.equal(db.cursors().get('text-analysis:1:2')?.index,0);
 });
 
 test('requester revocation between dispatch admission, host effects and completion is rechecked',async()=>{
@@ -183,13 +183,13 @@ test('catalog retirement during invocation prevents further host effects and suc
 
 test('partial scheduler progress resets at activation change rather than skipping reordered release work',async()=>{
   const task=manifest.runtime!.tasks[0]!;
-  const many=parsePluginManifest({...manifest,runtime:{...manifest.runtime!,tasks:Array.from({length:15},(_,index)=>({...task,key:`text-tools.task-${index}`}))}});
+  const many=parsePluginManifest({...manifest,runtime:{...manifest.runtime!,tasks:Array.from({length:15},(_,index)=>({...task,key:`text-analysis.task-${index}`}))}});
   const {db,catalog}=fixture(many);db.options.siteIds=['2','3'];
   const environment={PLUGIN_TASK_ENQUEUES_PER_PULSE:'16'};
   await new PluginApplicationTaskService(()=>catalog,environment,db.runTransaction).scheduleDue(60_000);
-  assert.equal(db.cursors().get('text-tools:1:3')?.index,1);
+  assert.equal(db.cursors().get('text-analysis:1:3')?.index,1);
   db.options.generation='10';
   await new PluginApplicationTaskService(()=>catalog,environment,db.runTransaction).scheduleDue(60_000);
   assert.equal(db.jobs().filter(({site,payload})=>site==='3'&&payload.generation==='10').length,15);
-  assert.equal(db.cursors().get('text-tools:1:3')?.generation,'10');
+  assert.equal(db.cursors().get('text-analysis:1:3')?.generation,'10');
 });

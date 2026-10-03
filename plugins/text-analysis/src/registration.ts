@@ -5,16 +5,16 @@ export const registration = Object.freeze({
   registerApplication(scope: PluginApplicationRegistrationScope) {
     scope.register(parsePluginApplication(manifest.application, manifest.key), {
       operations: {
-        async 'text-tools.analyze'(input, context) {
+        async 'text-analysis.analyze'(input, context) {
           context.signal.throwIfAborted();
           const text = input.text as string;
-          const words = await context.applyFilters('text-tools.words', text.split(/\s+/u));
+          const words = await context.applyFilters('text-analysis.words', text.split(/\s+/u));
           if (!Array.isArray(words) || words.some((value) => typeof value !== 'string')) throw new TypeError('The word filter returned an invalid result.');
           const output = { words: words.length, characters: Array.from(text).length, within_limit: words.length <= Number(context.settings.word_limit) };
           if (!context.host) throw new TypeError('The record host is unavailable.');
           await context.host.call('plugin.records.create', { tableKey: 'analyses', values: { ...output, note: '' } });
-          await context.doAction('text-tools.analyzed', output);
-          await context.host.call('plugin.tasks.enqueue', { key: 'text-tools.verify',
+          await context.doAction('text-analysis.analyzed', output);
+          await context.host.call('plugin.tasks.enqueue', { key: 'text-analysis.verify',
             payload: { words: output.words, characters: output.characters },
             deduplicationKey: `analysis:${context.idempotencyKey}` });
           context.signal.throwIfAborted();
@@ -22,12 +22,12 @@ export const registration = Object.freeze({
         },
       },
       hooks: {
-        'text-tools.words'(value, context) {
+        'text-analysis.words'(value, context) {
           context.signal.throwIfAborted();
           if (!Array.isArray(value)) throw new TypeError('The word filter input is invalid.');
           return value.filter((word) => typeof word === 'string' && word.length > 0);
         },
-        'text-tools.analyzed'(value, context) {
+        'text-analysis.analyzed'(value, context) {
           context.signal.throwIfAborted();
           if (!value || typeof value !== 'object') throw new TypeError('The analysis event is invalid.');
         },
@@ -37,7 +37,7 @@ export const registration = Object.freeze({
   registerRuntime(scope: PluginRuntimeRegistrationScope) {
     scope.register(parsePluginRuntime(manifest.runtime, manifest.key), {
       tasks: {
-        async 'text-tools.verify'(input, context) {
+        async 'text-analysis.verify'(input, context) {
           context.signal.throwIfAborted();
           const clock = await context.host.call('core.clock.read', {});
           const settings = await context.host.call('plugin.settings.read', {});
@@ -47,12 +47,12 @@ export const registration = Object.freeze({
         },
       },
       hooks: {
-        'text-tools.post-order'(projection, context) {
+        'text-analysis.post-order'(projection, context) {
           context.signal.throwIfAborted();
           const source = validatePluginPostOrder(projection);
           return { ids: [...source.ids].reverse() };
         },
-        'text-tools.post-change'(projection, context) {
+        'text-analysis.post-change'(projection, context) {
           context.signal.throwIfAborted();
           validatePluginPostChange(projection);
         },

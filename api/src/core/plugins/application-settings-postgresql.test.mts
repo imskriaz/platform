@@ -16,7 +16,7 @@ test('restricted Setting source resolution honors signed keys, scope, source pre
     connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 1000, idle_in_transaction_session_timeout: 10_000 });
   const suffix = randomUUID().replaceAll('-', '').slice(0, 20);
   const owner = `settings-read-${suffix}`;
-  const manifest = parsePluginManifest(JSON.parse(JSON.stringify(applicationManifest).replaceAll('text-tools', owner)));
+  const manifest = parsePluginManifest(JSON.parse(JSON.stringify(applicationManifest).replaceAll('text-analysis', owner)));
   let connected = false; let point = 0;
   async function authority(platformAdmin: boolean, networkId = '', siteId = '', siteAdmin = false) {
     await client.query(`SELECT set_config('app.is_platform_admin', $1, TRUE), set_config('app.is_network_admin', 'false', TRUE),

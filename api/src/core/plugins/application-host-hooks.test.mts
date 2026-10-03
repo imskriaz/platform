@@ -18,7 +18,7 @@ function fixture(invoke: IsolatedPluginProcess['invoke'] = async (invocation) =>
   const process: IsolatedPluginProcess = { registration: { protocolVersion: 2, key: manifest.key, version: manifest.version,
     notificationDrivers: [], managedConnections: [], contractDescriptors: [], application: manifest.application, runtime: manifest.runtime },
     ping: async () => undefined, stop: async () => undefined, invoke: async (invocation) => { invocations.push(invocation); return invoke(invocation); } };
-  const service = new InstalledPluginHostHooks([{ manifest, process }], { enabled: async () => db.options.enabled, enabledKeys: async () => ['text-tools'] },
+  const service = new InstalledPluginHostHooks([{ manifest, process }], { enabled: async () => db.options.enabled, enabledKeys: async () => ['text-analysis'] },
     overrideTransaction ?? db.runTransaction, environment);
   const hooks = createCoreHooks(service.registrations());
   return { db, service, hooks, invocations, filter: () => hooks.applyFilters('core.posts.public.list', page, applicationContext.tenant, input) };

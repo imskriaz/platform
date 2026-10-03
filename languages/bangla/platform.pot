@@ -1460,6 +1460,9 @@ msgstr ""
 msgid "Loading notifications"
 msgstr ""
 
+msgid "Loading profile fields…"
+msgstr ""
+
 msgid "Loading responses…"
 msgstr ""
 
@@ -1689,6 +1692,9 @@ msgid "Move {item} up"
 msgstr ""
 
 msgid "My Networks"
+msgstr ""
+
+msgid "My profile"
 msgstr ""
 
 msgid "Name"
@@ -2281,6 +2287,12 @@ msgstr ""
 msgid "Private Sites require an active member session before pages or public API resources are shown."
 msgstr ""
 
+msgid "Profile fields unavailable"
+msgstr ""
+
+msgid "Profile saved."
+msgstr ""
+
 msgid "Profile settings unavailable"
 msgstr ""
 
@@ -2552,6 +2564,9 @@ msgid "Save featured media"
 msgstr ""
 
 msgid "Save form"
+msgstr ""
+
+msgid "Save profile"
 msgstr ""
 
 msgid "Save setting"
@@ -3118,6 +3133,9 @@ msgstr ""
 msgid "These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported."
 msgstr ""
 
+msgid "These fields changed elsewhere. Reload and compare before saving."
+msgstr ""
+
 msgid "These rules use the same Profile field condition contract as schema-driven forms."
 msgstr ""
 
@@ -3293,6 +3311,9 @@ msgid "Update"
 msgstr ""
 
 msgid "Update Site"
+msgstr ""
+
+msgid "Update the Profile fields you are allowed to edit in this Network."
 msgstr ""
 
 msgid "Update the display name and accessibility text."
@@ -3527,6 +3548,9 @@ msgid "Your comment is awaiting moderation."
 msgstr ""
 
 msgid "Your comment will be reviewed before it appears publicly."
+msgstr ""
+
+msgid "Your profile could not be saved. Try again."
 msgstr ""
 
 msgid "You’re all caught up."

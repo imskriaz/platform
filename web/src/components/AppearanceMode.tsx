@@ -37,6 +37,8 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
       if (event.key !== STORAGE_KEY) return;
       if (event.newValue === 'system' || event.newValue === 'light' || event.newValue === 'dark') {
         setMode(event.newValue);
+      } else if (event.newValue === null) {
+        setMode('system');
       }
     };
     window.addEventListener('storage', syncStoredMode);

@@ -8,7 +8,7 @@ import { TaskQueueFullError } from '../tasks/repository.ts';
 // Numeric-only database vectors deliberately declare one field. The complete
 // packaged reference, text/locale lifecycle and real source projection have
 // independent acceptance coverage; this fixture does not stand in for them.
-const numericSource = JSON.parse(readFileSync(new URL('../../../../plugins/text-tools/manifest.json', import.meta.url), 'utf8'));
+const numericSource = JSON.parse(readFileSync(new URL('../../../../plugins/text-analysis/manifest.json', import.meta.url), 'utf8'));
 numericSource.application.settings = numericSource.application.settings.filter((field: { kind: string }) => field.kind === 'integer');
 numericSource.application.messages = numericSource.application.messages.filter((message: string) => message !== 'Heading');
 export const applicationManifest = parsePluginManifest(numericSource);
@@ -26,7 +26,7 @@ export function applicationDatabase() {
     if (sql.includes('lock_current_requester')) return { rows: options.requesterActive ? [{ platform_admin:false,network_admin:false }] : [], rowCount: options.requesterActive ? 1 : 0 };
     if (sql.includes('SELECT task_index,plugin_version')) {const saved=cursors.get(cursorKey(values));return {rows:saved?[{task_index:saved.index,plugin_version:saved.version,plugin_generation:saved.generation}]:[],rowCount:saved?1:0};}
     if (sql.includes('INSERT INTO plugin_task_schedule_cursors')) { cursors.set(cursorKey(values),{index:Number(values[3]),updated:++progressClock,version:String(values[4]),generation:String(values[5])}); return {rows:[],rowCount:1}; }
-    if (sql.includes('plugin_application_generation')) return { rows: [{ generation: options.generation, plugin_key: 'text-tools' }], rowCount: 1 };
+    if (sql.includes('plugin_application_generation')) return { rows: [{ generation: options.generation, plugin_key: 'text-analysis' }], rowCount: 1 };
     if (sql.includes('SELECT 1 FROM sites')) return { rows: options.activeSite ? [{}] : [], rowCount: options.activeSite ? 1 : 0 };
     if (sql.includes('lock_active_site(')) return { rows: [{ active: options.activeSite }], rowCount: 1 };
     if (sql.includes('SELECT site.id::TEXT')) {
@@ -37,8 +37,8 @@ export function applicationDatabase() {
       return {rows,rowCount:rows.length};
     }
     if (sql.includes('FROM plugins AS plugin')) {
-      const rows=options.siteIds.filter((site_id)=>values[0]==='1'&&values[1]===site_id&&Array.isArray(values[2])&&values[2].includes('text-tools'))
-        .map((site_id)=>({network_id:'1',site_id,network_depth:0,plugin_key:'text-tools',status:options.enabled?'enabled':'disabled'}));
+      const rows=options.siteIds.filter((site_id)=>values[0]==='1'&&values[1]===site_id&&Array.isArray(values[2])&&values[2].includes('text-analysis'))
+        .map((site_id)=>({network_id:'1',site_id,network_depth:0,plugin_key:'text-analysis',status:options.enabled?'enabled':'disabled'}));
       return {rows,rowCount:rows.length};
     }
     if (/^\s*SELECT network_id::TEXT\s+FROM network_ancestor_chain/u.test(sql)) return { rows: [{ network_id: '1' }], rowCount: 1 };

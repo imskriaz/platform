@@ -14,8 +14,8 @@ test('restricted SDK notification reservations retain inbox replay identity and 
   const client=new Client({connectionString:process.env.MIGRATION_DATABASE_URL??process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:1000});
   const environment={NOTIFICATION_PAYLOAD_CURRENT_KEY:'fixture',NOTIFICATION_PAYLOAD_KEYS:JSON.stringify({fixture:randomBytes(32).toString('base64url')}),NOTIFICATION_OUTBOX_ACTIVE_CAPACITY:'1'};
   const source=structuredClone(applicationManifest) as any;
-  source.runtime.services.push('plugin.notifications.enqueue');source.runtime.hostPermissions=[{service:'plugin.notifications.enqueue',capabilityKey:'text-tools.analysis',action:'analyze'}];
-  source.runtime.notifications=[{key:'text-tools.complete',subjectMessage:'Complete',bodyMessage:'Work complete'}];source.runtime.messages.push('Complete','Work complete');
+  source.runtime.services.push('plugin.notifications.enqueue');source.runtime.hostPermissions=[{service:'plugin.notifications.enqueue',capabilityKey:'text-analysis.analysis',action:'analyze'}];
+  source.runtime.notifications=[{key:'text-analysis.complete',subjectMessage:'Complete',bodyMessage:'Work complete'}];source.runtime.messages.push('Complete','Work complete');
   const manifest=parsePluginManifest(source);
   await client.connect();
   try{
@@ -37,7 +37,7 @@ test('restricted SDK notification reservations retain inbox replay identity and 
     await client.query('SAVEPOINT unrelated_site');await client.query("SELECT set_config('app.site_id','',true)");
     assert.deepEqual(await services.call(client as unknown as PoolClient,manifest,context,'1','plugin.media.get',{id:media}),{item:null});
     await client.query('ROLLBACK TO SAVEPOINT unrelated_site');await client.query('RELEASE SAVEPOINT unrelated_site');
-    const call=(command:string)=>services.call(client as unknown as PoolClient,manifest,context,'1','plugin.notifications.enqueue',{key:'text-tools.complete',deduplicationKey:command},'invocation');
+    const call=(command:string)=>services.call(client as unknown as PoolClient,manifest,context,'1','plugin.notifications.enqueue',{key:'text-analysis.complete',deduplicationKey:command},'invocation');
     await client.query('SAVEPOINT aborted_effect');await call('rollback');await client.query('ROLLBACK TO SAVEPOINT aborted_effect');await client.query('RELEASE SAVEPOINT aborted_effect');
     assert.equal((await client.query('SELECT id FROM notifications WHERE network_id=$1::BIGINT',[network])).rows.length,0);
     assert.equal((await client.query('SELECT id FROM notification_meta WHERE network_id=$1::BIGINT',[network])).rows.length,0);

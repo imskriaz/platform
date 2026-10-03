@@ -8,16 +8,16 @@
     "./platform-bn.mo": "./platform-bn.mo",
     "./platform-bn.po": "./platform-bn.po",
     "./platform.pot": "./platform.pot",
-    "./text-tools.pot": "./text-tools.pot",
-    "./text-tools-bn.po": "./text-tools-bn.po",
-    "./text-tools-bn.mo": "./text-tools-bn.mo"
+    "./text-analysis.pot": "./text-analysis.pot",
+    "./text-analysis-bn.po": "./text-analysis-bn.po",
+    "./text-analysis-bn.mo": "./text-analysis-bn.mo"
   },
   "scripts": {
     "generate:gettext": "node ../../core/extensions/scripts/generate-language-catalogs.mjs --root .",
     "check:gettext": "node ../../core/extensions/scripts/generate-language-catalogs.mjs --root . --check",
     "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest manifest.json",
     "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family language --root .",
-    "check:coverage": "node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog platform.pot --root ../../web/src --root ../../themes/community/src --root ../../themes/twentytwentyfive/src --root ../../core/ui/src --root ../../core/plugin-ui-sdk/src && node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog text-tools.pot --root ../../plugins/text-tools/src --root ../../plugins/text-tools/ui --manifest ../../plugins/text-tools/manifest.json",
+    "check:coverage": "node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog platform.pot --root ../../web/src --root ../../themes/community/src --root ../../themes/twentytwentyfive/src --root ../../core/ui/src --root ../../core/plugin-ui-sdk/src && node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog text-analysis.pot --root ../../plugins/text-analysis/src --root ../../plugins/text-analysis/ui --manifest ../../plugins/text-analysis/manifest.json",
     "check:release": "pnpm check:gettext && pnpm check:manifest && pnpm check:coverage && pnpm build:marketplace",
     "test": "pnpm check:gettext && pnpm check:manifest && pnpm check:coverage"
   }

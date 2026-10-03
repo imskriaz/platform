@@ -7,10 +7,10 @@ import { PluginApplicationConflictError, PluginApplicationUnavailableError, Plug
 import { applicationContext, applicationManifest } from './application-test-fixture.mts';
 
 const command = 'fb5f4b3c-28d6-48b3-91ca-6bbd02c567f8';
-const persistence = parsePluginPersistence({ sdkVersion: 1, migrations: [{ id: 'text-tools.initial', changes: [{ kind: 'createTable', table: {
+const persistence = parsePluginPersistence({ sdkVersion: 1, migrations: [{ id: 'text-analysis.initial', changes: [{ kind: 'createTable', table: {
   key: 'entries', scope: 'site', removal: 'purge', columns: [{ key: 'title', kind: 'text', maxLength: 160, default: '', translatable: true }],
-  permissions: { read: { capabilityKey: 'text-tools.analysis', action: 'analyze' }, write: { capabilityKey: 'text-tools.analysis', action: 'analyze' } },
-} }] }] }, 'text-tools');
+  permissions: { read: { capabilityKey: 'text-analysis.analysis', action: 'analyze' }, write: { capabilityKey: 'text-analysis.analysis', action: 'analyze' } },
+} }] }] }, 'text-analysis');
 const manifest = { ...applicationManifest, persistence };
 
 test('receipt witnesses lock only the declared tenant record and retain tombstone or missing state', async () => {

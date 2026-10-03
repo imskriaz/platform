@@ -1,5 +1,10 @@
 # Current coordination
 
+- UI reconciliation (2026-10-04): shared appearance now resolves the saved/system
+  mode before hydration, remaps common light utility surfaces for dark mode, and
+  admin navigation/menu hover states use a semantic theme hover surface. Web
+  lint, focused admin/layout checks, and the full web suite pass (385/385).
+
 - Managed-worker agent owns supervisor transaction/credential/progress denial and session admission hunks plus supervisor-managed-progress tests; no provider/task ownership. Full denial/duplicate/capacity/cancel/terminal audit precedes composed tests.
 
 Read this file for ownership, then the [documentation index](docs/00-DOCUMENTATION_INDEX.md).
@@ -201,3 +206,5 @@ read-only, so this coherent dirty milestone cannot be committed or pushed here.
 
 - Root owns ignored output/playwright/dashboard-audit driver and evidence: read-only authenticated screen/navigation audit across four viewports; no business-data mutations. Recovery and CRUD journeys remain separate open gates.
 - Dashboard browser audit: Playwright CLI login succeeded; 12 Site-admin routes passed 48 rendering checks across 1920x1080, 1440x900, 1024x768 and 390x844, with zero recorded HTTP errors, console/page errors, alerts or page overflow. Evidence: ignored output/playwright/dashboard-audit/screens.json and screenshots. This proves read-only rendering and initial Tab focus only; CRUD, complete keyboard/accessibility, Network/Platform and fault recovery remain open. Broader attempts repeatedly lost the CLI browser session; listener remains live on port 3000. Preserve in-progress broker hardening edits; no code staging or test overlap.
+
+- Root added the documented public Profile self-edit journey at `/me`: schema-driven answers load from and save through the revisioned `members/me/fields` contract, repeat identities are preserved, and unauthorized, unavailable, conflict, retry, dirty, pending and success states are rendered. The member navigation exposes the route. Web typecheck passes; the affected web suite passes 385/385 after adding the new catalog messages. Full browser/rendered acceptance, database-backed profile mutation, and commit/push remain open because the current environment has unrelated dirty work and those gates were not run.

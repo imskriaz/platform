@@ -27,10 +27,10 @@ test('PostgreSQL operation receipts share rollback, immutable expiry and request
     await client.query("SELECT set_config('app.is_platform_admin','false',true),set_config('app.network_id',$1,true),set_config('app.site_id',$2,true),set_config('app.user_id',$3,true)", [network, site, user]);
     const context = { tenant: { network_id: network, site_id: site }, actor: { userId: user } } as AdminRequestContext;
     const ledger = new PluginOperationCommandLedger();
-    const command = pluginOperationCommand(applicationManifest, context, 'text-tools.analyze', '9',
+    const command = pluginOperationCommand(applicationManifest, context, 'text-analysis.analyze', '9',
       createPluginOperationCommandKey(), pluginOperationRequestHash({ revision: 'a'.repeat(64), value: { text: 'original' } }));
     const result = { version: applicationManifest.version, activation_generation: '9', output: { words: 1 } };
-    const evidence = { capabilities: [{ capabilityKey: 'text-tools.analysis', action: 'analyze' }], records: [] };
+    const evidence = { capabilities: [{ capabilityKey: 'text-analysis.analysis', action: 'analyze' }], records: [] };
     const poolClient = client as unknown as PoolClient;
     const effectKey = `receipt_effect_${suffix.replaceAll('-', '')}`;
     await client.query('SAVEPOINT failed_operation');
@@ -76,7 +76,7 @@ test('concurrent PostgreSQL retries wait for one committed receipt without admit
     user = (await admin.query<{ id: string }>("INSERT INTO users(email,display_name) VALUES ($1,'Concurrent operation requester') RETURNING id::TEXT", [`concurrent-operation-${suffix}@example.test`])).rows[0]!.id;
     await admin.query('COMMIT');
     const context = { tenant: { network_id: network, site_id: site }, actor: { userId: user } } as AdminRequestContext;
-    const command = pluginOperationCommand(applicationManifest, context, 'text-tools.analyze', '9', createPluginOperationCommandKey(), 'a'.repeat(64));
+    const command = pluginOperationCommand(applicationManifest, context, 'text-analysis.analyze', '9', createPluginOperationCommandKey(), 'a'.repeat(64));
     const result = { version: applicationManifest.version, activation_generation: '9', output: { words: 1 } };
     const ledger = new PluginOperationCommandLedger();
     await first.query('BEGIN');

@@ -102,11 +102,11 @@ test('direct settings entry prefetches only its selected view and preserves inac
     const f = fixture({ browser_locale_fallback: false });
     f.responses['/api/v1/admin/environment'] = { site_admin: true };
     f.responses['/api/v1/extensions'] = { items: [] };
-    f.responses['/api/v1/extensions/text-tools/descriptor'] = { text_domain: 'text-tools' };
+    f.responses['/api/v1/extensions/text-analysis/descriptor'] = { text_domain: 'text-analysis' };
     const reads: string[] = [];
     const dispatch: ApiDispatcher = async (request) => {
       const url = new URL(request.url);
-      if (url.pathname === '/api/v1/extensions/text-tools/settings') {
+      if (url.pathname === '/api/v1/extensions/text-analysis/settings') {
         reads.push(url.search); const locale = url.searchParams.get('locale');
         return locale === 'fr' ? Response.json({ error: { code: 'plugin_application_not_found', message: 'Unavailable' } }, { status: 404 })
           : Response.json({ revision: 'a'.repeat(64), values: { heading: locale === 'bn' ? '' : 'Primary' }, locale, primary_locale: 'en', fields: {} });
@@ -114,17 +114,17 @@ test('direct settings entry prefetches only its selected view and preserves inac
       return f.dispatch(request);
     };
     try {
-      await loadApplicationRoute(f.request(`/association/admin/extensions/text-tools?section=settings&setting=heading${selector ? '&' + selector : ''}`),
+      await loadApplicationRoute(f.request(`/association/admin/extensions/text-analysis?section=settings&setting=heading${selector ? '&' + selector : ''}`),
         'admin/extensions/:pluginKey', f.bootstrap, f.client, dispatch);
       if (selector.includes('&')) assert.deepEqual(reads, []);
       else if (selector === 'settings_locale=fr') {
         assert.deepEqual(reads, ['?locale=fr']);
-        assert.equal(f.client.getQueryData(applicationKeys.settings('text-tools', 'fr')), undefined);
+        assert.equal(f.client.getQueryData(applicationKeys.settings('text-analysis', 'fr')), undefined);
       } else {
         const locale = selector ? 'bn' : undefined;
         assert.deepEqual(reads, [locale ? '?locale=bn' : '']);
-        assert.equal((f.client.getQueryData(applicationKeys.settings('text-tools', locale)) as { locale: string | null }).locale, locale ?? null);
-        if (locale) assert.equal(f.client.getQueryData(applicationKeys.settings('text-tools')), undefined);
+        assert.equal((f.client.getQueryData(applicationKeys.settings('text-analysis', locale)) as { locale: string | null }).locale, locale ?? null);
+        if (locale) assert.equal(f.client.getQueryData(applicationKeys.settings('text-analysis')), undefined);
       }
     } finally { f.client.clear(); }
   }

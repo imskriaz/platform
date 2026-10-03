@@ -7,7 +7,7 @@ import type { InstalledExtensionRelease } from '../extension-installation/reconc
 import type { PluginTransactionRunner } from './types.ts';
 
 const release: InstalledExtensionRelease = { id: '9', family: 'plugin', key: applicationManifest.key,
-  releaseId: 'release-9', version: applicationManifest.version, artifactObjectKey: 'plugins/text-tools/1.0.0.zip',
+  releaseId: 'release-9', version: applicationManifest.version, artifactObjectKey: 'plugins/text-analysis/1.0.0.zip',
   artifactSha256: 'a'.repeat(64), manifest: applicationManifest, state: 'active', installedByUserId: '3' };
 test('host schema executor uses only the immutable stored release identity and validates even declaration removal', async () => {
   const calls: unknown[] = [];

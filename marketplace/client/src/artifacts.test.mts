@@ -346,8 +346,8 @@ test('one signed Language release installs every owner catalog and rejects a par
   const entries: [string, string | Buffer][] = [['manifest.json', JSON.stringify(manifest)]];
   for (const catalog of manifest.catalogs) for (const name of [catalog.templateEntry, catalog.sourceEntry, catalog.translationEntry]) entries.push([name, await readFile(new URL(name, languageRoot))]);
   const inspected = await inspectLanguageArchive(zip(entries));
-  assert.deepEqual(inspected.catalogs.map((catalog) => catalog.textDomain), ['platform', 'text-tools']);
-  await assert.rejects(inspectLanguageArchive(zip(entries.filter(([name]) => name !== 'text-tools-bn.mo'))), /missing its declared entry/u);
+  assert.deepEqual(inspected.catalogs.map((catalog) => catalog.textDomain), ['platform', 'text-analysis']);
+  await assert.rejects(inspectLanguageArchive(zip(entries.filter(([name]) => name !== 'text-analysis-bn.mo'))), /missing its declared entry/u);
   await assert.rejects(inspectLanguageArchive(zip([...entries, ['unexpected.mjs', 'export const code=true']])), /unexpected files/u);
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-owner-language-'));
   try {
@@ -355,12 +355,12 @@ test('one signed Language release installs every owner catalog and rejects a par
     const artifact = await store.put(zip(entries));
     const candidate = { release_id: '1', language_id: '1', language_key: manifest.key, version: manifest.version, artifact_object_key: artifact.object_key, artifact_sha256: artifact.sha256, manifest };
     const installed = await store.prepareInstallation(candidate);
-    assert.deepEqual(await readFile(path.join(installed.release_path, 'text-tools-bn.mo')), await readFile(new URL('text-tools-bn.mo', languageRoot)));
-    await rm(path.join(installed.release_path, 'text-tools-bn.mo'));
+    assert.deepEqual(await readFile(path.join(installed.release_path, 'text-analysis-bn.mo')), await readFile(new URL('text-analysis-bn.mo', languageRoot)));
+    await rm(path.join(installed.release_path, 'text-analysis-bn.mo'));
     await assert.rejects(store.prepareInstallation(candidate), MarketplaceArtifactError);
-    await writeFile(path.join(installed.release_path, 'text-tools-bn.mo'), await readFile(new URL('text-tools-bn.mo', languageRoot)));
+    await writeFile(path.join(installed.release_path, 'text-analysis-bn.mo'), await readFile(new URL('text-analysis-bn.mo', languageRoot)));
     const repaired = await store.prepareInstallation(candidate);
-    assert.deepEqual(await readFile(path.join(repaired.release_path, 'text-tools-bn.mo')), await readFile(new URL('text-tools-bn.mo', languageRoot)));
+    assert.deepEqual(await readFile(path.join(repaired.release_path, 'text-analysis-bn.mo')), await readFile(new URL('text-analysis-bn.mo', languageRoot)));
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

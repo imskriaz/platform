@@ -17,7 +17,7 @@ test('Plugin-owned PostgreSQL schema enforces tenancy, user scope, translations,
     connectionTimeoutMillis: 5_000, statement_timeout: 5_000, lock_timeout: 1_000 });
   const suffix = randomUUID().replaceAll('-', '').slice(0, 20);
   const owner = `records-${suffix}`;
-  const declaration = JSON.parse(JSON.stringify(applicationManifest).replaceAll('text-tools', owner));
+  const declaration = JSON.parse(JSON.stringify(applicationManifest).replaceAll('text-analysis', owner));
   const initialTable = declaration.persistence.migrations[0].changes[0].table;
   initialTable.key = 'entries';
   initialTable.columns = [{ key: 'note', kind: 'text', maxLength: 160, default: '', translatable: true },

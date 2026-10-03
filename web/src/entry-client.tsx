@@ -14,6 +14,19 @@ import './app/appearance.css';
 import '@platform/ui/theme-surfaces.css';
 import '@platform/plugin-ui-sdk/ui.css';
 
+// Resolve the persisted/system preference before React hydrates so the first
+// painted frame uses the same palette as the hydrated application.
+try {
+  const stored = window.localStorage.getItem('platform:appearance-mode');
+  const preference = stored === 'dark' || stored === 'light' || stored === 'system' ? stored : 'system';
+  const resolved = preference === 'dark' || (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  document.documentElement.dataset.appearanceMode = resolved;
+  document.documentElement.dataset.appearancePreference = preference;
+} catch {
+  document.documentElement.dataset.appearanceMode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.appearancePreference = 'system';
+}
+
 const root = document.getElementById('root');
 const data = document.getElementById('platform-bootstrap');
 if (!root || !data?.textContent) throw new Error('Application bootstrap is unavailable.');

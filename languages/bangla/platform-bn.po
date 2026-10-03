@@ -3764,3 +3764,27 @@ msgstr ""
 
 msgid "The original operation completed."
 msgstr ""
+
+msgid "Loading profile fields…"
+msgstr "প্রোফাইল ফিল্ড লোড হচ্ছে…"
+
+msgid "My profile"
+msgstr "আমার প্রোফাইল"
+
+msgid "Profile fields unavailable"
+msgstr "প্রোফাইল ফিল্ড পাওয়া যাচ্ছে না"
+
+msgid "Profile saved."
+msgstr "প্রোফাইল সংরক্ষিত হয়েছে।"
+
+msgid "Save profile"
+msgstr "প্রোফাইল সংরক্ষণ করুন"
+
+msgid "These fields changed elsewhere. Reload and compare before saving."
+msgstr "এই ফিল্ডগুলো অন্যত্র পরিবর্তিত হয়েছে। পুনরায় লোড করে তুলনা করুন।"
+
+msgid "Update the Profile fields you are allowed to edit in this Network."
+msgstr "এই নেটওয়ার্কে সম্পাদনার অনুমতি থাকা প্রোফাইল ফিল্ড আপডেট করুন।"
+
+msgid "Your profile could not be saved. Try again."
+msgstr "আপনার প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"

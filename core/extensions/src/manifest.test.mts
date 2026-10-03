@@ -13,16 +13,16 @@ test('extension versions consume the entire canonical semver without whitespace 
 });
 
 test('independently packaged PostTypes require owning translation/scope and a complete declared publishing capability', () => {
-  const source = JSON.parse(readFileSync(new URL('../../../plugins/text-tools/manifest.json', import.meta.url),'utf8'));
+  const source = JSON.parse(readFileSync(new URL('../../../plugins/text-analysis/manifest.json', import.meta.url),'utf8'));
   const parsed = parsePluginManifest(source);
-  assert.equal(parsed.contributions?.postTypes[0]?.key,'text-tools.note');
-  assert.equal(parsed.contributions?.roles[0]?.key,'text-tools.reviewer');
+  assert.equal(parsed.contributions?.postTypes[0]?.key,'text-analysis.note');
+  assert.equal(parsed.contributions?.roles[0]?.key,'text-analysis.reviewer');
   assert.deepEqual(parsePluginManifest(parsed),parsed);
-  for (const change of [ {translation:undefined}, {allowedScopes:['network']}, {runtime:{...source.runtime,capabilities:source.runtime.capabilities.filter((capability:{key:string})=>capability.key!=='text-tools.notes')}} ]) assert.throws(()=>parsePluginManifest({...source,...change}),/invalid/u);
+  for (const change of [ {translation:undefined}, {allowedScopes:['network']}, {runtime:{...source.runtime,capabilities:source.runtime.capabilities.filter((capability:{key:string})=>capability.key!=='text-analysis.notes')}} ]) assert.throws(()=>parsePluginManifest({...source,...change}),/invalid/u);
 });
 
 test('revalidates a frozen packaged Plugin without replacing caller declarations', () => {
-  const source = JSON.parse(readFileSync(new URL('../../../plugins/text-tools/manifest.json', import.meta.url), 'utf8'));
+  const source = JSON.parse(readFileSync(new URL('../../../plugins/text-analysis/manifest.json', import.meta.url), 'utf8'));
   const original = { application: source.application, runtime: source.runtime, ui: source.ui,
     blocks: source.blocks, persistence: source.persistence };
   const compiled = parsePluginManifest(source);
@@ -86,7 +86,7 @@ test('orders stable and prerelease versions with semantic version precedence', (
 test('Language owner catalogs are unique, bounded, immutable and replace the old single-catalog contract', () => {
   const { translation: _translation, ...identity } = manifest('language-test');
   const catalog = (textDomain: string) => ({ textDomain, templateEntry: `${textDomain}.pot`, sourceEntry: `${textDomain}-bn.po`, translationEntry: `${textDomain}-bn.mo` });
-  const language = { ...identity, locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bn', catalogs: [catalog('platform'), catalog('text-tools')] };
+  const language = { ...identity, locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bn', catalogs: [catalog('platform'), catalog('text-analysis')] };
   const parsed = parseLanguageManifest(language);
   assert.equal(Object.isFrozen(parsed.catalogs), true);
   assert.equal(Object.isFrozen(parsed.catalogs[1]), true);

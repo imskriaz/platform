@@ -34,9 +34,6 @@ msgstr "লেখা"
 msgid "Text analysis"
 msgstr "লেখা বিশ্লেষণ"
 
-msgid "Text tools"
-msgstr "টেক্সট টুলস"
-
 msgid "The request could not be completed."
 msgstr "অনুরোধটি সম্পন্ন করা যায়নি।"
 

@@ -132,6 +132,14 @@ body {
   max-width: none;
 }
 
+/* Keep navigation hover states visible against both the dark navigation rail
+   and light/dark admin theme panels. */
+.admin-shell .admin-navigation-item:not([aria-current='page']):hover,
+.admin-shell .admin-submenu-item:hover,
+.admin-shell [role='menuitem']:hover {
+  background-color: var(--admin-theme-surface-hover);
+}
+
 .admin-page-header-action > :is(a, button) {
   min-height: 44px;
   border: 1px solid var(--teal-600);

@@ -46,6 +46,7 @@ export function adminThemeStyle(tokens: AdminThemeDefinition['tokens']): AdminTh
     '--admin-theme-surface-navigation': tokens['surface.navigation'],
     '--admin-theme-surface-topbar': tokens['surface.topbar'],
     '--admin-theme-surface-muted': tokens['surface.muted'],
+    '--admin-theme-surface-hover': 'color-mix(in srgb, var(--admin-theme-surface-panel) 82%, var(--admin-theme-text-primary) 18%)',
     '--admin-theme-text-primary': tokens['text.primary'],
     '--admin-theme-text-muted': tokens['text.muted'],
     '--admin-theme-text-inverse': tokens['text.inverse'],

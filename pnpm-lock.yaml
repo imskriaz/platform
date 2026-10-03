@@ -306,7 +306,7 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  plugins/text-tools:
+  plugins/text-analysis:
     dependencies:
       '@platform/extensions':
         specifier: workspace:*

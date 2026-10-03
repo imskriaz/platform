@@ -37,7 +37,7 @@ function fixture(options: { hookInjectInvalid?: boolean; stored?: BlockTree } = 
 test('effective catalog uses the active generation and registered editor schema in a scoped transaction', async () => {
   const { service } = fixture(); const listed = await service.types(applicationContext.tenant);
   const contribution = listed.items.find(({ key }) => key === definition.key)!;
-  assert.equal(contribution.presentation!.generation, '9'); assert.equal(contribution.presentation!.text_domain, 'text-tools');
+  assert.equal(contribution.presentation!.generation, '9'); assert.equal(contribution.presentation!.text_domain, 'text-analysis');
   assert.deepEqual(contribution.presentation!.defaults, { heading: '', text: '' });
   assert.equal(contribution.editor_schema!.groups[0]!.fields[0]!.general.label, 'Heading');
   assert.deepEqual(contribution.editor_schema!.groups[0]!.fields[0]!.default, { type: 'custom', value: '' });

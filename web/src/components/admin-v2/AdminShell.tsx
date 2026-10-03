@@ -436,7 +436,7 @@ export function AdminShell({
                         : undefined}
                       title={!mobile && collapsed ? label : undefined}
                       onClick={() => setMobileOpen(false)}
-                      className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${
+                      className={`admin-navigation-item relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${
                         mobile ? 'min-h-11' : 'min-h-9'
                       } ${
                         !mobile && collapsed
@@ -486,7 +486,7 @@ export function AdminShell({
                               href={child.href}
                               aria-current={childCurrent ? 'page' : undefined}
                               onClick={() => setMobileOpen(false)}
-                              className={`flex min-h-7 items-center bg-[var(--admin-theme-surface-panel)] py-1 pl-10 pr-3 text-xs text-[var(--admin-theme-text-inverse)] hover:text-[var(--admin-theme-accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
+                              className={`admin-submenu-item flex min-h-7 items-center bg-[var(--admin-theme-surface-panel)] py-1 pl-10 pr-3 text-xs text-[var(--admin-theme-text-inverse)] hover:bg-[var(--admin-theme-surface-hover)] hover:text-[var(--admin-theme-accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
                             >
                               {child.label}
                             </Link>

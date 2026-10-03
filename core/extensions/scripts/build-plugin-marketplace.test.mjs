@@ -56,7 +56,7 @@ test('accepts valid Plugin manifest properties in any JSON key order', async () 
 test('independently builds a signed-archive-ready React UI with one host SDK external and no duplicate React', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-plugin-ui-'));
   try {
-    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-tools');
+    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-analysis');
     const first = await buildPluginReleaseArtifact({ packageRoot: reference, outputPath: path.join(directory, 'first.zip') });
     const second = await buildPluginReleaseArtifact({ packageRoot: reference, outputPath: path.join(directory, 'second.zip') });
     assert.equal(first.sha256, second.sha256);
@@ -66,7 +66,7 @@ test('independently builds a signed-archive-ready React UI with one host SDK ext
     assert.ok(Buffer.byteLength(source) <= PLUGIN_UI_MAX_BYTES);
     assert.ok(source.includes(PLUGIN_UI_SDK_IMPORT));
     assert.doesNotMatch(source, /react\/jsx-runtime|node_modules|react\.production|createRoot/u);
-    assert.deepEqual(JSON.parse(entries.get('manifest.json').toString('utf8')).ui.screens, ['text-tools.analyzer']);
+    assert.deepEqual(JSON.parse(entries.get('manifest.json').toString('utf8')).ui.screens, ['text-analysis.analyzer']);
     assert.ok(JSON.parse(entries.get('manifest.json').toString('utf8')).ui.messages.includes('The request could not be completed.'));
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
@@ -74,7 +74,7 @@ test('independently builds a signed-archive-ready React UI with one host SDK ext
 test('UI artifact packaging rejects undeclared and stale source catalog entries', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-plugin-ui-catalog-'));
   try {
-    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-tools');
+    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-analysis');
     const manifest = JSON.parse(await readFile(path.join(reference, 'manifest.json'), 'utf8'));
     await mkdir(path.join(directory, 'ui'));
     await Promise.all([

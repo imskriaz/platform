@@ -9,7 +9,7 @@ test('record client pins the owner/version and uses only canonical bounded resou
   const transport: typeof apiRequest = async <T,>(path: string, options?: RequestInit) => {
     calls.push({ path, options }); return {} as T;
   };
-  const client = createPluginRecordClient('text-tools', '1.0.0', '9', new AbortController().signal, transport);
+  const client = createPluginRecordClient('text-analysis', '1.0.0', '9', new AbortController().signal, transport);
   const signal = new AbortController().signal;
   await client.list('analyses', { locale: 'bn', fields: ['note'], afterId: id, limit: 2 }, signal);
   await client.get('analyses', id, 'bn', signal);
@@ -20,7 +20,7 @@ test('record client pins the owner/version and uses only canonical bounded resou
   await client.reset('analyses', id, 'bn', 'note', '3', signal);
   assert.deepEqual(calls.map(({ options }) => options?.method), ['GET', 'GET', 'POST', 'PUT', 'DELETE', 'PUT', 'DELETE']);
   for (const call of calls) {
-    assert.ok(call.path.startsWith('/api/v1/extensions/text-tools/records/analyses'));
+    assert.ok(call.path.startsWith('/api/v1/extensions/text-analysis/records/analyses'));
     assert.equal(new Headers(call.options?.headers).get('x-plugin-version'), '1.0.0');
     assert.equal(new Headers(call.options?.headers).get('x-plugin-activation-generation'), '9');
     assert.ok(call.options?.signal instanceof AbortSignal);
@@ -33,7 +33,7 @@ test('malformed identities and retired UI lifetime reject before fetching and ab
   let fetches = 0; const signals: AbortSignal[] = [];
   const lifetime = new AbortController();
   const transport: typeof apiRequest = async <T,>(_path: string, options?: RequestInit) => { fetches += 1; if (options?.signal) signals.push(options.signal); return {} as T; };
-  const client = createPluginRecordClient('text-tools', '1.0.0', '9', lifetime.signal, transport);
+  const client = createPluginRecordClient('text-analysis', '1.0.0', '9', lifetime.signal, transport);
   const signal = new AbortController().signal;
   assert.throws(() => client.get('../other', id, undefined, signal), TypeError);
   assert.throws(() => client.get('analyses', 'not-a-uuid', undefined, signal), TypeError);
@@ -53,14 +53,14 @@ test('same-version activation replacement uses a new fixed header while the old 
     generations.push(new Headers(options?.headers).get('x-plugin-activation-generation')); return {} as T;
   };
   const signal = new AbortController().signal;
-  const oldClient = createPluginRecordClient('text-tools', '1.0.0', '9', signal, transport);
-  const nextClient = createPluginRecordClient('text-tools', '1.0.0', '10', signal, transport);
+  const oldClient = createPluginRecordClient('text-analysis', '1.0.0', '9', signal, transport);
+  const nextClient = createPluginRecordClient('text-analysis', '1.0.0', '10', signal, transport);
   await oldClient.create('analyses', { idempotency_key: id, values: { note: 'Saved' } }, signal);
   await nextClient.create('analyses', { idempotency_key: id, values: { note: 'Saved' } }, signal);
   await oldClient.create('analyses', { idempotency_key: id, values: { note: 'Saved' } }, signal);
   assert.deepEqual(generations, ['9', '10', '9']);
   for (const invalid of ['', '0', '01', '9223372036854775808']) assert.throws(() =>
-    createPluginRecordClient('text-tools', '1.0.0', invalid, signal, transport), TypeError);
+    createPluginRecordClient('text-analysis', '1.0.0', invalid, signal, transport), TypeError);
   assert.equal(generations.length, 3);
 });
 
@@ -69,7 +69,7 @@ test('a transport that ignores cancellation cannot deliver a late result into a 
   const gate = new Promise<unknown>((resolve) => { finish = resolve; });
   const transport: typeof apiRequest = async <T,>() => await gate as T;
   const lifetime = new AbortController();
-  const client = createPluginRecordClient('text-tools', '1.0.0', '9', lifetime.signal, transport);
+  const client = createPluginRecordClient('text-analysis', '1.0.0', '9', lifetime.signal, transport);
   const pending = client.get('analyses', id, undefined, new AbortController().signal);
   lifetime.abort(new Error('Retired activation'));
   finish({ id, revision: '1' });

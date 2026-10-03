@@ -21,10 +21,10 @@ async function fixture() {
   const content = 'export const sdkVersion = 1;';
   await writeFile(entryPath, content);
   const ui = { generation: 'a'.repeat(64), sha256: createHash('sha256').update(content).digest('hex'),
-    bytes: Buffer.byteLength(content), entryPath, sourceRoot, screens: ['text-tools.analyzer'] };
-  const descriptor = { plugin_key: 'text-tools', version: '1.0.0', activation_generation: '9', can_manage_settings: true,
+    bytes: Buffer.byteLength(content), entryPath, sourceRoot, screens: ['text-analysis.analyzer'] };
+  const descriptor = { plugin_key: 'text-analysis', version: '1.0.0', activation_generation: '9', can_manage_settings: true,
     ui: { sdk_version: 1, generation: ui.generation, sha256: ui.sha256, bytes: ui.bytes,
-      url: `/api/v1/extensions/text-tools/ui/${ui.generation}/ui.mjs`, screens: ui.screens },
+      url: `/api/v1/extensions/text-analysis/ui/${ui.generation}/ui.mjs`, screens: ui.screens },
   } as PluginApplicationDescriptor;
   const registration: MarketplacePluginRegistration = { manifest: applicationManifest, ui, process: {
     registration: { protocolVersion: 2, key: applicationManifest.key, version: applicationManifest.version,
@@ -43,19 +43,19 @@ test('serves signed UI bytes and rejects stale, corrupt, missing and unconfined 
   const value = await fixture(); t.after(value.close);
   const applications = { descriptor: async () => value.descriptor };
   const service = new PluginUiAssetService(applications, [value.registration]);
-  const response = await service.get(context, 'text-tools', value.ui.generation);
+  const response = await service.get(context, 'text-analysis', value.ui.generation);
   assert.equal(response.status, 200);
   assert.equal(await response.text(), value.content);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
-  await assert.rejects(() => service.get(context, 'text-tools', 'b'.repeat(64)), PluginApplicationConflictError);
+  await assert.rejects(() => service.get(context, 'text-analysis', 'b'.repeat(64)), PluginApplicationConflictError);
   await writeFile(value.ui.entryPath, 'x'.repeat(value.ui.bytes));
-  await assert.rejects(() => service.get(context, 'text-tools', value.ui.generation), PluginUiAssetUnavailableError);
+  await assert.rejects(() => service.get(context, 'text-analysis', value.ui.generation), PluginUiAssetUnavailableError);
   const outside = path.join(value.root, 'outside.mjs');
   await writeFile(outside, value.content);
   const confined = new PluginUiAssetService(applications, [{ ...value.registration, ui: { ...value.ui, entryPath: outside } }]);
-  await assert.rejects(() => confined.get(context, 'text-tools', value.ui.generation), PluginUiAssetUnavailableError);
+  await assert.rejects(() => confined.get(context, 'text-analysis', value.ui.generation), PluginUiAssetUnavailableError);
   await rm(value.ui.entryPath);
-  await assert.rejects(() => service.get(context, 'text-tools', value.ui.generation), PluginUiAssetUnavailableError);
+  await assert.rejects(() => service.get(context, 'text-analysis', value.ui.generation), PluginUiAssetUnavailableError);
 });
 
 test('rechecks lifecycle after IO and retains admission until the read fully settles', async (t) => {
@@ -70,11 +70,11 @@ test('rechecks lifecycle after IO and retains admission until the read fully set
     if (calls === 2) { entered(); await gate; throw new PluginApplicationUnavailableError(); }
     return value.descriptor;
   } }, [value.registration], { maximumReads: 1 });
-  const reading = service.get(context, 'text-tools', value.ui.generation);
+  const reading = service.get(context, 'text-analysis', value.ui.generation);
   await waiting;
-  await assert.rejects(() => service.get(context, 'text-tools', value.ui.generation), PluginUiAssetUnavailableError);
+  await assert.rejects(() => service.get(context, 'text-analysis', value.ui.generation), PluginUiAssetUnavailableError);
   release();
   await assert.rejects(() => reading, PluginApplicationUnavailableError);
-  assert.equal((await service.get(context, 'text-tools', value.ui.generation)).status, 200);
+  assert.equal((await service.get(context, 'text-analysis', value.ui.generation)).status, 200);
   assert.throws(() => pluginUiAssetConfiguration({ PLUGIN_UI_MAX_READS: '129' }));
 });

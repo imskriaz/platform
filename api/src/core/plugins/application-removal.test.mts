@@ -15,13 +15,13 @@ test('retained contribution references return conflict before process shutdown a
   let stopped = false;
   const rejection = Object.assign(new Error('Retained reference'), { constraint: 'plugin_contribution_references', code: '23514' });
   const service = new PluginApplicationRemovalService(async () => { throw rejection; }, async () => { stopped = true; });
-  await assert.rejects(service.request(context,'text-tools'), PluginApplicationConflictError);
+  await assert.rejects(service.request(context,'text-analysis'), PluginApplicationConflictError);
   assert.equal(stopped,false);
   const unavailable = new PluginApplicationRemovalService(async () => { throw new Error('Storage unavailable'); }, async () => { stopped = true; });
-  await assert.rejects(unavailable.request(context,'text-tools'), /Storage unavailable/u);
+  await assert.rejects(unavailable.request(context,'text-analysis'), /Storage unavailable/u);
   assert.equal(stopped,false);
 });
-const task: BackgroundTask = { id: '7', taskType: 'plugins.remove', queueKey: 'server', payload: { pluginKey: 'text-tools' },
+const task: BackgroundTask = { id: '7', taskType: 'plugins.remove', queueKey: 'server', payload: { pluginKey: 'text-analysis' },
   priority: 0, status: 'running', attemptCount: 1, maxAttempts: 20, availableAt: new Date(), createdAt: new Date(), updatedAt: new Date() };
 
 function database(options: { queueFull?: boolean; dependent?: boolean; cleanupFailure?: boolean; ownedStorageFailure?: boolean } = {}) {
@@ -41,7 +41,7 @@ function database(options: { queueFull?: boolean; dependent?: boolean; cleanupFa
       if (sql.includes('currval(')) return { rows: [{ id: '7' }], rowCount: 1 };
       if (sql.includes('removal_task_id = $2')) { state.requested = true; state.taskId = String(values[1]); }
       if (sql.includes('UPDATE background_tasks job')) {
-        assert.deepEqual(values, ['text-tools', 100]);
+        assert.deepEqual(values, ['text-analysis', 100]);
         const count = Math.min(100, state.pending); state.pending -= count;
         const connections = sql.includes("task_type = 'channels.connect' AND plugin_owner_key = $1")
           ? Math.min(100 - count, state.connectionPending) : 0;
@@ -56,7 +56,7 @@ function database(options: { queueFull?: boolean; dependent?: boolean; cleanupFa
         const count = Math.min(100, state.activations); state.activations -= count; return { rows: [], rowCount: count };
       }
       if (sql.includes('DELETE FROM site_widget_placement')) {
-        assert.deepEqual(values, ['text-tools.', 100]);
+        assert.deepEqual(values, ['text-analysis.', 100]);
         assert.match(sql, /starts_with\(widget_key, \$1\)/u);
         const count = Math.min(100, state.widgets); state.widgets -= count; return { rows: [], rowCount: count };
       }
@@ -81,26 +81,26 @@ function database(options: { queueFull?: boolean; dependent?: boolean; cleanupFa
 test('removal records intent and one task atomically, blocks dependents and rejects non-admin actors', async () => {
   const db = database(); let stopped = 0;
   const service = new PluginApplicationRemovalService(db.runTransaction, async () => { stopped += 1; });
-  assert.deepEqual(await service.request(context, 'text-tools'), { plugin_key: 'text-tools', status: 'removing', task_id: '7' });
-  assert.deepEqual(await service.request(context, 'text-tools'), { plugin_key: 'text-tools', status: 'removing', task_id: '7' });
+  assert.deepEqual(await service.request(context, 'text-analysis'), { plugin_key: 'text-analysis', status: 'removing', task_id: '7' });
+  assert.deepEqual(await service.request(context, 'text-analysis'), { plugin_key: 'text-analysis', status: 'removing', task_id: '7' });
   assert.equal(db.snapshot().enqueues, 1); assert.equal(stopped, 2);
-  await assert.rejects(() => service.request({ ...context, actor: { userId: '2' } }, 'text-tools'), PluginApplicationForbiddenError);
+  await assert.rejects(() => service.request({ ...context, actor: { userId: '2' } }, 'text-analysis'), PluginApplicationForbiddenError);
   const dependent = database({ dependent: true });
-  await assert.rejects(() => new PluginApplicationRemovalService(dependent.runTransaction, async () => undefined).request(context, 'text-tools'), PluginApplicationConflictError);
+  await assert.rejects(() => new PluginApplicationRemovalService(dependent.runTransaction, async () => undefined).request(context, 'text-analysis'), PluginApplicationConflictError);
   assert.equal(dependent.snapshot().requested, false);
 });
 
 test('full queue rolls back removal intent and leaves the installed release available', async () => {
   const db = database({ queueFull: true }); let stopped = false;
   const service = new PluginApplicationRemovalService(db.runTransaction, async () => { stopped = true; });
-  await assert.rejects(() => service.request(context, 'text-tools'), TaskQueueFullError);
+  await assert.rejects(() => service.request(context, 'text-analysis'), TaskQueueFullError);
   assert.equal(db.snapshot().requested, false); assert.equal(db.snapshot().taskId, null); assert.equal(stopped, false);
 });
 
 test('bounded cleanup resumes, preserves release evidence, and repeated task delivery does no extra work', async () => {
   const db = database();
   const service = new PluginApplicationRemovalService(db.runTransaction, async () => undefined);
-  await service.request(context, 'text-tools');
+  await service.request(context, 'text-analysis');
   await service.task().handle(task, new AbortController().signal);
   const complete = db.snapshot();
   assert.equal(complete.settings, 0); assert.equal(complete.activations, 0); assert.equal(complete.pending, 0); assert.equal(complete.released, true); assert.equal(complete.removed, true);
@@ -110,14 +110,14 @@ test('bounded cleanup resumes, preserves release evidence, and repeated task del
   assert.equal(complete.foreignPending, 5);
   await service.task().handle(task, new AbortController().signal);
   assert.deepEqual(db.snapshot(), complete);
-  assert.equal((await service.request(context, 'text-tools')).status, 'removed');
+  assert.equal((await service.request(context, 'text-analysis')).status, 'removed');
 });
 
 test('owned storage failure rolls back a cleanup batch and resumes without deleting retained data', async () => {
   const options = { ownedStorageFailure: true };
   const db = database(options);
   const service = new PluginApplicationRemovalService(db.runTransaction, async () => undefined);
-  await service.request(context, 'text-tools');
+  await service.request(context, 'text-analysis');
   const before = db.snapshot();
   await assert.rejects(() => service.task().handle(task, new AbortController().signal), /Plugin storage unavailable/u);
   assert.deepEqual(db.snapshot(), before);
@@ -132,7 +132,7 @@ test('dependency/storage failure and cancellation retain resumable intent withou
   const options = { cleanupFailure: true };
   const db = database(options);
   const service = new PluginApplicationRemovalService(db.runTransaction, async () => undefined);
-  await service.request(context, 'text-tools');
+  await service.request(context, 'text-analysis');
   await assert.rejects(() => service.task().handle(task, new AbortController().signal), /storage unavailable/u);
   assert.equal(db.snapshot().removed, false); assert.equal(db.snapshot().settings, 125);
   const cancelled = new AbortController(); cancelled.abort(new Error('cancelled'));

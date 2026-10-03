@@ -22,10 +22,10 @@
       "translationEntry": "platform-bn.mo"
     },
     {
-      "textDomain": "text-tools",
-      "templateEntry": "text-tools.pot",
-      "sourceEntry": "text-tools-bn.po",
-      "translationEntry": "text-tools-bn.mo"
+      "textDomain": "text-analysis",
+      "templateEntry": "text-analysis.pot",
+      "sourceEntry": "text-analysis-bn.po",
+      "translationEntry": "text-analysis-bn.mo"
     }
   ]
 }

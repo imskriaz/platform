@@ -35,8 +35,8 @@ VALUES
 (21, 2, 'ATEB Member Area', 'https://myn.atebd.com', TRUE, 'private'),
 (22, 2, 'ATEB Public Site', 'https://new.atebd.com', FALSE, 'public'),
 (31, 3, 'Platform Platform', 'https://new.platform.com', TRUE, 'public'),
-(41, 4, 'ASA Member Area', 'https://myn.asalumni.com', TRUE, 'private'),
-(42, 4, 'ASA Public Site', 'https://new.asalumni.com', FALSE, 'public')
+(41, 4, 'ASA Member Area', 'https://myn.asalumni.com', FALSE, 'private'),
+(42, 4, 'ASA Public Site', 'https://new.asalumni.com', TRUE, 'public')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,

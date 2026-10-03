@@ -145,7 +145,7 @@ were also mixed, including +20.29% public-list p95 in trial two and +10.26%
 admin p99 in trial one. Preserve all trials rather than selecting favorable
 results; full frontend/extension journeys and resource/recovery gates stay open.
 
-The Text tools journey audit identified operation recovery as an acceptance gap.
+The Text analysis journey audit identified operation recovery as an acceptance gap.
 Browser keys now survive refresh, and the broker has a shared effect/receipt
 transaction. These changes still need real database and complete browser failure
 acceptance. Pending-command recovery, expiry after pruning, and transactional

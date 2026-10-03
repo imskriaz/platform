@@ -179,7 +179,7 @@ test('Language catalog route isolates owner domains and rejects malformed or dup
   });
   const get = (query: string) => routePublicOperation('getLanguageCatalog',
     new Request(`http://site.localhost/api/v1/languages/bn/catalog${query}`), tenant, runtime, { locale: 'bn' });
-  assert.equal((await (await get('?text_domain=text-tools')).json()).text_domain, 'text-tools');
+  assert.equal((await (await get('?text_domain=text-analysis')).json()).text_domain, 'text-analysis');
   assert.equal((await (await get('')).json()).text_domain, DEFAULT_LANGUAGE_TEXT_DOMAIN);
   for (const query of ['?text_domain=', '?text_domain=bad_domain', '?text_domain=one&text_domain=two', '?unknown=1']) {
     assert.equal((await get(query)).status, 400);

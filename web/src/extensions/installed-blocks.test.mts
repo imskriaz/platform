@@ -9,7 +9,7 @@ import { parsePluginManifest } from '@platform/extensions';
 import { createInstalledBlockTheme, installedBlockDefaults, unavailableBlockNotice } from './installed-blocks.tsx';
 
 async function reference(): Promise<BlockTypeDefinition> {
-  const manifest = parsePluginManifest(JSON.parse(await readFile(new URL('../../../plugins/text-tools/manifest.json', import.meta.url), 'utf8')));
+  const manifest = parsePluginManifest(JSON.parse(await readFile(new URL('../../../plugins/text-analysis/manifest.json', import.meta.url), 'utf8')));
   const block = manifest.blocks!.definitions[0]!;
   return { key: block.key, owner: manifest.key, label: block.label, category: block.category, icon: block.icon, supports: [...block.supports], render_type: 'component',
     presentation: { sdk_version: 1, generation: '9', text_domain: manifest.translation!.textDomain, fields: [...block.fields], defaults: { ...block.defaults }, templates: { ...block.templates }, entry: block.entry,

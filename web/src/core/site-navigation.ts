@@ -16,4 +16,11 @@ export const coreSiteNavigation = Object.freeze([
     slot: "network",
     surfaces: ["member"],
   },
+  {
+    key: "core.me",
+    href: "/me",
+    label: "My profile",
+    slot: "network",
+    surfaces: ["member"],
+  },
 ] satisfies readonly ThemeNavigationItem[]);

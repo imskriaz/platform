@@ -8,13 +8,13 @@ import { ManagedChannelConnectionError } from '@platform/notification-contracts'
 import { CompiledPluginRegistry, reconciledPluginRegistry } from './registry.ts';
 
 test('signed Marketplace declarations compile PostTypes and explicit capabilities without trusted registrars or role grants', () => {
-  const manifest=parsePluginManifest(JSON.parse(readFileSync(new URL('../../../../plugins/text-tools/manifest.json',import.meta.url),'utf8')));
+  const manifest=parsePluginManifest(JSON.parse(readFileSync(new URL('../../../../plugins/text-analysis/manifest.json',import.meta.url),'utf8')));
   const process={registration:{protocolVersion:2 as const,key:manifest.key,version:manifest.version,notificationDrivers:[],managedConnections:[],contractDescriptors:[],application:manifest.application,runtime:manifest.runtime},ping:async()=>undefined,invoke:async()=>undefined,stop:async()=>undefined};
   const registry=new CompiledPluginRegistry([],[{manifest,process}]);
-  const type=registry.types().find((definition)=>definition.key==='text-tools.note');
-  assert.equal(type?.owner,'text-tools'); assert.equal(type?.text_domain,'text-tools'); assert.equal(type?.capability_key,'text-tools.notes');
+  const type=registry.types().find((definition)=>definition.key==='text-analysis.note');
+  assert.equal(type?.owner,'text-analysis'); assert.equal(type?.text_domain,'text-analysis'); assert.equal(type?.capability_key,'text-analysis.notes');
   assert.equal(type?.labels.name,'Notes');
-  const capability=registry.roleContributions().flatMap((contribution)=>contribution.capabilities??[]).find((definition)=>definition.key==='text-tools.notes');
+  const capability=registry.roleContributions().flatMap((contribution)=>contribution.capabilities??[]).find((definition)=>definition.key==='text-analysis.notes');
   assert.equal(capability?.actions.length,9); assert.equal(capability?.defaults,undefined);
 });
 

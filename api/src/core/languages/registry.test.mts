@@ -43,34 +43,34 @@ test('rejects an installed catalog whose Gettext locale differs from the manifes
 
 test('one Language release loads isolated platform and Plugin owner catalogs without a second authority', async () => {
   const registry = builtInLanguageRegistry();
-  const [platform, owner] = await Promise.all([registry.catalog('bn'), registry.catalog('bn', 'text-tools')]);
+  const [platform, owner] = await Promise.all([registry.catalog('bn'), registry.catalog('bn', 'text-analysis')]);
   assert.equal(platform?.text_domain, 'platform');
-  assert.equal(owner?.text_domain, 'text-tools');
+  assert.equal(owner?.text_domain, 'text-analysis');
   assert.deepEqual(owner?.messages.Analyze, ['বিশ্লেষণ']);
   assert.equal(owner?.messages.Dashboard, undefined);
   assert.equal(await registry.catalog('bn', 'not-installed'), undefined);
-  assert.equal(await registry.catalog('en', 'text-tools'), undefined);
+  assert.equal(await registry.catalog('en', 'text-analysis'), undefined);
 });
 
 test('missing and corrupt catalog files recover on retry; successful cold and reboot reads coalesce', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-language-recovery-'));
   try {
     const source = builtInLanguageManifests.find(({ key }) => key === 'bangla')!;
-    const declaration = source.catalogs.find(({ textDomain }) => textDomain === 'text-tools')!;
+    const declaration = source.catalogs.find(({ textDomain }) => textDomain === 'text-analysis')!;
     const manifest = { ...source, catalogs: [declaration] };
     const target = path.join(directory, declaration.translationEntry);
     const urls = new Map([[languageCatalogIdentity(manifest.key, declaration.textDomain), pathToFileURL(target)]]);
     const registry = new LanguageRegistry([manifest], urls);
-    await assert.rejects(registry.catalog('bn', 'text-tools'));
+    await assert.rejects(registry.catalog('bn', 'text-analysis'));
     await writeFile(target, 'partial');
-    await assert.rejects(registry.catalog('bn', 'text-tools'));
-    const bytes = await readFile(new URL('../../../../languages/bangla/text-tools-bn.mo', import.meta.url));
+    await assert.rejects(registry.catalog('bn', 'text-analysis'));
+    const bytes = await readFile(new URL('../../../../languages/bangla/text-analysis-bn.mo', import.meta.url));
     await writeFile(target, bytes);
-    const [first, second] = await Promise.all([registry.catalog('bn', 'text-tools'), registry.catalog('bn', 'text-tools')]);
+    const [first, second] = await Promise.all([registry.catalog('bn', 'text-analysis'), registry.catalog('bn', 'text-analysis')]);
     assert.equal(first, second);
     assert.deepEqual(first?.messages.Analyze, ['বিশ্লেষণ']);
-    assert.deepEqual(await new LanguageRegistry([manifest], urls).catalog('bn', 'text-tools'), first);
-    await assert.rejects(new LanguageRegistry([manifest]).catalog('bn', 'text-tools'), LanguageCatalogUnavailableError);
+    assert.deepEqual(await new LanguageRegistry([manifest], urls).catalog('bn', 'text-analysis'), first);
+    await assert.rejects(new LanguageRegistry([manifest]).catalog('bn', 'text-analysis'), LanguageCatalogUnavailableError);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -78,7 +78,7 @@ test('catalog memory admission fails without adding an unbounded waiting queue a
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-language-admission-'));
   try {
     const source = builtInLanguageManifests.find(({ key }) => key === 'bangla')!;
-    const bytes = await readFile(new URL('../../../../languages/bangla/text-tools-bn.mo', import.meta.url));
+    const bytes = await readFile(new URL('../../../../languages/bangla/text-analysis-bn.mo', import.meta.url));
     const catalogs = Array.from({ length: 4 }, (_, index) => ({ textDomain: `owner-${index}`, templateEntry: `owner-${index}.pot`, sourceEntry: `owner-${index}-bn.po`, translationEntry: `owner-${index}-bn.mo` }));
     for (const catalog of catalogs) await writeFile(path.join(directory, catalog.translationEntry), bytes);
     const manifest = { ...source, catalogs };

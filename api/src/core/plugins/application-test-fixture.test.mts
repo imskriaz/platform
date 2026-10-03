@@ -8,7 +8,7 @@ test('activation CTE returns lifecycle rows rather than its nested ancestor proj
   const repository = new PostgreSQLPluginActivationRepository([applicationManifest], db.runTransaction);
   const scope = { scopeType: 'site' as const, networkId: '1', siteId: '2' };
   assert.equal(await repository.enabled(scope, applicationManifest), true);
-  assert.deepEqual(await repository.enabledKeys(scope), ['text-tools']);
+  assert.deepEqual(await repository.enabledKeys(scope), ['text-analysis']);
   db.options.enabled = false;
   assert.equal(await repository.enabled(scope, applicationManifest), false);
   assert.deepEqual(await repository.enabledKeys(scope), []);

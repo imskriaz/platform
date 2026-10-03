@@ -70,7 +70,7 @@ export function SavedAnalyses({ records, locale, selectedRecordId, selectRecord,
             { key: 'within_limit', label: __('Within limit'), value: record.values.within_limit ? __('Yes') : __('No') },
           ]} />
           <form aria-busy={pending} onSubmit={(event) => { event.preventDefault(); void write('save'); }}><Stack>
-            <FieldLabel controlId="text-tools-note" label={__('Note')}><Textarea id="text-tools-note" value={draft} maxLength={noteLength}
+            <FieldLabel controlId="text-analysis-note" label={__('Note')}><Textarea id="text-analysis-note" value={draft} maxLength={noteLength}
               readOnly={missing && !overriding} disabled={pending} onChange={(event) => setDraft(event.target.value)} /></FieldLabel>
             {missing && !overriding ? <div><p>{__('Original language shown. Add a translation to edit this language.')}</p>
               <Button type="button" disabled={pending} onClick={() => { setOverriding(true); setDraft(''); }}>{__('Add translation')}</Button></div>
