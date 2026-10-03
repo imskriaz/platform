@@ -2800,18 +2800,21 @@ export interface components {
             revision: string;
             /**
              * Format: uuid
-             * @description Stable command identity. Retain the same UUID when retrying the same operation, input and settings revision after an unknown result.
+             * @description Original operation command UUIDv7. Persist and retry the exact same version, activation generation, input and settings revision after an unknown result. The embedded creation time fixes a 24-hour expiry, enforced even after receipt pruning; expired or changed intent conflicts instead of rerunning effects.
              */
             idempotency_key: string;
             input: {
                 [key: string]: string | number | boolean;
             };
+            activation_generation: components["schemas"]["PluginActivationGeneration"];
+            version: string;
         };
         PluginApplicationResult: {
             version: string;
             output: {
                 [key: string]: string | number | boolean;
             };
+            activation_generation: components["schemas"]["PluginActivationGeneration"];
         };
         PluginApplicationRemoval: {
             plugin_key: components["schemas"]["PluginKey"];

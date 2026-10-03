@@ -1,10 +1,11 @@
 import { validatePluginValues, validExtensionKey, validPluginCommandIdentity, validPluginActivationGeneration } from '@platform/extensions';
-import type { PluginApplicationDescriptor, PluginApplicationPage, PluginApplicationResult, MutatePluginApplicationSettingInput } from '@platform/api-client';
+import type { PluginApplicationDescriptor, PluginApplicationPage, PluginApplicationResult, MutatePluginApplicationSettingInput, InvokePluginApplicationInput } from '@platform/api-client';
+import { isPluginOperationCommandKey, pluginOperationCommandExpiry } from '@platform/api-client/plugin-operation-command';
 import type { AdminRequestContext } from '../admin-control/types.ts';
 import type { RoleAuthorizationService } from '../roles/service.ts';
 import type { PluginActivationRepository } from './activation.ts';
 import type { MarketplacePluginRegistration } from './registry.ts';
-import { PluginApplicationConflictError, PluginApplicationUnavailableError, PluginApplicationForbiddenError, siteScope, type PluginApplicationSettingsStore } from './application-settings.ts';
+import { PluginApplicationConflictError, PluginApplicationUnavailableError, PluginApplicationForbiddenError, readPluginApplicationSettings, siteScope, type PluginApplicationSettingsStore } from './application-settings.ts';
 import { unavailablePluginApplications, activePluginApplicationGenerations } from './application-availability.ts';
 import { IsolatedPluginError } from './supervisor.ts';
 import { PluginApplicationBroker, PluginTaskRetiredError } from './application-broker.ts';
@@ -19,13 +20,13 @@ export class PluginApplicationService {
   readonly #authorization: Pick<RoleAuthorizationService, 'allowed'>;
   readonly #settings: PluginApplicationSettingsStore;
   readonly #unavailable: (keys: readonly string[]) => Promise<ReadonlySet<string>>;
-  readonly #broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor'> & Partial<Pick<PluginApplicationBroker, 'invokeOperation'>>;
+  readonly #broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor' | 'invokeOperation' | 'authorizeOperation' | 'validateOperationReceipt'>;
   readonly #generations: typeof activePluginApplicationGenerations;
   readonly #operationCommands: PluginOperationCommandLedger;
   constructor(registrations: readonly MarketplacePluginRegistration[], activation: PluginActivationRepository,
     authorization: Pick<RoleAuthorizationService, 'allowed'>, settings: PluginApplicationSettingsStore,
     unavailable?: (keys: readonly string[]) => Promise<ReadonlySet<string>>,
-    broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor'> & Partial<Pick<PluginApplicationBroker, 'invokeOperation'>> = new PluginApplicationBroker(activation),
+    broker: Pick<PluginApplicationBroker, 'call' | 'capture' | 'recordDescriptor' | 'invokeOperation' | 'authorizeOperation' | 'validateOperationReceipt'> = new PluginApplicationBroker(activation),
     generations: typeof activePluginApplicationGenerations = activePluginApplicationGenerations,
     operationCommands: PluginOperationCommandLedger = new PluginOperationCommandLedger()) {
     this.#registrations = new Map(registrations.map((registration) => [registration.manifest.key, registration]));
@@ -100,64 +101,55 @@ export class PluginApplicationService {
       return await this.#broker.call(manifest, context, 'plugin.tasks.enqueue', { key: taskKey, payload, deduplicationKey: idempotencyKey, ...(delayMs === undefined ? {} : { delayMs }) }, signal, expectedGeneration, idempotencyKey) as { accepted: boolean };
     } catch (error) { if (error instanceof PluginTaskRetiredError) throw new PluginApplicationUnavailableError(); throw error; }
   }
-  async invoke(context: AdminRequestContext, key: string, operationKey: string, revision: string, input: unknown,
-    idempotencyKey: string, signal?: AbortSignal): Promise<PluginApplicationResult> {
+  async invoke(context: AdminRequestContext, key: string, operationKey: string,
+    body: InvokePluginApplicationInput, signal?: AbortSignal): Promise<PluginApplicationResult> {
+    signal?.throwIfAborted();
     const registration = await this.#registration(context, key, 'view');
     const { manifest, process } = registration;
     const operation = manifest.application!.operations.find(({ key }) => key === operationKey);
     if (!operation) throw new PluginApplicationUnavailableError();
-    const permission = manifest.runtime?.operationPermissions.find(({ operationKey }) => operationKey === operation.key);
-    if (permission && !(await this.#authorization.allowed(context.actor, siteScope(context), permission.capabilityKey, permission.action, context.transactionContext))) throw new PluginApplicationForbiddenError();
-    if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)) throw new TypeError('The settings revision is invalid.');
-    if (!validPluginCommandIdentity(idempotencyKey)) throw new TypeError('The Plugin command identity is invalid.');
-    signal?.throwIfAborted();
-    const value = validatePluginValues(operation.input, input);
-    let output: unknown;
-    let command: ReturnType<typeof pluginOperationCommand> | undefined;
+    if (!isPluginOperationCommandKey(body.idempotency_key)) throw new TypeError('The Plugin operation command identity is invalid.');
+    if (body.version !== manifest.version || !validPluginActivationGeneration(body.activation_generation)
+      || pluginOperationCommandExpiry(body.idempotency_key) === null) throw new PluginApplicationConflictError();
+    if (typeof body.revision !== 'string' || body.revision.length !== 64 || !/^[a-f0-9]{64}$/u.test(body.revision)) {
+      throw new TypeError('The settings revision is invalid.');
+    }
+    const value = validatePluginValues(operation.input, body.input);
+    const command = pluginOperationCommand(manifest, context, operation.key, body.activation_generation,
+      body.idempotency_key, pluginOperationRequestHash({ revision: body.revision, value }));
+    let replayed = false;
     try {
-      const generation = await this.#broker.capture(manifest, context, signal);
-      command = pluginOperationCommand(manifest, context, operation.key, generation, idempotencyKey,
-        pluginOperationRequestHash({ revision, value }));
-      let settings: Awaited<ReturnType<PluginApplicationSettingsStore['read']>> | undefined;
-      const replay = await this.#operationCommands.admit(context, command, signal, async () => {
-        settings = await this.#settings.read(manifest, context, signal);
-        if (settings.revision !== revision) throw new PluginApplicationConflictError();
-      });
-      if (replay) return replay;
-      if (!settings) throw new PluginApplicationConflictError();
-      signal?.throwIfAborted();
-      const invoke = (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>) => process.invoke({ target: 'pluginOperation', method: 'invoke', key: operation.key,
-        args: [value, { version: manifest.version, settings: settings!.values, idempotencyKey }], deadlineAt: Date.now() + 5_000,
-        ...(signal ? { signal } : {}), ...(manifest.runtime ? { hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => hostCall(service, input,
-          signal ? AbortSignal.any([signal, hostSignal]) : hostSignal) } : {}),
-      });
-      const settle = async (_client: unknown, raw: unknown) => {
-        let result: PluginApplicationResult;
-        try { result = { version: manifest.version, output: { ...validatePluginValues(operation.output, raw) } }; }
-        catch (error) { throw new IsolatedPluginError('invocation.output_invalid', { cause: error }); }
-        if (!command) throw new PluginApplicationConflictError();
-        if (this.#operationCommands.completeInTransaction) await this.#operationCommands.completeInTransaction(_client as never, command, result);
-        else await this.#operationCommands.complete(context, command, result, signal);
-        return result;
-      };
-      output = this.#broker.invokeOperation
-        ? await this.#broker.invokeOperation(manifest, context, generation, idempotencyKey, signal, invoke, settle)
-        : await process.invoke({ target: 'pluginOperation', method: 'invoke', key: operation.key,
-          args: [value, { version: manifest.version, settings: settings.values, idempotencyKey }], deadlineAt: Date.now() + 5_000,
-          ...(signal ? { signal } : {}), ...(manifest.runtime ? { hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => this.#broker.call(manifest, context, service, input,
-            signal ? AbortSignal.any([signal, hostSignal]) : hostSignal, generation, idempotencyKey) } : {}),
+      return await this.#broker.invokeOperation<PluginApplicationResult>(manifest, context, body.activation_generation,
+        body.idempotency_key, signal, async (hostCall, client, current) => {
+          await this.#broker.authorizeOperation(client, manifest, current, operation.key);
+          const receipt = await this.#operationCommands.admitInTransaction(client, command, signal);
+          if (receipt) {
+            await this.#broker.validateOperationReceipt(client, manifest, current, receipt);
+            try { validatePluginValues(operation.output, receipt.result.output); }
+            catch { throw new PluginApplicationConflictError('Operation receipt is invalid'); }
+            replayed = true;
+            return receipt.result;
+          }
+          const settings = await readPluginApplicationSettings(client, manifest, current);
+          if (settings.revision !== body.revision) throw new PluginApplicationConflictError();
+          signal?.throwIfAborted();
+          const raw = await process.invoke({ target: 'pluginOperation', method: 'invoke', key: operation.key,
+            args: [value, { version: manifest.version, settings: settings.values, idempotencyKey: body.idempotency_key }],
+            deadlineAt: Date.now() + 5_000, ...(signal ? { signal } : {}),
+            ...(manifest.runtime ? { hostCall } : {}),
+          });
+          try {
+            return { version: manifest.version, activation_generation: body.activation_generation,
+              output: { ...validatePluginValues(operation.output, raw) } };
+          } catch (error) { throw new IsolatedPluginError('invocation.output_invalid', { cause: error }); }
+        }, async (client, result, evidence) => {
+          if (!replayed) await this.#operationCommands.completeInTransaction(client, command, result, evidence);
+          return result;
         });
-      signal?.throwIfAborted();
-      await this.#broker.capture(manifest, context, signal, generation);
-      signal?.throwIfAborted();
-    } catch (error) { if (error instanceof PluginTaskRetiredError) throw new PluginApplicationUnavailableError(); throw error; }
-    if (this.#broker.invokeOperation) return output as unknown as PluginApplicationResult;
-    let result: PluginApplicationResult;
-    try { result = { version: manifest.version, output: { ...validatePluginValues(operation.output, output) } }; }
-    catch (error) { throw new IsolatedPluginError('invocation.output_invalid', { cause: error }); }
-    if (!command) throw new PluginApplicationConflictError();
-    await this.#operationCommands.complete(context, command, result, signal);
-    return result;
+    } catch (error) {
+      if (error instanceof PluginTaskRetiredError) throw new PluginApplicationUnavailableError();
+      throw error;
+    }
   }
   async #authorized(context: AdminRequestContext, action: 'view' | 'manage') {
     if (!context.tenant.network_id || !context.tenant.site_id || !(await this.#authorization.allowed(

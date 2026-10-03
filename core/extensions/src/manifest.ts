@@ -195,7 +195,7 @@ export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(ma
 }
 
 export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && value.length <= MAX_EXTENSION_KEY_LENGTH && KEY.test(value); }
-export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && value.length <= 50 && VERSION.test(value); }
+export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && value.length <= 50 && VERSION.exec(value)?.[0] === value; }
 export type ExtensionUpdateChannel = 'stable' | 'beta';
 export function extensionVersionChannel(version: string): ExtensionUpdateChannel {
   if (!validExtensionVersion(version)) throw new Error(`Extension version ${JSON.stringify(version)} is invalid.`);

@@ -7,8 +7,9 @@ import { PluginApplicationRemovalService } from '../core/plugins/application-rem
 import { IsolatedPluginError } from '../core/plugins/supervisor.ts';
 import { TaskQueueFullError } from '../core/tasks/repository.ts';
 import { PluginTaskAuthorizationRevokedError } from '../core/plugins/application-broker.ts';
-import { validPluginCommandIdentity } from '@platform/extensions';
-import type { MutatePluginApplicationSettingInput } from '@platform/api-client';
+import { validPluginCommandIdentity, validExtensionVersion, validPluginActivationGeneration } from '@platform/extensions';
+import { isPluginOperationCommandKey } from '@platform/api-client/plugin-operation-command';
+import type { InvokePluginApplicationInput, MutatePluginApplicationSettingInput } from '@platform/api-client';
 import { assertNoQuery, InvalidQueryError, readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { readPluginBody as readBody } from './plugin-request-body.ts';
@@ -49,14 +50,15 @@ export async function routePluginApplicationOperation(operationId: PluginApplica
         break;
       }
       case 'invokePluginApplicationOperation': {
-        const body = await readBody(request, ['revision', 'input', 'idempotency_key']);
-        if (!validPluginCommandIdentity(body.idempotency_key)) throw new TypeError('The Plugin command identity is invalid.');
+        const body = await readBody(request, ['version', 'activation_generation', 'revision', 'input', 'idempotency_key']);
+        if (!isPluginOperationCommandKey(body.idempotency_key) || !validExtensionVersion(body.version)
+          || !validPluginActivationGeneration(body.activation_generation)) throw new TypeError('The Plugin command identity is invalid.');
         response = jsonResponse(await services.applications.invoke(context, key, parameters.operationKey ?? '',
-          body.revision as string, body.input, body.idempotency_key, request.signal));
+          body as InvokePluginApplicationInput, request.signal));
         break;
       }
       case 'enqueuePluginTask': {
-        const body = await readBody(request, ['payload', 'idempotency_key', 'delay_ms']);
+        const body = await readBody(request, ['payload', 'idempotency_key'], ['delay_ms']);
         if (!validPluginCommandIdentity(body.idempotency_key)) throw new TypeError('The Task command identity is invalid.');
         const version = request.headers.get('x-plugin-version') ?? '';
         const generation = request.headers.get('x-plugin-activation-generation') ?? '';

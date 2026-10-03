@@ -1,61 +1,43 @@
 # Current coordination
 
-Read this file for ownership; use the [documentation index](docs/00-DOCUMENTATION_INDEX.md)
-for project authorities. Completed history is in Git. Keep only current claims,
-material acceptance points and next actions here; never store secrets or raw logs.
+Read this file for ownership, then the [documentation index](docs/00-DOCUMENTATION_INDEX.md).
+Completed history is in Git; detailed acceptance belongs in the owning plan.
 
 ## Ownership
 
-- Root claims `api/src/core/http/outbound.ts` deadline/backoff guards and
-  `outbound.test.mts` deterministic boundary coverage. Regression exposed native
-  backoff completing just before its deadline timer and accepting another
-  response. Preserve caller cancellation, drain bodies, deny retries/success
-  after budget exhaustion, and release physical admission before recovery.
+- Root owns durable Plugin operation recovery reconciliation: shared command
+  policy, HTTP/OpenAPI, ledger/service/broker, Record witnesses/effect identities,
+  cache staging, migrations 00079–00080, browser recovery/SDK/TextTools, catalogs
+  and their tests. All editing agents have handed back their changes.
+- Root owns this log and cutover-plan evidence; serialize database, build and
+  browser gates. Preserve unrelated dirty work and protected data.
+- Root owns ignored verification and rendered recovery evidence under
+  `output/settings-verification/` and `output/playwright/`. The principal-isolation
+  audit was read-only; no isolation correction has been implemented.
+- The isolated PostgreSQL acceptance cluster remains intact. One fixture Network
+  and its permanent root Site from failed cleanup remain by database invariant;
+  its temporary requester/receipt were removed. Never disable the root guard.
 
-- Root claims `application-broker.ts` operation admission/draining and requester
-  helper, plus `application-broker.test.mts` and the operation rollback test in
-  `application-host-services.test.mts`. Outcome: host failures cannot
-  be swallowed into commit, queued work drains before client release, host calls
-  are bounded, and service RLS flags and lock order match standalone calls.
-  Acceptance covers success, caught failure, partial/queued failure, cancellation,
-  late calls, overload, cache cleanup and requester revocation. Durable receipt
-  recovery and browser journeys remain separate open requirements.
-- Root claims the trust-boundary clarification in
-  `docs/25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md`: shared release workers isolate
-  host RPC/database access but retain executable Plugin memory across callers.
-  Untrusted cross-principal execution isolation remains an acceptance gap.
+## Current evidence
 
-- Root is the only active agent. Preserve the existing dirty worktree.
-- Root owns documentation cleanup: `AGENTS.md`, this log, `docs/00-DOCUMENTATION_INDEX.md`,
-  `docs/26-NODE_REACT_CUTOVER_PLAN.md` status/history summary and `docs/28-ENGINEERING_RULES.md`.
-- Current runtime slice hardens shared Plugin broker effect settlement and HTTP
-  deadline enforcement. Durable command admission/recovery and browser journeys
-  remain open. Test orchestration serializes shared fixtures.
-- Existing isolated PostgreSQL verification cluster and protected data remain intact.
-  Do not overlap another process's migrations, tests, builds, or browser control.
+- Operation admission, effects and authorized receipt settlement now share one
+  transaction. Both browser surfaces persist exact original scoped commands;
+  storage failures fail closed. Recovery is session-local.
+- Focused browser 18/18, corrected server 34/34, real PostgreSQL rollback and
+  concurrent replay 2/2, supervisor/live-content 12/12 and root tooling 52/52 pass.
+  Workspace types/lint and production build pass; generated OpenAPI has no drift.
+- Full workspace regression passes: API 1028/1028, web 384/384 and all remaining
+  package suites, with zero skips. Catalog checks pass 4/4; saved suite exit is 0.
+- Clean reset/seed passes all 80 migrations. Restricted-role ledger query plans
+  pass with 4096 rolled-back fixture rows, indexed paths and no disk spill.
+- Ponytail 4.10.1 is installed/enabled in the Codex cache; no project dependency.
 
-## Current acceptance points
+## Next acceptance
 
-- Latest database-backed workspace regression passed: API 1005/1005, web 376/376,
-  and all remaining workspace package suites; OpenAPI parity 211/211.
-- Workspace types and lint passed. Production build passed after web client and SSR artifacts completed.
-- Browser operation keys survive refresh; receipts and shared broker effect
-  transactions are authored. Command admission still commits separately; browser
-  storage failure bypass and original-payload recovery remain open.
-- Current hardening focused checks pass 41/41; root tooling tests pass 52/52.
-  Full regression prompted a deterministic HTTP backoff deadline fix. Final API
-  types, production build and serialized workspace regression pass with zero
-  skips. Transaction hardening is verified; complete operation recovery is open.
-- Detailed gates belong in [cutover plan](docs/26-NODE_REACT_CUTOVER_PLAN.md),
-  not duplicated historical test transcripts here. Cutover remains unaccepted.
-
-## Next actions
-
-- Finish documentation link/consistency checks, then commit/push the coherent
-  documentation and runtime milestone, excluding unrelated work.
-- Complete same-transaction command admission/authorized replay, immutable expiry,
-  durable browser recovery and full Settings/Analyzer/record journeys.
-- Close remaining lifecycle/browser, process restart, backup/restore, query-plan and
-  whole-product comparative/resource gates before accepting the cutover.
-| root-operation-command-admission-hardening-20261003 | Added bounded per-requester command capacity and expiry pruning, canonical nested JSON request hashing, UUID v1–8 contract migration, and fail-closed pending/expired receipt handling. Focused Plugin application/ledger tests 19/19, API types, migration 00078 and clean migration smoke passed. Atomic Record/Task/outbox transaction was completed in the following milestone; full browser operation recovery remains open. |
-| root-atomic-plugin-operation-session-20261003 | Added shared Plugin broker operation transactions: Record, Task, notification outbox host effects and receipt settlement now use one fenced PostgreSQL client with serialized host calls; added rollback and same-client settlement coverage. Full configured API 997/997, OpenAPI 211/211, root lint/types/build and focused failure reruns passed. Browser Text Tools acceptance, reboot/restore, performance comparison and remaining lifecycle gates remain open. |
+- Finish final regression and rendered Settings/Analyzer/record recovery, Record
+  witness query plans and resource checks. Commit/push verified coherent work.
+- Correct cross-principal installed-worker heap isolation and bound interactive
+  operation database admission before acquiring a pool client.
+- Complete remaining lifecycle, reboot/restore, security and whole-product
+  comparative/resource gates in [the cutover plan](docs/26-NODE_REACT_CUTOVER_PLAN.md).
+  The cutover remains unaccepted.

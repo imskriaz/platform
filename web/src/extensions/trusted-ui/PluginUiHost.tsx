@@ -1,25 +1,19 @@
-import { Component, useEffect, useMemo, useState, useRef, useCallback, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ErrorState, LoadingState } from '@platform/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, type PluginApplicationDescriptor, type PluginApplicationSettings } from '@platform/api-client';
 import type { PluginUiScreenProps } from '@platform/plugin-ui-sdk/v1';
 import { useAdminTranslations, useAdminLocale } from '@/components/admin-v2/adminLocalization';
-import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
-import { applicationKeys, invokePluginApplication, usePluginApplicationSettings } from '../application-api';
+import { applicationKeys, usePluginApplicationSettings } from '../application-api';
 import { pluginUiLoader } from './loader';
 import { registerPluginUi, type PluginUiRegistry } from './registry';
 import { useExtensionTranslations } from '../owner-localization';
-import { createOperationCommands } from '../operation-commands';
+import { usePluginOperationRecovery } from '../PluginOperationRecovery';
 import { createPluginRecordClient } from '../record-api';
 import { useSearchParams } from 'react-router';
 import { validPluginCommandIdentity } from '@platform/extensions';
 
 type PluginUiHostProps = { descriptor: PluginApplicationDescriptor; screenKey: string; settings: PluginApplicationSettings };
-
-function browserCommandStorage(): Storage | undefined {
-  try { return typeof globalThis.sessionStorage === 'object' ? globalThis.sessionStorage : undefined; }
-  catch { return undefined; }
-}
 
 export function PluginUiHost(props: PluginUiHostProps) {
   const { descriptor } = props;
@@ -33,20 +27,9 @@ function PluginUiHostGeneration({ descriptor, screenKey, settings }: PluginUiHos
   const locale = useAdminLocale();
   const hasText = descriptor.application.settings.some(({ kind }) => kind === 'text');
   const localized = usePluginApplicationSettings(descriptor.plugin_key, hasText, locale);
-  const dirty = useRef(false);
-  const setDirty = useCallback((value: boolean) => { dirty.current = value; }, []);
-  const hasChanges = useCallback(() => dirty.current, []);
-  useUnsavedChanges(hasChanges, __('Discard your unsaved changes?'));
+  const { commands, discard, execute, setDirty } = usePluginOperationRecovery();
   const queryClient = useQueryClient();
   const [parameters, setParameters] = useSearchParams();
-  const commandStorage = useMemo(browserCommandStorage, []);
-  const commandScope = `${descriptor.plugin_key}:${descriptor.version}:${descriptor.activation_generation}`;
-  const commands = useMemo(() => createOperationCommands(
-    descriptor.application.operations.map((operation) => operation.key),
-    undefined,
-    commandStorage,
-    commandScope,
-  ), [commandStorage, commandScope, descriptor.application.operations]);
   const [attempt, setAttempt] = useState(0);
   const [registry, setRegistry] = useState<PluginUiRegistry>();
   const [failed, setFailed] = useState(false);
@@ -76,10 +59,9 @@ function PluginUiHostGeneration({ descriptor, screenKey, settings }: PluginUiHos
   const invoke: PluginUiScreenProps['invoke'] = async (operationKey, input, signal) => {
     if (!registry.screen(screenKey) || !descriptor.application.operations.some((operation) => operation.key === operationKey)) throw new Error('The Plugin UI operation is unavailable.');
     try {
+      const combined = AbortSignal.any([signal, registry.signal]); combined.throwIfAborted();
       const command = commands.input(operationKey, settings.revision, input);
-      const result = await invokePluginApplication(descriptor.plugin_key, operationKey, command, AbortSignal.any([signal, registry.signal]));
-      commands.complete(operationKey, command.idempotency_key);
-      if (result.version !== descriptor.version) { retry(); throw new Error('The Plugin UI generation changed.'); }
+      const result = await execute(operationKey, command, combined);
       return result;
     } catch (error) {
       if (error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) void queryClient.invalidateQueries({ queryKey: applicationKeys.descriptor(descriptor.plugin_key) });
@@ -95,7 +77,7 @@ function PluginUiHostGeneration({ descriptor, screenKey, settings }: PluginUiHos
     const next = new URLSearchParams(parameters); if (id === null) next.delete('record'); else next.set('record', id);
     setParameters(next);
   };
-  return <PluginUiBoundary key={`${ui.generation}:${attempt}:${locale}`} message={__('The extension screen could not be loaded.')} retry={retry}><Screen descriptor={descriptor} screenKey={screenKey} settings={settings} localizedSettings={hasText ? localized.data! : settings} translate={ownerTranslate} invoke={invoke} discardOperation={commands.discard}
+  return <PluginUiBoundary key={`${ui.generation}:${attempt}:${locale}`} message={__('The extension screen could not be loaded.')} retry={retry}><Screen descriptor={descriptor} screenKey={screenKey} settings={settings} localizedSettings={hasText ? localized.data! : settings} translate={ownerTranslate} invoke={invoke} discardOperation={discard}
     records={records} locale={locale} setDirty={setDirty} selectedRecordId={selected && validPluginCommandIdentity(selected) ? selected : null} selectRecord={selectRecord} /></PluginUiBoundary>;
 }
 

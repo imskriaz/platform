@@ -5,7 +5,8 @@ import { parsePluginManifest, parsePluginRuntime, validPluginActivationGeneratio
 
 test('activation identity is an exact positive PostgreSQL BIGINT string', () => {
   for (const value of ['1', '9', '9223372036854775807']) assert.equal(validPluginActivationGeneration(value), true);
-  for (const value of [undefined, null, 9, '0', '-1', '01', '1.0', '1e3', ' 1', '1\n', '9223372036854775808', '1'.repeat(1000)]) {
+  for (const value of [undefined, null, 9, '0', '-1', '01', '1.0', '1e3', ' 1', '1 ', '1\n', '1\r', '1\r\n',
+    '1\u2028', '1\u2029', '\t1', '1\t', '9223372036854775808', '1'.repeat(1000)]) {
     assert.equal(validPluginActivationGeneration(value), false);
   }
 });

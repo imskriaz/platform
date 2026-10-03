@@ -10,11 +10,11 @@ import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { canAccessAdminArea } from '@/lib/adminAccess';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
 import { usePublicLocalization } from '@/components/PublicLocalization';
-import { applicationKeys, invokePluginApplication, usePluginApplication, usePluginApplicationSettings } from './application-api';
+import { applicationKeys, usePluginApplication, usePluginApplicationSettings } from './application-api';
 import { PluginSettingsEditor } from './PluginSettingsEditor';
 import { PluginUiHost } from './trusted-ui/PluginUiHost';
 import { ExtensionLocalizationProvider, useExtensionTranslations, useExtensionCatalogState } from './owner-localization';
-import { createOperationCommands } from './operation-commands';
+import { PluginOperationRecovery, usePluginOperationRecovery } from './PluginOperationRecovery';
 
 export function InstalledPluginWorkspace({ pluginKey }: { pluginKey: string }) {
   const { translate: __ } = usePublicLocalization();
@@ -25,7 +25,7 @@ export function InstalledPluginWorkspace({ pluginKey }: { pluginKey: string }) {
   if (environment.error || descriptor.error || !environment.data || !descriptor.data) return <ErrorState title={__('Extension unavailable')} onRetry={() => { void environment.refetch(); void descriptor.refetch(); }} />;
   return (
     <AdminShell area="site" destination={`extension:${pluginKey}`} environment={environment.data} profileEnabled={false} membershipsEnabled={false}>
-      <ExtensionLocalizationProvider textDomain={descriptor.data.text_domain}><PluginApplication key={`${pluginKey}:${descriptor.data.version}:${descriptor.data.activation_generation}`} descriptor={descriptor.data} /></ExtensionLocalizationProvider>
+      <ExtensionLocalizationProvider textDomain={descriptor.data.text_domain}><PluginOperationRecovery key={`${environment.data.user.id}:${environment.data.network_id}:${environment.data.site_id}:${pluginKey}:${descriptor.data.version}:${descriptor.data.activation_generation}`} environment={environment.data} descriptor={descriptor.data}><PluginApplication descriptor={descriptor.data} /></PluginOperationRecovery></ExtensionLocalizationProvider>
     </AdminShell>
   );
 }
@@ -88,14 +88,14 @@ function PluginOperationForm({ descriptor, operation, settings }: { descriptor: 
   const queryClient = useQueryClient();
   const requestSignal = useRequestCancellation();
   const [values, setValues] = useState<Record<string, PluginScalar>>(() => initialValues(operation.input));
-  const [commands] = useState(() => createOperationCommands([operation.key]));
+  const { commands, execute, setDirty } = usePluginOperationRecovery();
+  useEffect(() => () => setDirty(false), [setDirty]);
   const invoke = useMutation({
     retry: false,
     mutationFn: async () => {
+      const signal = requestSignal(); signal.throwIfAborted();
       const command = commands.input(operation.key, settings.revision, values);
-      const result = await invokePluginApplication(descriptor.plugin_key, operation.key, command, requestSignal());
-      commands.complete(operation.key, command.idempotency_key);
-      return result;
+      return execute(operation.key, command, signal);
     },
     onSuccess: (result) => {
       if (result.version !== descriptor.version) { invoke.reset(); void queryClient.invalidateQueries({ queryKey: applicationKeys.descriptor(descriptor.plugin_key) }); }
@@ -110,7 +110,7 @@ function PluginOperationForm({ descriptor, operation, settings }: { descriptor: 
     <Card><CardContent className="space-y-4 pt-4">
       <h2 className="text-lg font-semibold">{ownerTranslate(operation.label)}</h2>
       <form className="grid gap-3" aria-busy={invoke.isPending} onSubmit={(event) => { event.preventDefault(); if (!invoke.isPending && !stale) invoke.mutate(); }}>
-        {operation.input.map((field) => <ScalarField key={field.key} field={field} value={values[field.key]!} disabled={invoke.isPending} onChange={(value) => { commands.discard(operation.key); if (!stale) invoke.reset(); setValues((current) => ({ ...current, [field.key]: value })); }} />)}
+        {operation.input.map((field) => <ScalarField key={field.key} field={field} value={values[field.key]!} disabled={invoke.isPending} onChange={(value) => { setDirty(true); if (!stale) invoke.reset(); setValues((current) => ({ ...current, [field.key]: value })); }} />)}
         <div><Button disabled={invoke.isPending || stale} type="submit">{__('Run')}</Button></div>
       </form>
       {invoke.error && <div role="alert" className="space-y-2 text-[var(--danger)]"><p>{stale ? __('The extension changed. Reload before running again.') : __('The request could not be completed.')}</p><Button variant="outline" type="button" onClick={() => { void queryClient.invalidateQueries({ queryKey: applicationKeys.descriptor(descriptor.plugin_key) }); }}>{__('Reload latest')}</Button></div>}

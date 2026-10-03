@@ -13,6 +13,24 @@ const persistence = parsePluginPersistence({ sdkVersion: 1, migrations: [{ id: '
 } }] }] }, 'text-tools');
 const manifest = { ...applicationManifest, persistence };
 
+test('receipt witnesses lock only the declared tenant record and retain tombstone or missing state', async () => {
+  let row: { revision: string; deleted: boolean } | undefined = { revision: '2', deleted: false };
+  const client = { async query(sql: string, parameters: unknown[]) {
+    if (sql.includes('plugin_schema_name')) return { rows: [{ schema_name: `plugin_${'a'.repeat(56)}` }] };
+    assert.ok(sql.includes('FOR SHARE'));
+    assert.deepEqual(parameters, ['1', '2', command]);
+    assert.equal(sql.includes('values'), false);
+    return { rows: row ? [row] : [] };
+  } } as unknown as PoolClient;
+  const repository = new PluginRecordRepository();
+  const witness = () => repository.witness(client, manifest, applicationContext, 'entries', command);
+  assert.deepEqual(await witness(), { tableKey: 'entries', id: command, revision: '2', deleted: false });
+  row = { revision: '3', deleted: true };
+  assert.deepEqual(await witness(), { tableKey: 'entries', id: command, revision: '3', deleted: true });
+  row = undefined;
+  assert.deepEqual(await witness(), { tableKey: 'entries', id: command, revision: null, deleted: true });
+});
+
 test('record creation accepts only host identity and bounded declared inputs', () => {
   assert.deepEqual(pluginRecordInput('plugin.records.create', { tableKey: 'entries', values: { title: 'Saved' } }, command),
     { tableKey: 'entries', values: { title: 'Saved' }, id: command });

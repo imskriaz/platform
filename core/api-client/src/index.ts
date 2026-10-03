@@ -1,4 +1,5 @@
 export { createPostCommandKey, postCreationCommandPolicy } from './post-creation-command.ts';
+export { createPluginOperationCommandKey, isPluginOperationCommandKey, pluginOperationCommandExpiry, pluginOperationCommandPolicy } from './plugin-operation-command.ts';
 import {
   useMutation,
   useQuery,

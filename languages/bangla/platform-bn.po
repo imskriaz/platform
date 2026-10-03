@@ -3722,3 +3722,45 @@ msgstr ""
 
 msgid "Plugin roles keep their declarations. Removing them clears local permissions; other roles are deleted."
 msgstr ""
+
+msgid "An operation is unfinished. Leave this page and keep it for recovery?"
+msgstr ""
+
+msgid "The operation may have completed. Review its result before discarding this recovery command. Discard it?"
+msgstr ""
+
+msgid "Operation recovery is unavailable. Enable session storage and reload."
+msgstr ""
+
+msgid "Unfinished operations"
+msgstr ""
+
+msgid "An operation is unfinished. Retry its original request or review its result before discarding it."
+msgstr ""
+
+msgid "Operation recovery is unavailable. Review existing results before clearing recovery data."
+msgstr ""
+
+msgid "Clear recovery data"
+msgstr ""
+
+msgid "Previous operation"
+msgstr ""
+
+msgid "The recovery command has expired."
+msgstr ""
+
+msgid "The extension changed. Review the previous result."
+msgstr ""
+
+msgid "Retry original request"
+msgstr ""
+
+msgid "Discard recovery command"
+msgstr ""
+
+msgid "The request could not be completed. The original recovery command is retained."
+msgstr ""
+
+msgid "The original operation completed."
+msgstr ""

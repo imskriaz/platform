@@ -18,6 +18,9 @@ import { PluginApplicationForbiddenError } from './application-settings.ts';
 import type { PluginRecordDescriptor } from '@platform/api-client';
 import { lockActiveSite } from '../tenancy/active-site-lock.ts';
 import { pluginSupervisorResourceConfiguration } from './supervisor-configuration.ts';
+import { pluginOperationCommandPolicy } from '@platform/api-client/plugin-operation-command';
+import type { PluginOperationEvidence, PluginOperationReceipt } from './operation-command-ledger.ts';
+import { pluginOperationEffectIdentity } from './application-command-identity.ts';
 
 export const PLUGIN_DISPATCH_TASK = 'plugins.dispatch';
 export class PluginTaskRetiredError extends Error {
@@ -71,7 +74,8 @@ export class PluginApplicationBroker {
   }
 
   async callInTransaction(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, service: string, input: unknown,
-    signal?: AbortSignal, expectedGeneration?: string, invocationKey?: string, taskKey?: string): Promise<unknown> {
+    signal?: AbortSignal, expectedGeneration?: string, invocationKey?: string, taskKey?: string,
+    cacheCall?: (service: PluginBoundedHostService, input: ReturnType<typeof boundedHostInput>) => unknown): Promise<unknown> {
     signal?.throwIfAborted();
     if (!manifest.runtime?.services.includes(service as typeof manifest.runtime.services[number])) throw new PluginApplicationUnavailableError();
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('The host service input is invalid.');
@@ -113,7 +117,7 @@ export class PluginApplicationBroker {
       await client.query("SELECT set_config('app.task_producer',$1,true),set_config('app.notification_delivery',$2,true)",
         [String(enqueue), String(service === 'plugin.notifications.enqueue')]);
       if(bounded){
-        if(service.startsWith('plugin.cache.'))return this.hostServices.cacheCall(manifest,context,generation,service as PluginBoundedHostService,boundedInput!);
+        if(service.startsWith('plugin.cache.'))return cacheCall ? cacheCall(service as PluginBoundedHostService,boundedInput!) : this.hostServices.cacheCall(manifest,context,generation,service as PluginBoundedHostService,boundedInput!);
         return this.hostServices.call(client,manifest,context,generation,service as PluginBoundedHostService,boundedInput!,invocationKey);
       }
       if (records) {
@@ -173,11 +177,12 @@ export class PluginApplicationBroker {
    * operation's authoritative transaction boundary. */
   async invokeOperation<T>(manifest: PluginManifest, context: AdminRequestContext, expectedGeneration: string,
     invocationKey: string, signal: AbortSignal | undefined,
-    invoke: (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>) => Promise<T>,
-    settle?: (client: PoolClient, value: T) => Promise<T>): Promise<T> {
+    invoke: (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>, client: PoolClient, current: AdminRequestContext) => Promise<T>,
+    settle?: (client: PoolClient, value: T, evidence: PluginOperationEvidence) => Promise<T>): Promise<T> {
     const limits = pluginSupervisorResourceConfiguration(this.environment);
+    let cache: ReturnType<PluginBoundedHostServices['beginCacheTransaction']> | undefined;
     try {
-      return await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
+      const committed = await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
         userId: context.actor.userId || undefined, platformAdmin: context.actor.platformAdmin, siteAdmin: false,
         ...(signal ? { signal } : {}) }, async (client) => {
         signal?.throwIfAborted();
@@ -190,6 +195,9 @@ export class PluginApplicationBroker {
           await lockPrimaryLocaleSite(client, context.tenant);
         }
         const generation = await this.fence(client, manifest, context, expectedGeneration);
+        cache = this.hostServices.beginCacheTransaction(manifest, context, generation);
+        const capabilities = new Map<string, PluginOperationEvidence['capabilities'][number]>();
+        const records = new Map<string, PluginOperationEvidence['records'][number]>();
         let serial: Promise<unknown> = Promise.resolve();
         let accepting = true;
         let calls = 0;
@@ -204,18 +212,51 @@ export class PluginApplicationBroker {
             fail(error);
             return Promise.reject(error);
           }
-          const result = serial.then(() => {
+          const ordinal = calls;
+          const result = serial.then(async () => {
             if (failed) throw failure;
             const combined = signal ? AbortSignal.any([signal, hostSignal]) : hostSignal;
             combined.throwIfAborted();
-            return this.callInTransaction(client, manifest, context, service, input,
-              combined, generation, invocationKey);
+            const value = await this.callInTransaction(client, manifest, context, service, input,
+              combined, generation, service === 'plugin.records.create' ? pluginOperationEffectIdentity(invocationKey, ordinal) : invocationKey,
+              undefined, (service, input) => cache!.call(service, input));
+            const remember = (permission: PluginOperationEvidence['capabilities'][number] | undefined) => {
+              if (!permission) throw new PluginApplicationForbiddenError();
+              capabilities.set(JSON.stringify([permission.capabilityKey, permission.action]), { capabilityKey: permission.capabilityKey, action: permission.action });
+              if (capabilities.size > pluginOperationCommandPolicy.maximumCapabilities) throw new PluginApplicationConflictError();
+            };
+            const body = input as Record<string, unknown>;
+            if (PLUGIN_BOUNDED_HOST_SERVICES.includes(service as PluginBoundedHostService)) {
+              remember(manifest.runtime?.hostPermissions?.find((permission) => permission.service === service));
+              if (service.startsWith('plugin.media.')) remember({ capabilityKey: 'core.assets', action: 'view' });
+            }
+            if (service === 'plugin.tasks.enqueue') remember(manifest.runtime?.tasks.find(({ key }) => key === body.key));
+            if (service.startsWith('plugin.records.')) {
+              const tableKey = body.tableKey as string;
+              const table = this.recordRepository.table(manifest, tableKey);
+              remember(['plugin.records.list', 'plugin.records.get'].includes(service) ? table.permissions.read : table.permissions.write);
+              const ids = new Set<string>();
+              if (typeof body.id === 'string') ids.add(body.id);
+              if (value && typeof value === 'object') {
+                const result = value as { id?: unknown; items?: unknown };
+                if (typeof result.id === 'string') ids.add(result.id);
+                if (Array.isArray(result.items)) for (const item of result.items) {
+                  if (item && typeof item === 'object' && typeof item.id === 'string') ids.add(item.id);
+                }
+              }
+              for (const id of ids) {
+                const witness = await this.recordRepository.witness(client, manifest, context, tableKey, id);
+                records.set(JSON.stringify([tableKey, id]), witness);
+                if (records.size > pluginOperationCommandPolicy.maximumRecordWitnesses) throw new PluginApplicationConflictError();
+              }
+            }
+            return value;
           });
           serial = result.then(() => undefined, fail);
           return result;
         };
         let result: T;
-        try { result = await invoke(hostCall); }
+        try { result = await invoke(hostCall, client, context); }
         catch (error) { fail(error); throw error; }
         finally {
           accepting = false;
@@ -225,17 +266,41 @@ export class PluginApplicationBroker {
           await serial;
         }
         if (failed) throw failure;
-        const settled = settle ? await settle(client, result) : result;
+        for (const [identity, reference] of records) records.set(identity,
+          await this.recordRepository.witness(client, manifest, context, reference.tableKey, reference.id));
+        const settled = settle ? await settle(client, result, { capabilities: [...capabilities.values()], records: [...records.values()] }) : result;
         if (failed) throw failure;
         signal?.throwIfAborted();
         context.transactionContext?.assertActive?.();
         return settled;
       });
+      try { cache?.commit(); } catch { this.hostServices.cache.removeOwner(manifest.key); }
+      return committed;
     } catch (error) {
       // Derived entries are disposable; no value from a rolled-back operation
       // may survive as a cached success.
+      cache?.abort();
       this.hostServices.cache.removeOwner(manifest.key);
       throw error;
+    }
+  }
+  async authorizeOperation(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, operationKey: string): Promise<void> {
+    const permission = manifest.runtime?.operationPermissions.find((permission) => permission.operationKey === operationKey);
+    if (!context.actor.userId || !manifest.application?.operations.some(({ key }) => key === operationKey) || !permission) throw new PluginApplicationForbiddenError();
+    for (const required of [{ capabilityKey: 'core.plugins', action: 'view' }, permission]) {
+      if (!(await this.dependencies.authorization?.allowed(context.actor, siteScope(context), required.capabilityKey,
+        required.action, context.transactionContext, client))) throw new PluginApplicationForbiddenError();
+    }
+  }
+  async validateOperationReceipt(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, receipt: PluginOperationReceipt): Promise<void> {
+    if (receipt.capabilities.length > pluginOperationCommandPolicy.maximumCapabilities || receipt.records.length > pluginOperationCommandPolicy.maximumRecordWitnesses) throw new PluginApplicationConflictError();
+    for (const permission of receipt.capabilities) {
+      if (!(await this.dependencies.authorization?.allowed(context.actor, siteScope(context), permission.capabilityKey,
+        permission.action, context.transactionContext, client))) throw new PluginApplicationForbiddenError();
+    }
+    for (const expected of receipt.records) {
+      const current = await this.recordRepository.witness(client, manifest, context, expected.tableKey, expected.id);
+      if (!isDeepStrictEqual(current, expected)) throw new PluginApplicationConflictError('Operation result changed');
     }
   }
   async recordDescriptor(manifest: PluginManifest, context: AdminRequestContext, tableKey: string, signal?: AbortSignal): Promise<PluginRecordDescriptor> {

@@ -35,8 +35,8 @@ export type PluginUiScreenProps = Readonly<{
   translate(message: string): string;
   /** Calls only operations owned by this authorized signed application snapshot. */
   invoke(operationKey: string, input: Readonly<Record<string, PluginScalar>>, signal: AbortSignal): Promise<PluginApplicationResult>;
-  /** Mark an intentional input edit as a new action; unresolved operation IDs are retained in the browser session across refresh. */
-  discardOperation(operationKey: string): void;
+  /** Explicitly review and discard unresolved intent. False means keep the original command. Ordinary input edits must not call this. */
+  discardOperation(operationKey: string): boolean;
 }>;
 export type PluginUiRegistration = Readonly<{
   /** Abort listeners release any resources allocated while registering. */

@@ -1,6 +1,8 @@
 import { apiRequest, queryKeys, type PluginApplicationDescriptor, type PluginApplicationPage, type PluginApplicationSettings, type ReplacePluginApplicationSettingsInput, type PluginApplicationResult, type InvokePluginApplicationInput } from '@platform/api-client';
 import { useQuery } from '@tanstack/react-query';
 import type { MutatePluginApplicationSettingInput } from '@platform/api-client';
+import { pluginOperationCommandExpiry, pluginOperationCommandPolicy } from '@platform/api-client/plugin-operation-command';
+import { validExtensionVersion, validPluginActivationGeneration } from '@platform/extensions';
 
 // Plugin lifecycle mutations already invalidate this canonical owning prefix.
 export const applicationKeys = {
@@ -31,6 +33,11 @@ export function applicationSettingsPath(key: string, locale?: string) {
 }
 
 export function invokePluginApplication(key: string, operation: string, input: InvokePluginApplicationInput, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (pluginOperationCommandExpiry(input.idempotency_key) === null || !validPluginActivationGeneration(input.activation_generation) || !validExtensionVersion(input.version)
+    || typeof input.revision !== 'string' || /^[a-f0-9]{64}$/u.exec(input.revision)?.[0] !== input.revision || new TextEncoder().encode(JSON.stringify(input)).byteLength > pluginOperationCommandPolicy.maximumRequestBodyBytes) {
+    throw new TypeError('The operation command is invalid or expired.');
+  }
   return apiRequest<PluginApplicationResult>(`/api/v1/extensions/${encodeURIComponent(key)}/operations/${encodeURIComponent(operation)}`, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
 }
 

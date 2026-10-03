@@ -14,6 +14,15 @@ test('body reader accepts split UTF-8 and tiny chunks without per-chunk retained
   assert.deepEqual(await readPluginBody(streamRequest(chunks), ['note']), { note: 'বাংলা🙂' });
   await assert.rejects(readPluginBody(streamRequest([Uint8Array.of(0xff)]), ['note']), TypeError);
 });
+
+test('optional fields may be absent without admitting missing required or undeclared fields', async () => {
+  const request = (value: unknown) => new Request('http://localhost/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
+  assert.deepEqual(await readPluginBody(request({ payload: {} }), ['payload'], ['delay_ms']), { payload: {} });
+  assert.deepEqual(await readPluginBody(request({ payload: {}, delay_ms: 0 }), ['payload'], ['delay_ms']), { payload: {}, delay_ms: 0 });
+  for (const value of [{ delay_ms: 0 }, { payload: {}, tenant: 'other' }]) {
+    await assert.rejects(readPluginBody(request(value), ['payload'], ['delay_ms']), TypeError);
+  }
+});
 test('streamed capacity, unknown/missing fields and content type fail before consumers receive data', async () => {
   let cancelled = false;
   const request = streamRequest([new Uint8Array(PLUGIN_REQUEST_MAX_BYTES + 1)], () => { cancelled = true; });

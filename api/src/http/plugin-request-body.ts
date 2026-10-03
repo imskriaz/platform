@@ -1,6 +1,7 @@
 /** One bounded JSON-body authority for Plugin application and resource writes. */
-export const PLUGIN_REQUEST_MAX_BYTES = 512 * 1024;
-export async function readPluginBody(request: Request, keys: readonly string[]): Promise<Record<string, unknown>> {
+import { pluginOperationCommandPolicy } from '@platform/api-client/plugin-operation-command';
+export const PLUGIN_REQUEST_MAX_BYTES = pluginOperationCommandPolicy.maximumRequestBodyBytes;
+export async function readPluginBody(request: Request, keys: readonly string[], optionalKeys: readonly string[] = []): Promise<Record<string, unknown>> {
   if (!(request.headers.get('content-type') ?? '').split(';')[0]?.trim().match(/^application\/json$/iu)) throw new TypeError('JSON is required.');
   const declared = request.headers.get('content-length');
   if (declared !== null && (!/^[0-9]+$/u.test(declared) || Number(declared) > PLUGIN_REQUEST_MAX_BYTES)) throw new TypeError('The Plugin request is too large.');
@@ -28,6 +29,7 @@ export async function readPluginBody(request: Request, keys: readonly string[]):
   request.signal.throwIfAborted();
   const body: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, size)));
   if (!body || typeof body !== 'object' || Array.isArray(body)
-    || Object.keys(body).some((key) => !keys.includes(key)) || Object.keys(body).length !== keys.length) throw new TypeError('The Plugin request is invalid.');
+    || Object.keys(body).some((key) => !keys.includes(key) && !optionalKeys.includes(key))
+    || keys.some((key) => !Object.hasOwn(body, key))) throw new TypeError('The Plugin request is invalid.');
   return body as Record<string, unknown>;
 }

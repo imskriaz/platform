@@ -233,6 +233,12 @@ msgstr ""
 msgid "An autosave is available from {date}. Review it before making changes."
 msgstr ""
 
+msgid "An operation is unfinished. Leave this page and keep it for recovery?"
+msgstr ""
+
+msgid "An operation is unfinished. Retry its original request or review its result before discarding it."
+msgstr ""
+
 msgid "Anchor text"
 msgstr ""
 
@@ -546,6 +552,9 @@ msgid "Choose the starting Category and format for new Posts."
 msgstr ""
 
 msgid "Choose video poster"
+msgstr ""
+
+msgid "Clear recovery data"
 msgstr ""
 
 msgid "Clear row search"
@@ -864,6 +873,9 @@ msgid "Discard changes"
 msgstr ""
 
 msgid "Discard local draft"
+msgstr ""
+
+msgid "Discard recovery command"
 msgstr ""
 
 msgid "Discard unpublished Site appearance changes?"
@@ -1990,6 +2002,12 @@ msgstr ""
 msgid "Open navigation"
 msgstr ""
 
+msgid "Operation recovery is unavailable. Enable session storage and reload."
+msgstr ""
+
+msgid "Operation recovery is unavailable. Review existing results before clearing recovery data."
+msgstr ""
+
 msgid "Operations"
 msgstr ""
 
@@ -2227,6 +2245,9 @@ msgstr ""
 msgid "Previous media"
 msgstr ""
 
+msgid "Previous operation"
+msgstr ""
+
 msgid "Primary Language"
 msgstr ""
 
@@ -2435,6 +2456,9 @@ msgid "Retry"
 msgstr ""
 
 msgid "Retry continues a failed task. Replay creates a new task from the original input."
+msgstr ""
+
+msgid "Retry original request"
 msgstr ""
 
 msgid "Return to website"
@@ -3022,6 +3046,9 @@ msgstr ""
 msgid "The extension changed. Reload before running again."
 msgstr ""
 
+msgid "The extension changed. Review the previous result."
+msgstr ""
+
 msgid "The extension screen could not be loaded."
 msgstr ""
 
@@ -3029,6 +3056,12 @@ msgid "The form will accept responses wherever it is embedded."
 msgstr ""
 
 msgid "The name is how it appears on your Site."
+msgstr ""
+
+msgid "The operation may have completed. Review its result before discarding this recovery command. Discard it?"
+msgstr ""
+
+msgid "The original operation completed."
 msgstr ""
 
 msgid "The page you are looking for does not exist or may have moved."
@@ -3043,7 +3076,13 @@ msgstr ""
 msgid "The primary language uses the Site root."
 msgstr ""
 
+msgid "The recovery command has expired."
+msgstr ""
+
 msgid "The request could not be completed."
+msgstr ""
+
+msgid "The request could not be completed. The original recovery command is retained."
 msgstr ""
 
 msgid "The result could not be confirmed. Reload before saving again."
@@ -3227,6 +3266,9 @@ msgid "Undo"
 msgstr ""
 
 msgid "Undo {shortcut}"
+msgstr ""
+
+msgid "Unfinished operations"
 msgstr ""
 
 msgid "Unknown author"

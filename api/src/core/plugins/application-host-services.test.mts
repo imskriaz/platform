@@ -24,11 +24,33 @@ test('operation rollback invalidates derived cache after worker or settlement fa
     await assert.rejects(broker.invokeOperation(owner,applicationContext,'9','cache-rollback',undefined,async(host)=>{
       assert.deepEqual(await host('plugin.cache.set',{key:'metrics',value:{count:2},ttlMs:1000},new AbortController().signal),{stored:true});
       assert.deepEqual(await host('plugin.cache.get',{key:'metrics'},new AbortController().signal),{hit:true,value:{count:2}});
+      assert.equal(cache.resources().entries,0,'staged cache writes are not published before commit');
       if(!duringSettlement)throw new Error('operation failed');
       return {};
     },async()=>{throw new Error('operation failed');}),/operation failed/u);
     assert.equal(cache.resources().entries,0);
   }
+});
+
+test('operation cache publishes after settlement and publication failure preserves committed success',async()=>{
+  const db=applicationDatabase(),owner=manifest(),cache=new PluginDerivedCache();
+  const services=new PluginBoundedHostServices(cache);
+  const broker=new PluginApplicationBroker(new PostgreSQLPluginActivationRepository([owner],db.runTransaction),db.runTransaction,{},
+    {hostServices:services,authorization:{allowed:async()=>true}});
+  const run=()=>broker.invokeOperation(owner,applicationContext,'9','cache-success',undefined,async(host)=>{
+    await host('plugin.cache.set',{key:'metrics',value:{count:2},ttlMs:1000},new AbortController().signal);
+    return {committed:true};
+  },async(_client,value)=>{assert.equal(cache.resources().entries,0);return value;});
+  assert.deepEqual(await run(),{committed:true});
+  assert.equal(cache.resources().entries,1);
+  cache.removeOwner(owner.key);
+  const begin=services.beginCacheTransaction.bind(services);
+  services.beginCacheTransaction=(...args)=>{
+    const staging=begin(...args);
+    return {...staging,commit:()=>{throw new Error('cache publication unavailable');}};
+  };
+  assert.deepEqual(await run(),{committed:true});
+  assert.equal(cache.resources().entries,0);
 });
 test('broker cache and media preserve owner/requester fences and expose only canonical active metadata',async()=>{
   const db=applicationDatabase(),owner=manifest(),cache=new PluginDerivedCache();let permitted=true,reads=0;

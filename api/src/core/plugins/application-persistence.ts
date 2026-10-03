@@ -7,6 +7,7 @@ import type { PluginManifest } from './types.ts';
 import { PluginApplicationConflictError, PluginApplicationForbiddenError, PluginApplicationUnavailableError } from './application-settings.ts';
 import { primaryLocaleIsActive } from '../languages/primary-locale.ts';
 import { derivePluginRecordIdentity } from './application-command-identity.ts';
+import type { PluginOperationEvidence } from './operation-command-ledger.ts';
 
 export const PLUGIN_RECORD_DEFAULTS = Object.freeze({ capacity: 10_000, responseBytes: 512 * 1024 });
 export function pluginRecordConfiguration(env: NodeJS.ProcessEnv = process.env) {
@@ -62,6 +63,19 @@ export class PluginRecordRepository {
     const table = manifest.persistence && pluginPersistenceTables(manifest.persistence).find((table) => table.key === key);
     if (!table) throw new PluginApplicationUnavailableError();
     return table;
+  }
+  async witness(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext,
+    tableKey: string, id: string): Promise<PluginOperationEvidence['records'][number]> {
+    const table = this.table(manifest, tableKey);
+    if (!validPluginCommandIdentity(id)) throw new TypeError('The record identity is invalid.');
+    const schema = (await client.query<{ schema_name: string }>('SELECT plugin_schema_name($1) AS schema_name', [manifest.key])).rows[0]?.schema_name;
+    if (!schema || !/^plugin_[a-f0-9]{56}$/u.test(schema)) throw new PluginApplicationUnavailableError();
+    const row = (await client.query<{ revision: string; deleted: boolean }>(
+      `SELECT revision::TEXT, deleted_at IS NOT NULL AS deleted FROM ${quoted(schema)}.${quoted(table.key)}
+       WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND id=$3::UUID
+       ${table.scope === 'user' ? 'AND user_id=$4::BIGINT' : ''} FOR SHARE`,
+      [context.tenant.network_id, context.tenant.site_id, id, ...(table.scope === 'user' ? [context.actor.userId] : [])])).rows[0];
+    return { tableKey, id, revision: row?.revision ?? null, deleted: row?.deleted ?? true };
   }
   async execute(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, service: PluginRecordOperation,
     input: PluginRecordInput, languageManifests: readonly LanguageManifest[], signal?: AbortSignal): Promise<unknown> {

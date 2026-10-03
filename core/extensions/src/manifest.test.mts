@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { compareExtensionVersions, extensionVersionChannel, newestExtensionRelease, parseLanguageManifest, parsePluginManifest, validateExtensionDependencyGraph, validateExtensionIdentity, validateThemeManifest } from './manifest.ts';
+import { compareExtensionVersions, extensionVersionChannel, newestExtensionRelease, parseLanguageManifest, parsePluginManifest, validExtensionVersion, validateExtensionDependencyGraph, validateExtensionIdentity, validateThemeManifest } from './manifest.ts';
 const manifest = (key: string, dependencies: readonly { key: string; version: string }[] = []) => ({ key, name: key, summary: 'Extension', author: 'Platform Core Team', version: '1.0.0', hostApi: 1, allowedScopes: ['site'] as const, dependencies, translation: { textDomain: key, sourceRoots: ['src'] as const } });
+
+test('extension versions consume the entire canonical semver without whitespace normalization', () => {
+  for (const value of ['0.0.0', '1.0.0', '12.34.56', '1.0.0-beta.1', '1.0.0-RC.1']) assert.equal(validExtensionVersion(value), true);
+  for (const value of [undefined, null, 1, '', '01.0.0', '1.0', '1.0.0+build', '1.0.0-01', '1.0.0'.repeat(11),
+    ...[' ', '\t', '\n', '\r', '\r\n', '\u2028', '\u2029'].flatMap((space) => [space + '1.0.0', '1.0.0' + space])]) {
+    assert.equal(validExtensionVersion(value), false);
+  }
+});
 
 test('independently packaged PostTypes require owning translation/scope and a complete declared publishing capability', () => {
   const source = JSON.parse(readFileSync(new URL('../../../plugins/text-tools/manifest.json', import.meta.url),'utf8'));

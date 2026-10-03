@@ -7,6 +7,7 @@ import type { PoolClient } from 'pg';
 import { PostgreSQLPluginActivationRepository } from './activation.ts';
 import { TaskQueueFullError } from '../tasks/repository.ts';
 import { applicationManifest as manifest, applicationContext as context, applicationDatabase } from './application-test-fixture.mts';
+import type { PluginOperationEvidence, PluginOperationReceipt } from './operation-command-ledger.ts';
 
 function fixture() {
   const db = applicationDatabase();
@@ -219,6 +220,80 @@ test('operation settlement callback runs on the same transaction client before c
     async (client, value) => { settlementClient = client; return { settled: Boolean((value as { now: string }).now) }; });
   assert.ok(settlementClient);
   assert.deepEqual(result, { settled: true });
+});
+
+test('operation admission rechecks signed operation and Core visibility on the pinned client', async () => {
+  const { broker } = fixture();
+  const calls: string[] = [];
+  let deny = '';
+  broker.dependencies.authorization!.allowed = async (_actor, _scope, capability, action, _context, client) => {
+    assert.ok(client); calls.push(`${capability}:${action}`); return capability !== deny;
+  };
+  await broker.invokeOperation(manifest, context, '9', 'admit', undefined, async (_host, client, current) => {
+    assert.equal(current.transactionContext?.siteAdmin, false);
+    await broker.authorizeOperation(client, manifest, current, 'text-tools.analyze');
+  });
+  assert.deepEqual(calls, ['core.plugins:view', 'text-tools.analysis:analyze']);
+  deny = 'core.plugins';
+  await assert.rejects(broker.invokeOperation(manifest, context, '9', 'denied', undefined,
+    async (_host, client, current) => broker.authorizeOperation(client, manifest, current, 'text-tools.analyze')), PluginApplicationForbiddenError);
+  await assert.rejects(broker.invokeOperation(manifest, context, '9', 'missing', undefined,
+    async (_host, client, current) => broker.authorizeOperation(client, manifest, current, 'text-tools.missing')), PluginApplicationForbiddenError);
+});
+
+test('operation captures unique exercised capabilities and final record witnesses with distinct create identities', async () => {
+  const { broker } = fixture();
+  const identities: string[] = [];
+  const revisions = new Map<string, string>();
+  broker.recordRepository.execute = async (_client, _manifest, _context, service, input) => {
+    if (service === 'plugin.records.create') {
+      identities.push(input.id!); revisions.set(input.id!, '1'); return { id: input.id, revision: '1' };
+    }
+    revisions.set(input.id!, '2'); return { id: input.id, revision: '2' };
+  };
+  broker.recordRepository.witness = async (_client, _manifest, _context, tableKey, id) => ({ tableKey, id, revision: revisions.get(id) ?? null, deleted: !revisions.has(id) });
+  let evidence!: PluginOperationEvidence;
+  await broker.invokeOperation(manifest, context, '9', '12345678-1234-7123-8123-123456789abc', undefined, async (host) => {
+    for (const note of ['First', 'Second']) await host('plugin.records.create', { tableKey: 'analyses', values: { note } }, new AbortController().signal);
+    await host('plugin.records.replace', { tableKey: 'analyses', id: identities[0], revision: '1', values: { note: 'Updated' } }, new AbortController().signal);
+    return {};
+  }, async (_client, value, captured) => { evidence = captured; return value; });
+  assert.equal(identities.length, 2); assert.notEqual(identities[0], identities[1]);
+  assert.deepEqual(evidence.capabilities, [{ capabilityKey: 'text-tools.analysis', action: 'analyze' }]);
+  assert.deepEqual(evidence.records.map(({ revision }) => revision), ['2', '1']);
+});
+
+test('receipt replay reauthorizes exercised capabilities and rejects changed, erased or revived records', async () => {
+  const { broker } = fixture();
+  const reference = { tableKey: 'analyses', id: '12345678-1234-4123-8123-123456789abc', revision: '2', deleted: false };
+  const receipt = { result: { version: manifest.version, activation_generation: '9', output: {} },
+    capabilities: [{ capabilityKey: 'text-tools.analysis', action: 'analyze' }], records: [reference] } satisfies PluginOperationReceipt;
+  let state: PluginOperationEvidence['records'][number] = reference;
+  broker.recordRepository.witness = async () => state;
+  const replay = () => broker.invokeOperation(manifest, context, '9', 'replay', undefined,
+    async (_host, client, current) => broker.validateOperationReceipt(client, manifest, current, receipt));
+  await replay();
+  state = { ...reference, revision: '3' }; await assert.rejects(replay(), PluginApplicationConflictError);
+  state = { ...reference, deleted: true }; await assert.rejects(replay(), PluginApplicationConflictError);
+  state = { ...reference, revision: null, deleted: true }; await assert.rejects(replay(), PluginApplicationConflictError);
+  state = reference;
+  broker.dependencies.authorization!.allowed = async () => false;
+  await assert.rejects(replay(), PluginApplicationForbiddenError);
+});
+
+test('operation record evidence is bounded across pages and overflow prevents settlement', async () => {
+  const { broker } = fixture();
+  let page = 0; let settled = false;
+  broker.recordRepository.execute = async () => ({items:Array.from({length:page++ ? 65 : 64}, (_value,index) => ({
+    id:`12345678-1234-4123-8123-${String(index+(page===1 ? 0 : 64)).padStart(12,'0')}`,
+  })),next_after_id:null});
+  broker.recordRepository.witness = async (_client,_manifest,_context,tableKey,id) => ({tableKey,id,revision:'1',deleted:false});
+  await assert.rejects(broker.invokeOperation(manifest,context,'9','evidence-capacity',undefined,async(host)=>{
+    await host('plugin.records.list',{tableKey:'analyses'},new AbortController().signal);
+    await host('plugin.records.list',{tableKey:'analyses'},new AbortController().signal).catch(()=>undefined);
+    return {};
+  },async(_client,value)=>{settled=true;return value;}),PluginApplicationConflictError);
+  assert.equal(settled,false);
 });
 
 test('caught host failures taint the whole operation and prevent settlement', async () => {

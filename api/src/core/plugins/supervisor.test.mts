@@ -27,9 +27,9 @@ test('loads and probes a bounded Plugin registration in a permission-restricted 
       }
     });
   `);
-  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000, heartbeatTimeoutMs: 1_000 });
-  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs, heartbeatTimeoutMs: 1_000 });
   try {
+    const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(plugin.registration.notificationDrivers, [{
       key: 'sample.delivery', supportedTypes: ['sample'], configurationMode: 'manual',
     }]);
@@ -41,7 +41,7 @@ test('loads and probes a bounded Plugin registration in a permission-restricted 
       deadlineAt: Date.now() + 1_000,
     }), { providerMessageId: 'request-1' });
   } finally {
-    await plugin.stop();
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -55,9 +55,9 @@ test('publishes and invokes versioned owner-prefixed contracts through bounded R
       }
     });
   `);
-  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
-  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs });
   try {
+    const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(plugin.registration.contractDescriptors, [{ id: 'sample.lookup', version: 3 }]);
     assert.deepEqual(plugin.registration.notificationDrivers, []);
     assert.deepEqual(plugin.registration.managedConnections, []);
@@ -66,7 +66,7 @@ test('publishes and invokes versioned owner-prefixed contracts through bounded R
       args: [{ id: '42' }, { pluginKey: 'consumer' }], deadlineAt: Date.now() + 1_000,
     }), { input: { id: '42' }, consumer: 'consumer' });
   } finally {
-    await plugin.stop();
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -78,13 +78,14 @@ test('rejects contract descriptors outside the Marketplace Plugin namespace', as
       registerContracts(scope) { scope.register({ id: 'other.lookup', version: 1, handle() {} }); }
     });
   `);
-  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs });
   try {
     await assert.rejects(
       supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' }),
       (error: unknown) => error instanceof IsolatedPluginError && error.diagnosticCode === 'registration.contract_invalid',
     );
   } finally {
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -96,13 +97,14 @@ test('rejects Plugin code that attempts undeclared filesystem access during star
     await writeFile(new URL('./escape.txt', import.meta.url), 'blocked');
     export const registration = {};
   `);
-  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs });
   try {
     await assert.rejects(
       supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' }),
       (error: unknown) => error instanceof IsolatedPluginError && error.diagnosticCode === 'registration.load_failed',
     );
   } finally {
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -127,14 +129,14 @@ test('mediates Plugin transaction calls through the host runner and bounds the c
   `);
   const contexts: NotificationTransactionContext[] = [];
   const supervisor = new IsolatedPluginSupervisor({
-    startupTimeoutMs: 2_000,
+    startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     runTransaction: async (context, operation) => {
       contexts.push(context);
       return operation({ query: async <Row = Record<string, unknown>,>(_sql: string, values: readonly unknown[] = []) => Promise.resolve({ rows: [{ value: values[0] } as Row], rowCount: 1 }) });
     },
   });
-  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
   try {
+    const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ type: 'sample', networkId: '42' }, { idempotencyKey: 'request-1', body: 'hello' }],
@@ -142,7 +144,7 @@ test('mediates Plugin transaction calls through the host runner and bounds the c
     }), { providerMessageId: 'hello' });
     assert.deepEqual(contexts, [{ networkId: '42', notificationDelivery: true }]);
   } finally {
-    await plugin.stop();
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -168,19 +170,19 @@ test('keeps Marketplace SQL on the published notification relation capability', 
     });
   `);
   const supervisor = new IsolatedPluginSupervisor({
-    startupTimeoutMs: 2_000,
+    startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     runTransaction: async (_context, operation) => operation({
       query: async <Row = Record<string, unknown>,>() => ({ rows: [{ id: '1' } as Row], rowCount: 1 }),
     }),
   });
-  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
   try {
+    const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + 1_000,
     }), { providerMessageId: 'transaction.query_invalid' });
   } finally {
-    await plugin.stop();
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -210,13 +212,13 @@ test('allows a bounded PostgreSQL upsert while continuing to reject anonymous DO
   `);
   const queries: string[] = [];
   const supervisor = new IsolatedPluginSupervisor({
-    startupTimeoutMs: 2_000,
+    startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     runTransaction: async (_context, operation) => operation({
       query: async <Row = Record<string, unknown>,>(sql: string) => { queries.push(sql); return { rows: [] as Row[], rowCount: 1 }; },
     }),
   });
-  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
   try {
+    const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + 1_000,
@@ -224,7 +226,7 @@ test('allows a bounded PostgreSQL upsert while continuing to reject anonymous DO
     assert.equal(queries.length, 1);
     assert.match(queries[0]!, /ON CONFLICT.*DO UPDATE/u);
   } finally {
-    await plugin.stop();
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -248,7 +250,7 @@ test('mediates credential operations through the invocation-bound host vault wit
   `);
   const calls: Array<{ owner: string; operation: string; binding: PluginCredentialBinding }> = [];
   const supervisor = new IsolatedPluginSupervisor({
-    startupTimeoutMs: 2_000,
+    startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     credentialVaultFactory: (owner) => ({
       async seal(binding, plaintext) {
         calls.push({ owner, operation: 'seal', binding });
@@ -260,8 +262,8 @@ test('mediates credential operations through the invocation-bound host vault wit
       },
     } satisfies PluginCredentialVault),
   });
-  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
   try {
+    const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ id: '9', networkId: '42', type: 'sample' }, { body: 'opaque-value' }],
@@ -272,7 +274,7 @@ test('mediates credential operations through the invocation-bound host vault wit
       { owner: 'sample', operation: 'open', binding: { resourceId: '9', networkId: '42', resourceType: 'sample', key: 'state.token' } },
     ]);
   } finally {
-    await plugin.stop();
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -287,6 +289,7 @@ test('terminates Plugin startup after the configured deadline', async () => {
       (error: unknown) => error instanceof IsolatedPluginError && error.diagnosticCode === 'worker.start_timeout',
     );
   } finally {
+    await supervisor.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -302,16 +305,16 @@ test('terminates an uncooperative invocation instead of acknowledging cancellati
       }
     };
   `);
-  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
-  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs });
   try {
+    const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     const controller = new AbortController();
     const pending = plugin.invoke({ target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ id: '1' }, {}], deadlineAt: Date.now() + 1_000, signal: controller.signal });
     controller.abort();
     await assert.rejects(pending, IsolatedPluginError);
     await assert.rejects(plugin.ping(), IsolatedPluginError);
-  } finally { await plugin.stop(); await rm(directory, { recursive: true, force: true }); }
+  } finally { await supervisor.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
 test('retains the active process while validating another release and stops it only after snapshot commit', async () => {
@@ -329,17 +332,17 @@ test('retains the active process while validating another release and stops it o
   `;
   await writeFile(join(firstDirectory, 'server.mjs'), source);
   await writeFile(join(secondDirectory, 'server.mjs'), source);
-  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
-  const first = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: firstDirectory, serverEntry: 'server.mjs' });
-  const candidate = await supervisor.start({ key: 'sample', version: '2.0.0', releasePath: secondDirectory, serverEntry: 'server.mjs' });
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs });
   try {
+    const first = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: firstDirectory, serverEntry: 'server.mjs' });
+    const candidate = await supervisor.start({ key: 'sample', version: '2.0.0', releasePath: secondDirectory, serverEntry: 'server.mjs' });
     await first.ping();
     await candidate.ping();
     await supervisor.retain([candidate]);
     await assert.rejects(first.ping(), (error: unknown) => error instanceof IsolatedPluginError);
     await candidate.ping();
   } finally {
-    await candidate.stop();
+    await supervisor.close();
     await rm(firstDirectory, { recursive: true, force: true });
     await rm(secondDirectory, { recursive: true, force: true });
   }

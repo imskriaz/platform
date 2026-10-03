@@ -188,56 +188,60 @@ on its client. Keep the current exclusive installation fence
 until Task dedup races, lifecycle writer coverage and contention gates are closed;
 a shared-reader switch alone would make exact-envelope admission unsafe.
 
-Pending receipts currently fail closed on a later retry. Admission commits
-separately from the effect transaction, so a failed invocation can leave a pending
-row with no usable recovery path. This is unfinished recovery, not an accepted
-reliability guarantee. Expired rows are pruned in bounded batches before the
-per-requester command ceiling is checked. The request hash canonicalizes nested
-JSON object key order and the UUID constraint matches the published versions
-1–8 command identity contract. An immutable deadline enforced after pruning is
-still required to prevent an old identity from being admitted as a new command.
+The durable operation recovery cutover is authored and awaiting acceptance.
+`plugin-operation-command.ts` owns UUIDv7 syntax, immutable 24-hour expiry and
+storage/admission/receipt bounds. OpenAPI requires Plugin version and activation
+generation in both command and result; generic Task/record UUIDs remain separate.
+Admission, current operation authorization, settings reads, worker host effects
+and receipt settlement use one fenced database client. There is no standalone
+ledger or optional broker fallback. Failed operations roll back admission;
+committed receipts replay without invoking executable code again.
 
-The broker now pins requester/policy and Language locks before installation/Site,
-resets Task/notification RLS flags for each host service, bounds host-call count,
-seals admission and drains active work before rollback. Any host failure taints
-settlement even if Plugin code catches it. Rollback invalidates owner-derived
-cache; staging cache publication until commit remains an open requirement.
+Receipts retain bounded exercised capabilities and final Record witnesses.
+Replay rechecks current authorization and record revision/deletion state.
+Ordered host effect identities permit multiple creates in one collection.
+Cache mutations stay private until commit, expire from their original deadline,
+and are disposed on rollback. Publication failure invalidates derived cache
+without rerunning committed effects. Keep the exclusive installation fence
+until lifecycle writer and measured contention gates justify changing it.
 
-The next clean cutover moves ledger admission, current operation authorization,
-settings revision validation, invocation and receipt into this same client.
-Use `readPluginApplicationSettings` on that client; opening another settings
-transaction while holding the installation lock can deadlock. Require the
-broker session and transaction-only ledger APIs; remove optional standalone
-fallbacks. Operation-specific UUIDv7 identities will carry immutable creation
-time, following the shared Post creation command pattern; generic Task/record
-UUID contracts remain separate. Update OpenAPI, generated clients, browser
-recovery and a forward migration together. Existing uncertain pending commands
-remain explicit conflicts until their immutable expiry can be established.
-Replay needs bounded exercised-capability and final Record-state witnesses so
-revocation, edits and deletion cannot expose stale output. Both declarative and
-trusted UI recovery must bind requester and tenant and persist intent before
-submission. Real PostgreSQL concurrency/rollback and rendered refresh/retry
-journeys are required to accept this slice.
+Both application surfaces use one host recovery manager. It persists the exact
+original command before admission, scoped by AdminEnvironment requester,
+Network, Site and Plugin. Refresh retains original input/settings revision;
+expired, retired and removed operation intent remains available for review.
+Unavailable/corrupt/full storage and ignored writes/removals fail closed.
+Response version/generation are validated before removal; cancellation preserves
+intent. Discard requires explicit confirmation. Recovery is session-local;
+closing the browser session can remove its locally stored intent.
 
-Plugin Task admission now also takes a narrower transaction advisory lock derived
-from the canonical owner/generation/Site/task/requester/deduplication identity
-before reading or inserting the envelope. This closes the concurrent equal-key
-lookup race while preserving the existing exclusive lifecycle fence. The
-completed operation receipt remains the recovery authority after a committed
-session; an unresolved pending row is never replayed as a new invocation.
+Migration 00079 refuses a nonempty ledger rather than erasing uncertain commands
+or inventing authorization witnesses. Stop old writers and review existing
+commands before deployment. The isolated acceptance database was empty when
+inspected. This inspection does not prove another deployment is ready.
+Migration 00080 enforces completed admission at commit with a deferred constraint
+trigger; a transaction may temporarily hold pending admission and roll it back.
 
-The trusted UI currently stores an unresolved key and input/settings signature
-in `sessionStorage`, scoped only by Plugin version/generation. It does not store
-the original payload or restore it after refresh; declarative forms remain
-memory-only. An initial failed storage write can leave a memory entry that
-bypasses persistence on retry, and unavailable storage silently falls back to
-memory. Input edits discard intent automatically, and callers clear receipts
-before validating response version. These are acceptance failures. The owning
-fix must use existing `AdminEnvironment` requester/Network/Site identity, persist
-the complete bounded original command before admission, expose exact recovery
-and confirmed discard in both UIs, and preserve intent on storage, cancellation
-or response-validation failure. Current browser code does not prove safe
-refresh/retry recovery.
+Focused browser checks pass 18/18 and corrected server checks pass 34/34. Both
+real PostgreSQL commit-guard/rollback/concurrency checks pass. Workspace types,
+lint, root tooling (52/52), production build and final full workspace regression
+pass: API 1028/1028, web 384/384 and all remaining packages, with zero skips.
+Generated OpenAPI types have no drift; catalog checks pass 4/4. Supervisor
+fixtures close partially acquired workers and use the existing functional startup
+default; explicit timeout/security checks remain intact.
+Clean reset/seed applies all 80 migrations and passes forced-RLS/integrity smoke.
+Restricted-role receipt lookup, capacity and bounded expiry-selection plans pass
+with 4096 rows across 32 requesters: 0.733, 0.907 and 0.853 ms respectively,
+using indexes without table scans or disk spill. Fixtures were rolled back.
+Rendered recovery, Record witness plans and resource acceptance remain open.
+
+The read-only worker audit confirms that release-cached module state crosses
+operations, Tasks, public hooks, contracts and drivers. The proposed correction
+is fresh execution per invocation behind the existing process facade, retaining
+host-owned durable state and nested actions/filters. Per-Site or per-user caching
+does not isolate private/public calls or permission changes. Startup, execution
+and cleanup must respect the original deadline; the 250ms default hook deadline
+requires measured acceptance. This correction is not implemented. It also does
+not establish malicious-code OS isolation or executable browser UI trust.
 
 ## Post creation recovery acceptance record
 

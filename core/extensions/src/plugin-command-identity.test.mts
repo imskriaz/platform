@@ -15,14 +15,12 @@ test('Plugin command UUIDs are canonical and reject malformed or ambiguous ident
   }
 });
 
-test('OpenAPI requires the exact shared Plugin command UUID constraint', async () => {
+test('OpenAPI Task admission retains generic UUID versions independently of operation commands', async () => {
   const source = await readFile(new URL('../../../api/openapi/openapi.yaml', import.meta.url), 'utf8');
-  const schema = JSON.parse(source.match(/^    InvokePluginApplicationInput: (.+)$/mu)![1]!) as {
-    required: string[]; properties: { idempotency_key: { type: string; format: string; pattern: string; minLength: number; maxLength: number } };
-  };
+  const operation = JSON.parse(source.match(/^    post: (.+"operationId":"enqueuePluginTask".+)$/mu)![1]!);
+  const schema = operation.requestBody.content['application/json'].schema;
   assert.ok(schema.required.includes('idempotency_key'));
   assert.equal(schema.properties.idempotency_key.type, 'string');
-  assert.equal(schema.properties.idempotency_key.format, 'uuid');
   assert.equal(schema.properties.idempotency_key.pattern, PLUGIN_COMMAND_ID_PATTERN);
   assert.equal(schema.properties.idempotency_key.minLength, 36);
   assert.equal(schema.properties.idempotency_key.maxLength, 36);

@@ -28,6 +28,15 @@ export function derivePluginRecordIdentity(owner: string, tableKey: string, tena
   return derivedUuid('plugin-record-command-v1', [owner, tableKey, tenantNetwork, tenantSite, owningUserId, commandUUID]);
 }
 
+/** An operation's ordered host effects have distinct identities while exact
+ * retries retain the same identity. The host supplies the ordinal. */
+export function pluginOperationEffectIdentity(commandUUID: string, ordinal: number): string {
+  if (!validPluginCommandIdentity(commandUUID) || !Number.isSafeInteger(ordinal) || ordinal < 1) {
+    throw new TypeError('The Plugin effect identity is invalid.');
+  }
+  return derivedUuid('plugin-operation-effect-v1', [commandUUID, String(ordinal)]);
+}
+
 /** Derives one host UUID from an existing durable task identity; this is not a
  * command ledger and never incorporates a worker attempt, lease or clock.
  */

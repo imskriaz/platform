@@ -53,6 +53,43 @@ export class PluginBoundedHostServices{
     if(service==='plugin.cache.delete')return this.cache.delete(scope,input.key!);
     throw new PluginApplicationUnavailableError();
   }
+  beginCacheTransaction(manifest:PluginManifest,context:AdminRequestContext,generation:string){
+    const limits=manifest.runtime?.cache;
+    const scope=this.cacheScope(manifest,context,generation);
+    const staged=new PluginDerivedCache({PLUGIN_CACHE_GLOBAL_BYTES:String(this.cache.configuration.globalBytes),
+      PLUGIN_CACHE_GLOBAL_ENTRIES:String(this.cache.configuration.globalEntries)},this.cache.clock);
+    const changes=new Map<string,{input:BoundedHostInput;expires:number;deleted:boolean}>();
+    let closed=false;
+    const dispose=()=>{closed=true;staged.clear();changes.clear();};
+    return {
+      call:(service:PluginBoundedHostService,input:BoundedHostInput)=>{
+        if(closed)throw new PluginApplicationUnavailableError();
+        if(!limits)throw new PluginApplicationUnavailableError();
+        const change=changes.get(input.key!);
+        if(service==='plugin.cache.get')return change
+          ?change.deleted?{hit:false,value:null}:staged.get(scope,input.key!)
+          :this.cache.get(scope,input.key!);
+        if(service==='plugin.cache.set'){
+          const result=staged.set(scope,input.key!,input.value,input.ttlMs!,limits);
+          if(result.stored)changes.set(input.key!,{input:{...input,value:validatePluginCacheValue(input.value)},expires:this.cache.clock()+input.ttlMs!,deleted:false});
+          return result;
+        }
+        if(service==='plugin.cache.delete'){
+          const prior=change? !change.deleted&&staged.get(scope,input.key!).hit:this.cache.get(scope,input.key!).hit;
+          staged.delete(scope,input.key!);changes.set(input.key!,{input,expires:0,deleted:true});return {deleted:prior};
+        }
+        throw new PluginApplicationUnavailableError();
+      },
+      commit:()=>{
+        if(closed)return;
+        try{for(const [key,change]of changes){
+          if(change.deleted||change.expires<=this.cache.clock())this.cache.delete(scope,key);
+          else this.cache.set(scope,key,change.input.value,Math.max(1,Math.ceil(change.expires-this.cache.clock())),limits!);
+        }}finally{dispose();}
+      },
+      abort:dispose,
+    };
+  }
   async call(client:PoolClient,manifest:PluginManifest,context:AdminRequestContext,generation:string,service:PluginBoundedHostService,input:BoundedHostInput,invocationKey?:string){
     const projection=(item:Awaited<ReturnType<AssetListRepository['active']>>)=>{
       if(!item)return null;const {id,file_name,mime_type,kind,size_bytes,alt_text,content_url,revision}=publicAsset(item);

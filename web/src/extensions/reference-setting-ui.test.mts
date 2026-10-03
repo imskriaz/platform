@@ -30,7 +30,7 @@ test('registered reference UI presents admitted locale values, including empty a
           values: { ...settings.values, heading }, fields: { ...settings.fields, heading: { source: 'site', primary_locale: 'en', translation_state: state } } },
         records: createPluginRecordClient(source.key, source.version, '9', controller.signal), locale: 'bn',
         setDirty() {}, selectedRecordId: null, selectRecord() {}, translate: (message) => message,
-        invoke: async () => { throw new Error('Rendering must not invoke an operation.'); }, discardOperation() {},
+        invoke: async () => { throw new Error('Rendering must not invoke an operation.'); }, discardOperation() { return true; },
       };
       const html = renderToStaticMarkup(createElement(Screen, props));
       assert.equal(html.includes('Primary configuration only'), false);

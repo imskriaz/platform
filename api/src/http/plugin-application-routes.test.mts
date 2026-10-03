@@ -5,11 +5,13 @@ import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { PluginApplicationConflictError, PluginApplicationUnavailableError, PluginApplicationForbiddenError, PluginSettingCapacityError } from '../core/plugins/application-settings.ts';
 import { IsolatedPluginError } from '../core/plugins/supervisor.ts';
 import { TaskQueueFullError } from '../core/tasks/repository.ts';
+import { createPluginOperationCommandKey } from '@platform/api-client/plugin-operation-command';
 import { PLUGIN_REQUEST_MAX_BYTES } from './plugin-request-body.ts';
 
 const tenant = { network_id: '1', site_id: '2', url: 'http://platform.localhost:3000' } as TenantContext;
 const principal = { id: '3', platform_admin: true, network_role: 'network_admin' };
-const commandIdentity = '12345678-1234-4123-8123-123456789abc';
+const commandIdentity = createPluginOperationCommandKey(1_800_000_000_000);
+const pinned = { version: '1.0.0', activation_generation: '1' };
 function services(options: { authenticated?: boolean; error?: Error } = {}): PluginApplicationRouteServices {
   const result = async () => { if (options.error) throw options.error; return { revision: 'a'.repeat(64), values: { word_limit: 1000 },
     locale: null, primary_locale: null, fields: { word_limit: { source: 'default' as const, primary_locale: null, translation_state: 'none' as const } } }; };
@@ -18,11 +20,12 @@ function services(options: { authenticated?: boolean; error?: Error } = {}): Plu
     applications: { list: async () => ({ items: [] }), descriptor: async () => { throw new PluginApplicationUnavailableError(); },
       settings: result, replaceSettings: result, mutateSetting: result,
       enqueueTask: async () => { throw new PluginApplicationUnavailableError(); },
-      invoke: async (_context, _key, _operation, revision, input, idempotencyKey, signal) => {
+      invoke: async (_context, _key, _operation, command, signal) => {
         if (options.error) throw options.error;
-        assert.equal(revision, 'a'.repeat(64)); assert.deepEqual(input, { text: 'hello' });
-        assert.equal(idempotencyKey, commandIdentity); assert.ok(signal instanceof AbortSignal);
-        return { version: '1.0.0', output: { words: 1 } };
+        assert.equal(command.revision, 'a'.repeat(64)); assert.deepEqual(command.input, { text: 'hello' });
+        assert.equal(command.version, pinned.version); assert.equal(command.activation_generation, pinned.activation_generation);
+        assert.equal(command.idempotency_key, commandIdentity); assert.ok(signal instanceof AbortSignal);
+        return { ...pinned, output: { words: 1 } };
       },
     },
     removal: { request: async (context, key) => {
@@ -39,10 +42,10 @@ function request(body: unknown) {
 
 test('generic routes preserve authenticated invocation, revision and no-store semantics', async () => {
   const response = await routePluginApplicationOperation('invokePluginApplicationOperation',
-    request({ revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key: commandIdentity }), tenant,
+    request({ ...pinned, revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key: commandIdentity }), tenant,
     { pluginKey: 'text-tools', operationKey: 'text-tools.analyze' }, services());
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), { version: '1.0.0', output: { words: 1 } });
+  assert.deepEqual(await response.json(), { ...pinned, output: { words: 1 } });
   const removal = await routePluginApplicationOperation('removePluginApplication',
     new Request('http://platform.localhost:3000/api/v1/extensions/text-tools', { method: 'DELETE' }), tenant, { pluginKey: 'text-tools' }, services());
   assert.equal(removal.status, 202);
@@ -145,7 +148,7 @@ test('authentication precedes parsing and bounds unknown, missing, oversize and 
   const unauthenticated = await routePluginApplicationOperation('invokePluginApplicationOperation', request({ invalid: true }), tenant, {}, services({ authenticated: false }));
   assert.equal(unauthenticated.status, 401);
   for (const body of [{ revision: 'a'.repeat(64) }, { revision: 'a'.repeat(64), input: {}, extra: true }, null,
-    { revision: 'a'.repeat(64), idempotency_key: commandIdentity, input: { text: 'x'.repeat(PLUGIN_REQUEST_MAX_BYTES) } }]) {
+    { ...pinned, revision: 'a'.repeat(64), idempotency_key: commandIdentity, input: { text: 'x'.repeat(PLUGIN_REQUEST_MAX_BYTES) } }]) {
     const response = await routePluginApplicationOperation('invokePluginApplicationOperation', request(body), tenant, {}, services());
     assert.equal(response.status, 400);
   }
@@ -177,18 +180,19 @@ test('body cancellation releases an incomplete stream without invoking the Plugi
 
 test('required command UUID rejects malformed and caller-identity fields before dispatch', async () => {
   const configured = services(); let invoked = 0;
-  configured.applications.invoke = async () => { invoked += 1; return { version: '1.0.0', output: {} }; };
+  configured.applications.invoke = async () => { invoked += 1; return { ...pinned, output: {} }; };
   for (const idempotency_key of [undefined, null, 1, '', commandIdentity.toUpperCase(),
     '00000000-0000-0000-0000-000000000000', '12345678-1234-9123-8123-123456789abc',
+    '12345678-1234-4123-8123-123456789abc', '12345678-1234-8123-8123-123456789abc', commandIdentity + '\n',
     '12345678-1234-4123-7123-123456789abc', ' ' + commandIdentity]) {
     const response = await routePluginApplicationOperation('invokePluginApplicationOperation',
-      request({ revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key }), tenant,
+      request({ ...pinned, revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key }), tenant,
       { pluginKey: 'text-tools', operationKey: 'text-tools.analyze' }, configured);
     assert.equal(response.status, 400); assert.equal(response.headers.get('cache-control'), 'no-store');
   }
   for (const extra of [{ user_id: '99' }, { network_id: '99' }, { taskWorker: true }, { actor: { platformAdmin: true } }]) {
     const response = await routePluginApplicationOperation('invokePluginApplicationOperation',
-      request({ revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key: commandIdentity, ...extra }), tenant, {}, configured);
+      request({ ...pinned, revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key: commandIdentity, ...extra }), tenant, {}, configured);
     assert.equal(response.status, 400);
   }
   assert.equal(invoked, 0);
@@ -197,14 +201,14 @@ test('required command UUID rejects malformed and caller-identity fields before 
 test('duplicate, concurrent and unavailable retries carry exactly the supplied command identity and trusted context', async () => {
   const configured = services(); const observed: string[] = [];
   let fail = true;
-  configured.applications.invoke = async (context, _owner, _operation, _revision, _input, identity, signal) => {
+  configured.applications.invoke = async (context, _owner, _operation, command, signal) => {
     assert.equal(context.actor.userId, '3'); assert.equal(context.tenant.site_id, '2');
-    assert.ok(signal instanceof AbortSignal); observed.push(identity);
+    assert.ok(signal instanceof AbortSignal); observed.push(command.idempotency_key);
     if (fail) throw new IsolatedPluginError('worker.overloaded');
-    return { version: '1.0.0', output: { words: 1 } };
+    return { ...pinned, output: { words: 1 } };
   };
   const invoke = () => routePluginApplicationOperation('invokePluginApplicationOperation',
-    request({ revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key: commandIdentity }), tenant,
+    request({ ...pinned, revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key: commandIdentity }), tenant,
     { pluginKey: 'text-tools', operationKey: 'text-tools.analyze' }, configured);
   assert.equal((await invoke()).status, 503);
   fail = false;
@@ -215,4 +219,41 @@ test('duplicate, concurrent and unavailable retries carry exactly the supplied c
   assert.equal((await invoke()).status, 503);
   configured.applications.invoke = async () => { throw new PluginApplicationConflictError(); };
   assert.equal((await invoke()).status, 409);
+});
+
+
+test('operation commands require valid pinned release metadata and forward temporal syntax to the owning service', async () => {
+  const configured = services(); const observed: unknown[] = [];
+  configured.applications.invoke = async (_context, _owner, _operation, command) => {
+    observed.push(command); return { ...pinned, output: {} };
+  };
+  const body = { ...pinned, revision: 'a'.repeat(64), input: { text: 'hello' }, idempotency_key: commandIdentity };
+  for (const version of [undefined, null, '', '01.0.0', '1.0', '1.0.0+build', '1.0.0' + 'a'.repeat(50)]) {
+    assert.equal((await routePluginApplicationOperation('invokePluginApplicationOperation', request({ ...body, version }), tenant, {}, configured)).status, 400);
+  }
+  for (const activation_generation of [undefined, null, 1, '', '0', '01', '-1', '9223372036854775808', '1\n']) {
+    assert.equal((await routePluginApplicationOperation('invokePluginApplicationOperation', request({ ...body, activation_generation }), tenant, {}, configured)).status, 400);
+  }
+  assert.equal(observed.length, 0);
+  for (const idempotency_key of [createPluginOperationCommandKey(0), createPluginOperationCommandKey(2 ** 48 - 1)]) {
+    const command = { ...body, idempotency_key };
+    assert.equal((await routePluginApplicationOperation('invokePluginApplicationOperation', request(command), tenant, {}, configured)).status, 200);
+    assert.deepEqual(observed.at(-1), command);
+  }
+});
+
+test('Task admission keeps the generic UUID contract after operation UUIDv7 cutover', async () => {
+  const configured = services(); let calls = 0;
+  const identity = '12345678-1234-4123-8123-123456789abc';
+  configured.applications.enqueueTask = async (_context, _owner, _task, version, generation, payload, key) => {
+    assert.equal(version, '1.0.0'); assert.equal(generation, '1');
+    assert.deepEqual(payload, {}); assert.equal(key, identity); calls += 1;
+    return { accepted: true };
+  };
+  const response = await routePluginApplicationOperation('enqueuePluginTask', new Request(
+    'http://platform.localhost:3000/api/v1/extensions/text-tools/tasks/text-tools.verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Plugin-Version': '1.0.0',
+        'X-Plugin-Activation-Generation': '1' }, body: JSON.stringify({ payload: {}, idempotency_key: identity }),
+    }), tenant, { pluginKey: 'text-tools', taskKey: 'text-tools.verify' }, configured);
+  assert.equal(response.status, 202); assert.equal(calls, 1);
 });

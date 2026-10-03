@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./transport": "./src/transport.ts",
     "./mobile": "./src/mobile.ts",
-    "./post-creation-command": "./src/post-creation-command.ts"
+    "./post-creation-command": "./src/post-creation-command.ts",
+    "./plugin-operation-command": "./src/plugin-operation-command.ts"
   },
   "scripts": {
     "test": "node --test src/*.test.mts",

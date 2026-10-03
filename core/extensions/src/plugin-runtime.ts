@@ -4,7 +4,7 @@ import { PLUGIN_HOST_HOOKS, type PluginHostHook, type PluginHostHookHandler } fr
 
 /** Database-owned positive BIGINT activation identity, transported without loss. */
 export function validPluginActivationGeneration(value: unknown): value is string {
-  return typeof value === 'string' && /^[1-9][0-9]{0,18}$/u.test(value) && BigInt(value) <= 9_223_372_036_854_775_807n;
+  return typeof value === 'string' && /^[1-9][0-9]{0,18}$/u.exec(value)?.[0] === value && BigInt(value) <= 9_223_372_036_854_775_807n;
 }
 
 export const PLUGIN_HOST_SERVICES = ['core.clock.read', 'plugin.settings.read', 'plugin.tasks.enqueue',

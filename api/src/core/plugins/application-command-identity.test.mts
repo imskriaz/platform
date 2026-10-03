@@ -4,12 +4,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { validPluginCommandIdentity } from '@platform/extensions';
-import { derivePluginRecordIdentity, pluginTaskCommandIdentity } from './application-command-identity.ts';
+import { derivePluginRecordIdentity, pluginTaskCommandIdentity, pluginOperationEffectIdentity } from './application-command-identity.ts';
 import { IsolatedPluginError, IsolatedPluginSupervisor } from './supervisor.ts';
 
 const key = '12345678-1234-4123-8123-123456789abc';
 const task = { pluginKey: 'sample', version: '1.0.0', generation: '9', networkId: '1', siteId: '2',
   taskKey: 'sample.check', idempotencyKey: 'plugin:durable-task-key' };
+
+test('ordered operation effects have distinct stable identities across exact retries', () => {
+  const first = pluginOperationEffectIdentity(key, 1);
+  assert.ok(validPluginCommandIdentity(first));
+  assert.equal(pluginOperationEffectIdentity(key, 1), first);
+  assert.notEqual(pluginOperationEffectIdentity(key, 2), first);
+  for (const ordinal of [0, -1, 1.5, Infinity, NaN]) assert.throws(() => pluginOperationEffectIdentity(key, ordinal), TypeError);
+  assert.throws(() => pluginOperationEffectIdentity('invalid', 1), TypeError);
+});
 
 test('task host commands are stable across retry/reboot and distinct across owning task and generation scopes', () => {
   const identity = pluginTaskCommandIdentity(task);
