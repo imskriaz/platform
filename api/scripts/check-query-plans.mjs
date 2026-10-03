@@ -71,6 +71,9 @@ const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000
 await client.connect();
 try {
   await client.query('BEGIN READ ONLY');
+  // Query plans must be measured under the least-privilege runtime role, so
+  // the gate exercises the same grants and RLS policies as the application.
+  await client.query('SET LOCAL ROLE app_runtime');
   await client.query(`
     SELECT set_config('app.network_id','3',true),
            set_config('app.site_id','31',true),

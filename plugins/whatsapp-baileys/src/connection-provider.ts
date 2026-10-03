@@ -1,6 +1,7 @@
 import {
   ManagedChannelConnectionError,
   type ManagedChannelConnectionProvider,
+  type ManagedChannelConnectionStartContext,
   type ManagedChannelConnectionScope,
   type ManagedChannelConnectionStatus,
   type StartManagedChannelConnectionInput,
@@ -43,13 +44,14 @@ export class WhatsAppBaileysConnectionProvider implements ManagedChannelConnecti
   async start(
     scope: ManagedChannelConnectionScope,
     input: StartManagedChannelConnectionInput,
+    execution?: ManagedChannelConnectionStartContext,
   ): Promise<ManagedChannelConnectionStatus> {
     try {
       return this.#map(scope, await this.#admin.startPairing(pluginScope(scope), {
         method: input.artifactKind,
         ...(input.recipient === undefined ? {} : { phoneNumber: input.recipient }),
         revision: input.revision,
-      }), false, true);
+      }, execution), false, true);
     } catch (error) {
       throw managedError(error);
     }
@@ -99,6 +101,8 @@ function pluginScope(scope: ManagedChannelConnectionScope) {
     ...(scope.networkId === undefined ? {} : { networkId: scope.networkId }),
     platformAdmin: scope.platformAdmin,
     networkAdmin: scope.networkAdmin,
+    ...(scope.connectionAttemptId === undefined ? {} : { connectionAttemptId: scope.connectionAttemptId }),
+    ...(scope.cancelledAttemptId === undefined ? {} : { cancelledAttemptId: scope.cancelledAttemptId }),
   };
 }
 

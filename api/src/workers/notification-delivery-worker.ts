@@ -29,6 +29,8 @@ import {pluginHostMessageResolver} from '../core/plugins/application-host-messag
 import { registerRuntimeFailureHandler, reportRuntimeFailure } from '../core/platform/runtime-failure.ts';
 import { terminateIsolatedPluginChildren } from '../core/plugins/supervisor.ts';
 import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from '../core/roles/index.ts';
+import { ManagedConnectionTaskService } from '../core/channels/connection-tasks.ts';
+import { CONNECTION_TASK_QUEUE } from '../core/channels/connection-task-configuration.ts';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
 const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
@@ -44,12 +46,12 @@ export async function runNotificationDeliveryWorkerProcess(
   });
   const controller = new AbortController();
   const drainController = new AbortController();
-  let drainRequested = false;
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  let drainRequested = false;
   const shutdownWatcher = setInterval(() => {
-    if (shutdownRequested(environment)) {
+    if (!drainRequested && shutdownRequested(environment)) {
       drainRequested = true;
       drainController.abort();
     }
@@ -59,6 +61,7 @@ export async function runNotificationDeliveryWorkerProcess(
   let heartbeatFailure: unknown;
   let pool: ReturnType<typeof databasePool> | undefined;
   let assetTask: ReturnType<typeof assetStorageRecoveryTask> | undefined;
+  let cleanupFailed = false;
 
   try {
     await extensionStorage().recover();
@@ -146,16 +149,38 @@ export async function runNotificationDeliveryWorkerProcess(
     console.log(
       `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
     );
-    await runTaskLoop({
+    const connections = new ManagedConnectionTaskService(() => catalog, environment);
+    const connectionRegistry = new TaskRegistry();
+    connectionRegistry.register(connections.definition());
+    connectionRegistry.seal();
+    const loopSignal = AbortSignal.any([controller.signal, drainController.signal]);
+    const connectionLoops = Array.from({ length: connections.configuration.concurrency }, () => {
+      const worker = new TaskWorker({ queueKey: CONNECTION_TASK_QUEUE, batchSize: 1,
+        registry: connectionRegistry, repository, resources });
+      return () => runTaskLoop({ scheduler: { scheduleDue: async () => 0 }, worker,
+        signal: loopSignal, workerSignal: loopSignal, batchSize: 1,
+        idleWaitMs: connections.configuration.pollMs, maxErrorBackoffMs: 30_000,
+        onError: () => console.error('Managed connection task lane failed; bounded recovery is scheduled.') });
+    });
+    const serverLoop = () => runTaskLoop({
       scheduler,
       worker: taskWorker,
-      signal: AbortSignal.any([controller.signal, drainController.signal]),
+      signal: loopSignal,
       workerSignal: controller.signal,
       batchSize: configuration.batchSize,
       idleWaitMs: configuration.pollMs,
       maxErrorBackoffMs: 30_000,
       onError: () => console.error('Background task worker batch failed; a bounded retry is scheduled.'),
     });
+    // A fatal lane aborts siblings before shared registry/database cleanup.
+    const loops = [serverLoop, ...connectionLoops].map((run) => run().catch((error: unknown) => {
+      if (error instanceof TaskHandlerUnresponsiveError) reportRuntimeFailure('task_handler_unresponsive');
+      controller.abort(error);
+      throw error;
+    }));
+    const settled = await Promise.allSettled(loops);
+    const failed = settled.find((result) => result.status === 'rejected');
+    if (failed?.status === 'rejected') throw failed.reason;
     if (heartbeatFailure) throw heartbeatFailure;
   } catch (error) {
     // Stop live uncooperative work before any asynchronous cleanup or lease
@@ -174,15 +199,14 @@ export async function runNotificationDeliveryWorkerProcess(
       fatalExit();
     }, 10_000);
     try {
-      let failed = false;
-      try { await assetTask?.recovery.close(); } catch { failed = true; }
-      try { await stopMarketplacePluginProcesses(); } catch { failed = true; }
-      try { await extensionStorage().close(); } catch { failed = true; }
-      try { if (pool) await pool.end(); } catch { failed = true; }
-      if (failed) throw new Error('Background worker cleanup failed.');
+      try { await assetTask?.recovery.close(); } catch { cleanupFailed = true; }
+      try { await stopMarketplacePluginProcesses(); } catch { cleanupFailed = true; }
+      try { await extensionStorage().close(); } catch { cleanupFailed = true; }
+      try { if (pool) await pool.end(); } catch { cleanupFailed = true; }
     } finally { clearTimeout(timeout); unregisterFailure(); }
-    console.log('Notification delivery worker stopped.');
   }
+  if (cleanupFailed) throw new Error('Background worker cleanup failed.');
+  console.log('Notification delivery worker stopped.');
 }
 
 function shutdownRequested(environment: NodeJS.ProcessEnv): boolean {

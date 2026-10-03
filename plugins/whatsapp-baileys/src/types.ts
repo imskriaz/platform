@@ -4,7 +4,7 @@ import type {
   SignalDataSet,
   SignalDataTypeMap,
 } from '@whiskeysockets/baileys';
-import type { ConfiguredChannel } from '@platform/notification-contracts';
+import type { ConfiguredChannel, ManagedChannelConnectionStartContext } from '@platform/notification-contracts';
 
 export const WHATSAPP_BAILEYS_DRIVER_KEY = 'whatsapp-baileys.web';
 
@@ -12,6 +12,8 @@ export type WhatsAppBaileysScope = {
   networkId?: string;
   platformAdmin: boolean;
   networkAdmin: boolean;
+  connectionAttemptId?: string;
+  cancelledAttemptId?: string;
 };
 
 export type WhatsAppBaileysPairingMethod = 'qr' | 'pairing_code';
@@ -49,6 +51,7 @@ export interface WhatsAppBaileysAdminContract {
   startPairing(
     scope: WhatsAppBaileysScope,
     input: WhatsAppBaileysPairingInput,
+    execution?: ManagedChannelConnectionStartContext,
   ): Promise<WhatsAppBaileysStatus>;
   disconnect(
     scope: WhatsAppBaileysScope,

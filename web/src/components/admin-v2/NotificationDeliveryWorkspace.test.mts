@@ -67,7 +67,7 @@ test('keeps QR and pairing material ephemeral while providing accessible recover
   assert.match(source, /provider\?\.provider_key \?\? ''/u);
   assert.match(source, /provider\?\.artifact_kinds\.join\(','\) \?\? ''/u);
   assert.match(source, /provider\.artifact_kinds\.includes\(method\)/u);
-  assert.match(source, /disabled=\{pending \|\| !channel \|\| !methodSupported\}/u);
+  assert.match(source, /disabled=\{pending \|\| uncertainStart \|\| !channel \|\| !methodSupported\}/u);
 });
 
 test('never disconnects an inherited connection and gives safe failure guidance', async () => {
@@ -100,6 +100,54 @@ test('pairing artifacts survive stale snapshots but clear on completion, replace
 type Disposition = (artifact: Record<string, unknown> | null, state: Record<string, unknown> | undefined, now?: number) => string;
 
 async function loadDisposition(): Promise<Disposition> {
+  const loaded = await loadDialog();
+  assert.equal(typeof loaded.pairingArtifactDisposition, 'function');
+  return loaded.pairingArtifactDisposition as Disposition;
+}
+
+test('start success clears artifact for a completed connection and retains only awaiting material', async () => {
+  const writes = new Map<number, unknown>();
+  let stateIndex = 0;
+  let success!: (result: Record<string, unknown>) => void;
+  const jsx = (type: unknown, props: Record<string, unknown>) => ({ type, props });
+  const loaded = await loadDialog({
+    react: {
+      useEffect() {},
+      useState(initial: unknown) {
+        const index = stateIndex++;
+        return [initial, (value: unknown) => writes.set(index, value)];
+      },
+    },
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+  });
+  const render = loaded.ManagedChannelConnectionDialog as (props: Record<string, unknown>) => unknown;
+  const tree = render({
+    area: 'network', open: true,
+    channel: { revision: '4', driver_key: 'provider.web', channel_type: 'whatsapp' },
+    provider: { provider_key: 'provider.web', driver_key: 'provider.web', name: 'Provider', artifact_kinds: ['qr'] },
+    connection: { status: 'disconnected', source: 'network', inherited: false, revision: '4', available: true },
+    onStart(_input: unknown, callback: typeof success) { success = callback; },
+  });
+  const visit = (node: unknown): (() => void) | undefined => {
+    if (Array.isArray(node)) return node.map(visit).find(Boolean);
+    if (!node || typeof node !== 'object' || !('props' in node)) return undefined;
+    const props = (node as { props: Record<string, unknown> }).props;
+    if (props.children === 'Show QR code') return props.onClick as () => void;
+    return visit(props.children);
+  };
+  const start = visit(tree);
+  assert.equal(typeof start, 'function');
+  start!();
+  success(new Proxy({ status: 'connected' }, { get(target, key) {
+    if (key !== 'status') throw new Error('connected result has no artifact fields');
+    return target.status;
+  } }));
+  assert.equal(writes.get(3), null);
+  success({ status: 'awaiting_artifact', revision: '5', expires_at: '2030-01-01T00:02:00.000Z', artifact: { kind: 'qr', value: 'short-lived' } });
+  assert.deepEqual(JSON.parse(JSON.stringify(writes.get(3))), { revision: '5', expiresAt: '2030-01-01T00:02:00.000Z', kind: 'qr', value: 'short-lived' });
+});
+
+async function loadDialog(dependencies: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const compiled = ts.transpileModule(await readFile(dialogURL, 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
@@ -109,8 +157,7 @@ async function loadDisposition(): Promise<Disposition> {
   const wrapper = vm.runInNewContext(
     `(function (require, module, exports) { ${compiled}\n})`,
     Object.create(null),
-  ) as (require: () => unknown, module: { exports: Record<string, unknown> }, exports: Record<string, unknown>) => void;
-  wrapper(() => inert, loaded, loaded.exports);
-  assert.equal(typeof loaded.exports.pairingArtifactDisposition, 'function');
-  return loaded.exports.pairingArtifactDisposition as Disposition;
+  ) as (require: (name: string) => unknown, module: { exports: Record<string, unknown> }, exports: Record<string, unknown>) => void;
+  wrapper((name) => dependencies[name] ?? inert, loaded, loaded.exports);
+  return loaded.exports;
 }

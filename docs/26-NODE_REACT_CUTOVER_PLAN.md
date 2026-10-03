@@ -15,7 +15,7 @@ The current worktree is implementation in progress and is not an accepted releas
 
 | Area | Current state | Required before acceptance |
 |---|---|---|
-| Node HTTP and React browser cutover | Production build,211-operation parity, startup/shutdown and general browser gates passed | Complete extension journeys, fault recovery and comparative gates |
+| Node HTTP and React browser cutover | Production build, 213-operation parity, startup/shutdown and general browser gates passed | Complete extension journeys, fault recovery and comparative gates |
 | Real-time transport | Authorized Socket.IO hints, bounded connected-Site inheritance/distribution projection and HTTP resynchronization authored | Restricted-role/query-plan, isolation, revocation, reconnect, saturation and restart evidence |
 | Installed Plugins and Themes | Independent application/UI packages, owner catalogs, safe Post hooks, typed records, declarative blocks/widgets/shortcodes and Theme reference authored | Remaining general SDK surfaces; complete lifecycle, browser and recovery acceptance |
 | Tasks, outbox and assets | Restricted PostgreSQL admission/recovery checks passed | Actual process death, reboot and backup/restore evidence |
@@ -43,7 +43,7 @@ Current implementation and evidence:
   with zero skips; the selected restricted database suite passed 31/31 and a
   disposable clean reset/seed applied all 75 migrations. Root tooling passed
   52/52; workspace regression passed (API 957 with 27 unconfigured database
-  skips, browser 374/374). Node implements all 211 OpenAPI operations and generated
+  skips, browser 374/374). Node implements all 213 OpenAPI operations and generated
   types have no drift. Lint passed; production build passed all 16 tasks.
 - Authenticated production Playwright covered public, admin and Plugins routes at
   all four required viewports, with keyboard, overflow, console and request checks.
@@ -234,14 +234,101 @@ with 4096 rows across 32 requesters: 0.733, 0.907 and 0.853 ms respectively,
 using indexes without table scans or disk spill. Fixtures were rolled back.
 Rendered recovery, Record witness plans and resource acceptance remain open.
 
-The read-only worker audit confirms that release-cached module state crosses
-operations, Tasks, public hooks, contracts and drivers. The proposed correction
-is fresh execution per invocation behind the existing process facade, retaining
-host-owned durable state and nested actions/filters. Per-Site or per-user caching
-does not isolate private/public calls or permission changes. Startup, execution
-and cleanup must respect the original deadline; the 250ms default hook deadline
-requires measured acceptance. This correction is not implemented. It also does
-not establish malicious-code OS isolation or executable browser UI trust.
+Fresh execution per installed invocation is now authored behind the process
+facade, retaining host-owned durable state and nested actions/filters. All six
+targets share this boundary. Metadata is bounded and deeply frozen; fresh
+registration must match it. Startup, execution, host draining and physical exit
+consume the original deadline. Cancellation leaves a reusable release facade;
+retirement aborts/drains its active calls. Unproven physical cleanup fails
+retirement/shutdown and requires process supervision. Focused checks pass 48/48.
+A direct hook probe completed 12 serial calls and 36 calls at concurrency three
+under the default 250ms deadline with zero errors: p95 151.8ms and 100.8ms,
+respectively, and peak observed child RSS 44.8MiB. All reservations returned to
+baseline after close. This small probe does not establish product performance
+parity. Web typechecking and OpenAPI parity pass; API typechecking found an
+unsupported `toReversed` test call, now replaced with copy/reverse; all 15
+workspace typechecks and final API revalidation pass. Explicit affected-file
+lint passes. Unrestricted Windows verification on 2026-10-03 passed the physical
+supervisor suite (31/31), launcher ownership/restart suite (41/41), all 15
+workspace typechecks, production web build and full web regression (385/385).
+PostgreSQL 18 clean migration/reset/seed applied through 00081; migration smoke
+passed. All 11 seeded query plans passed under `app_runtime` (maximum 42.039 ms,
+no disk sort or excessive scan); constrained database resource checks pass.
+The final seeded API regression and delivery status are recorded in
+[`PROJECT_LOG.md`](../PROJECT_LOG.md). These checks do not establish malicious-code
+OS isolation, executable browser UI trust, operating-system reboot, backup
+restore or whole-product performance parity.
+
+Installed managed pairing is an additional source-confirmed release blocker.
+Baileys returns its artifact while its socket runs up to 120 seconds; the worker
+then seals host access and the fresh-child facade stops it. Stateless target
+checks do not prove that lifecycle. Reuse the durable Task repository/lease engine
+for a Core-owned connection attempt on a separate bounded execution lane; the
+current sequential server lane must not stall notification delivery. Keep a fresh
+child and authorized host context until final settlement, distinguishing artifact
+publication from completion. Revalidate requester authority and release/generation
+at every effect, and fence cancellation/disconnect across processes. Platform and
+Network pairing cannot use the current Site-only Plugin dispatcher unchanged.
+Preserve bounded start-artifact responses, encrypted artifact/input storage,
+original expiry and safe interrupted-attempt recovery; no release-wide heap reuse.
+Acceptance requires artifact-to-scan-to-credential persistence, lost response,
+refresh, concurrent admins, disconnect, revocation, disable/update, queue/storage
+failure, lease loss, restart and physical cleanup. Core durable integration is now
+authored: migration81 extends existing requester Task authority, a separate bounded
+lane preserves notification throughput, input/artifact ciphertext stays in the Task
+payload, and each host transaction fences current requester, release/activation,
+active Network and owned task lease. Exact repeats recover publication or safe
+terminal failure within original expiry. Cancellation waits for physical task
+settlement before provider-owned exact attempt cleanup. Worker progress/lifetime
+and Baileys integration are authored. Attempt lookup binds original or verified
+local replacement channel; replay reads canonical rotated QR/connected status.
+Connected-before-artifact is represented through HTTP, OpenAPI, client and UI.
+Focused recovery/Core/HTTP checks pass 49/49, Baileys focused lifetime checks
+pass 34/34 (broader Baileys evidence remains 48/48), Task regression 16/16 and
+browser-component checks 8/8. OpenAPI parity is 213/213. Migration81 is applied
+and physical child progress/settlement checks pass. The dialog preserves exact
+start input for refresh/local replacement recovery, fetches the current artifact
+without restarting and describes transport failure as an unknown outcome.
+Real provider pairing and rendered lost-response recovery, operating-system
+reboot and resource acceptance remain open; Core and component checks do not
+establish those journeys.
+
+Managed provider response validation now uses one Core boundary for compiled and
+installed results. It copies only declared fields, enforces published bounds,
+keeps status/disconnect channel identity and rejects stale artifacts or nonlocal
+mutation results. Inherited reads and new local override channels are preserved.
+Unsupported start artifacts are denied before provider execution. Focused checks
+pass 22/22; affected-file lint and final API types pass. Channel regression passes
+104/106 with two PostgreSQL skips in the earlier restricted environment.
+Current seeded full API acceptance is recorded in `PROJECT_LOG.md`.
+
+Launcher ownership recovery now preserves unknown live locks and process
+records. Absent/invalid PIDs are stale; permission-denied liveness is unknown/live.
+Missing inspection and partial records block launch/stop. Empty WMIC headers
+fall through to the existing inspector. Failed-start cleanup persists unverified
+records, preserving unrelated pre-existing processes. New liveness/ownership and
+cleanup checks pass; focused tooling is 10/11 and root regression is 60/61, with
+the native Windows command-line inspection check still failing. Affected-file
+lint passes. Actual process-tree/reboot acceptance remains open; the guarded
+source does not make native inspection available in this restricted environment.
+
+Interactive operation admission is now authored before acquiring its transaction
+client. One process-wide budget caps concurrency and reserves one ordinary pool
+slot. Acquisition, authorization/fences, fresh worker execution and settlement
+share a five-second default lifetime, including a monotonic expiry check. A
+cancelled or expired operation retains its slot through actual rollback/commit
+and cache cleanup. Unsettled cleanup closes admission and fails readiness after
+bounded grace; late commit results remain uncertain and recover the original
+command. Protected resource counters and OpenAPI now describe operation admission
+and retained release metadata. Configuration, broker settlement and readiness
+checks pass 38/38, including one default-reporter readiness check. Explicit
+affected-file lint and generated-client drift pass. All 15 workspace typechecks
+and final API revalidation pass; restricted database and rendered overload recovery acceptance remain
+open. Short discovery reads and background Tasks keep
+their existing owners; no queue, schema or additional dependency is introduced.
+The admission-only 10,000-cycle probe returns counters to baseline: p50/p95 batch
+means 0.007/0.024ms per cycle and 78ms combined CPU. Before/after RSS was
+46.2/49.4MiB; these are not peaks, a soak plateau or whole-product parity.
 
 ## Post creation recovery acceptance record
 

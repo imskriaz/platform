@@ -6,6 +6,7 @@ import {
 } from '@platform/notification-contracts';
 import { authenticatedPrincipal, AuthenticationRequiredError } from '../core/auth/principal.ts';
 import { NotificationDriverUnavailableError } from '../core/channels/errors.ts';
+import { normalizeManagedConnectionStatus } from '../core/channels/connection-status.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { configuredPlatformURL } from '../core/platform/readiness.ts';
@@ -14,9 +15,6 @@ import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 import { assertNoQuery, InvalidQueryError, readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
-
-const MAX_QR_LENGTH = 8_192;
-const MAX_CODE_LENGTH = 16;
 
 type ManagedChannelRuntime = Omit<PublicRuntime, 'authentication'> & {
   authentication: Pick<AuthenticationServiceContract, 'session'>;
@@ -34,6 +32,13 @@ export async function routeManagedChannelConnectionOperation(
     const scope = connectionScope(operationId, tenant, principal);
     const channelId = boundedIdentifier(pathParameters.channelId);
     const providerKey = boundedProviderKey(pathParameters.providerKey);
+    const providerScope: ManagedChannelConnectionScope = { channelId, ...scope, requesterUserId: principal.id, signal: request.signal };
+    if (operationId.startsWith('recover')) {
+      assertNoQuery(request);
+      await readStrictJSONObject(request, [], [], 64);
+      const status = normalizeManagedConnectionStatus(await runtime.channelConnections.recover(providerKey, providerScope));
+      return privateJSONResponse(startResult(status, providerScope));
+    }
     const channel = (await runtime.channelConfigurations.list(scope)).find((item) => item.id === channelId);
     if (!channel) throw new ManagedChannelConnectionError('revision_conflict');
     const provider = runtime.channelConnections.resolve(
@@ -41,19 +46,26 @@ export async function routeManagedChannelConnectionOperation(
       channel.type,
       scope.networkId === undefined ? 'platform' : 'network',
     );
-    const providerScope: ManagedChannelConnectionScope = { channelId, ...scope };
 
     if (operationId.startsWith('get')) {
       assertNoQuery(request);
-      return privateJSONResponse(safeStatus(await provider.status(providerScope), providerScope));
+      const status = normalizeManagedConnectionStatus(await provider.status(providerScope));
+      if (status.channelId !== channelId) throw new ManagedChannelConnectionError('unavailable');
+      return privateJSONResponse(safeStatus(status, providerScope));
     }
     if (operationId.startsWith('start')) {
       assertNoQuery(request);
-      const status = await provider.start(providerScope, await startInput(request));
+      const input = await startInput(request);
+      if (!provider.artifactKinds.includes(input.artifactKind)) throw new InvalidRequestError();
+      const status = normalizeManagedConnectionStatus(await provider.start(providerScope, input));
+      if (status.status === 'awaiting_artifact' && status.artifactKind !== input.artifactKind) {
+        throw new ManagedChannelConnectionError('unavailable');
+      }
       return privateJSONResponse(startResult(status, providerScope));
     }
     if (operationId.startsWith('disconnect')) {
-      const status = await provider.disconnect(providerScope, disconnectRevision(request));
+      const status = normalizeManagedConnectionStatus(await provider.disconnect(providerScope, disconnectRevision(request)));
+      if (status.channelId !== channelId) throw new ManagedChannelConnectionError('unavailable');
       return privateJSONResponse(disconnectResult(status, providerScope));
     }
     return apiError(404, 'resource_not_found', 'The requested resource was not found.');
@@ -148,13 +160,14 @@ function safeStatus(status: ManagedChannelConnectionStatus, scope: ManagedChanne
 }
 
 function startResult(status: ManagedChannelConnectionStatus, scope: ManagedChannelConnectionScope) {
+  assertLocalMutation(status, scope);
+  if (status.status === 'connected') return safeStatus({
+    ...status, artifactKind: undefined, expiresAt: undefined, pollAfterMs: undefined,
+  }, scope);
   if (status.status !== 'awaiting_artifact' || !status.expiresAt || !status.artifactKind || !status.artifact) {
     throw new ManagedChannelConnectionError('unavailable');
   }
-  if ((status.artifactKind === 'qr' && status.artifact.length > MAX_QR_LENGTH)
-    || (status.artifactKind === 'pairing_code' && status.artifact.length > MAX_CODE_LENGTH)) {
-    throw new ManagedChannelConnectionError('unavailable');
-  }
+  if (Date.parse(status.expiresAt) <= Date.now()) throw new ManagedChannelConnectionError('unavailable');
   return {
     ...safeStatus(status, { ...scope, channelId: status.channelId }),
     artifact: { kind: status.artifactKind, value: status.artifact },
@@ -165,10 +178,19 @@ function disconnectResult(status: ManagedChannelConnectionStatus, scope: Managed
   if (status.status !== 'disconnected' || typeof status.remoteDisconnectConfirmed !== 'boolean') {
     throw new ManagedChannelConnectionError('unavailable');
   }
+  assertLocalMutation(status, scope);
   return {
     ...safeStatus(status, scope),
     remote_disconnect_confirmed: status.remoteDisconnectConfirmed,
   };
+}
+
+function assertLocalMutation(status: ManagedChannelConnectionStatus, scope: ManagedChannelConnectionScope): void {
+  if (!status.available || status.revision === '0'
+    || (scope.networkId === undefined ? status.source !== 'platform'
+      : status.source !== 'network' || status.sourceNetworkId !== scope.networkId)) {
+    throw new ManagedChannelConnectionError('unavailable');
+  }
 }
 
 function connectionError(error: ManagedChannelConnectionError): Response {

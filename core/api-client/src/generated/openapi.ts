@@ -1330,6 +1330,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/channels/{channelId}/connections/{providerKey}/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reads the current requester's original live attempt and current provider artifact. Never starts or extends a connection. Material must not be persisted or logged. */
+        post: operations["recoverPlatformManagedChannelConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/network/channels": {
         parameters: {
             query?: never;
@@ -1382,6 +1402,26 @@ export interface paths {
         post: operations["startNetworkManagedChannelConnection"];
         /** @description Disconnects the provider remotely when possible, removes local encrypted state, and disables the managed channel. */
         delete: operations["disconnectNetworkManagedChannelConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/channels/{channelId}/connections/{providerKey}/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reads the current requester's original live attempt and current provider artifact, including a verified local override. Never starts or extends a connection. Material must not be persisted or logged. */
+        post: operations["recoverNetworkManagedChannelConnection"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2939,12 +2979,18 @@ export interface components {
             pool_waiting: number;
             /** @description Process-local worker admission counters. Reserved V8 heap is not a hard RSS or CPU quota. */
             plugin_workers: {
+                release_facades: number;
                 workers: number;
                 starting: number;
                 healthy: number;
                 reserved_heap_mib: number;
                 invocations: number;
                 host_operations: number;
+            };
+            /** @description Process-local interactive Plugin transaction admission; reservations include acquisition, cancellation and cleanup. */
+            plugin_operations: {
+                active_operations: number;
+                accepting: boolean;
             };
         };
         PlatformOperationalHealth: {
@@ -5058,6 +5104,20 @@ export interface components {
             revision: string;
             /** @description Whether the provider confirmed remote disconnect. Local credentials are removed even when false. */
             remote_disconnect_confirmed: boolean;
+        };
+        RecoverManagedChannelConnection: Record<string, never>;
+        ManagedChannelConnectionStartResult: components["schemas"]["ManagedChannelConnectionArtifact"] | components["schemas"]["ManagedChannelConnectionConnected"];
+        ManagedChannelConnectionConnected: {
+            channel_id: string;
+            /** @constant */
+            status: "connected";
+            /** @enum {string} */
+            source: "platform" | "network";
+            /** @constant */
+            inherited: false;
+            /** @constant */
+            available: true;
+            revision: string;
         };
         ManagedChannelConnectionArtifact: {
             channel_id: string;
@@ -8853,7 +8913,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ManagedChannelConnectionArtifact"];
+                    "application/json": components["schemas"]["ManagedChannelConnectionStartResult"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8886,6 +8946,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedChannelDisconnectResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recoverPlatformManagedChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverManagedChannelConnection"];
+            };
+        };
+        responses: {
+            /** @description Recovered original connection state and current short-lived artifact, if needed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelConnectionStartResult"];
                 };
             };
             400: components["responses"]["Error"];
@@ -9027,7 +9119,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ManagedChannelConnectionArtifact"];
+                    "application/json": components["schemas"]["ManagedChannelConnectionStartResult"];
                 };
             };
             400: components["responses"]["Error"];
@@ -9060,6 +9152,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedChannelDisconnectResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recoverNetworkManagedChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverManagedChannelConnection"];
+            };
+        };
+        responses: {
+            /** @description Recovered original connection state and current short-lived artifact, if needed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelConnectionStartResult"];
                 };
             };
             400: components["responses"]["Error"];

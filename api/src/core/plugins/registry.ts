@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import type {
   ManagedChannelConnectionRegistrationScope,
-  ManagedChannelConnectionStatus,
   NotificationDriverRegistrationScope,
   NotificationTransport,
 } from '@platform/notification-contracts';
@@ -24,9 +23,9 @@ import { managedPluginArtifacts } from '../extension-installation/storage.ts';
 import { ExtensionReleaseLoadError, reconcileExtensionReleases, type ExtensionReconciliationTransactionRunner, type InstalledExtensionRelease } from '../extension-installation/reconciler.ts';
 import { IsolatedPluginSupervisor, IsolatedPluginError, type IsolatedPluginProcess, type IsolatedPluginRegistration } from './supervisor.ts';
 import { validNotificationTransport } from '../channels/validation.ts';
+import { ManagedConnectionTaskService } from '../channels/connection-tasks.ts';
 import {
   PluginContractRegistry,
-  type PluginContractRegistration,
   type PluginContractRegistrationScope,
 } from './contracts.ts';
 import { PluginLifecycleRegistry, type PluginLifecycleRegistration } from './lifecycle.ts';
@@ -179,6 +178,9 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
   runtimeRegistrations(): readonly MarketplacePluginRegistration[] {
     return Object.freeze(this.#marketplace.filter(({ manifest }) => manifest.runtime !== undefined));
   }
+  managedConnectionRuntimeRegistrations(): readonly MarketplacePluginRegistration[] {
+    return Object.freeze(this.#marketplace.filter(({ process }) => process.registration.managedConnections.length > 0));
+  }
   blockRegistrations(): readonly MarketplacePluginRegistration[] {
     return Object.freeze(this.#marketplace.filter(({ manifest }) => manifest.blocks !== undefined));
   }
@@ -205,7 +207,7 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
       allowedScopes: registration.manifest.allowedScopes,
       registrar: registration.registerManagedChannelConnections,
       }] : []),
-      ...this.#marketplace.flatMap((registration) => marketplaceConnectionRegistrations(registration)),
+      ...this.#marketplace.flatMap((registration) => marketplaceConnectionRegistrations(registration, this)),
     ]);
   }
 
@@ -475,11 +477,13 @@ function marketplaceDriverRegistrations(registration: MarketplacePluginRegistrat
   })));
 }
 
-function marketplaceConnectionRegistrations(registration: MarketplacePluginRegistration): readonly PluginManagedChannelConnectionRegistration[] {
+function marketplaceConnectionRegistrations(registration: MarketplacePluginRegistration, catalog: CompiledPluginRegistry): readonly PluginManagedChannelConnectionRegistration[] {
   return Object.freeze(registration.process.registration.managedConnections.map((descriptor) => ({
     owner: registration.manifest.key,
     allowedScopes: registration.manifest.allowedScopes,
     registrar: (scope: ManagedChannelConnectionRegistrationScope) => {
+      const tasks = new ManagedConnectionTaskService(() => catalog, process.env,
+        scope.runTransaction as typeof import('../../database/pool.ts').withTransaction);
       scope.register({
         providerKey: descriptor.providerKey,
         driverKey: descriptor.driverKey,
@@ -488,9 +492,10 @@ function marketplaceConnectionRegistrations(registration: MarketplacePluginRegis
         artifactKinds: descriptor.artifactKinds,
         community: descriptor.community,
         ...(descriptor.adminNotice === undefined ? {} : { adminNotice: descriptor.adminNotice }),
-        status: (input) => registration.process.invoke({ target: 'managedConnection', key: descriptor.providerKey, method: 'status', args: [input], deadlineAt: Date.now() + 10_000 }).then(normalizeConnectionStatus),
-        start: (input, value) => registration.process.invoke({ target: 'managedConnection', key: descriptor.providerKey, method: 'start', args: [input, value], deadlineAt: Date.now() + 10_000 }).then(normalizeConnectionStatus),
-        disconnect: (input, revision) => registration.process.invoke({ target: 'managedConnection', key: descriptor.providerKey, method: 'disconnect', args: [input, revision], deadlineAt: Date.now() + 10_000 }).then(normalizeConnectionStatus),
+        status: (input) => tasks.invoke(registration, descriptor.providerKey, input, 'status'),
+        start: (input, value) => tasks.start(registration, descriptor.providerKey, input, value),
+        recover: (input) => tasks.recover(registration, descriptor.providerKey, input),
+        disconnect: (input, revision) => tasks.invoke(registration, descriptor.providerKey, input, 'disconnect', revision),
       });
     },
   })));
@@ -503,18 +508,6 @@ function normalizeDriverResult(value: unknown): { providerMessageId?: string } {
     throw new Error('The isolated Plugin returned an invalid provider message id.');
   }
   return providerMessageId === undefined ? {} : { providerMessageId };
-}
-
-function normalizeConnectionStatus(value: unknown): ManagedChannelConnectionStatus {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('The isolated Plugin returned an invalid connection status.');
-  const status = value as Record<string, unknown>;
-  if (typeof status.channelId !== 'string' || typeof status.status !== 'string'
-    || !['disconnected', 'connecting', 'awaiting_artifact', 'connected'].includes(status.status)
-    || (status.source !== 'platform' && status.source !== 'network')
-    || typeof status.available !== 'boolean' || typeof status.revision !== 'string') {
-    throw new Error('The isolated Plugin returned an invalid connection status.');
-  }
-  return value as ManagedChannelConnectionStatus;
 }
 
 type NotificationChannelConnectionType = NotificationTransport;

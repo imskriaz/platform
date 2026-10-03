@@ -8,11 +8,13 @@ import {
   type NotificationTransport,
   type ReplaceChannelConfigurationInput,
   useDeleteNetworkChannel,
+  useAuthSession,
   useDisconnectManagedChannelConnection,
   useManagedChannelConnection,
   useNetworkChannels,
   usePlatformChannels,
   useStartManagedChannelConnection,
+  useRecoverManagedChannelConnection,
   useUpdateNetworkChannel,
   useUpdatePlatformChannel,
 } from '@platform/api-client';
@@ -29,7 +31,7 @@ import {
   ErrorState,
   PermissionState,
 } from '@platform/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSiteHref } from '@/components/SitePathProvider';
 import { text } from '@/lib/text';
 import { AdminPageHeader } from './AdminPageHeader';
@@ -70,6 +72,7 @@ const channelLabels: Record<NotificationTransport, string> = {
 
 export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea }) {
   const siteHref = useSiteHref();
+  const session = useAuthSession();
   const platformQuery = usePlatformChannels({ enabled: area === 'platform', retry: false });
   const networkQuery = useNetworkChannels({ enabled: area === 'network', retry: false });
   const platformUpdate = useUpdatePlatformChannel();
@@ -93,7 +96,15 @@ export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea
     refetchInterval: (query) => managedConnectionPollInterval(query.state.data),
   });
   const startConnection = useStartManagedChannelConnection(area);
+  const recoverConnection = useRecoverManagedChannelConnection(area);
   const disconnectConnection = useDisconnectManagedChannelConnection(area);
+  const resetStart = startConnection.reset;
+  const resetRecovery = recoverConnection.reset;
+  const resetDisconnect = disconnectConnection.reset;
+  useEffect(() => {
+    setSelectedConnection(null);
+    resetStart(); resetRecovery(); resetDisconnect();
+  }, [area, session.data?.user?.id, resetStart, resetRecovery, resetDisconnect]);
   const channels = query.data ?? [];
   const selectedChannel = selectedConnection
     ? channels.find((channel) => channel.channel_type === selectedConnection.channelType)
@@ -204,6 +215,7 @@ export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea
                 onEdit={() => openEditor(channel)}
                 onManageConnection={(provider) => {
                   startConnection.reset();
+                  recoverConnection.reset();
                   disconnectConnection.reset();
                   setNotice('');
                   setSelectedConnection({
@@ -252,6 +264,7 @@ export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea
       />
 
       <ManagedChannelConnectionDialog
+        key={`${area}:${session.data?.user?.id ?? 'signed-out'}`}
         area={area}
         open={selectedConnection !== null}
         channel={selectedChannel}
@@ -262,6 +275,8 @@ export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea
         queryError={connectionQuery.error}
         startError={startConnection.error}
         startPending={startConnection.isPending}
+        recoverError={recoverConnection.error}
+        recoverPending={recoverConnection.isPending}
         disconnectError={disconnectConnection.error}
         disconnectPending={disconnectConnection.isPending}
         onRetry={() => connectionQuery.refetch()}
@@ -287,10 +302,21 @@ export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea
               : `${selectedProvider?.name ?? 'Provider'} delivery is disabled and local credentials were removed. Remove Platform from the provider account if it is still listed.`);
           },
         })}
+        onRecover={(onSuccess) => selectedConnection && recoverConnection.mutate({
+          channelId: selectedConnection.channelId, providerKey: selectedConnection.providerKey,
+        }, {
+          onSuccess: (recovered) => {
+            setSelectedConnection((current) => current && ({ ...current, channelId: recovered.channel_id }));
+            startConnection.reset();
+            onSuccess(recovered);
+          },
+          onError: () => { void query.refetch(); void connectionQuery.refetch(); },
+        })}
         onClose={() => {
-          if (startConnection.isPending || disconnectConnection.isPending) return;
+          if (startConnection.isPending || recoverConnection.isPending || disconnectConnection.isPending) return;
           setSelectedConnection(null);
           startConnection.reset();
+          recoverConnection.reset();
           disconnectConnection.reset();
         }}
         pluginsHref={siteHref(area === 'platform' ? '/admin/platform/plugins' : '/admin/network/plugins')}

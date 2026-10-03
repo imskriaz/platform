@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { isAllowedPluginSql, PLUGIN_SQL_RELATIONS } from './plugin-sql-policy.mjs';
 import { validPluginCommandIdentity } from '../../../../core/extensions/src/plugin-command-identity.mjs';
+import { runManagedStart } from './managed-start-lifetime.mjs';
 
 process.once('disconnect', () => process.exit(1));
 
@@ -215,7 +216,12 @@ async function invoke(message, notificationDrivers, managedConnections, contract
     } else if (message.target === 'managedConnection' && ['status', 'start', 'disconnect'].includes(message.method)) {
       const provider = managedConnections.get(message.key);
       if (!provider || typeof provider[message.method] !== 'function') throw coded('invocation.unavailable');
-      operation = () => provider[message.method](...message.args);
+      if (message.args.length !== (message.method === 'status' ? 1 : 2)) throw coded('invocation.unavailable');
+      operation = message.method === 'start'
+        ? () => runManagedStart((context) => provider.start(message.args[0], message.args[1], context),
+          controller.signal, message.deadlineAt, message.progress === true
+            ? (value) => request({ type: 'managed-progress', invocationId: id, value }) : undefined)
+        : () => provider[message.method](...message.args);
     } else if (message.target === 'pluginContract' && message.method === 'invoke') {
       const contract = contracts.get(message.key);
       if (!contract || message.args.length !== 2) throw coded('invocation.unavailable');

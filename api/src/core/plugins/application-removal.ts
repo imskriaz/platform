@@ -77,8 +77,10 @@ export class PluginApplicationRemovalService {
           FROM plugin_installations WHERE plugin_key = $1 FOR UPDATE`, [key])).rows[0];
         if (!row || row.removed_at || !row.removal_requested_at || row.removal_task_id !== task.id) return true;
         const pending = await client.query(`WITH doomed AS (
-          SELECT id FROM background_tasks WHERE task_type = 'plugins.dispatch' AND status = 'pending'
-            AND payload->>'pluginKey' = $1 ORDER BY id LIMIT $2 FOR UPDATE
+          SELECT id FROM background_tasks WHERE status = 'pending' AND (
+            (task_type = 'plugins.dispatch' AND payload->>'pluginKey' = $1)
+            OR (task_type = 'channels.connect' AND plugin_owner_key = $1))
+          ORDER BY id LIMIT $2 FOR UPDATE
         ) UPDATE background_tasks job SET status = 'failed', last_error_code = 'plugin_removed'
           FROM doomed WHERE job.id = doomed.id RETURNING job.id`, [key, CLEANUP_BATCH]);
         const settings = await client.query(`WITH doomed AS (

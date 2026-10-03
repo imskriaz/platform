@@ -1,6 +1,7 @@
 import { withReadOnlyTransaction, withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { PoolClient } from 'pg';
 import { configureTaskAdmission } from '../tasks/repository.ts';
+import { CONNECTION_TASK_TYPE } from '../channels/connection-task-configuration.ts';
 
 export type QueueTaskStatus = 'pending' | 'running' | 'completed' | 'failed';
 
@@ -169,9 +170,9 @@ export class QueueManagementService {
         SET status = 'pending', available_at = NOW(), lease_token = NULL,
           lease_expires_at = NULL, last_error_code = NULL, updated_at = NOW(),
           max_attempts = GREATEST(max_attempts, attempt_count + 1)
-        WHERE id = $1 AND status = 'failed' AND attempt_count < 20
+        WHERE id = $1 AND status = 'failed' AND attempt_count < 20 AND task_type <> $2
         RETURNING *
-      `, [id]);
+      `, [id, CONNECTION_TASK_TYPE]);
       const row = result.rows[0];
       if (!row) {
         const exists = await client.query('SELECT 1 FROM background_tasks WHERE id = $1', [id]);
@@ -194,6 +195,9 @@ export class QueueManagementService {
       const row = source.rows[0];
       if (!row) throw new QueueTaskNotFoundError();
       if (row.status !== 'completed' && row.status !== 'failed') throw new QueueTaskMutationRejectedError('Only terminal tasks can be replayed.');
+      if (row.task_type === CONNECTION_TASK_TYPE || row.task_type === 'plugins.dispatch') {
+        throw new QueueTaskMutationRejectedError('This task must be managed through its owning feature.');
+      }
       await client.query(`
         INSERT INTO background_tasks (task_type, queue_key, payload, network_id, site_id, priority, max_attempts, available_at, deduplication_key)
         VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, NOW(), NULL)

@@ -21,6 +21,7 @@ import { pluginSupervisorResourceConfiguration } from './supervisor-configuratio
 import { pluginOperationCommandPolicy } from '@platform/api-client/plugin-operation-command';
 import type { PluginOperationEvidence, PluginOperationReceipt } from './operation-command-ledger.ts';
 import { pluginOperationEffectIdentity } from './application-command-identity.ts';
+import { admitPluginOperation, type PluginOperationAdmission } from './operation-admission.ts';
 
 export const PLUGIN_DISPATCH_TASK = 'plugins.dispatch';
 export class PluginTaskRetiredError extends Error {
@@ -177,9 +178,17 @@ export class PluginApplicationBroker {
    * operation's authoritative transaction boundary. */
   async invokeOperation<T>(manifest: PluginManifest, context: AdminRequestContext, expectedGeneration: string,
     invocationKey: string, signal: AbortSignal | undefined,
-    invoke: (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>, client: PoolClient, current: AdminRequestContext) => Promise<T>,
+    invoke: (hostCall: (service: string, input: unknown, hostSignal: AbortSignal) => Promise<unknown>, client: PoolClient, current: AdminRequestContext,
+      lifetime: Pick<PluginOperationAdmission, 'signal' | 'deadlineAt'>) => Promise<T>,
     settle?: (client: PoolClient, value: T, evidence: PluginOperationEvidence) => Promise<T>): Promise<T> {
     const limits = pluginSupervisorResourceConfiguration(this.environment);
+    context.transactionContext?.assertActive?.();
+    const requestSignals = [signal, context.transactionContext?.signal].filter((value): value is AbortSignal => value !== undefined);
+    const admission = admitPluginOperation(this.environment, requestSignals.length ? AbortSignal.any(requestSignals) : undefined);
+    const assertRequestActive = context.transactionContext?.assertActive;
+    signal = admission.signal;
+    context = { ...context, transactionContext: { ...context.transactionContext, signal,
+      assertActive: () => { assertRequestActive?.(); admission.assertActive(); } } };
     let cache: ReturnType<PluginBoundedHostServices['beginCacheTransaction']> | undefined;
     try {
       const committed = await this.runTransaction({ ...context.transactionContext, networkId: context.tenant.network_id, siteId: context.tenant.site_id,
@@ -190,11 +199,15 @@ export class PluginApplicationBroker {
         // writer-compatible order. Later host calls reacquire these held locks.
         if (!context.actor.userId) throw new PluginApplicationForbiddenError();
         context = await this.currentRequester(client, context);
+        admission.assertActive();
         if (manifest.runtime?.services.some((service) => service.startsWith('plugin.records.') || service === 'plugin.notifications.enqueue')) {
           await lockPrimaryLocaleAvailability(client, context.tenant.network_id);
+          admission.assertActive();
           await lockPrimaryLocaleSite(client, context.tenant);
+          admission.assertActive();
         }
         const generation = await this.fence(client, manifest, context, expectedGeneration);
+        admission.assertActive();
         cache = this.hostServices.beginCacheTransaction(manifest, context, generation);
         const capabilities = new Map<string, PluginOperationEvidence['capabilities'][number]>();
         const records = new Map<string, PluginOperationEvidence['records'][number]>();
@@ -216,6 +229,7 @@ export class PluginApplicationBroker {
           const result = serial.then(async () => {
             if (failed) throw failure;
             const combined = signal ? AbortSignal.any([signal, hostSignal]) : hostSignal;
+            context.transactionContext?.assertActive?.();
             combined.throwIfAborted();
             const value = await this.callInTransaction(client, manifest, context, service, input,
               combined, generation, service === 'plugin.records.create' ? pluginOperationEffectIdentity(invocationKey, ordinal) : invocationKey,
@@ -256,7 +270,7 @@ export class PluginApplicationBroker {
           return result;
         };
         let result: T;
-        try { result = await invoke(hostCall, client, context); }
+        try { result = await invoke(hostCall, client, context, admission); }
         catch (error) { fail(error); throw error; }
         finally {
           accepting = false;
@@ -266,8 +280,11 @@ export class PluginApplicationBroker {
           await serial;
         }
         if (failed) throw failure;
-        for (const [identity, reference] of records) records.set(identity,
-          await this.recordRepository.witness(client, manifest, context, reference.tableKey, reference.id));
+        admission.assertActive();
+        for (const [identity, reference] of records) {
+          records.set(identity, await this.recordRepository.witness(client, manifest, context, reference.tableKey, reference.id));
+          admission.assertActive();
+        }
         const settled = settle ? await settle(client, result, { capabilities: [...capabilities.values()], records: [...records.values()] }) : result;
         if (failed) throw failure;
         signal?.throwIfAborted();
@@ -275,6 +292,7 @@ export class PluginApplicationBroker {
         return settled;
       });
       try { cache?.commit(); } catch { this.hostServices.cache.removeOwner(manifest.key); }
+      admission.assertActive();
       return committed;
     } catch (error) {
       // Derived entries are disposable; no value from a rolled-back operation
@@ -282,7 +300,7 @@ export class PluginApplicationBroker {
       cache?.abort();
       this.hostServices.cache.removeOwner(manifest.key);
       throw error;
-    }
+    } finally { admission.release(); }
   }
   async authorizeOperation(client: PoolClient, manifest: PluginManifest, context: AdminRequestContext, operationKey: string): Promise<void> {
     const permission = manifest.runtime?.operationPermissions.find((permission) => permission.operationKey === operationKey);

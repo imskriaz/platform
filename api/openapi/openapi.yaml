@@ -1757,7 +1757,7 @@ paths:
           description: Short-lived pairing material and current connection state.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ManagedChannelConnectionArtifact'}
+              schema: {$ref: '#/components/schemas/ManagedChannelConnectionStartResult'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -1776,6 +1776,26 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ManagedChannelDisconnectResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/channels/{channelId}/connections/{providerKey}/recover:
+    parameters:
+      - {$ref: '#/components/parameters/ChannelId'}
+      - {$ref: '#/components/parameters/ConnectionProviderKey'}
+    post:
+      operationId: recoverPlatformManagedChannelConnection
+      description: Reads the current requester's original live attempt and current provider artifact. Never starts or extends a connection. Material must not be persisted or logged.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RecoverManagedChannelConnection'}}}
+      responses:
+        '200':
+          description: Recovered original connection state and current short-lived artifact, if needed.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ManagedChannelConnectionStartResult'}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -1871,7 +1891,7 @@ paths:
           description: Short-lived pairing material and current connection state.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ManagedChannelConnectionArtifact'}
+              schema: {$ref: '#/components/schemas/ManagedChannelConnectionStartResult'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -1890,6 +1910,26 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ManagedChannelDisconnectResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/channels/{channelId}/connections/{providerKey}/recover:
+    parameters:
+      - {$ref: '#/components/parameters/ChannelId'}
+      - {$ref: '#/components/parameters/ConnectionProviderKey'}
+    post:
+      operationId: recoverNetworkManagedChannelConnection
+      description: Reads the current requester's original live attempt and current provider artifact, including a verified local override. Never starts or extends a connection. Material must not be persisted or logged.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RecoverManagedChannelConnection'}}}
+      responses:
+        '200':
+          description: Recovered original connection state and current short-lived artifact, if needed.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ManagedChannelConnectionStartResult'}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -3578,7 +3618,7 @@ components:
     ProcessResourceSnapshot:
       type: object
       additionalProperties: false
-      required: [uptime_seconds, rss_bytes, heap_used_bytes, heap_total_bytes, external_bytes, array_buffer_bytes, cpu_user_microseconds, cpu_system_microseconds, event_loop_p95_ms, event_loop_p99_ms, event_loop_max_ms, pool_available, pool_total, pool_idle, pool_waiting, plugin_workers]
+      required: [uptime_seconds, rss_bytes, heap_used_bytes, heap_total_bytes, external_bytes, array_buffer_bytes, cpu_user_microseconds, cpu_system_microseconds, event_loop_p95_ms, event_loop_p99_ms, event_loop_max_ms, pool_available, pool_total, pool_idle, pool_waiting, plugin_workers, plugin_operations]
       properties:
         uptime_seconds: {type: number, minimum: 0}
         rss_bytes: {type: integer, format: int64, minimum: 0}
@@ -3598,15 +3638,24 @@ components:
         plugin_workers:
           type: object
           additionalProperties: false
-          required: [workers, starting, healthy, reserved_heap_mib, invocations, host_operations]
+          required: [release_facades, workers, starting, healthy, reserved_heap_mib, invocations, host_operations]
           description: Process-local worker admission counters. Reserved V8 heap is not a hard RSS or CPU quota.
           properties:
+            release_facades: {type: integer, minimum: 0, maximum: 1024}
             workers: {type: integer, minimum: 0}
             starting: {type: integer, minimum: 0}
             healthy: {type: integer, minimum: 0}
             reserved_heap_mib: {type: integer, minimum: 0}
             invocations: {type: integer, minimum: 0}
             host_operations: {type: integer, minimum: 0}
+        plugin_operations:
+          type: object
+          additionalProperties: false
+          required: [active_operations, accepting]
+          description: Process-local interactive Plugin transaction admission; reservations include acquisition, cancellation and cleanup.
+          properties:
+            active_operations: {type: integer, minimum: 0, maximum: 16}
+            accepting: {type: boolean}
     PlatformOperationalHealth:
       type: object
       additionalProperties: false
@@ -6521,6 +6570,25 @@ components:
         available: {type: boolean, const: true}
         revision: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
         remote_disconnect_confirmed: {type: boolean, description: Whether the provider confirmed remote disconnect. Local credentials are removed even when false.}
+    RecoverManagedChannelConnection:
+      type: object
+      additionalProperties: false
+      maxProperties: 0
+    ManagedChannelConnectionStartResult:
+      oneOf:
+        - {$ref: '#/components/schemas/ManagedChannelConnectionArtifact'}
+        - {$ref: '#/components/schemas/ManagedChannelConnectionConnected'}
+    ManagedChannelConnectionConnected:
+      type: object
+      additionalProperties: false
+      required: [channel_id, status, source, inherited, available, revision]
+      properties:
+        channel_id: {type: string, pattern: '^[1-9][0-9]{0,38}$'}
+        status: {type: string, const: connected}
+        source: {type: string, enum: [platform, network]}
+        inherited: {type: boolean, const: false}
+        available: {type: boolean, const: true}
+        revision: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
     ManagedChannelConnectionArtifact:
       type: object
       additionalProperties: false

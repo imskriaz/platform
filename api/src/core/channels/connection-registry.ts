@@ -1,6 +1,8 @@
 import type {
   ManagedChannelConnectionProvider,
   ManagedChannelConnectionProviderDescriptor,
+  ManagedChannelConnectionScope,
+  ManagedChannelConnectionStatus,
   ManagedChannelConnectionRegistrationScope,
   NotificationTransactionRunner,
   NotificationTransport,
@@ -69,6 +71,15 @@ export class ManagedChannelConnectionRegistry {
     return registered.provider;
   }
 
+  recover(providerKey: string, scope: ManagedChannelConnectionScope): Promise<ManagedChannelConnectionStatus> {
+    const registered = this.#providers.get(providerKey);
+    const ownerScope = scope.networkId === undefined ? 'platform' : 'network';
+    if (!registered?.allowedScopes.includes(ownerScope) || !registered.provider.recover) {
+      throw new NotificationDriverUnavailableError();
+    }
+    return registered.provider.recover(scope);
+  }
+
   freeze(): this {
     this.#frozen = true;
     return this;
@@ -108,6 +119,7 @@ export class ManagedChannelConnectionRegistry {
       || typeof provider.community !== 'boolean'
       || typeof provider.status !== 'function'
       || typeof provider.start !== 'function'
+      || (provider.recover !== undefined && typeof provider.recover !== 'function')
       || typeof provider.disconnect !== 'function'
       || (provider.adminNotice !== undefined && safeNotice === undefined)) {
       throw new Error('Managed channel connection provider registration is invalid.');

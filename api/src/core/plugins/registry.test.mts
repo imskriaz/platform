@@ -3,6 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { parsePluginManifest } from '@platform/extensions';
 import { coreNotificationDrivers } from '../channels/service.ts';
+import { managedChannelConnections } from '../channels/connection-registry.ts';
+import { ManagedChannelConnectionError } from '@platform/notification-contracts';
 import { CompiledPluginRegistry, reconciledPluginRegistry } from './registry.ts';
 
 test('signed Marketplace declarations compile PostTypes and explicit capabilities without trusted registrars or role grants', () => {
@@ -60,6 +62,36 @@ test('bounds the complete active Plugin registry to the public contribution cont
     },
   }));
   assert.throws(() => new CompiledPluginRegistry(registrations), /at most 100/u);
+});
+
+test('Marketplace managed results use the same bounded declared-field boundary as HTTP', async () => {
+  const descriptor = { providerKey: 'sample.connection', driverKey: 'sample.delivery', name: 'Sample connection',
+    supportedTypes: ['whatsapp'], artifactKinds: ['qr'] as const, community: true };
+  const expected = { channelId: '12', status: 'connected', source: 'network', sourceNetworkId: '7', available: true, revision: '4' };
+  let result: unknown = { ...expected, secret: 'private' };
+  const process = {
+    registration: { protocolVersion: 2 as const, key: 'sample', version: '1.0.0', notificationDrivers: [],
+      managedConnections: [descriptor], contractDescriptors: [] },
+    ping: async () => undefined, invoke: async () => result, stop: async () => undefined,
+  };
+  const registry = new CompiledPluginRegistry([], [{
+    manifest: { key: 'sample', name: 'Sample', summary: 'Sample', author: 'Publisher', version: '1.0.0', hostApi: 1,
+      allowedScopes: ['network'], dependencies: [] }, process,
+  }]);
+  const runTransaction = async (_context: unknown, operation: (client: never) => Promise<unknown>) => operation({
+    query: async (sql: string) => ({ rows: sql.includes('lock_current_requester') ? [{ platform_admin: false, network_admin: true }]
+      : sql.includes('plugin_application_generation') ? [{ generation: '1' }]
+      : sql.includes('FROM plugins AS plugin') ? [{ network_id: '7', site_id: null, plugin_key: 'sample', status: 'enabled', network_depth: 0 }]
+      : sql.includes('SELECT network.status') ? [{ status: 'active' }]
+      : [], rowCount: 0 }),
+  } as never);
+  const provider = managedChannelConnections(registry.managedConnectionRegistrations(), {}, runTransaction as never)
+    .resolve('sample.connection', 'whatsapp', 'network');
+  const scope = { channelId: '12', networkId: '7', requesterUserId: '3', platformAdmin: false, networkAdmin: true };
+  assert.deepEqual(await provider.status(scope), expected);
+  result = { ...expected, revision: 'invalid', secret: 'private' };
+  await assert.rejects(provider.status(scope), ManagedChannelConnectionError);
+  await assert.rejects(provider.disconnect(scope, '4'), ManagedChannelConnectionError);
 });
 
 test('exposes Marketplace Plugin contracts only to exact manifest dependants', async () => {

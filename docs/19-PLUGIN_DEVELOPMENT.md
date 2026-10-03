@@ -20,6 +20,14 @@ revocation, restart and full regression acceptance before release.
 
 ## Installed business storage cutover
 
+Installed executable handlers are invocation-local. Module globals and closures
+cannot persist state between requests, users, Sites or execution targets. Use
+owned Records, Tasks and bounded host services for durable/derived state.
+Nested application actions/filters share only their owning invocation. Releases
+must register deterministic metadata; descriptor drift fails before execution.
+Compiled operator-trusted integrations have a separate execution boundary.
+The fresh-child correction is authored; acceptance is tracked in the cutover plan.
+
 ### Bounded host services
 
 The signed runtime may declare `plugin.cache.get/set/delete`,
@@ -353,6 +361,12 @@ Use `plugins/<key>/` with `manifest.json`, `package.json`, `LICENSE`, `src/regis
 
 Export exactly one immutable `registration` object. The worker rejects empty or unknown registrations, unowned contribution keys and duplicates. Each signed contribution family has its own validated bounds. See `plugins/text-tools` for operations, host-owned records, tasks, hooks, trusted UI and declarative blocks.
 
+Managed connection results pass the shared Core response validator: published
+identifier/revision, date, polling and artifact bounds apply to compiled and
+installed providers. Status never publishes artifacts; start/disconnect must
+return local authority. Installed background pairing lifetime remains an open
+release gate in [the cutover plan](26-NODE_REACT_CUTOVER_PLAN.md).
+
 ```ts
 export const registration = Object.freeze({
   registerNotificationDrivers(scope) {
@@ -373,6 +387,22 @@ export const registration = Object.freeze({
 The worker is permission-restricted, memory-bounded, deadline/cancellation-aware, and receives no application secrets. `credentialVault.seal/open` is the only credential-state seam. Bind ciphertext to the Plugin and stable resource identity; never cache plaintext or read encryption keys.
 
 `runTransaction` is invocation-bound. Core derives the tenant context and permits only published notification relations. SQL is size/parameter/result bounded; multiple statements, DDL, anonymous `DO`, `CALL`, privilege changes, and undeclared relations are rejected. PostgreSQL `INSERT ... ON CONFLICT ... DO UPDATE` is supported. RLS remains authoritative. This relation capability is shared notification state, not general private Plugin storage.
+
+## Managed connection lifetimes
+
+Installed providers receive a host-owned start context with the original deadline,
+an abort signal and `waitUntil(work)`. Register the complete socket lifetime before
+returning the artifact (at most eight promises); close sockets and drain effects
+on cancellation. The artifact is acknowledged progress, while final settlement
+reaps the fresh worker. Do not retain user state in a release-wide heap.
+
+Core owns encrypted `channels.connect` Tasks, requester/release/lease fences,
+bounded connection execution and cancellation. Exact repeats read current provider
+status so QR rotation cannot replay the first artifact. Changed channel IDs must
+be verified inherited-to-local replacements. Tasks execute once; reboot recovery
+never regenerates a pairing artifact. Provider storage owns its socket lease and
+credential cleanup. See [operations](10-OPERATIONS.md) for limits and
+[cutover acceptance](26-NODE_REACT_CUTOVER_PLAN.md) for open gates.
 
 ## Trusted compiled APIs
 

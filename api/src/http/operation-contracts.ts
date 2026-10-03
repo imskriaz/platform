@@ -214,9 +214,11 @@ export const updateNetworkChannelOperation = Object.freeze({ operationId: 'updat
 export const deleteNetworkChannelOperation = Object.freeze({ operationId: 'deleteNetworkChannel', method: 'DELETE', path: '/admin/network/channels/{channelType}' } satisfies OperationContract);
 export const getPlatformManagedChannelConnectionOperation = Object.freeze({ operationId: 'getPlatformManagedChannelConnection', method: 'GET', path: '/admin/platform/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const startPlatformManagedChannelConnectionOperation = Object.freeze({ operationId: 'startPlatformManagedChannelConnection', method: 'POST', path: '/admin/platform/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const recoverPlatformManagedChannelConnectionOperation = Object.freeze({ operationId: 'recoverPlatformManagedChannelConnection', method: 'POST', path: '/admin/platform/channels/{channelId}/connections/{providerKey}/recover' } satisfies OperationContract);
 export const disconnectPlatformManagedChannelConnectionOperation = Object.freeze({ operationId: 'disconnectPlatformManagedChannelConnection', method: 'DELETE', path: '/admin/platform/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const getNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'getNetworkManagedChannelConnection', method: 'GET', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const startNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'startNetworkManagedChannelConnection', method: 'POST', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const recoverNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'recoverNetworkManagedChannelConnection', method: 'POST', path: '/admin/network/channels/{channelId}/connections/{providerKey}/recover' } satisfies OperationContract);
 export const disconnectNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'disconnectNetworkManagedChannelConnection', method: 'DELETE', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const listAdminTasksOperation = Object.freeze({ operationId: 'listAdminTasks', method: 'GET', path: '/admin/platform/tasks' } satisfies OperationContract);
 export const getAdminQueueHealthOperation = Object.freeze({ operationId: 'getAdminQueueHealth', method: 'GET', path: '/admin/platform/tasks/health' } satisfies OperationContract);
@@ -410,9 +412,11 @@ export const implementedOperationContracts = Object.freeze([
   deleteNetworkChannelOperation,
   getPlatformManagedChannelConnectionOperation,
   startPlatformManagedChannelConnectionOperation,
+  recoverPlatformManagedChannelConnectionOperation,
   disconnectPlatformManagedChannelConnectionOperation,
   getNetworkManagedChannelConnectionOperation,
   startNetworkManagedChannelConnectionOperation,
+  recoverNetworkManagedChannelConnectionOperation,
   disconnectNetworkManagedChannelConnectionOperation,
   listAdminTasksOperation,
   getAdminQueueHealthOperation,

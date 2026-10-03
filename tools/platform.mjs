@@ -2,9 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
-  chmodSync,
   closeSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -133,7 +133,7 @@ function loadState() {
     return state;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`launcher state is unreadable (${statePath}): ${detail}. Remove it only after confirming no owned process is running.`);
+    throw new Error(`launcher state is unreadable (${statePath}): ${detail}. Remove it only after confirming no owned process is running.`, { cause: error });
   }
 }
 
@@ -144,13 +144,14 @@ function saveState(state) {
   replaceFileSync(temporaryPath, statePath);
 }
 
-function pidIsRunning(pid) {
-  if (!Number.isInteger(pid) || pid < 1) return false;
+export function pidIsRunning(pid) {
+  if (!Number.isInteger(pid) || pid < 1 || pid > 2_147_483_647) return false;
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    // Permission denial is not proof that a recorded process exited.
+    return error.code !== 'ESRCH';
   }
 }
 
@@ -171,6 +172,10 @@ export function processCommandLine(pid) {
   if (!pidIsRunning(pid)) return '';
   try {
     if (isWindows) {
+      // Windows can deny or stall CIM inspection even for this process. The
+      // launcher can prove its own command line from Node's immutable argv;
+      // retain the conservative unknown result for every other PID.
+      if (pid === process.pid) return [process.execPath, ...process.argv].join(' ');
       const systemRoot = process.env.SystemRoot || process.env.SYSTEMROOT || 'C:\\Windows';
       const wmicPath = path.join(systemRoot, 'System32', 'wbem', 'WMIC.exe');
       if (existsSync(wmicPath)) {
@@ -187,7 +192,10 @@ export function processCommandLine(pid) {
           timeout: 5_000,
           windowsHide: true,
         });
-        if (result.status === 0) return String(result.stdout || '').trim();
+        if (result.status === 0) {
+          const commandLine = /^CommandLine=([\s\S]*)$/mu.exec(String(result.stdout || '').trim())?.[1]?.trim();
+          if (commandLine) return commandLine;
+        }
       }
       const result = spawnSync('powershell.exe', [
         '-NoProfile',
@@ -216,14 +224,18 @@ export function processCommandLine(pid) {
   }
 }
 
-function processMatchesRecord(record) {
+export function processMatchesRecord(record, inspect = processCommandLine) {
   if (!record || !pidIsRunning(record.pid)) return false;
-  return processCommandMatchesRecord(record, processCommandLine(record.pid));
-}
-
-function commandExists(command, env) {
-  const checker = isWindows ? 'where.exe' : 'which';
-  return spawnSync(checker, [command], { env, stdio: 'ignore', windowsHide: true }).status === 0;
+  if (typeof record.command !== 'string' || !record.command.trim()
+    || !Array.isArray(record.args) || record.args.length === 0
+    || record.args.some((argument) => typeof argument !== 'string')) {
+    throw new Error(`cannot verify ownership of live process ${record.pid}; preserving its record`);
+  }
+  const commandLine = inspect(record.pid);
+  if (!String(commandLine || '').trim()) {
+    throw new Error(`cannot verify ownership of live process ${record.pid}; preserving its record`);
+  }
+  return processCommandMatchesRecord(record, commandLine);
 }
 
 function run(command, args, options = {}) {
@@ -248,24 +260,20 @@ function run(command, args, options = {}) {
   return result.stdout || '';
 }
 
-function runPackageManager(args, options = {}) {
-  const corepackScript = path.join(path.dirname(process.execPath), 'node_modules', 'corepack', 'dist', 'corepack.js');
-  if (existsSync(corepackScript)) {
-    return run(process.execPath, [corepackScript, 'pnpm', ...args], options);
-  }
-  return run('corepack', ['pnpm', ...args], options);
+export function webBuildLaunchConfiguration(environment = process.env, root = repositoryRoot) {
+  const profile = resolveResourceProfile(environment.PLATFORM_RESOURCE_PROFILE);
+  return { command: process.execPath,
+    args: [`--max-old-space-size=${profile.webBuildMemoryMB}`, path.join(root, 'web', 'scripts', 'build.mjs'), '--build-worker'],
+    cwd: path.join(root, 'web'), env: { ...environment, NODE_ENV: 'production' } };
 }
 
-function runPackageManagerWithTimeout(args, options) {
-  const corepackScript = path.join(path.dirname(process.execPath), 'node_modules', 'corepack', 'dist', 'corepack.js');
-  const command = existsSync(corepackScript) ? process.execPath : 'corepack';
-  const commandArgs = existsSync(corepackScript)
-    ? [corepackScript, 'pnpm', ...args]
-    : ['pnpm', ...args];
+function runWebBuildWithTimeout(options) {
+  const launch = webBuildLaunchConfiguration(options.env);
+  const command = launch.command;
   return new Promise((resolve, reject) => {
-    const child = spawn(command, commandArgs, {
-      cwd: options.cwd || repositoryRoot,
-      env: options.env || process.env,
+    const child = spawn(command, launch.args, {
+      cwd: launch.cwd,
+      env: launch.env,
       detached: !isWindows,
       windowsHide: true,
       stdio: 'inherit',
@@ -361,7 +369,7 @@ function applyDatabaseMigrations(env, mode = 'start') {
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`Database migration failed. Check MIGRATION_DATABASE_URL/DATABASE_URL, migration checksums, and database locks. ${detail}`);
+    throw new Error(`Database migration failed. Check MIGRATION_DATABASE_URL/DATABASE_URL, migration checksums, and database locks. ${detail}`, { cause: error });
   }
 }
 
@@ -455,9 +463,10 @@ function lockOwnerRecord(content) {
   }
 }
 
-function lockOwnerIsActive(owner) {
+export function lockOwnerIsActive(owner, inspect = processCommandLine) {
   if (!owner || !pidIsRunning(owner.pid)) return false;
-  const commandLine = normalizeCommandPart(processCommandLine(owner.pid));
+  const commandLine = normalizeCommandPart(inspect(owner.pid));
+  if (!commandLine) return true;
   const operation = normalizeCommandPart(owner.operation);
   return commandLine.includes('platform.mjs')
     && (!operation || commandLine.includes(operation));
@@ -496,7 +505,7 @@ function acquireStartLock(operation) {
         continue;
       }
       if (lockOwnerIsActive(current)) {
-        throw new Error(`another platform operation is already running (pid ${current.pid})`);
+        throw new Error(`startup lock is held by a live process (pid ${current.pid}); ownership must be verified before recovery`, { cause: error });
       }
       unlinkSync(startLockPath);
     }
@@ -549,18 +558,20 @@ export function changedRuntimeProcessNames(state, previousProcesses) {
   });
 }
 
-function cleanupFailedRuntimeStart(state, previousProcesses) {
+export function cleanupFailedRuntimeStart(state, previousProcesses, {
+  stopOwned = stopProcess, matches = processMatchesRecord, persist = saveState,
+} = {}) {
   const failures = [];
   for (const name of changedRuntimeProcessNames(state, previousProcesses)) {
     const record = state.processes[name];
     try {
-      stopProcess(record);
+      stopOwned(record);
+      if (!matches(record)) delete state.processes[name];
     } catch (error) {
       failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
     }
-    if (!processMatchesRecord(record)) delete state.processes[name];
   }
-  saveState(state);
+  persist(state);
   if (failures.length > 0) console.warn(`Could not fully clean up failed startup: ${failures.join('; ')}`);
 }
 
@@ -795,7 +806,7 @@ async function ensureProductionWebBuild(env, fingerprint) {
   const buildLock = acquireWebBuildLock({ environment: env, operation: 'platform production web build', targetDirectory: path.basename(buildRoot) });
   try {
     rmSync(stagingRoot, { recursive: true, force: true });
-    await runPackageManagerWithTimeout(['--filter', 'web', 'build'], {
+    await runWebBuildWithTimeout({
       env: { ...env, ...webBuildLockEnvironment(buildLock.token), WEB_BUILD_DIR: path.basename(stagingRoot) },
       timeoutMs: 15 * 60_000,
     });
@@ -1054,14 +1065,35 @@ async function startNativeInfrastructure(env) {
   }
 }
 
+export function writePlatformShortcut(directory = binDirectory, platformScript = scriptPath, windows = isWindows) {
+  const quotedScript = windows ? `"${platformScript.replaceAll('%', '%%')}"` : `'${platformScript.replaceAll("'", "'\\''")}'`;
+  const content = windows ? `@echo off\r\nnode ${quotedScript} %*\r\n` : `#!/bin/sh\nexec node ${quotedScript} "$@"\n`;
+  const oldPlatform = windows ? `@echo off\r\nnode "${platformScript}" %*\r\n` : `#!/bin/sh\nexec node "${platformScript}" "$@"\n`;
+  const destination = path.join(directory, windows ? 'platform.cmd' : 'platform');
+  const existing = lstatSync(destination, { throwIfNoEntry: false });
+  if (existing && (!existing.isFile() || ![content, oldPlatform].includes(readFileSync(destination, 'utf8')))) {
+    throw new Error('The existing Platform shortcut is not owned by this launcher.');
+  }
+  const temporary = `${destination}.${randomUUID()}.tmp`;
+  let ownsTemporary = false;
+  try {
+    const descriptor = openSync(temporary, 'wx', 0o755);
+    ownsTemporary = true;
+    try { writeFileSync(descriptor, content, 'utf8'); }
+    finally { closeSync(descriptor); }
+    renameSync(temporary, destination);
+  } finally { if (ownsTemporary && existsSync(temporary)) unlinkSync(temporary); }
+  const obsolete = path.join(directory, windows ? 'pnpm.cmd' : 'pnpm');
+  const owned = windows ? '@echo off\r\ncorepack pnpm %*\r\n' : '#!/bin/sh\nexec corepack pnpm "$@"\n';
+  if (lstatSync(obsolete, { throwIfNoEntry: false })?.isFile() && readFileSync(obsolete, 'utf8') === owned) unlinkSync(obsolete);
+  return destination;
+}
+
 function installUserCommands(env) {
   ensureStateDirectories();
+  writePlatformShortcut();
   if (isWindows) {
-    const platformShim = `@echo off\r\nnode "${scriptPath}" %*\r\n`;
-    const pnpmShim = '@echo off\r\ncorepack pnpm %*\r\n';
     const registryExecutable = path.join(env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows', 'System32', 'reg.exe');
-    writeFileSync(path.join(binDirectory, 'platform.cmd'), platformShim, 'utf8');
-    writeFileSync(path.join(binDirectory, 'pnpm.cmd'), pnpmShim, 'utf8');
 
     const query = spawnSync(registryExecutable, ['query', 'HKCU\\Environment', '/v', 'Path'], {
       env,
@@ -1079,14 +1111,6 @@ function installUserCommands(env) {
       });
     }
     return;
-  }
-
-  const platformShim = `#!/bin/sh\nexec node "${scriptPath}" "$@"\n`;
-  const pnpmShim = '#!/bin/sh\nexec corepack pnpm "$@"\n';
-  for (const [name, content] of [['platform', platformShim], ['pnpm', pnpmShim]]) {
-    const destination = path.join(binDirectory, name);
-    writeFileSync(destination, content, 'utf8');
-    chmodSync(destination, 0o755);
   }
 }
 
@@ -1267,7 +1291,6 @@ async function doctor() {
   const databaseEnvelope = databaseEnvelopeStatus(env);
   const checks = [
     ['Node.js', true, process.version],
-    ['Corepack', commandExists('corepack', env), 'required for pnpm'],
     ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port), `${databaseEndpoint(env.DATABASE_URL).host}:${databaseEndpoint(env.DATABASE_URL).port}`],
     ['PostgreSQL resource envelope', databaseEnvelope.ready, databaseEnvelope.detail],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],

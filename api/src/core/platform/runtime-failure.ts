@@ -1,4 +1,4 @@
-export type RuntimeFailureCode = 'notification_handler_unresponsive' | 'task_handler_unresponsive' | 'plugin_worker_unresponsive' | 'outbound_request_unresponsive' | 'extension_installation_unresponsive' | 'extension_storage_ownership_lost';
+export type RuntimeFailureCode = 'notification_handler_unresponsive' | 'task_handler_unresponsive' | 'plugin_worker_unresponsive' | 'plugin_operation_unresponsive' | 'outbound_request_unresponsive' | 'extension_installation_unresponsive' | 'extension_storage_ownership_lost';
 type FailureState = typeof globalThis & {
   platformRuntimeFailure?: { code?: RuntimeFailureCode; handler?: (code: RuntimeFailureCode) => void };
 };

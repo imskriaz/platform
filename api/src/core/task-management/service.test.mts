@@ -98,3 +98,25 @@ test('does not conceal storage and database failures behind a capacity conflict'
   const service = new QueueManagementService(transaction([]) as any, async () => { throw failure; });
   await assert.rejects(() => service.retry(actor, '7'), (error) => error === failure);
 });
+
+test('queue controls never regenerate managed attempts or drop Plugin replay authority', async () => {
+  for (const taskType of ['channels.connect', 'plugins.dispatch']) {
+    let inserted = false;
+    const write = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+      query: async (sql: string, values: unknown[] = []) => {
+        if (sql.includes('INSERT INTO')) inserted = true;
+        if (sql.includes('UPDATE background_tasks')) {
+          assert.match(sql, /task_type <> \$2/u);
+          assert.equal(values[1], 'channels.connect');
+          return { rows: [] };
+        }
+        if (sql.includes('FROM background_tasks WHERE id')) return { rows: [{ ...task, task_type: taskType }], rowCount: 1 };
+        return { rows: [] };
+      },
+    });
+    const service = new QueueManagementService(transaction([]) as any, write as any);
+    await assert.rejects(() => service.replay(actor, '7'), QueueTaskMutationRejectedError);
+    if (taskType === 'channels.connect') await assert.rejects(() => service.retry(actor, '7'), QueueTaskMutationRejectedError);
+    assert.equal(inserted, false);
+  }
+});

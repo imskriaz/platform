@@ -212,6 +212,7 @@ export type NotificationTransport = ChannelConfiguration['channel_type'];
 export type ManagedChannelConnectionProvider = Schemas['ManagedChannelConnectionProvider'];
 export type ManagedChannelConnectionState = Schemas['ManagedChannelConnectionState'];
 export type ManagedChannelConnectionArtifact = Schemas['ManagedChannelConnectionArtifact'];
+export type ManagedChannelConnectionStartResult = Schemas['ManagedChannelConnectionStartResult'];
 export type ManagedChannelDisconnectResult = Schemas['ManagedChannelDisconnectResult'];
 export type StartManagedChannelConnectionInput = Schemas['StartManagedChannelConnection'];
 export type SiteSettings = Schemas['SiteSettings'];
@@ -2272,18 +2273,24 @@ type StartManagedChannelConnectionVariables = ManagedChannelConnectionIdentity &
 
 export function useStartManagedChannelConnection(
   area: 'platform' | 'network',
-  options?: UseMutationOptions<ManagedChannelConnectionArtifact, ApiError, StartManagedChannelConnectionVariables>,
+  options?: UseMutationOptions<ManagedChannelConnectionStartResult, ApiError, StartManagedChannelConnectionVariables>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ channelId, providerKey, input }) => browserApi.request<ManagedChannelConnectionArtifact>(
+    mutationFn: ({ channelId, providerKey, input }) => browserApi.request<ManagedChannelConnectionStartResult>(
       managedChannelConnectionPath(area, { channelId, providerKey }),
       { method: 'POST', body: JSON.stringify(input) },
     ),
     ...options,
     onSuccess: (data, variables, ...arguments_) => {
+      if (data.status === 'connected') queryClient.setQueryData(
+        queryKeys.managedChannelConnection(area, data.channel_id, variables.providerKey), data,
+      );
       queryClient.invalidateQueries({
         queryKey: queryKeys.managedChannelConnection(area, variables.channelId, variables.providerKey),
+      });
+      if (data.channel_id !== variables.channelId) queryClient.invalidateQueries({
+        queryKey: queryKeys.managedChannelConnection(area, data.channel_id, variables.providerKey),
       });
       queryClient.invalidateQueries({ queryKey: queryKeys.platformChannels });
       queryClient.invalidateQueries({ queryKey: queryKeys.networkChannels });
@@ -2296,6 +2303,33 @@ export function useStartManagedChannelConnection(
 type DisconnectManagedChannelConnectionVariables = ManagedChannelConnectionIdentity & {
   revision: string;
 };
+
+export function useRecoverManagedChannelConnection(
+  area: 'platform' | 'network',
+  options?: UseMutationOptions<ManagedChannelConnectionStartResult, ApiError, ManagedChannelConnectionIdentity>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (identity) => browserApi.request<ManagedChannelConnectionStartResult>(
+      `${managedChannelConnectionPath(area, identity)}/recover`, { method: 'POST', body: '{}' },
+    ),
+    retry: false,
+    ...options,
+    onSuccess: (data, identity, ...arguments_) => {
+      const state: ManagedChannelConnectionState = {
+        channel_id: data.channel_id, status: data.status, source: data.source,
+        inherited: data.inherited, available: data.available, revision: data.revision,
+        ...(data.status === 'awaiting_artifact' ? {
+          artifact_kind: data.artifact_kind, expires_at: data.expires_at, poll_after_ms: data.poll_after_ms,
+        } : {}),
+      };
+      queryClient.setQueryData(queryKeys.managedChannelConnection(area, data.channel_id, identity.providerKey), state);
+      queryClient.invalidateQueries({ queryKey: queryKeys.managedChannelConnection(area, data.channel_id, identity.providerKey) });
+      queryClient.invalidateQueries({ queryKey: area === 'platform' ? queryKeys.platformChannels : queryKeys.networkChannels });
+      options?.onSuccess?.(data, identity, ...arguments_);
+    },
+  });
+}
 
 export function useDisconnectManagedChannelConnection(
   area: 'platform' | 'network',

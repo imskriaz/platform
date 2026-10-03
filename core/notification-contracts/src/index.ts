@@ -102,6 +102,11 @@ export type ManagedChannelConnectionScope = {
   networkId?: string;
   platformAdmin: boolean;
   networkAdmin: boolean;
+  /** Host-owned authorization and attempt metadata; never accepted from client input. */
+  requesterUserId?: string;
+  signal?: AbortSignal;
+  connectionAttemptId?: string;
+  cancelledAttemptId?: string;
 };
 
 export type ManagedChannelConnectionState =
@@ -132,6 +137,13 @@ export type StartManagedChannelConnectionInput = {
   revision: string;
 };
 
+/** Explicit work owned by one bounded connection-start execution. */
+export type ManagedChannelConnectionStartContext = {
+  readonly signal: AbortSignal;
+  readonly deadlineAt: number;
+  waitUntil(work: Promise<void>): void;
+};
+
 export interface ManagedChannelConnectionProvider {
   readonly providerKey: string;
   readonly driverKey: string;
@@ -141,9 +153,12 @@ export interface ManagedChannelConnectionProvider {
   readonly community: boolean;
   readonly adminNotice?: string;
   status(scope: ManagedChannelConnectionScope): Promise<ManagedChannelConnectionStatus>;
+  /** Host-owned recovery of the requester's original attempt; never starts provider work. */
+  recover?(scope: ManagedChannelConnectionScope): Promise<ManagedChannelConnectionStatus>;
   start(
     scope: ManagedChannelConnectionScope,
     input: StartManagedChannelConnectionInput,
+    context?: ManagedChannelConnectionStartContext,
   ): Promise<ManagedChannelConnectionStatus>;
   disconnect(
     scope: ManagedChannelConnectionScope,

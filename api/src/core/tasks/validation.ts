@@ -1,4 +1,5 @@
 import type { EnqueueTaskInput, TaskScope } from './types.ts';
+import { CONNECTION_TASK_TYPE, CONNECTION_TASK_QUEUE } from '../channels/connection-task-configuration.ts';
 
 export const MAX_TASK_PAYLOAD_BYTES = 64 * 1024;
 export const MAX_TASK_ATTEMPTS = 20;
@@ -37,13 +38,15 @@ export function validateTaskInput(input: EnqueueTaskInput): EnqueueTaskInput {
   validateScope(input);
   if (input.pluginAuthority) {
     const authority = input.pluginAuthority;
-    if (input.taskType !== 'plugins.dispatch' || !['requester', 'scheduled'].includes(authority.origin)
+    if (!['plugins.dispatch', CONNECTION_TASK_TYPE].includes(input.taskType) || !['requester', 'scheduled'].includes(authority.origin)
+      || (input.taskType === CONNECTION_TASK_TYPE && (authority.origin !== 'requester' || input.siteId !== undefined
+        || queueKey !== CONNECTION_TASK_QUEUE || maxAttempts !== 1))
       || !/^[a-z][a-z0-9_-]{0,63}$/.test(authority.ownerKey) || !authority.taskKey.startsWith(`${authority.ownerKey}.`)
       || !/^[a-z][a-z0-9_-]{0,63}\.[a-z][a-z0-9_-]{0,63}$/.test(authority.taskKey)
       || !/^[1-9][0-9]{0,18}$/.test(authority.generation) || !authority.version || authority.version.length > 64
       || (authority.origin === 'requester' && !/^[1-9][0-9]*$/.test(authority.requesterUserId ?? ''))
       || (authority.origin === 'scheduled' && authority.requesterUserId !== undefined)) throw new Error('Invalid Plugin task authority');
-  } else if (input.taskType === 'plugins.dispatch') throw new Error('Plugin dispatch tasks require host authority');
+  } else if (['plugins.dispatch', CONNECTION_TASK_TYPE].includes(input.taskType)) throw new Error('Plugin tasks require host authority');
   return { ...input, queueKey, payload: structuredClone(payload), priority, maxAttempts };
 }
 

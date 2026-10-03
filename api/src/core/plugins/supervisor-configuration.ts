@@ -1,6 +1,6 @@
 export type PluginSupervisorResourceConfiguration = Readonly<{
-  maxWorkers: number; maxStarting: number; heapPerWorkerMiB: number; heapBudgetMiB: number;
-  maxInvocations: number; maxInvocationsPerWorker: number; maxHostOperations: number;
+  maxReleases: number; maxWorkers: number; maxStarting: number; heapPerWorkerMiB: number; heapBudgetMiB: number;
+  maxInvocations: number; maxInvocationsPerRelease: number; maxHostOperations: number;
   maxHostCallsPerInvocation: number;
   maxPendingRequestsPerWorker: number;
   maxTransactionsPerWorker: number; maxTransactionCommands: number;
@@ -9,8 +9,8 @@ export type PluginSupervisorResourceConfiguration = Readonly<{
 }>;
 
 export const PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS: PluginSupervisorResourceConfiguration = Object.freeze({
-  maxWorkers: 16, maxStarting: 4, heapPerWorkerMiB: 128, heapBudgetMiB: 2048,
-  maxInvocations: 64, maxInvocationsPerWorker: 16, maxHostOperations: 64,
+  maxReleases: 256, maxWorkers: 16, maxStarting: 4, heapPerWorkerMiB: 128, heapBudgetMiB: 2048,
+  maxInvocations: 64, maxInvocationsPerRelease: 16, maxHostOperations: 64,
   maxHostCallsPerInvocation: 32,
   maxPendingRequestsPerWorker: 64,
   maxTransactionsPerWorker: 8, maxTransactionCommands: 64,
@@ -19,9 +19,9 @@ export const PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS: PluginSupervisorResourceConfig
 });
 
 const ENVIRONMENT_KEYS: Readonly<Record<keyof PluginSupervisorResourceConfiguration, string>> = Object.freeze({
-  maxWorkers: 'PLUGIN_MAX_WORKERS', maxStarting: 'PLUGIN_MAX_STARTING_WORKERS',
+  maxReleases: 'PLUGIN_MAX_RELEASES', maxWorkers: 'PLUGIN_MAX_WORKERS', maxStarting: 'PLUGIN_MAX_STARTING_WORKERS',
   heapPerWorkerMiB: 'PLUGIN_WORKER_HEAP_MIB', heapBudgetMiB: 'PLUGIN_WORKER_HEAP_BUDGET_MIB',
-  maxInvocations: 'PLUGIN_MAX_INVOCATIONS', maxInvocationsPerWorker: 'PLUGIN_MAX_WORKER_INVOCATIONS',
+  maxInvocations: 'PLUGIN_MAX_INVOCATIONS', maxInvocationsPerRelease: 'PLUGIN_MAX_RELEASE_INVOCATIONS',
   maxHostOperations: 'PLUGIN_MAX_HOST_OPERATIONS', maxTransactionsPerWorker: 'PLUGIN_MAX_WORKER_TRANSACTIONS',
   maxHostCallsPerInvocation: 'PLUGIN_MAX_INVOCATION_HOST_CALLS',
   maxPendingRequestsPerWorker: 'PLUGIN_MAX_WORKER_REQUESTS',
@@ -36,7 +36,7 @@ export function pluginSupervisorResourceConfiguration(environment: NodeJS.Proces
   for (const key of Object.keys(ENVIRONMENT_KEYS) as (keyof PluginSupervisorResourceConfiguration)[]) {
     const raw = environment[ENVIRONMENT_KEYS[key]];
     if (raw === undefined) continue;
-    if (!/^\d+$/u.test(raw)) throw new Error('Plugin supervisor resource limit must be an integer.');
+    if (!/^\d+$(?![\s\S])/u.test(raw)) throw new Error('Plugin supervisor resource limit must be an integer.');
     values[key] = Number(raw);
   }
   return validatePluginSupervisorResourceConfiguration(values);
@@ -44,8 +44,8 @@ export function pluginSupervisorResourceConfiguration(environment: NodeJS.Proces
 
 export function validatePluginSupervisorResourceConfiguration(configuration: PluginSupervisorResourceConfiguration): PluginSupervisorResourceConfiguration {
   const ceilings: Record<keyof PluginSupervisorResourceConfiguration, number> = {
-    maxWorkers: 64, maxStarting: 16, heapPerWorkerMiB: 512, heapBudgetMiB: 8192,
-    maxInvocations: 256, maxInvocationsPerWorker: 32, maxHostOperations: 256,
+    maxReleases: 1024, maxWorkers: 64, maxStarting: 16, heapPerWorkerMiB: 512, heapBudgetMiB: 8192,
+    maxInvocations: 256, maxInvocationsPerRelease: 32, maxHostOperations: 256,
     maxHostCallsPerInvocation: 256,
     maxPendingRequestsPerWorker: 256,
     maxTransactionsPerWorker: 16, maxTransactionCommands: 256,
@@ -59,7 +59,7 @@ export function validatePluginSupervisorResourceConfiguration(configuration: Plu
     if (!Number.isSafeInteger(value) || value < minimum || value > ceilings[key]) throw new Error(`Plugin supervisor resource limit is invalid: ${key}`);
   }
   if (configuration.heapBudgetMiB < configuration.heapPerWorkerMiB || configuration.maxStarting > configuration.maxWorkers
-    || configuration.maxInvocationsPerWorker > configuration.maxInvocations || configuration.restartBackoffMaxMs < configuration.restartBackoffMs) {
+    || configuration.maxInvocationsPerRelease > configuration.maxInvocations || configuration.restartBackoffMaxMs < configuration.restartBackoffMs) {
     throw new Error('Plugin supervisor resource limits are inconsistent.');
   }
   return Object.freeze({ ...configuration });

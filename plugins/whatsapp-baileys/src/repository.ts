@@ -258,12 +258,20 @@ implements WhatsAppBaileysStateRepositoryContract {
     authorize(scope);
     validateRevision(revision, false);
     validateLease(leaseOwner, leaseTtlMs);
+    if (scope.cancelledAttemptId !== undefined && !/^[a-f0-9]{32}$/u.test(scope.cancelledAttemptId)) {
+      throw new InvalidWhatsAppPairingRequestError();
+    }
     return this.#runTransaction(adminContext(scope), async (client) => {
       await lockState(client, scope.networkId);
       const current = await exactChannel(client, scope.networkId, true);
       if (!current || current.revision !== revision
         || current.driver_key !== WHATSAPP_BAILEYS_DRIVER_KEY) {
         throw new WhatsAppBaileysRevisionConflictError();
+      }
+      // Core supplies this exact generation only after its physical task settles.
+      // A delivery lease or a later pairing generation must never be preempted.
+      if (scope.cancelledAttemptId !== undefined) {
+        await deleteOwnedLease(client, current.id, scope.cancelledAttemptId);
       }
       if (await activeLease(client, current.id)) throw new WhatsAppBaileysPairingConflictError();
       await saveLease(client, current.id, leaseOwner, leaseTtlMs);
@@ -589,7 +597,7 @@ function validateRevision(revision: string, allowZero: boolean): void {
 
 function validateLease(owner: string, ttlMs: number): void {
   if (!/^[A-Za-z0-9_-]{16,80}$/u.test(owner)
-    || !Number.isSafeInteger(ttlMs) || ttlMs < 1_000 || ttlMs > 180_000) {
+    || !Number.isSafeInteger(ttlMs) || ttlMs < 1 || ttlMs > 180_000) {
     throw new InvalidWhatsAppPairingRequestError();
   }
 }

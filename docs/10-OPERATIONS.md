@@ -1,12 +1,66 @@
 # Operations
 
-Requires Node.js 24, Corepack, PostgreSQL 18, and untracked `.env`. `DATABASE_URL` is the canonical PostgreSQL runtime endpoint (including host and port). Schema-changing commands prefer `MIGRATION_DATABASE_URL`, when configured, for the dedicated deployment role; both URLs must target the same database. Use a non-superuser runtime role in `app_runtime` without `BYPASSRLS`; never grant it migration privileges just to apply schema changes.
+Requires Node.js 24, pnpm 11, PostgreSQL 18, and untracked `.env`. `DATABASE_URL` is the canonical PostgreSQL runtime endpoint (including host and port). Schema-changing commands prefer `MIGRATION_DATABASE_URL`, when configured, for the dedicated deployment role; both URLs must target the same database. Use a non-superuser runtime role in `app_runtime` without `BYPASSRLS`; never grant it migration privileges just to apply schema changes.
 
 Live PostgreSQL integration tests require `DATABASE_URL` to target an explicitly disposable database with the fixture/setup privileges required by the test. A production-style RLS-restricted runtime role is expected to fail those setup operations; never grant it broader access just to make tests pass.
 
 Run `platform doctor`, `pnpm db:migrate`, then `npm run dev` or `npm start`; use `platform status|logs|stop`. `db:reset` is only for an exactly confirmed disposable database.
 
+pnpm is the pinned workspace installation/verification tool. Corepack and Turbo
+are not required by the runtime launcher. Production compilation launches the
+existing Node build worker directly under the resource profile and 15-minute
+deadline. Shortcut setup removes an old pnpm wrapper only when its bytes match
+the launcher's generated file; unrelated commands remain intact.
+
+The launcher preserves a live startup lock or process record when ownership
+cannot be inspected, including permission denial. Restore process inspection
+and rerun the command; verify the recorded PID and full command before recovering
+an orphaned lock. Empty inspection is not evidence of exit. Failed-start cleanup
+retains unverifiable records instead of silently starting another process.
+
+Queue Retry/Replay controls cannot regenerate managed connection attempts.
+Raw replay of Plugin-authority Tasks is also rejected; use their owning feature
+so requester, release, generation and original deadline remain authoritative.
+
 ## Coding preferences
+
+Installed execution budgets are owned by `supervisor-configuration.ts`.
+`PLUGIN_MAX_RELEASES` bounds retained metadata facades (default 256, maximum
+1024); each descriptor is bounded at 1 MiB. Idle facades retain no child.
+`PLUGIN_MAX_RELEASE_INVOCATIONS` bounds concurrent invocations per release
+(default 16), while global invocation, starting-worker, physical-worker, heap
+and host-operation bounds still apply. One invocation uses one fresh child;
+startup and cleanup count against the caller's original deadline. Failed physical
+cleanup fails shutdown/retirement; the process supervisor must reap the tree.
+Heap reservations are limits on V8 old-space, not an RSS or OS sandbox claim.
+
+Interactive Plugin transactions use `operation-admission.ts` before acquiring a
+database client. `PLUGIN_OPERATION_CONCURRENCY` defaults to 2 (1–16), capped at
+the configured pool size minus one; a one-connection pool cannot admit these
+operations. There is no waiting queue. `PLUGIN_OPERATION_TIMEOUT_MS` defaults
+to 5000 (100–60000), covering acquisition, authorization/fences, cold worker
+startup, effects and receipt settlement. `PLUGIN_OPERATION_CLEANUP_GRACE_MS`
+defaults to 1000 (50–5000) after cancellation/expiry. Unsettled cleanup retains
+its slot, closes admission, fails readiness and requires process replacement.
+The protected resource snapshot reports active operations and admission state.
+An unknown commit response must recover the original command; it is not proof
+of rollback. Short discovery reads and background Tasks retain their owning
+request/queue budgets.
+
+Managed pairing uses the existing durable Task queue on the separate `connections`
+lane. `CONNECTION_TASK_CONCURRENCY` defaults to 2 (1–8), capped at pool size minus
+one; a one-connection pool cannot run this lane. `CONNECTION_TASK_LIFETIME_MS`
+defaults to 120000 (1000–120000); `CONNECTION_ARTIFACT_WAIT_MS` defaults to 10000
+(100–15000), `CONNECTION_TASK_POLL_MS` to 250 (100–1000), and
+`CONNECTION_CANCEL_WAIT_MS` to 6000 (100–15000). Input/artifacts are encrypted under
+the existing vault and Task retention/capacity. An accepted attempt runs once;
+exact repeats recover its publication or safe terminal failure until original
+expiry. Reboot cannot silently regenerate a running attempt. Disconnect cancels
+and waits for settlement before exact provider-owned lease cleanup. Requester,
+release, activation, Network and task lease are fenced on each host effect.
+Migration 00081 and physical child progress/settlement checks pass. Real provider
+pairing, rendered recovery and OS reboot/restore remain required in the cutover
+plan; see `PROJECT_LOG.md` for current full regression evidence.
 
 Session feedback that changes how work should be done is a durable project preference, not a one-off note. Record the preference in `AGENTS.md`, name its generic target (rule, workflow, or authority), and apply it consistently across future sessions; keep task-specific details in the log or issue context.
 

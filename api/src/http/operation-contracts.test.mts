@@ -15,6 +15,13 @@ test('keeps managed connection routes generic and parameterized', () => {
     matchImplementedOperation('GET', ['admin', 'platform', 'channels', '12', 'connections', 'provider.web'])?.contract.operationId,
     'getPlatformManagedChannelConnection',
   );
+  for (const area of ['platform', 'network']) {
+    const segments = ['admin', area, 'channels', '12', 'connections', 'provider.web', 'recover'];
+    assert.equal(matchImplementedOperation('POST', segments)?.contract.operationId,
+      area === 'platform' ? 'recoverPlatformManagedChannelConnection' : 'recoverNetworkManagedChannelConnection');
+    assert.equal(matchImplementedOperation('GET', segments), undefined);
+    assert.equal(matchImplementedOperation('POST', [...segments, 'extra']), undefined);
+  }
 });
 
 test('does not expose an arbitrary Platform database query operation', () => {

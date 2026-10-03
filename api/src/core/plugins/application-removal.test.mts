@@ -25,7 +25,8 @@ const task: BackgroundTask = { id: '7', taskType: 'plugins.remove', queueKey: 's
   priority: 0, status: 'running', attemptCount: 1, maxAttempts: 20, availableAt: new Date(), createdAt: new Date(), updatedAt: new Date() };
 
 function database(options: { queueFull?: boolean; dependent?: boolean; cleanupFailure?: boolean; ownedStorageFailure?: boolean } = {}) {
-  let state = { requested: false, removed: false, taskId: null as string | null, settings: 125, activations: 3, widgets: 125, pending: 125, ownedRecords: 250, retainedRecords: 5, released: false, enqueues: 0 };
+  let state = { requested: false, removed: false, taskId: null as string | null, settings: 125, activations: 3, widgets: 125, pending: 125,
+    connectionPending: 3, foreignPending: 5, ownedRecords: 250, retainedRecords: 5, released: false, enqueues: 0 };
   const client = {
     async query(sql: string, values: readonly unknown[] = []) {
       if (sql.includes('SELECT removal_requested_at')) return { rows: [{ removal_requested_at: state.requested ? new Date() : null,
@@ -40,7 +41,12 @@ function database(options: { queueFull?: boolean; dependent?: boolean; cleanupFa
       if (sql.includes('currval(')) return { rows: [{ id: '7' }], rowCount: 1 };
       if (sql.includes('removal_task_id = $2')) { state.requested = true; state.taskId = String(values[1]); }
       if (sql.includes('UPDATE background_tasks job')) {
-        const count = Math.min(100, state.pending); state.pending -= count; return { rows: [], rowCount: count };
+        assert.deepEqual(values, ['text-tools', 100]);
+        const count = Math.min(100, state.pending); state.pending -= count;
+        const connections = sql.includes("task_type = 'channels.connect' AND plugin_owner_key = $1")
+          ? Math.min(100 - count, state.connectionPending) : 0;
+        state.connectionPending -= connections;
+        return { rows: [], rowCount: count + connections };
       }
       if (sql.includes('DELETE FROM setting')) {
         if (options.cleanupFailure) throw new Error('storage unavailable');
@@ -100,6 +106,8 @@ test('bounded cleanup resumes, preserves release evidence, and repeated task del
   assert.equal(complete.settings, 0); assert.equal(complete.activations, 0); assert.equal(complete.pending, 0); assert.equal(complete.released, true); assert.equal(complete.removed, true);
   assert.equal(complete.ownedRecords, 0); assert.equal(complete.retainedRecords, 5);
   assert.equal(complete.widgets, 0);
+  assert.equal(complete.connectionPending, 0);
+  assert.equal(complete.foreignPending, 5);
   await service.task().handle(task, new AbortController().signal);
   assert.deepEqual(db.snapshot(), complete);
   assert.equal((await service.request(context, 'text-tools')).status, 'removed');

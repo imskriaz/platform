@@ -11,7 +11,7 @@ import type {
   WhatsAppBaileysSocket,
   WhatsAppBaileysStateRepositoryContract,
 } from './types.ts';
-import type { PluginCredentialBinding, PluginCredentialVault } from '@platform/notification-contracts';
+import type { ManagedChannelConnectionStartContext, PluginCredentialBinding, PluginCredentialVault } from '@platform/notification-contracts';
 
 const scope = { networkId: '3', platformAdmin: false, networkAdmin: true };
 const credentialVault: PluginCredentialVault = {
@@ -113,6 +113,7 @@ function fixture(scenario: FakeSocket['scenario']) {
   return {
     socket,
     repository,
+    adapter,
     auth,
     state: () => ({ connected, releases, clears, markConnectedCalls }),
     service: (lifetimeMs = 1_000, artifactWaitMs = 20) => new WhatsAppBaileysAdminService(
@@ -142,6 +143,145 @@ test('returns a bounded encrypted pairing code and sends canonical phone digits 
   await service.disconnect(scope, { revision: '2' });
   assert.equal(testRuntime.socket.logoutCalls, 1);
   assert.equal(testRuntime.socket.closed, 1);
+});
+
+function execution(deadlineAt = Date.now() + 1_000) {
+  const controller = new AbortController();
+  const tasks: Promise<void>[] = [];
+  const context: ManagedChannelConnectionStartContext = {
+    signal: controller.signal, deadlineAt,
+    waitUntil(task) { tasks.push(task); void task.catch(() => undefined); },
+  };
+  return { context, controller, tasks };
+}
+
+test('host owns the complete socket lifetime after QR response through delayed credential persistence', async () => {
+  const runtime = fixture('qr');
+  const service = runtime.service();
+  const host = execution();
+  const attemptId = 'a'.repeat(32);
+  let leaseOwner: string | undefined;
+  runtime.repository.preparePairing = async (_scope, _revision, owner) => { leaseOwner = owner; return channel; };
+  const status = await service.startPairing({ ...scope, connectionAttemptId: attemptId }, { method: 'qr', revision: '1' }, host.context);
+  assert.equal(leaseOwner, attemptId);
+  assert.equal(status.state, 'awaiting_scan');
+  assert.equal(host.tasks.length, 1);
+  assert.equal(runtime.socket.closed, 0);
+  await assert.rejects(service.startPairing(scope, { method: 'qr', revision: '1' }));
+  runtime.socket.credentials?.({ registered: true });
+  runtime.socket.connection?.({ connection: 'open' });
+  await host.tasks[0];
+  assert.equal(runtime.state().markConnectedCalls, 1);
+  assert.equal(runtime.socket.closed, 1);
+  assert.equal(runtime.socket.connection, undefined);
+  assert.equal(runtime.socket.credentials, undefined);
+  host.controller.abort();
+  assert.equal(runtime.state().clears, 0);
+});
+
+test('host cancellation after artifact closes and drains the actual pairing task', async () => {
+  const runtime = fixture('qr');
+  const host = execution();
+  const service = runtime.service();
+  await service.startPairing(scope, { method: 'qr', revision: '1' }, host.context);
+  host.controller.abort();
+  await assert.rejects(host.tasks[0]!);
+  assert.equal(runtime.socket.closed, 1);
+  assert.equal(runtime.state().releases, 1);
+  assert.equal(runtime.socket.connection, undefined);
+  assert.equal(runtime.socket.credentials, undefined);
+});
+
+test('late adapter completion after startup cancellation is closed before registered task settles', async () => {
+  const runtime = fixture('qr');
+  let connected!: () => void;
+  const pending = new Promise<void>((resolve) => { connected = resolve; });
+  runtime.adapter.connect = async () => { await pending; return runtime.socket; };
+  const host = execution();
+  const request = runtime.service().startPairing(scope, { method: 'qr', revision: '1' }, host.context);
+  const rejected = assert.rejects(request);
+  await new Promise((resolve) => setImmediate(resolve));
+  host.controller.abort();
+  await rejected;
+  assert.equal(runtime.socket.closed, 0);
+  connected();
+  await assert.rejects(host.tasks[0]!);
+  assert.equal(runtime.socket.closed, 1);
+  assert.equal(runtime.state().releases, 1);
+  assert.equal(runtime.state().markConnectedCalls, 0);
+});
+
+test('registration rejection cancels a queued task before channel preparation', async () => {
+  const runtime = fixture('qr');
+  let prepared = 0;
+  runtime.repository.preparePairing = async () => { prepared += 1; return channel; };
+  const host = execution();
+  host.context.waitUntil = () => { throw new Error('registration closed'); };
+  await assert.rejects(runtime.service().startPairing(scope, { method: 'qr', revision: '1' }, host.context), /registration closed/u);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(prepared, 0);
+  assert.equal(runtime.socket.closed, 0);
+});
+
+test('host deadline retains its original expiry and closes a returned artifact lifetime', async () => {
+  const runtime = fixture('qr');
+  const host = execution(Date.now() + 40);
+  const keepAlive = setTimeout(() => undefined, 80);
+  try {
+    const status = await runtime.service().startPairing(scope, { method: 'qr', revision: '1' }, host.context);
+    assert.equal(Date.parse(status.expiresAt!), host.context.deadlineAt);
+    await assert.rejects(host.tasks[0]!);
+    assert.equal(runtime.socket.closed, 1);
+  } finally { clearTimeout(keepAlive); }
+});
+
+test('pre-aborted host never registers or starts a pairing task', async () => {
+  const runtime = fixture('qr');
+  const host = execution();
+  host.controller.abort();
+  await assert.rejects(runtime.service().startPairing(scope, { method: 'qr', revision: '1' }, host.context));
+  assert.equal(host.tasks.length, 0);
+  assert.equal(runtime.socket.closed, 0);
+});
+
+test('initial artifact timeout retains host ownership until a late socket closes', async () => {
+  const runtime = fixture('qr');
+  let finishConnect!: () => void;
+  const connecting = new Promise<void>((resolve) => { finishConnect = resolve; });
+  runtime.adapter.connect = async () => { await connecting; return runtime.socket; };
+  const host = execution();
+  const service = runtime.service(1_000, 10);
+  await assert.rejects(service.startPairing(scope, { method: 'qr', revision: '1' }, host.context));
+  await assert.rejects(service.startPairing(scope, { method: 'qr', revision: '1' }));
+  finishConnect();
+  await assert.rejects(host.tasks[0]!);
+  assert.equal(runtime.socket.closed, 1);
+  assert.equal(runtime.state().markConnectedCalls, 0);
+});
+
+test('failed active disconnect still settles pairing and removes listeners', async () => {
+  const runtime = fixture('qr');
+  const host = execution();
+  const service = runtime.service();
+  await service.startPairing(scope, { method: 'qr', revision: '1' }, host.context);
+  runtime.repository.disconnect = async () => { throw new Error('storage unavailable'); };
+  await assert.rejects(service.disconnect(scope, { revision: '2' }), /storage unavailable/u);
+  await assert.rejects(host.tasks[0]!);
+  assert.equal(runtime.socket.closed, 1);
+  assert.equal(runtime.socket.connection, undefined);
+  assert.equal(runtime.socket.credentials, undefined);
+});
+
+test('physical close failure rejects host settlement instead of claiming successful release', async () => {
+  const runtime = fixture('qr');
+  runtime.socket.close = async () => { throw new Error('close failed'); };
+  const host = execution();
+  await runtime.service().startPairing(scope, { method: 'qr', revision: '1' }, host.context);
+  host.controller.abort();
+  await assert.rejects(host.tasks[0]!, /close failed/u);
+  assert.equal(runtime.state().releases, 0);
+  assert.equal(runtime.socket.connection, undefined);
+  assert.equal(runtime.socket.credentials, undefined);
 });
 
 test('shares QR rotations across instances through an encrypted lease-fenced snapshot', async () => {
@@ -183,6 +323,23 @@ test('persists credentials before enabling the channel and closes the pairing so
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal((await service.status(scope)).state, 'connected');
   assert.equal(testRuntime.socket.closed, 1);
+});
+
+test('a socket that opens before an artifact returns its connected channel identity', async () => {
+  const runtime = fixture('silent');
+  const host = execution();
+  const service = runtime.service();
+  const request = service.startPairing(scope, { method: 'qr', revision: '1' }, host.context);
+  await new Promise((resolve) => setImmediate(resolve));
+  runtime.socket.credentials?.({ registered: true });
+  runtime.socket.connection?.({ connection: 'open' });
+  const status = await request;
+  assert.equal(status.state, 'connected');
+  assert.equal(status.channelId, channel.id);
+  assert.equal(status.qrCode, undefined);
+  await host.tasks[0];
+  assert.equal(runtime.socket.closed, 1);
+  assert.equal(runtime.state().markConnectedCalls, 1);
 });
 
 test('serializes duplicate open events so a linked session is enabled exactly once', async () => {

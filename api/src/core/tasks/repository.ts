@@ -30,7 +30,13 @@ export class TaskRepository {
 
   async enqueue(input: EnqueueTaskInput): Promise<string | null> {
     const task = validateTaskInput(input);
-    return this.writeTransaction({ networkId: task.networkId, siteId: task.siteId, taskProducer: true }, async (client) => {
+    return this.writeTransaction({ networkId: task.networkId, siteId: task.siteId, taskProducer: true },
+      (client) => this.enqueueInTransaction(client, task));
+  }
+
+  /** Host callers keep task admission atomic with their authorized business fence. */
+  async enqueueInTransaction(client: PoolClient, input: EnqueueTaskInput): Promise<string | null> {
+      const task = validateTaskInput(input);
       await configureTaskAdmission(client, this.resources);
       await client.query('SAVEPOINT enqueue_background_task');
       try {
@@ -60,7 +66,6 @@ export class TaskRepository {
         "SELECT currval('background_tasks_id_seq'::regclass)::text AS id",
       );
       return identity.rows[0]?.id ?? null;
-    });
   }
 
   async claim(queueKey: string, taskTypes: readonly string[] | undefined, limit: number, now = new Date()): Promise<BackgroundTask[]> {

@@ -18,11 +18,11 @@ async function fixture(body: string) {
 }
 
 const call = (signal?: AbortSignal, body?: string) => ({ target: 'notificationDriver' as const, key: 'sample.delivery',
-  method: 'send' as const, args: [{ id: '1', type: 'sample', networkId: '42' }, { body }], deadlineAt: Date.now() + 2000,
+  method: 'send' as const, args: [{ id: '1', type: 'sample', networkId: '42' }, { body }], deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
   ...(signal ? { signal } : {}) });
 const code = (expected: string) => (error: unknown) => error instanceof IsolatedPluginError
   && error.diagnosticCode === expected && error.retryable === true;
-async function until(predicate: () => boolean, timeout = 2000) {
+async function until(predicate: () => boolean, timeout = PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs) {
   const deadline = Date.now() + timeout;
   while (!predicate()) { assert.ok(Date.now() < deadline, 'resource condition did not settle'); await delay(10); }
 }
@@ -34,20 +34,25 @@ test('coalesces concurrent starts and bounds aggregate worker, heap and invocati
   const second = await fixture('return {};');
   const baseline = isolatedPluginResourceSnapshot();
   const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS,
-    maxWorkers: 1, maxStarting: 1, heapPerWorkerMiB: 32, heapBudgetMiB: 32, maxInvocations: 1, maxInvocationsPerWorker: 1 } });
+    maxWorkers: 1, maxStarting: 1, heapPerWorkerMiB: 32, heapBudgetMiB: 32, maxInvocations: 1, maxInvocationsPerRelease: 1 } });
   try {
     const [plugin, duplicate, duplicate2] = await Promise.all([supervisor.start(first.input), supervisor.start(first.input), supervisor.start(first.input)]);
     assert.equal(plugin, duplicate); assert.equal(plugin, duplicate2);
-    assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers + 1);
-    assert.equal(isolatedPluginResourceSnapshot().reserved_heap_mib, baseline.reserved_heap_mib + 32);
-    await assert.rejects(supervisor.start(second.input), code('worker.overloaded'));
+    assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers);
+    assert.equal(isolatedPluginResourceSnapshot().reserved_heap_mib, baseline.reserved_heap_mib);
+    const other = await supervisor.start(second.input);
     const controller = new AbortController();
     const pending = plugin.invoke(call(controller.signal));
     const rejected = assert.rejects(pending, code('invocation.cancelled'));
     await until(() => isolatedPluginResourceSnapshot().invocations === baseline.invocations + 1);
+    assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers + 1);
+    assert.equal(isolatedPluginResourceSnapshot().reserved_heap_mib, baseline.reserved_heap_mib + 32);
     await assert.rejects(plugin.invoke(call()), code('worker.overloaded'));
+    await assert.rejects(other.invoke(call()), code('worker.overloaded'));
+    await assert.rejects(supervisor.start({ ...second.input, version: '2.0.0' }), code('worker.overloaded'));
     controller.abort(); await rejected;
     await plugin.ping();
+    await (await supervisor.start({ ...second.input, version: '2.0.0' })).ping();
     await supervisor.close();
     assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers);
     assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
@@ -56,16 +61,16 @@ test('coalesces concurrent starts and bounds aggregate worker, heap and invocati
 });
 
 test('heartbeat retires a busy worker, retains no reservation after exit, and applies bounded restart backoff', async () => {
-  const item = await fixture('setTimeout(() => { while(true) {} }, 10); return {};');
+  const item = await fixture('while(true) {}');
   const baseline = isolatedPluginResourceSnapshot();
   const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS,
     heartbeatIntervalMs: 50, heartbeatTimeoutMs: 100, restartBackoffMs: 150, restartBackoffMaxMs: 150 } });
   try {
     const plugin = await supervisor.start(item.input);
-    await plugin.invoke(call());
+    await assert.rejects(plugin.invoke(call()), code('worker.exited'));
     await until(() => isolatedPluginResourceSnapshot().workers === baseline.workers);
     assert.equal(isolatedPluginResourceSnapshot().healthy, baseline.healthy);
-    await assert.rejects(plugin.invoke(call()), code('worker.unavailable'));
+    await assert.rejects(plugin.invoke(call()), code('worker.restart_backoff'));
     await assert.rejects(supervisor.start(item.input), code('worker.restart_backoff'));
     await delay(170);
     const replacement = await supervisor.start(item.input);
@@ -85,26 +90,27 @@ test('uncooperative cancellation settles only after worker exit and releases adm
     controller.abort(); await rejected;
     assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers);
     assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
-    await assert.rejects(plugin.ping(), code('worker.unavailable'));
+    await plugin.ping();
   } finally { await supervisor.close(); await item.cleanup(); }
 });
 
-test('configured worker invocation capacity above sixteen reaches the child and releases every listener on cancellation', async () => {
+test('per-release capacity above sixteen is bounded by physical startup admission and releases every listener', async () => {
   const item = await fixture(`await new Promise(resolve => {
     if(context.signal.aborted) resolve(); else context.signal.addEventListener('abort',resolve,{once:true});
   }); context.signal.throwIfAborted();`);
   const baseline = isolatedPluginResourceSnapshot();
   const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS,
-    maxInvocationsPerWorker: 18 } });
+    maxWorkers: 3, maxStarting: 3, heapPerWorkerMiB: 32, heapBudgetMiB: 96, maxInvocationsPerRelease: 18 } });
   try {
     const plugin = await supervisor.start(item.input);
-    const controllers = Array.from({ length: 18 }, () => new AbortController());
+    const controllers = Array.from({ length: 3 }, () => new AbortController());
     let settled = 0;
     const pending = controllers.map(controller => assert.rejects(plugin.invoke(call(controller.signal)), code('invocation.cancelled'))
       .finally(() => { settled += 1; }));
     await plugin.ping(); await delay(30);
     assert.equal(settled, 0);
-    assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations + 18);
+    assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations + 3);
+    await assert.rejects(plugin.invoke(call()), code('worker.overloaded'));
     controllers.forEach(controller => controller.abort());
     await Promise.all(pending);
     assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
@@ -122,9 +128,12 @@ test('the child consumes the configured pending RPC budget and its overload rema
     credentialVaultFactory: () => ({ seal: async () => { await gate; return 'opaque'; }, open: async () => 'value' }) });
   try {
     const plugin = await supervisor.start(item.input);
-    await assert.rejects(plugin.invoke(call()), code('host.overloaded'));
-    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations + 1);
-    release!(); await until(() => isolatedPluginResourceSnapshot().host_operations === baseline.host_operations);
+    let settled = false;
+    const pending = assert.rejects(plugin.invoke(call()), code('host.overloaded')).finally(() => { settled = true; });
+    await until(() => isolatedPluginResourceSnapshot().host_operations === baseline.host_operations + 1);
+    await delay(30); assert.equal(settled, false);
+    release!(); await pending;
+    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations);
     await plugin.ping();
   } finally { release?.(); await supervisor.close(); await item.cleanup(); }
 });
@@ -193,12 +202,15 @@ test('host operation capacity stays occupied across cancellation and worker repl
     const controller = new AbortController();
     const rejected = assert.rejects(plugin.invoke(call(controller.signal)), code('invocation.cancelled'));
     await until(() => isolatedPluginResourceSnapshot().host_operations === baseline.host_operations + 1);
-    controller.abort(); await rejected;
-    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations + 1);
+    controller.abort();
     await delay(30);
+    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations + 1);
+    assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations + 1);
     const replacement = await supervisor.start(item.input);
+    assert.equal(replacement, plugin);
     await assert.rejects(replacement.invoke(call()), code('credential.limit'));
-    release!(); await until(() => isolatedPluginResourceSnapshot().host_operations === baseline.host_operations);
+    release!(); await rejected;
+    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations);
     assert.deepEqual(await replacement.invoke(call()), {});
   } finally { release?.(); await supervisor.close(); await item.cleanup(); }
 });
@@ -226,4 +238,47 @@ test('transaction queue overflow aborts pending work without a false commit and 
     await until(() => isolatedPluginResourceSnapshot().host_operations === baseline.host_operations);
     assert.equal(commits, 0); assert.equal(rollbacks, 1);
   } finally { release?.(); await supervisor.close(); await item.cleanup(); }
+});
+
+test('release facade capacity bounds idle metadata and retirement and close return every reservation', async () => {
+  const item = await fixture('return {};'); const baseline = isolatedPluginResourceSnapshot();
+  const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS, maxReleases: 2 } });
+  try {
+    const first = await supervisor.start(item.input);
+    const second = await supervisor.start({ ...item.input, version: '2.0.0' });
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades + 2);
+    assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers);
+    assert.equal(isolatedPluginResourceSnapshot().starting, baseline.starting);
+    assert.equal(await supervisor.start(item.input), first);
+    await assert.rejects(supervisor.start({ ...item.input, version: '3.0.0' }), code('worker.overloaded'));
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades + 2);
+    await supervisor.retain([second]);
+    await assert.rejects(first.ping(), code('worker.unavailable'));
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades + 1);
+    const third = await supervisor.start({ ...item.input, version: '3.0.0' }); await third.ping();
+    await second.stop();
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades + 1);
+    const replacement = await supervisor.start({ ...item.input, version: '2.0.0' });
+    assert.notEqual(replacement, second);
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades + 2);
+    await supervisor.close();
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades);
+    assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers);
+  } finally { await supervisor.close(); await item.cleanup(); }
+});
+
+test('failed metadata validation does not consume the last release facade slot', async () => {
+  const item = await fixture('return {};'); const baseline = isolatedPluginResourceSnapshot();
+  const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS, maxReleases: 1 } });
+  try {
+    await writeFile(join(item.input.releasePath, 'server.mjs'), 'export const registration = {};');
+    await assert.rejects(supervisor.start(item.input), (error: unknown) => error instanceof IsolatedPluginError
+      && error.diagnosticCode === 'registration.surface_invalid');
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades);
+    await writeFile(join(item.input.releasePath, 'server.mjs'), `export const registration={registerContracts(scope){
+      scope.register({id:'sample.lookup',version:1,handle(){return {};}});}};`);
+    const plugin = await supervisor.start({ ...item.input, version: '2.0.0' }); await plugin.ping();
+    assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades + 1);
+  } finally { await supervisor.close(); await item.cleanup(); }
+  assert.equal(isolatedPluginResourceSnapshot().release_facades, baseline.release_facades);
 });

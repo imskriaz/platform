@@ -274,16 +274,14 @@ requires it. They have host privileges and can still block the event loop, leak
 memory or crash the process. Signed artifacts establish provenance, not harmless
 behavior. Promise flexibility only within the documented trust model.
 
-Current downloaded server releases also share one imported module and heap
-across Sites/requesters (`supervisor.ts`, `isolated-plugin-worker.mjs`). Host RPC
-and forced RLS fence each call, but executable code can retain previously
-received data and return it to another caller. AsyncLocalStorage does not isolate
-module globals. Shared workers therefore require trusted code to preserve
-caller confidentiality. Host OS/container protection alone does not close this
-gap; untrusted execution requires a fresh authorization-scoped environment or a
-proven equivalent isolation boundary. A per-Site worker still mixes requesters.
-Prove cross-caller noninterference and measure its resource cost before claiming
-secure untrusted extension support or performance parity.
+The installed-server isolation correction is authored in `supervisor.ts`:
+release metadata is retained, but each operation, Task, hook, contract and driver
+call uses a fresh child. Startup registration must match the immutable descriptor;
+the original deadline includes startup and cleanup. No executable heap survives
+between callers. Host RPC and forced RLS remain necessary. A per-Site or per-user
+shared heap would still mix public/private calls and permission changes.
+Cross-caller, lifecycle, cleanup and cold-start/resource acceptance are pending;
+authored code does not yet prove secure execution or performance parity.
 
 Isolated extensions use capability RPC and bounded resource admission. Actual
 malicious-code isolation requires OS/container policies and controlled filesystem,

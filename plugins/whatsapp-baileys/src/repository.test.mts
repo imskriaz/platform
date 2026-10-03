@@ -2,10 +2,42 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { PoolClient, QueryResult } from 'pg';
-import { WhatsAppBaileysRevisionConflictError } from './errors.ts';
+import { InvalidWhatsAppPairingRequestError, WhatsAppBaileysRevisionConflictError, WhatsAppBaileysPairingConflictError } from './errors.ts';
 import { PostgreSQLWhatsAppBaileysStateRepository } from './repository.ts';
 
 const networkScope = { networkId: '9', platformAdmin: false, networkAdmin: true };
+
+test('disconnect replaces only the physically settled exact pairing generation', async () => {
+  const cancelled = 'a'.repeat(32);
+  for (const matching of [true, false]) {
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    let active = true;
+    const repository = new PostgreSQLWhatsAppBaileysStateRepository(async (_context, operation) => operation({
+      query: async (sql: string, values: unknown[] = []) => {
+        calls.push({ sql, values });
+        if (/SELECT id::TEXT, network_id::TEXT/u.test(sql)) return { rows: [{
+          id: '8', network_id: '9', driver_key: 'whatsapp-baileys.web', status: 'disabled', revision: '2',
+        }] } as unknown as QueryResult;
+        if (/DELETE FROM channel_meta/u.test(sql)) {
+          assert.match(sql, /value_json->>'owner' = \$3/u);
+          assert.equal(values[2], cancelled);
+          if (matching) active = false;
+        }
+        if (/ AS active FROM channel_meta/u.test(sql)) return { rows: [{ active }] } as unknown as QueryResult;
+        return { rows: [] } as unknown as QueryResult;
+      },
+    } as unknown as PoolClient));
+    const request = repository.prepareDisconnect({ ...networkScope, cancelledAttemptId: cancelled }, '2', 'b'.repeat(32), 90_000);
+    if (matching) await request;
+    else await assert.rejects(request, WhatsAppBaileysPairingConflictError);
+    assert.equal(calls.some(({ sql }) => /JSONB_BUILD_OBJECT/u.test(sql)), matching);
+  }
+});
+
+test('malformed cancelled generation cannot enter a transaction', async () => {
+  const repository = new PostgreSQLWhatsAppBaileysStateRepository(async () => { throw new Error('transaction entered'); });
+  assert.throws(() => repository.prepareDisconnect({ ...networkScope, cancelledAttemptId: 'arbitrary' }, '2', 'b'.repeat(32), 90_000), InvalidWhatsAppPairingRequestError);
+});
 
 test('effective inherited Platform status is connected but uses revision zero for a Network override', async () => {
   const queries: string[] = [];

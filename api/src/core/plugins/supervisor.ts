@@ -1,10 +1,12 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { PLUGIN_HOST_SERVICES, parsePluginApplication, parsePluginRuntime, validExtensionKey, validExtensionVersion, type PluginApplication, type PluginRuntime } from '@platform/extensions';
 import type {
+  ManagedChannelConnectionStatus,
   NotificationTransactionContext,
   NotificationTransactionRunner,
   PluginContractDescriptor,
@@ -12,6 +14,7 @@ import type {
   PluginCredentialVault,
 } from '@platform/notification-contracts';
 import { withTransaction } from '../../database/pool.ts';
+import { normalizeManagedConnectionStatus } from '../channels/connection-status.ts';
 import { reportRuntimeFailure } from '../platform/runtime-failure.ts';
 import {
   HostPluginCredentialVault,
@@ -25,6 +28,7 @@ import { isAllowedPluginSql, preparePluginSql, PLUGIN_SQL_RELATIONS } from './pl
 const WORKER_PATH = fileURLToPath(new URL('./isolated-plugin-worker.mjs', import.meta.url));
 const SQL_POLICY_PATH = fileURLToPath(new URL('./plugin-sql-policy.mjs', import.meta.url));
 const COMMAND_IDENTITY_PATH = fileURLToPath(new URL('../../../../core/extensions/src/plugin-command-identity.mjs', import.meta.url));
+const MANAGED_START_PATH = fileURLToPath(new URL('./managed-start-lifetime.mjs', import.meta.url));
 const MAX_STDERR_BYTES = 8_192;
 const MAX_INVOCATION_BYTES = 1024 * 1024;
 const MAX_SQL_PARAMETERS = 64;
@@ -33,7 +37,7 @@ const CONTRACT_ID = /^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9.-]{0,63}$/u;
 
 type ResourceBudget = {
   configuration: PluginSupervisorResourceConfiguration;
-  workers: number; starting: number; heapMiB: number; healthy: number;
+  releases: number; workers: number; starting: number; heapMiB: number; healthy: number;
   invocations: number; hostOperations: number;
   children: Set<ChildProcess>; shuttingDown: boolean;
 };
@@ -41,7 +45,7 @@ type ResourceBudget = {
 function resourceBudget(): ResourceBudget {
   const state = globalThis as typeof globalThis & { platformPluginResourceBudget?: ResourceBudget };
   return state.platformPluginResourceBudget ??= { configuration: pluginSupervisorResourceConfiguration(),
-    workers: 0, starting: 0, heapMiB: 0, healthy: 0, invocations: 0, hostOperations: 0,
+    releases: 0, workers: 0, starting: 0, heapMiB: 0, healthy: 0, invocations: 0, hostOperations: 0,
     children: new Set(), shuttingDown: false };
 }
 
@@ -59,12 +63,12 @@ export function terminateIsolatedPluginChildren(): void {
 
 /** Process-local admission counters; the heap reservation is not an RSS or OS sandbox claim. */
 export type IsolatedPluginResourceSnapshot = Readonly<{
-  workers: number; starting: number; healthy: number; reserved_heap_mib: number;
+  release_facades: number; workers: number; starting: number; healthy: number; reserved_heap_mib: number;
   invocations: number; host_operations: number;
 }>;
 export function isolatedPluginResourceSnapshot(): IsolatedPluginResourceSnapshot {
   const budget = resourceBudget();
-  return { workers: budget.workers, starting: budget.starting, healthy: budget.healthy,
+  return { release_facades: budget.releases, workers: budget.workers, starting: budget.starting, healthy: budget.healthy,
     reserved_heap_mib: budget.heapMiB, invocations: budget.invocations, host_operations: budget.hostOperations };
 }
 
@@ -121,6 +125,8 @@ export type IsolatedPluginProcess = Readonly<{
     deadlineAt: number;
     signal?: AbortSignal;
     hostCall?: (service: string, input: unknown, signal: AbortSignal) => Promise<unknown>;
+    onProgress?: (value: ManagedChannelConnectionStatus) => Promise<void>;
+    transactionRunner?: NotificationTransactionRunner;
   }>): Promise<unknown>;
   stop(): Promise<void>;
 }>;
@@ -134,9 +140,10 @@ export class IsolatedPluginSupervisor {
   readonly #processes = new Map<string, IsolatedPluginProcess>();
   readonly #starts = new Map<string, Promise<IsolatedPluginProcess>>();
   readonly #canonicalStarts = new Map<string, Promise<IsolatedPluginProcess>>();
-  readonly #restarts = new Map<string, { attempts: number; after: number }>();
+  readonly #restarts = new Map<string, { attempts: number; after: number; healthySince?: number }>();
   readonly #resources: PluginSupervisorResourceConfiguration;
   readonly #onUnresponsive: () => void;
+  #cleanupFailure: unknown;
   #closed = false;
 
   constructor(options: Readonly<{
@@ -163,27 +170,28 @@ export class IsolatedPluginSupervisor {
 
   async retain(processes: readonly IsolatedPluginProcess[]): Promise<void> {
     const retained = new Set(processes);
+    await Promise.allSettled([...this.#starts.values()]);
     await Promise.all([...this.#processes.values()].filter((process) => !retained.has(process)).map((process) => process.stop()));
+    if (this.#cleanupFailure) throw this.#cleanupFailure;
   }
 
   async close(): Promise<void> {
     this.#closed = true;
     await Promise.allSettled([...this.#starts.values()]);
     await Promise.all([...this.#processes.values()].map((process) => process.stop()));
+    if (this.#cleanupFailure) throw this.#cleanupFailure;
   }
 
   async start(input: Readonly<{ key: string; version: string; releasePath: string; serverEntry: 'server.mjs' }>): Promise<IsolatedPluginProcess> {
-    if (this.#closed || resourceBudget().shuttingDown) throw new IsolatedPluginError('worker.unavailable');
+    if (this.#closed || this.#cleanupFailure || resourceBudget().shuttingDown) throw new IsolatedPluginError('worker.unavailable');
     if (!validExtensionKey(input.key) || !validExtensionVersion(input.version) || input.serverEntry !== 'server.mjs') {
       throw new IsolatedPluginError('worker.input_invalid');
     }
     const identity = `${input.key}\u0000${input.version}\u0000${resolve(input.releasePath, input.serverEntry)}`;
     const pending = this.#starts.get(identity);
     if (pending) return pending;
-    const budget = resourceBudget();
-    if (budget.starting >= Math.min(budget.configuration.maxStarting, this.#resources.maxStarting)) throw new IsolatedPluginError('worker.overloaded');
-    budget.starting += 1;
-    const work = this.#start(input).finally(() => { budget.starting -= 1; this.#starts.delete(identity); });
+    if (this.#starts.size >= this.#resources.maxStarting) throw new IsolatedPluginError('worker.overloaded');
+    const work = this.#start(input).finally(() => this.#starts.delete(identity));
     this.#starts.set(identity, work);
     return work;
   }
@@ -211,13 +219,110 @@ export class IsolatedPluginSupervisor {
         this.#processes.delete(processKey);
       }
     }
+    this.#checkBackoff(processKey);
+    const budget = resourceBudget();
+    if (budget.releases >= Math.min(this.#resources.maxReleases, budget.configuration.maxReleases)) throw new IsolatedPluginError('worker.overloaded');
+    budget.releases += 1;
+    let registration: IsolatedPluginRegistration;
+    try {
+      const metadata = await this.#spawnPhysical(input, entryPath, processKey);
+      registration = metadata.registration;
+      await metadata.stop();
+    } catch (error) { budget.releases -= 1; throw error; }
+    const lifetime = new AbortController();
+    const active = new Set<Promise<unknown>>();
+    let stopping: Promise<void> | undefined;
+    let cleanupFailure: unknown;
+    const facade: IsolatedPluginProcess = Object.freeze({
+      registration,
+      ping: async () => {
+        if (lifetime.signal.aborted || this.#closed || this.#cleanupFailure || resourceBudget().shuttingDown) throw new IsolatedPluginError('worker.unavailable');
+        this.#checkBackoff(processKey);
+      },
+      invoke: (invocation) => {
+        if (lifetime.signal.aborted || this.#closed || this.#cleanupFailure || resourceBudget().shuttingDown) return Promise.reject(new IsolatedPluginError('worker.unavailable'));
+        try { validateInvocation(invocation); this.#checkBackoff(processKey); }
+        catch (error) { return Promise.reject(error); }
+        const budget = resourceBudget();
+        if (active.size >= this.#resources.maxInvocationsPerRelease
+          || budget.invocations >= Math.min(budget.configuration.maxInvocations, this.#resources.maxInvocations)) return Promise.reject(new IsolatedPluginError('worker.overloaded'));
+        budget.invocations += 1;
+        const work = (async () => {
+          const expiry = new AbortController();
+          const timer = setTimeout(() => expiry.abort(new IsolatedPluginError('invocation.timeout')), Math.max(1, invocation.deadlineAt - Date.now()));
+          const signal = AbortSignal.any([lifetime.signal, expiry.signal, ...(invocation.signal ? [invocation.signal] : [])]);
+          let child: IsolatedPluginProcess | undefined;
+          let unreaped = false;
+          let result: unknown;
+          let failure: unknown;
+          let failed = false;
+          try {
+            child = await this.#spawnPhysical(input, entryPath, processKey, signal);
+            if (!isDeepStrictEqual(child.registration, registration)) {
+              this.#failed(processKey);
+              throw new IsolatedPluginError('worker.registration_changed');
+            }
+            if (Date.now() >= invocation.deadlineAt) throw new IsolatedPluginError('invocation.timeout');
+            result = await child.invoke({ ...invocation, signal });
+            signal.throwIfAborted();
+            const failure = this.#restarts.get(processKey);
+            if (failure) {
+              failure.healthySince ??= Date.now();
+              if (Date.now() - failure.healthySince >= this.#resources.restartBackoffMaxMs) this.#restarts.delete(processKey);
+            }
+          } catch (error) {
+            if (error instanceof IsolatedPluginError && error.diagnosticCode === 'worker.stop_timeout') {
+              unreaped = true; cleanupFailure ??= error; this.#cleanupFailure ??= error;
+            }
+            failed = true;
+            failure = error;
+          }
+          // Invocation and host reservations remain held until physical cleanup.
+          // stop() also drains host work that outlives a child cancellation.
+          try { await child?.stop(); }
+          catch (error) { cleanupFailure ??= error; this.#cleanupFailure ??= error; throw error; }
+          finally { clearTimeout(timer); }
+          if (!unreaped) budget.invocations -= 1;
+          if (signal.aborted) throw signal.reason instanceof IsolatedPluginError ? signal.reason : new IsolatedPluginError('invocation.cancelled');
+          if (Date.now() >= invocation.deadlineAt) throw new IsolatedPluginError('invocation.timeout');
+          if (failed) throw failure;
+          return result;
+        })();
+        active.add(work);
+        void work.then(() => active.delete(work), () => active.delete(work));
+        return work;
+      },
+      stop: () => {
+        if (stopping) return stopping;
+        lifetime.abort(new IsolatedPluginError('worker.unavailable'));
+        stopping = Promise.allSettled([...active]).then(() => {
+          if (cleanupFailure) throw cleanupFailure;
+          if (this.#processes.get(processKey) === facade) this.#processes.delete(processKey);
+          budget.releases -= 1;
+        });
+        return stopping;
+      },
+    });
+    this.#processes.set(processKey, facade);
+    return facade;
+  }
+
+  #checkBackoff(processKey: string): void {
     const failure = this.#restarts.get(processKey);
     if (failure && failure.after > Date.now()) throw new IsolatedPluginError('worker.restart_backoff');
+  }
+
+  async #spawnPhysical(input: Readonly<{ key: string; version: string }>, entryPath: string, processKey: string,
+    signal?: AbortSignal): Promise<IsolatedPluginProcess> {
+    signal?.throwIfAborted();
+    const budget = resourceBudget();
+    if (budget.starting >= Math.min(budget.configuration.maxStarting, this.#resources.maxStarting)) throw new IsolatedPluginError('worker.overloaded');
     const releaseWorker = acquireWorker(this.#resources);
+    budget.starting += 1;
     let credentialVault: PluginCredentialVault;
     let child: ChildProcess;
     try { credentialVault = this.#credentialVaultFactory(input.key); child = fork(WORKER_PATH, [entryPath, input.key, input.version,
-      JSON.stringify({ maxInvocations: this.#resources.maxInvocationsPerWorker, maxPendingRequests: this.#resources.maxPendingRequestsPerWorker,
+      JSON.stringify({ maxInvocations: 1, maxPendingRequests: this.#resources.maxPendingRequestsPerWorker,
         maxHostServices: PLUGIN_HOST_SERVICES.length })], {
       env: isolatedEnvironment(input.key, input.version),
       execArgv: [
@@ -226,11 +331,12 @@ export class IsolatedPluginSupervisor {
         `--allow-fs-read=${WORKER_PATH}`,
         `--allow-fs-read=${SQL_POLICY_PATH}`,
         `--allow-fs-read=${COMMAND_IDENTITY_PATH}`,
+        `--allow-fs-read=${MANAGED_START_PATH}`,
         `--allow-fs-read=${entryPath}`,
       ],
       stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    }); } catch (error) { releaseWorker(); this.#failed(processKey); throw new IsolatedPluginError('worker.start_failed', { cause: error }); }
-    child.setMaxListeners(this.#resources.maxInvocationsPerWorker + 8);
+    }); } catch (error) { budget.starting -= 1; releaseWorker(); this.#failed(processKey); throw new IsolatedPluginError('worker.start_failed', { cause: error }); }
+    child.setMaxListeners(16);
     if (child.pid !== undefined) resourceBudget().children.add(child);
     child.once('exit', () => resourceBudget().children.delete(child));
     child.once('exit', releaseWorker);
@@ -247,18 +353,24 @@ export class IsolatedPluginSupervisor {
     let registration: IsolatedPluginRegistration;
     const transactions = new Map<string, TransactionSession>();
     const invocationContexts = new Map<string, InvocationContext>();
+    const hostWork = new Set<Promise<unknown>>();
+    const trackHostWork = (work: Promise<unknown>) => {
+      hostWork.add(work);
+      void work.then(() => hostWork.delete(work), () => hostWork.delete(work));
+    };
     let activeCredentialRequests = 0;
     let activeHostRequests = 0;
     const resources = this.#resources;
     try {
-      registration = await waitForReady(child, input.key, input.version, this.#startupTimeoutMs);
+      registration = await waitForReady(child, input.key, input.version, this.#startupTimeoutMs, signal);
     } catch (error) {
-      this.#failed(processKey);
-      await terminate(child, this.#shutdownTimeoutMs, this.#onUnresponsive).catch(() => undefined);
-      throw error instanceof IsolatedPluginError
-        ? error
+      if (!signal?.aborted) this.#failed(processKey);
+      try { await terminate(child, this.#shutdownTimeoutMs, this.#onUnresponsive); }
+      catch (failure) { this.#cleanupFailure ??= failure; throw failure; }
+      throw signal?.aborted ? signal.reason instanceof IsolatedPluginError ? signal.reason : new IsolatedPluginError('invocation.cancelled')
+        : error instanceof IsolatedPluginError ? error
         : new IsolatedPluginError('worker.start_failed', { cause: error, stderrPresent: stderr.length > 0 });
-    }
+    } finally { budget.starting -= 1; }
     let stopped = false;
     let healthy = false;
     const setHealthy = (value: boolean) => {
@@ -266,19 +378,16 @@ export class IsolatedPluginSupervisor {
       healthy = value;
       resourceBudget().healthy += value ? 1 : -1;
     };
-    let heartbeat: NodeJS.Timeout | undefined;
     let probing: Promise<void> | undefined;
     let stopping: Promise<void> | undefined;
-    const readyAt = Date.now();
     ready = true;
-    let activeInvocations = 0;
+    let invoked = false;
     const runTransaction = this.#runTransaction;
     child.on('message', onHostRequest);
     child.once('exit', () => {
-      if (heartbeat) clearInterval(heartbeat);
+      clearInterval(heartbeat);
       setHealthy(false);
-      if (!stopped) this.#failed(processKey);
-      if (this.#processes.get(processKey) === process) this.#processes.delete(processKey);
+      if (!stopped && !signal?.aborted) this.#failed(processKey);
       for (const session of transactions.values()) {
         session.receive({ type: 'transaction-rollback', requestId: '' });
       }
@@ -294,7 +403,6 @@ export class IsolatedPluginSupervisor {
         probing = ping(child, this.#heartbeatTimeoutMs).then(() => {
           if (stopped || exited(child)) throw new IsolatedPluginError('worker.unavailable');
           setHealthy(true);
-          if (Date.now() - readyAt >= this.#resources.restartBackoffMaxMs) this.#restarts.delete(processKey);
         }).catch(async (error: unknown) => {
           setHealthy(false);
           await terminate(child, this.#shutdownTimeoutMs, this.#onUnresponsive).catch(() => undefined);
@@ -304,31 +412,22 @@ export class IsolatedPluginSupervisor {
       },
       invoke: async (input) => {
         if (stopped || resourceBudget().shuttingDown || child.exitCode !== null || child.killed) throw new IsolatedPluginError('worker.unavailable');
-        const budget = resourceBudget();
-        if (activeInvocations >= this.#resources.maxInvocationsPerWorker
-          || budget.invocations >= Math.min(budget.configuration.maxInvocations, this.#resources.maxInvocations)) throw new IsolatedPluginError('worker.overloaded');
-        activeInvocations += 1;
-        budget.invocations += 1;
-        try {
-          return await invoke(child, input, invocationContexts, this.#resources.cancellationGraceMs, this.#shutdownTimeoutMs, this.#onUnresponsive);
-        } finally {
-          activeInvocations -= 1;
-          budget.invocations -= 1;
-        }
+        if (invoked) throw new IsolatedPluginError('worker.unavailable');
+        invoked = true;
+        return invoke(child, input, invocationContexts, this.#resources.cancellationGraceMs, this.#shutdownTimeoutMs, this.#onUnresponsive);
       },
       stop: async () => {
         if (stopping) return stopping;
         stopped = true;
         setHealthy(false);
-        if (heartbeat) clearInterval(heartbeat);
-        stopping = stop(child, this.#shutdownTimeoutMs, this.#onUnresponsive).then(() => {
-          if (this.#processes.get(processKey) === process) this.#processes.delete(processKey);
-        }).catch((error: unknown) => { stopping = undefined; throw error; });
+        clearInterval(heartbeat);
+        stopping = stop(child, this.#shutdownTimeoutMs, this.#onUnresponsive).then(async () => {
+          await Promise.allSettled([...hostWork]);
+        }).catch((error: unknown) => { this.#cleanupFailure ??= error; stopping = undefined; throw error; });
         return stopping;
       },
     });
-    this.#processes.set(processKey, process);
-    heartbeat = setInterval(() => {
+    const heartbeat = setInterval(() => {
       if (!stopped && !probing) void process.ping().catch(() => undefined);
     }, this.#resources.heartbeatIntervalMs);
     heartbeat.unref();
@@ -339,11 +438,19 @@ export class IsolatedPluginSupervisor {
       if (!message || typeof message !== 'object' || typeof (message as { type?: unknown }).type !== 'string') return;
       const value = message as Record<string, unknown>;
       const type = value.type;
+      const liveInvocation = (identity: unknown) => {
+        const invocation = typeof identity === 'string' ? invocationContexts.get(identity) : undefined;
+        return invocation && !invocation.terminalReceived && !invocation.sealed && !invocation.hostController.signal.aborted ? invocation : undefined;
+      };
+      const deny = (invocation: InvocationContext | undefined, requestId: unknown, code: string) => {
+        if (invocation) invocation.hostFailure ??= new IsolatedPluginError(code);
+        sendTransactionError(child, requestId, code);
+      };
       if (type === 'host-call') {
         const invocation = typeof value.invocationId === 'string' ? invocationContexts.get(value.invocationId) : undefined;
-        // The first terminal worker result closes admission. Never answer stale IPC:
-        // its request may already have been retired or reused by the child.
-        if (!invocation || invocation.sealed || invocation.hostController.signal.aborted) return;
+        // The first terminal worker result closes new admission. Existing host
+        // work still settles so an already-awaiting Plugin promise can resolve.
+        if (!invocation || invocation.terminalReceived || invocation.sealed || invocation.hostController.signal.aborted) return;
         const respond = (ok: boolean, result: unknown) => {
           if (!child.connected || invocation.sealed || invocation.hostController.signal.aborted
             || invocationContexts.get(String(value.invocationId)) !== invocation) return;
@@ -362,7 +469,7 @@ export class IsolatedPluginSupervisor {
         }
         if (!validRequestId(value.requestId) || !invocation?.hostCall || typeof value.service !== 'string'
           || !registration.runtime?.services.includes(value.service as PluginRuntime['services'][number])
-          || jsonBytes(value.input) > 64 * 1024 || activeHostRequests >= resources.maxInvocationsPerWorker || invocation.hostCalls >= resources.maxHostCallsPerInvocation
+          || jsonBytes(value.input) > 64 * 1024 || activeHostRequests >= resources.maxPendingRequestsPerWorker || invocation.hostCalls >= resources.maxHostCallsPerInvocation
           || invocation.hostController.signal.aborted) {
           return fail('host.unavailable');
         }
@@ -370,53 +477,103 @@ export class IsolatedPluginSupervisor {
         if (!release) return fail('host.overloaded');
         invocation.hostRequestIds.add(value.requestId);
         invocation.hostCalls += 1; invocation.pendingHostCalls += 1; activeHostRequests += 1;
-        void Promise.resolve().then(() => invocation.hostCall!(value.service as string, value.input, invocation.hostController.signal)).then((result) => {
+        trackHostWork(Promise.resolve().then(() => invocation.hostCall!(value.service as string, value.input, invocation.hostController.signal)).then((result) => {
           if (jsonBytes(result) <= 64 * 1024) respond(true, result);
           else fail('host.result_invalid');
         }, () => fail('host.failed')).finally(() => {
           invocation.pendingHostCalls -= 1; activeHostRequests -= 1; release();
           invocation.onHostSettled?.();
-        }).catch(() => { /* Settlement must never create an unhandled promise. */ });
-      } else if (type === 'transaction-begin') {
-        if (!validRequestId(value.id) || typeof value.invocationId !== 'string'
-          || !validRequestId(value.requestId)) return;
-        const context = invocationContexts.get(value.invocationId);
-        if (!context?.context || context.hostController.signal.aborted) return sendTransactionError(child, value.requestId, 'transaction.invocation_invalid');
-        const id = value.id;
-        if (transactions.has(id) || transactions.size >= resources.maxTransactionsPerWorker) return sendTransactionError(child, value.requestId, 'transaction.limit');
+        }).catch(() => { /* Settlement must never create an unhandled promise. */ }));
+      } else if (type === 'managed-progress') {
+        const invocation = typeof value.invocationId === 'string' ? invocationContexts.get(value.invocationId) : undefined;
+        if (!invocation || invocation.terminalReceived || invocation.sealed || invocation.hostController.signal.aborted) return;
+        const fail = (code: string) => {
+          invocation.hostFailure ??= new IsolatedPluginError(code);
+          sendTransactionError(child, value.requestId, code);
+        };
+        if (!validRequestId(value.requestId) || invocation.hostRequestIds.has(value.requestId)
+          || !invocation.onProgress || invocation.progressPublished || jsonBytes(value.value) > 64 * 1024
+          || activeHostRequests >= resources.maxPendingRequestsPerWorker
+          || invocation.hostCalls >= resources.maxHostCallsPerInvocation) return fail('invocation.progress_invalid');
+        let status: ManagedChannelConnectionStatus;
+        try { status = normalizeManagedConnectionStatus(value.value); }
+        catch { return fail('invocation.progress_invalid'); }
         const release = acquireHostOperation(resources);
-        if (!release) return sendTransactionError(child, value.requestId, 'transaction.limit');
-        const session = createTransactionSession(child, value.requestId, context, runTransaction, resources.maxTransactionCommands,
-          () => { transactions.delete(id); release(); });
+        if (!release) return fail('host.overloaded');
+        invocation.progressPublished = true;
+        invocation.hostRequestIds.add(value.requestId);
+        invocation.hostCalls += 1; invocation.pendingHostCalls += 1; activeHostRequests += 1;
+        trackHostWork(Promise.resolve().then(() => {
+          invocation.hostController.signal.throwIfAborted();
+          return invocation.onProgress!(status);
+        }).then(() => {
+          if (!invocation.hostController.signal.aborted && child.connected)
+            sendTransactionResult(child, value.requestId, true, undefined);
+        }, () => fail('invocation.progress_failed')).finally(() => {
+          invocation.pendingHostCalls -= 1; activeHostRequests -= 1; release(); invocation.onHostSettled?.();
+        }));
+      } else if (type === 'transaction-begin') {
+        const context = liveInvocation(value.invocationId);
+        if (!validRequestId(value.id) || typeof value.invocationId !== 'string'
+          || !validRequestId(value.requestId)) return deny(context, value.requestId, 'transaction.invocation_invalid');
+        if (!context?.context) return deny(context, value.requestId, 'transaction.invocation_invalid');
+        if (context.hostRequestIds.has(value.requestId)) return deny(context, value.requestId, 'transaction.invocation_invalid');
+        const id = value.id;
+        if (transactions.has(id) || transactions.size >= resources.maxTransactionsPerWorker
+          || context.hostCalls >= resources.maxHostCallsPerInvocation) return deny(context, value.requestId, 'transaction.limit');
+        const release = acquireHostOperation(resources);
+        if (!release) return deny(context, value.requestId, 'transaction.limit');
+        context.hostRequestIds.add(value.requestId); context.hostCalls += 1; context.pendingHostCalls += 1;
+        const session = createTransactionSession(child, value.requestId, context, context.transactionRunner ?? runTransaction, resources.maxTransactionCommands,
+          () => { transactions.delete(id); release(); context.pendingHostCalls -= 1; context.onHostSettled?.(); });
         transactions.set(id, session);
-        session.start().catch(() => undefined);
+        trackHostWork(session.start());
       } else if (type === 'credential-seal' || type === 'credential-open') {
+        const invocation = liveInvocation(value.invocationId);
         if (!validRequestId(value.requestId) || typeof value.invocationId !== 'string'
-          || !invocationContexts.get(value.invocationId)?.context || invocationContexts.get(value.invocationId)?.hostController.signal.aborted) {
-          return sendTransactionError(child, value.requestId, 'credential.invocation_invalid');
+          || !invocation?.context || invocation.sealed || invocation.hostController.signal.aborted) {
+          return deny(invocation, value.requestId, 'credential.invocation_invalid');
         }
-        if (activeCredentialRequests >= resources.maxInvocationsPerWorker) {
-          return sendTransactionError(child, value.requestId, 'credential.limit');
+        if (invocation.hostRequestIds.has(value.requestId)) return deny(invocation, value.requestId, 'credential.invocation_invalid');
+        if (activeCredentialRequests >= resources.maxPendingRequestsPerWorker || invocation.hostCalls >= resources.maxHostCallsPerInvocation) {
+          return deny(invocation, value.requestId, 'credential.limit');
         }
         const maximum = type === 'credential-seal'
           ? MAXIMUM_PLUGIN_CREDENTIAL_BYTES
           : MAXIMUM_PLUGIN_CIPHERTEXT_BYTES;
         if (typeof value.value !== 'string' || Buffer.byteLength(value.value, 'utf8') < 1
           || Buffer.byteLength(value.value, 'utf8') > maximum) {
-          return sendTransactionError(child, value.requestId, 'credential.value_invalid');
+          return deny(invocation, value.requestId, 'credential.value_invalid');
         }
         const operation = type === 'credential-seal' ? credentialVault.seal.bind(credentialVault) : credentialVault.open.bind(credentialVault);
         const release = acquireHostOperation(resources);
-        if (!release) return sendTransactionError(child, value.requestId, 'credential.limit');
+        if (!release) return deny(invocation, value.requestId, 'credential.limit');
         activeCredentialRequests += 1;
-        void Promise.resolve().then(() => operation(value.binding as PluginCredentialBinding, value.value as string)).then(
-          (result) => sendTransactionResult(child, value.requestId, true, result),
-          () => sendTransactionError(child, value.requestId, 'credential.failed'),
-        ).finally(() => { activeCredentialRequests -= 1; release(); });
+        invocation.hostRequestIds.add(value.requestId); invocation.hostCalls += 1; invocation.pendingHostCalls += 1;
+        trackHostWork(Promise.resolve().then(() => {
+          invocation.hostController.signal.throwIfAborted();
+          const effect = async () => {
+            invocation.hostController.signal.throwIfAborted();
+            return operation(value.binding as PluginCredentialBinding, value.value as string);
+          };
+          return invocation.transactionRunner ? invocation.transactionRunner(invocation.context!, effect) : effect();
+        }).then(
+          (result) => {
+            if (child.connected && !invocation.sealed && !invocation.hostController.signal.aborted
+              && invocationContexts.get(String(value.invocationId)) === invocation)
+              sendTransactionResult(child, value.requestId, true, result);
+          },
+          () => { invocation.hostFailure ??= new IsolatedPluginError('credential.failed'); sendTransactionError(child, value.requestId, 'credential.failed'); },
+        ).finally(() => { activeCredentialRequests -= 1; release(); invocation.pendingHostCalls -= 1; invocation.onHostSettled?.(); }));
       } else {
         const session = typeof value.id === 'string' ? transactions.get(value.id) : undefined;
         if (session) session.receive(value);
-        else if (typeof type === 'string' && type.startsWith('transaction-')) sendTransactionError(child, value.requestId, 'transaction.unavailable');
+        else if (typeof type === 'string' && type.startsWith('transaction-')) {
+          // Each physical child owns exactly one invocation. An invented session
+          // cannot evade its failure fence by omitting the invocation identity.
+          const active = [...invocationContexts.values()].find((invocation) => !invocation.sealed && !invocation.hostController.signal.aborted);
+          deny(active, value.requestId, 'transaction.unavailable');
+        }
       }
     }
   }
@@ -435,10 +592,14 @@ type InvocationContext = {
   context?: NotificationTransactionContext;
   allowedRelations: readonly string[];
   hostCall?: (service: string, input: unknown, signal: AbortSignal) => Promise<unknown>;
+  onProgress?: Parameters<IsolatedPluginProcess['invoke']>[0]['onProgress'];
+  transactionRunner?: NotificationTransactionRunner;
+  progressPublished?: boolean;
   hostCalls: number;
   pendingHostCalls: number;
   hostRequestIds: Set<string>;
   hostFailure?: Error;
+  terminalReceived: boolean;
   sealed: boolean;
   onHostSettled?: () => void;
   hostController: AbortController;
@@ -462,7 +623,17 @@ function createTransactionSession(
   let failure: string | undefined;
   let terminal: TransactionCommand | undefined;
   let queuedBytes = 0;
-  const fail = (code: string) => { failure ??= code; wake?.(); };
+  let commandCount = 0;
+  const commandIds = new Set<string>();
+  let terminalQueued = false;
+  const fail = (code: string) => {
+    failure ??= code;
+    // Capacity denial is a bounded, retryable host response. A Plugin may
+    // catch it and return a safe result; it must not be mistaken for a
+    // committed transaction, but it also must not poison the whole invocation.
+    if (code !== 'transaction.queue_full') invocation.hostFailure ??= new IsolatedPluginError(code);
+    wake?.();
+  };
   const onAbort = () => fail('transaction.cancelled');
   invocation.hostController.signal.addEventListener('abort', onAbort, { once: true });
   if (invocation.hostController.signal.aborted) onAbort();
@@ -480,17 +651,23 @@ function createTransactionSession(
     receive(message) {
       if (finished || !['transaction-query', 'transaction-commit', 'transaction-rollback'].includes(String(message.type))) return;
       if (failure) { sendTransactionError(child, message.requestId, failure); return; }
-      if (queue.length >= maxCommands) {
-        sendTransactionError(child, message.requestId, 'transaction.queue_full');
+      if (!validRequestId(message.requestId) || commandIds.has(message.requestId)) {
+        fail('transaction.command_invalid'); sendTransactionError(child, message.requestId, 'transaction.command_invalid');
+        return;
+      }
+      if (terminalQueued) { fail('transaction.command_invalid'); sendTransactionError(child, message.requestId, 'transaction.command_invalid'); return; }
+      if (queue.length >= maxCommands || commandCount >= maxCommands) {
+        fail('transaction.queue_full'); sendTransactionError(child, message.requestId, 'transaction.queue_full');
         fail('transaction.queue_full');
         return;
       }
       const bytes = jsonBytes(message);
       if (bytes + queuedBytes > MAX_INVOCATION_BYTES) {
-        sendTransactionError(child, message.requestId, 'transaction.query_invalid');
-        fail('transaction.query_invalid');
+        fail('transaction.query_invalid'); sendTransactionError(child, message.requestId, 'transaction.query_invalid');
         return;
       }
+      commandIds.add(message.requestId); commandCount += 1;
+      if (message.type === 'transaction-commit' || message.type === 'transaction-rollback') terminalQueued = true;
       queue.push(message);
       queuedBytes += bytes;
       wake?.();
@@ -498,6 +675,7 @@ function createTransactionSession(
     async start() {
       const safeContext = transactionContext(invocation.context);
       if (!safeContext) {
+        fail('transaction.context_invalid');
         sendTransactionError(child, beginRequestId, 'transaction.context_invalid');
         finished = true;
         invocation.hostController.signal.removeEventListener('abort', onAbort);
@@ -515,14 +693,15 @@ function createTransactionSession(
                 || !Array.isArray(command.values) || command.sql.length === 0
                 || command.values.length > MAX_SQL_PARAMETERS || jsonBytes(command.values) > MAX_INVOCATION_BYTES
                 || !isAllowedPluginSql(command.sql, invocation.allowedRelations)) {
-                sendTransactionError(child, command.requestId, 'transaction.query_invalid');
-                continue;
+                fail('transaction.query_invalid'); sendTransactionError(child, command.requestId, 'transaction.query_invalid');
+                throw new IsolatedPluginError('transaction.query_invalid');
               }
               try {
                 const result = await client.query(preparePluginSql(command.sql, invocation.allowedRelations), command.values);
                 if (failure) throw new IsolatedPluginError(failure);
                 if (!Array.isArray(result.rows) || result.rows.length > MAX_SQL_ROWS || jsonBytes(result.rows) > MAX_INVOCATION_BYTES) {
-                  sendTransactionError(child, command.requestId, 'transaction.result_too_large');
+                  fail('transaction.result_too_large'); sendTransactionError(child, command.requestId, 'transaction.result_too_large');
+                  throw new IsolatedPluginError('transaction.result_too_large');
                 } else {
                   sendTransactionResult(child, command.requestId, true, result);
                 }
@@ -545,6 +724,9 @@ function createTransactionSession(
         if (terminal?.type === 'transaction-rollback' && error instanceof IsolatedPluginError && error.diagnosticCode === 'transaction.rolled_back') {
           sendTransactionResult(child, terminal.requestId, true, undefined);
         } else {
+          if (failure !== 'transaction.queue_full') {
+            invocation.hostFailure ??= new IsolatedPluginError(failure ?? 'transaction.failed');
+          }
           sendTransactionError(child, terminal?.requestId ?? beginRequestId, failure ?? 'transaction.failed');
         }
         for (const command of queue) sendTransactionError(child, command.requestId, 'transaction.failed');
@@ -590,6 +772,18 @@ function validRequestId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9-]{1,96}$/u.test(value);
 }
 
+function validateInvocation(input: Parameters<IsolatedPluginProcess['invoke']>[0]): void {
+  if (!['notificationDriver', 'managedConnection', 'pluginContract', 'pluginOperation', 'pluginTask', 'pluginHook'].includes(input.target)
+    || !['send', 'status', 'start', 'disconnect', 'invoke'].includes(input.method)
+    || typeof input.key !== 'string' || input.key.length > 129 || input.key.trim() !== input.key
+    || !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$/u.test(input.key)
+    || !Array.isArray(input.args) || jsonBytes(input.args) > MAX_INVOCATION_BYTES
+    || (input.onProgress !== undefined && (typeof input.onProgress !== 'function' || input.target !== 'managedConnection' || input.method !== 'start'))
+    || (input.transactionRunner !== undefined && typeof input.transactionRunner !== 'function')
+    || !Number.isSafeInteger(input.deadlineAt) || input.deadlineAt <= Date.now()
+    || input.deadlineAt > Date.now() + 120_000 || input.signal?.aborted) throw new IsolatedPluginError('invocation.invalid');
+}
+
 function invoke(
   child: ChildProcess,
   input: Parameters<IsolatedPluginProcess['invoke']>[0],
@@ -598,14 +792,7 @@ function invoke(
   shutdownTimeoutMs = resourceBudget().configuration.shutdownTimeoutMs,
   onUnresponsive: () => void = () => reportRuntimeFailure('plugin_worker_unresponsive'),
 ): Promise<unknown> {
-  if (!['notificationDriver', 'managedConnection', 'pluginContract', 'pluginOperation', 'pluginTask', 'pluginHook'].includes(input.target)
-    || !['send', 'status', 'start', 'disconnect', 'invoke'].includes(input.method)
-    || !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$/u.test(input.key)
-    || !Array.isArray(input.args) || jsonBytes(input.args) > MAX_INVOCATION_BYTES
-    || !Number.isSafeInteger(input.deadlineAt) || input.deadlineAt <= Date.now()
-    || input.deadlineAt > Date.now() + 120_000 || input.signal?.aborted) {
-    return Promise.reject(new IsolatedPluginError('invocation.invalid'));
-  }
+  try { validateInvocation(input); } catch (error) { return Promise.reject(error); }
   const id = randomUUID();
   const brokerTarget = input.target === 'pluginOperation' || input.target === 'pluginTask';
   const sdkTarget = brokerTarget || input.target === 'pluginHook';
@@ -613,7 +800,9 @@ function invoke(
     context: sdkTarget ? undefined : invocationTransactionContext(input),
     allowedRelations: sdkTarget ? [] : PLUGIN_SQL_RELATIONS,
     ...(brokerTarget && input.hostCall ? { hostCall: input.hostCall } : {}), hostCalls: 0, pendingHostCalls: 0,
-    hostRequestIds: new Set(), sealed: false, hostController: new AbortController(),
+    ...(input.onProgress ? { onProgress: input.onProgress } : {}),
+    ...(input.transactionRunner ? { transactionRunner: input.transactionRunner } : {}),
+    hostRequestIds: new Set(), terminalReceived: false, sealed: false, hostController: new AbortController(),
   };
   invocationContexts.set(id, invocation);
   return new Promise((resolvePromise, reject) => {
@@ -634,7 +823,7 @@ function invoke(
         || (message as { id?: unknown }).id !== id) return;
       if (terminalReceived) return;
       terminalReceived = true;
-      invocation.sealed = true;
+      invocation.terminalReceived = true;
       const result = message as { ok?: unknown; value?: unknown; error?: unknown };
       if (cancelError) return finish(cancelError);
       if (result.ok === true && jsonBytes(result.value) <= MAX_INVOCATION_BYTES) {
@@ -673,6 +862,7 @@ function invoke(
     try { child.send({
       type: 'invoke', id, target: input.target, key: input.key, method: input.method,
       args: input.args, deadlineAt: input.deadlineAt,
+      progress: Boolean(input.onProgress),
     }, (error) => {
       if (error) cancel(new IsolatedPluginError('worker.send_failed', { cause: error }));
     }); } catch (error) { cancel(new IsolatedPluginError('worker.send_failed', { cause: error })); }
@@ -724,11 +914,12 @@ export class IsolatedPluginError extends Error {
   }
 }
 
-function waitForReady(child: ChildProcess, key: string, version: string, timeoutMs: number): Promise<IsolatedPluginRegistration> {
+function waitForReady(child: ChildProcess, key: string, version: string, timeoutMs: number, signal?: AbortSignal): Promise<IsolatedPluginRegistration> {
   return new Promise((resolvePromise, reject) => {
     const timer = setTimeout(() => finish(new IsolatedPluginError('worker.start_timeout')), timeoutMs);
     const onError = (error: Error) => finish(new IsolatedPluginError('worker.start_failed', { cause: error }));
     const onExit = () => finish(new IsolatedPluginError('worker.exited'));
+    const onAbort = () => finish(signal?.reason instanceof IsolatedPluginError ? signal.reason : new IsolatedPluginError('invocation.cancelled'));
     const onMessage = (message: unknown) => {
       try {
         if (isFailure(message)) return finish(new IsolatedPluginError(message.diagnosticCode));
@@ -743,12 +934,15 @@ function waitForReady(child: ChildProcess, key: string, version: string, timeout
       child.off('error', onError);
       child.off('exit', onExit);
       child.off('message', onMessage);
+      signal?.removeEventListener('abort', onAbort);
       if (error) reject(error);
       else resolvePromise(value!);
     };
     child.once('error', onError);
     child.once('exit', onExit);
     child.on('message', onMessage);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) onAbort();
   });
 }
 
@@ -813,6 +1007,7 @@ async function terminate(child: ChildProcess, timeoutMs: number, onUnresponsive:
 }
 function parseRegistration(message: unknown, key: string, version: string): IsolatedPluginRegistration | undefined {
   if (!message || typeof message !== 'object' || (message as { type?: unknown }).type !== 'ready') return undefined;
+  if (jsonBytes(message) > MAX_INVOCATION_BYTES) throw new IsolatedPluginError('worker.protocol_invalid');
   const value = message as Record<string, unknown>;
   if (value.protocolVersion !== 2 || value.key !== key || value.version !== version
     || !Array.isArray(value.notificationDrivers) || !Array.isArray(value.managedConnections)
@@ -829,7 +1024,7 @@ function parseRegistration(message: unknown, key: string, version: string): Isol
       || !descriptor.id.startsWith(`${key}.`) || !Number.isSafeInteger(descriptor.version)
       || (descriptor.version as number) < 1 || (descriptor.version as number) > 2_147_483_647;
   })) throw new IsolatedPluginError('worker.protocol_invalid');
-  return Object.freeze({
+  return freezeRegistrationValue<IsolatedPluginRegistration>({
     protocolVersion: 2,
     key,
     version,
@@ -839,6 +1034,14 @@ function parseRegistration(message: unknown, key: string, version: string): Isol
     ...(value.application === undefined ? {} : { application: parsePluginApplication(value.application, key) }),
     ...(value.runtime === undefined ? {} : { runtime: parsePluginRuntime(value.runtime, key) }),
   });
+}
+
+function freezeRegistrationValue<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) freezeRegistrationValue(item);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 function isFailure(message: unknown): message is { type: 'failed'; diagnosticCode: string } {

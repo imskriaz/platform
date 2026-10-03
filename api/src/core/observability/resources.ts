@@ -1,11 +1,13 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { databasePool } from '../../database/pool.ts';
 import { isolatedPluginResourceSnapshot } from '../plugins/supervisor.ts';
+import { pluginOperationResourceSnapshot } from '../plugins/operation-admission.ts';
 
 type PoolResources = { totalCount: number; idleCount: number; waitingCount: number };
 type State = typeof globalThis & { platformResourceMonitor?: ReturnType<typeof monitorEventLoopDelay> };
 
 export function startResourceMonitoring(): void {
+  pluginOperationResourceSnapshot();
   const state = globalThis as State;
   if (state.platformResourceMonitor) return;
   state.platformResourceMonitor = monitorEventLoopDelay({ resolution: 20 });
@@ -35,5 +37,6 @@ export function resourceSnapshot(pool: () => PoolResources = databasePool) {
     pool_available: database !== undefined, pool_total: database?.totalCount ?? 0,
     pool_idle: database?.idleCount ?? 0, pool_waiting: database?.waitingCount ?? 0,
     plugin_workers: isolatedPluginResourceSnapshot(),
+    plugin_operations: pluginOperationResourceSnapshot(),
   };
 }

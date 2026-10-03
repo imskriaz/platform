@@ -3,7 +3,7 @@
 import {
   ApiError,
   type ChannelConfiguration,
-  type ManagedChannelConnectionArtifact,
+  type ManagedChannelConnectionStartResult,
   type ManagedChannelConnectionProvider,
   type ManagedChannelConnectionState,
   type StartManagedChannelConnectionInput,
@@ -46,10 +46,13 @@ export function ManagedChannelConnectionDialog({
   queryError,
   startError,
   startPending,
+  recoverError,
+  recoverPending,
   disconnectError,
   disconnectPending,
   onRetry,
   onStart,
+  onRecover,
   onDisconnect,
   onClose,
   pluginsHref,
@@ -64,10 +67,13 @@ export function ManagedChannelConnectionDialog({
   queryError: ApiError | null;
   startError: ApiError | null;
   startPending: boolean;
+  recoverError: ApiError | null;
+  recoverPending: boolean;
   disconnectError: ApiError | null;
   disconnectPending: boolean;
   onRetry: () => void;
-  onStart: (input: StartManagedChannelConnectionInput, onSuccess: (result: ManagedChannelConnectionArtifact) => void) => void;
+  onStart: (input: StartManagedChannelConnectionInput, onSuccess: (result: ManagedChannelConnectionStartResult) => void) => void;
+  onRecover: (onSuccess: (result: ManagedChannelConnectionStartResult) => void) => void;
   onDisconnect: (revision: string) => void;
   onClose: () => void;
   pluginsHref: string;
@@ -83,7 +89,7 @@ export function ManagedChannelConnectionDialog({
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
   const [now, setNow] = useState<number | undefined>();
-  const pending = startPending || disconnectPending;
+  const pending = startPending || recoverPending || disconnectPending;
   const methodSupported = provider?.artifact_kinds.includes(method) ?? false;
   const exactConnection = ownsManagedConnection(area, connection);
   const inheritedConnected = area === 'network' && connection?.status === 'connected' && !exactConnection;
@@ -126,6 +132,17 @@ export function ManagedChannelConnectionDialog({
 
   if (!open) return null;
 
+  function acceptResult(started: ManagedChannelConnectionStartResult) {
+    setAttemptEnd(null);
+    setPhone('');
+    if (started.status === 'connected') {
+      setArtifact(null);
+      return;
+    }
+    setArtifact({ revision: started.revision, expiresAt: started.expires_at,
+      kind: started.artifact.kind, value: started.artifact.value });
+  }
+
   function startPairing() {
     if (!channel || !provider) return;
     setLocalError('');
@@ -143,15 +160,7 @@ export function ManagedChannelConnectionDialog({
       method === 'qr'
         ? { artifact_kind: 'qr', revision: channel.revision }
         : { artifact_kind: 'pairing_code', recipient: normalizedPhone, revision: channel.revision },
-      (started) => {
-        setAttemptEnd(null);
-        setArtifact({
-          revision: started.revision,
-          expiresAt: started.expires_at,
-          kind: started.artifact.kind,
-          value: started.artifact.value,
-        });
-      },
+      acceptResult,
     );
   }
 
@@ -177,6 +186,9 @@ export function ManagedChannelConnectionDialog({
   const expiredAttempt = state === 'disconnected' && attemptEnd === 'expired';
   const invalidatedAttempt = state === 'disconnected' && attemptEnd === 'invalidated';
   const mutationError = startError ? managedConnectionMutationError(startError, 'start') : '';
+  const uncertainStart = Boolean(startError && (startError.status === 0 || startError.status >= 500));
+  const recoveryAvailable = !artifactMatches && (uncertainStart || state === 'connecting'
+    || state === 'awaiting_artifact' || Boolean(queryError && (queryError.status === 0 || queryError.status >= 500)));
 
   return (
     <Dialog open onOpenChange={(nextOpen) => !nextOpen && !pending && onClose()}>
@@ -212,6 +224,7 @@ export function ManagedChannelConnectionDialog({
         ) : (
           <>
             <DialogBody className="max-h-[70vh]">
+              {recoverError && <Notice tone="error">{managedConnectionMutationError(recoverError, 'recover')}</Notice>}
               {loading && !connection ? (
                 <div className="space-y-3" aria-label="Loading provider connection" aria-busy="true">
                   <div className="h-5 w-36 animate-pulse rounded bg-slate-200" />
@@ -254,7 +267,7 @@ export function ManagedChannelConnectionDialog({
                       onCopy={copyPairingCode}
                     />
                   ) : effectiveState === 'awaiting_artifact' ? (
-                    <PairingRecovery message="The current code is no longer available in this browser. Wait for this attempt to expire, then generate a new one." />
+                    <PairingRecovery message="The current code is no longer available in this browser. Recover the active attempt to continue linking." />
                   ) : expiredAttempt ? (
                     <PairingRecovery message="The connection code expired before the provider was linked. Generate a new code to try again." />
                   ) : invalidatedAttempt ? (
@@ -267,14 +280,19 @@ export function ManagedChannelConnectionDialog({
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Close</Button>
+              {recoveryAvailable && channel && provider && (
+                <Button type="button" disabled={pending} onClick={() => onRecover(acceptResult)}>
+                  {recoverPending ? 'Recovering…' : 'Recover connection'}
+                </Button>
+              )}
               {connection?.available && connection.status === 'connected' && exactConnection ? (
                 <Button type="button" variant="destructive" disabled={pending} onClick={() => setConfirmDisconnect(true)}>Disconnect</Button>
               ) : connection?.available && inheritedConnected && !artifactMatches ? (
-                <Button type="button" disabled={pending || !channel || !methodSupported} onClick={startPairing}>
+                <Button type="button" disabled={pending || uncertainStart || !channel || !methodSupported} onClick={startPairing}>
                   {startPending ? 'Preparing…' : method === 'qr' ? 'Show Network QR code' : 'Get Network pairing code'}
                 </Button>
               ) : connection?.available && !artifactMatches && canStartPairing(connection.status) ? (
-                <Button type="button" disabled={pending || !channel || !methodSupported} onClick={startPairing}>
+                <Button type="button" disabled={pending || uncertainStart || !channel || !methodSupported} onClick={startPairing}>
                   {startPending ? 'Preparing…' : method === 'qr' ? 'Show QR code' : 'Get pairing code'}
                 </Button>
               ) : null}
@@ -445,7 +463,8 @@ export function ownsManagedConnection(area: NotificationArea, connection: Manage
   return area === 'platform' ? connection.source === 'platform' : connection.source === 'network';
 }
 
-function managedConnectionMutationError(error: ApiError, action: 'start' | 'disconnect'): string {
+function managedConnectionMutationError(error: ApiError, action: 'start' | 'disconnect' | 'recover'): string {
+  if (action === 'start' && error.status >= 500) return 'The linking result is unknown. Recover the current attempt before starting again.';
   if (error.code === 'managed_connection_conflict') {
     return 'Another linking attempt is active. Wait for it to finish or expire before trying again.';
   }
@@ -453,6 +472,7 @@ function managedConnectionMutationError(error: ApiError, action: 'start' | 'disc
     return 'Wait a moment before generating another connection code.';
   }
   if (error.code === 'managed_connection_unavailable') {
+    if (action === 'recover') return 'No current attempt could be recovered. Refresh the connection state. If linking has ended, close this window and start again.';
     return 'This provider is not ready. Confirm its Plugin is active, then ask the service operator to finish secure connection storage setup.';
   }
   if (error.code === 'managed_connection_revision_conflict') {
@@ -460,9 +480,9 @@ function managedConnectionMutationError(error: ApiError, action: 'start' | 'disc
   }
   if ([401, 403].includes(error.status)) return 'You no longer have permission to manage this connection.';
   if (error.status === 0 || error.code === 'request_timeout' || error.code === 'network_unavailable') {
-    return action === 'start'
-      ? 'A connection code was not created. Check your connection and try again.'
-      : 'The provider was not disconnected. Check your connection and try again.';
+    return action === 'disconnect'
+      ? 'The disconnect result is unknown. Refresh the connection state before trying again.'
+      : 'Linking may still be active. Check your connection and recover the current attempt before starting again.';
   }
   if (error.code === 'managed_connection_invalid_request') {
     return 'Check the phone number and pairing method, then try again.';

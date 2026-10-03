@@ -26,10 +26,10 @@ async function fixture(body: string) {
 const invoke = (plugin: IsolatedPluginProcess, hostCall: NonNullable<Parameters<IsolatedPluginProcess['invoke']>[0]['hostCall']>,
   options: { signal?: AbortSignal; deadlineAt?: number } = {}) => plugin.invoke({ target: 'pluginTask', key: 'sample.run',
   method: 'invoke', args: [{}, { version: '1.0.0', idempotencyKey: 'settlement-test' }],
-  deadlineAt: Date.now() + 2_000, hostCall, ...options });
+  deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs, hostCall, ...options });
 const code = (expected: string) => (error: unknown) => error instanceof IsolatedPluginError && error.diagnosticCode === expected;
-async function until(predicate: () => boolean) {
-  const deadline = Date.now() + 2_000;
+async function until(predicate: () => boolean, timeout = PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs) {
+  const deadline = Date.now() + timeout;
   while (!predicate()) { assert.ok(Date.now() < deadline, 'settlement condition did not arrive'); await delay(10); }
 }
 function gate() {
@@ -147,19 +147,23 @@ for (const reason of ['cancel', 'timeout', 'worker-exit'] as const) {
       : `void context.host.call('core.clock.read',{}); return {result:true};`);
     const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS, cancellationGraceMs: 20 } });
     const hold = gate(); const controller = new AbortController(); let signal: AbortSignal | undefined;
-    const baseline = isolatedPluginResourceSnapshot();
+    const baseline = isolatedPluginResourceSnapshot(); let settled = false;
     try {
       const plugin = await supervisor.start(item.input);
       const pending = assert.rejects(invoke(plugin, async (_service, _input, admittedSignal) => {
         signal = admittedSignal; await hold.promise; return {};
-      }, { signal: controller.signal, ...(reason === 'timeout' ? { deadlineAt: Date.now() + 200 } : {}) }),
-      code(reason === 'cancel' ? 'invocation.cancelled' : reason === 'timeout' ? 'invocation.timeout' : 'worker.exited'));
+      }, { signal: controller.signal, ...(reason === 'timeout' ? { deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs } : {}) }),
+      code(reason === 'cancel' ? 'invocation.cancelled' : reason === 'timeout' ? 'invocation.timeout' : 'worker.exited'))
+        .finally(() => { settled = true; });
       await until(() => signal !== undefined);
       if (reason === 'cancel') controller.abort();
-      await pending; assert.equal(signal!.aborted, true);
-      assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
+      await until(() => signal!.aborted, PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs + 250);
+      assert.equal(settled, false);
+      assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations + 1);
       assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations + 1);
-      hold.release(); await until(() => isolatedPluginResourceSnapshot().host_operations === baseline.host_operations);
+      hold.release(); await pending;
+      assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
+      assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations);
     } finally { hold.release(); await supervisor.close(); await item.cleanup(); }
   });
 }
@@ -174,4 +178,48 @@ test('missing worker result still times out after admitted host work completes',
     assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
     assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations);
   } finally { await supervisor.close(); await item.cleanup(); }
+});
+
+test('release retirement waits for physical exit and admitted host drain before reporting cleanup', async () => {
+  const item = await fixture(`void context.host.call('core.clock.read',{}); return {result:true};`);
+  const supervisor = new IsolatedPluginSupervisor(); const hold = gate();
+  const baseline = isolatedPluginResourceSnapshot(); let signal: AbortSignal | undefined, settled = false, retired = false;
+  try {
+    const plugin = await supervisor.start(item.input);
+    const pending = assert.rejects(invoke(plugin, async (_service, _input, admittedSignal) => {
+      signal = admittedSignal; await hold.promise; return {};
+    }), code('worker.unavailable')).finally(() => { settled = true; });
+    await until(() => signal !== undefined);
+    const retiring = supervisor.retain([]).finally(() => { retired = true; });
+    await until(() => signal!.aborted); await delay(20);
+    assert.equal(settled, false); assert.equal(retired, false);
+    assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations + 1);
+    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations + 1);
+    hold.release(); await pending; await retiring;
+    assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers);
+    assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
+    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations);
+    await assert.rejects(plugin.ping(), code('worker.unavailable'));
+  } finally { hold.release(); await supervisor.close(); await item.cleanup(); }
+});
+
+test('wall-clock expiry rejects a result even before the delayed deadline timer fires', async () => {
+  const item = await fixture(`await context.host.call('core.clock.read',{}); return {result:true};`);
+  const supervisor = new IsolatedPluginSupervisor(); const baseline = isolatedPluginResourceSnapshot();
+  const originalNow = Date.now; let shifted = false;
+  try {
+    const plugin = await supervisor.start(item.input);
+    const deadlineAt = originalNow() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs;
+    await assert.rejects(invoke(plugin, async (_service, _input, signal) => {
+      assert.equal(signal.aborted, false, 'host call must be admitted before clock advancement');
+      Date.now = () => originalNow() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs + 1;
+      shifted = true;
+      assert.equal(signal.aborted, false, 'the real timer has not fired at the clock boundary');
+      return {};
+    }, { deadlineAt }), code('invocation.timeout'));
+    assert.equal(shifted, true);
+    assert.equal(isolatedPluginResourceSnapshot().workers, baseline.workers);
+    assert.equal(isolatedPluginResourceSnapshot().invocations, baseline.invocations);
+    assert.equal(isolatedPluginResourceSnapshot().host_operations, baseline.host_operations);
+  } finally { Date.now = originalNow; await supervisor.close(); await item.cleanup(); }
 });

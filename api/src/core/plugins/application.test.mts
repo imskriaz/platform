@@ -109,7 +109,7 @@ function service(process: IsolatedPluginProcess, options: { enabled?: boolean; a
             values: (_input as { values: unknown }).values, translation_state: { note: 'primary' } };
           if (service === 'plugin.records.list') return {items:[],next_after_id:null};
           return {now:'2026-10-01T00:00:00.000Z'};
-        }, client, ownerContext);
+        }, client, ownerContext, { signal: signal ?? new AbortController().signal, deadlineAt: Date.now() + 5000 });
         signal?.throwIfAborted();
         const settled = settle ? await settle(client,result,{capabilities:[],records:[]}) : result;
         signal?.throwIfAborted();

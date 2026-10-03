@@ -8,7 +8,7 @@ import type {
   PluginCredentialBinding,
   PluginCredentialVault,
 } from '@platform/notification-contracts';
-import { isolatedPluginResourceSnapshot, IsolatedPluginError, IsolatedPluginSupervisor } from './supervisor.ts';
+import { IsolatedPluginError, IsolatedPluginSupervisor } from './supervisor.ts';
 import { PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS } from './supervisor-configuration.ts';
 
 test('loads and probes a bounded Plugin registration in a permission-restricted process', async () => {
@@ -38,7 +38,7 @@ test('loads and probes a bounded Plugin registration in a permission-restricted 
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ type: 'sample' }, { idempotencyKey: 'request-1' }],
-      deadlineAt: Date.now() + 1_000,
+      deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     }), { providerMessageId: 'request-1' });
   } finally {
     await supervisor.close();
@@ -63,7 +63,7 @@ test('publishes and invokes versioned owner-prefixed contracts through bounded R
     assert.deepEqual(plugin.registration.managedConnections, []);
     assert.deepEqual(await plugin.invoke({
       target: 'pluginContract', key: 'sample.lookup', method: 'invoke',
-      args: [{ id: '42' }, { pluginKey: 'consumer' }], deadlineAt: Date.now() + 1_000,
+      args: [{ id: '42' }, { pluginKey: 'consumer' }], deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     }), { input: { id: '42' }, consumer: 'consumer' });
   } finally {
     await supervisor.close();
@@ -140,7 +140,7 @@ test('mediates Plugin transaction calls through the host runner and bounds the c
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ type: 'sample', networkId: '42' }, { idempotencyKey: 'request-1', body: 'hello' }],
-      deadlineAt: Date.now() + 1_000,
+      deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     }), { providerMessageId: 'hello' });
     assert.deepEqual(contexts, [{ networkId: '42', notificationDelivery: true }]);
   } finally {
@@ -179,7 +179,7 @@ test('keeps Marketplace SQL on the published notification relation capability', 
     const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
-      args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + 1_000,
+      args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     }), { providerMessageId: 'transaction.query_invalid' });
   } finally {
     await supervisor.close();
@@ -221,7 +221,7 @@ test('allows a bounded PostgreSQL upsert while continuing to reject anonymous DO
     const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
-      args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + 1_000,
+      args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     }), { providerMessageId: 'transaction.query_invalid' });
     assert.equal(queries.length, 1);
     assert.match(queries[0]!, /ON CONFLICT.*DO UPDATE/u);
@@ -267,7 +267,7 @@ test('mediates credential operations through the invocation-bound host vault wit
     assert.deepEqual(await plugin.invoke({
       target: 'notificationDriver', key: 'sample.delivery', method: 'send',
       args: [{ id: '9', networkId: '42', type: 'sample' }, { body: 'opaque-value' }],
-      deadlineAt: Date.now() + 1_000,
+      deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs,
     }), { providerMessageId: 'opaque-value' });
     assert.deepEqual(calls, [
       { owner: 'sample', operation: 'seal', binding: { resourceId: '9', networkId: '42', resourceType: 'sample', key: 'state.token' } },
@@ -310,10 +310,10 @@ test('terminates an uncooperative invocation instead of acknowledging cancellati
     const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
     const controller = new AbortController();
     const pending = plugin.invoke({ target: 'notificationDriver', key: 'sample.delivery', method: 'send',
-      args: [{ id: '1' }, {}], deadlineAt: Date.now() + 1_000, signal: controller.signal });
+      args: [{ id: '1' }, {}], deadlineAt: Date.now() + PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS.startupTimeoutMs, signal: controller.signal });
     controller.abort();
     await assert.rejects(pending, IsolatedPluginError);
-    await assert.rejects(plugin.ping(), IsolatedPluginError);
+    await plugin.ping();
   } finally { await supervisor.close(); await rm(directory, { recursive: true, force: true }); }
 });
 

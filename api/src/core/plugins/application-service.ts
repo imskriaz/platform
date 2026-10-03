@@ -120,9 +120,9 @@ export class PluginApplicationService {
     let replayed = false;
     try {
       return await this.#broker.invokeOperation<PluginApplicationResult>(manifest, context, body.activation_generation,
-        body.idempotency_key, signal, async (hostCall, client, current) => {
+        body.idempotency_key, signal, async (hostCall, client, current, lifetime) => {
           await this.#broker.authorizeOperation(client, manifest, current, operation.key);
-          const receipt = await this.#operationCommands.admitInTransaction(client, command, signal);
+          const receipt = await this.#operationCommands.admitInTransaction(client, command, lifetime.signal);
           if (receipt) {
             await this.#broker.validateOperationReceipt(client, manifest, current, receipt);
             try { validatePluginValues(operation.output, receipt.result.output); }
@@ -132,10 +132,10 @@ export class PluginApplicationService {
           }
           const settings = await readPluginApplicationSettings(client, manifest, current);
           if (settings.revision !== body.revision) throw new PluginApplicationConflictError();
-          signal?.throwIfAborted();
+          lifetime.signal.throwIfAborted();
           const raw = await process.invoke({ target: 'pluginOperation', method: 'invoke', key: operation.key,
             args: [value, { version: manifest.version, settings: settings.values, idempotencyKey: body.idempotency_key }],
-            deadlineAt: Date.now() + 5_000, ...(signal ? { signal } : {}),
+            deadlineAt: lifetime.deadlineAt, signal: lifetime.signal,
             ...(manifest.runtime ? { hostCall } : {}),
           });
           try {

@@ -64,7 +64,7 @@ and does not guarantee perfection or remove the need to handle new requirements.
 
 ## Existing platform foundations and remaining work
 
-The Node/Next monolith has one PostgreSQL-backed orchestration queue for background
+The Node monolith has one PostgreSQL-backed orchestration queue for background
 tasks (`background_tasks`). It provides bounded JSON payloads, tenant scope/RLS,
 idempotent enqueue keys, leases with `FOR UPDATE SKIP LOCKED`, priority ordering,
 bounded attempts and exponential retry, terminal failures, attempt history, worker
