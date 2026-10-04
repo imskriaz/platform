@@ -3484,6 +3484,9 @@ msgstr ""
 msgid "This removes the selected content and cannot be undone."
 msgstr ""
 
+msgid "This response has no answers."
+msgstr ""
+
 msgid "This saved response has expired. Start a new saved response to keep your current answers."
 msgstr ""
 

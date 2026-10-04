@@ -5187,7 +5187,7 @@ components:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         answers:
           type: array
-          minItems: 1
+          minItems: 0
           maxItems: 500
           items: {$ref: '#/components/schemas/FormAnswer'}
     SaveFormDraft:

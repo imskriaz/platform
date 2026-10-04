@@ -3,7 +3,7 @@
 import { Button, ErrorState, Input } from '@platform/ui';
 import { Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import {
   AdminListEmpty,
@@ -59,7 +59,14 @@ function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: 
 export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
   const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
-  const [selectedKey, setSelectedKey] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedKey = searchParams.get('response') ?? '';
+  const setSelectedKey = (key: string) => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    if (key) next.set('response', key);
+    else next.delete('response');
+    return next;
+  });
   const [search, setSearch] = useState('');
   const [exportPending, setExportPending] = useState(false);
   const [exportError, setExportError] = useState(false);
@@ -150,9 +157,9 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
               <AdminListPagination embedded label="Responses" limit={pageSize} offset={offset} total={submissions.data.page.total} onOffsetChange={setOffset} />
             </AdminListBottomControls>
           )}
-          {selectedKey && <SubmissionDetailPanel detail={detail.data} loading={detail.isLoading} error={detail.error} onRetry={() => detail.refetch()} onClose={() => setSelectedKey('')} />}
         </>
       )}
+      {selectedKey && <SubmissionDetailPanel detail={detail.data} loading={detail.isLoading} error={detail.error} onRetry={() => detail.refetch()} onClose={() => setSelectedKey('')} />}
     </AdminWorkspace>
   );
 }
@@ -183,7 +190,7 @@ function SubmissionDetailPanel({ detail, loading, error, onRetry, onClose }: { d
   const __ = useAdminTranslations();
   return <section className="mt-3 border border-[var(--border-strong)] bg-[var(--surface)] p-4" aria-labelledby="submission-detail-heading">
     <div className="flex items-center justify-between gap-2"><h2 id="submission-detail-heading" className="text-base font-semibold">{__('Response details')}</h2><Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={onClose}>{__('Close')}</Button></div>
-    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{formatAnswer(answer.value)}</dd></div>)}</dl> : null}
+    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? detail.answers.length === 0 ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('This response has no answers.')}</p> : <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{formatAnswer(answer.value)}</dd></div>)}</dl> : null}
   </section>;
 }
 

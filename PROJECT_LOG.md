@@ -4,6 +4,36 @@ Read the documentation index, then the owning guide. Root owns final acceptance
 and publication. Prior milestone ownership is handed back; active claims below
 own further edits. Completed history remains in Git.
 
+## Verified empty-response slice
+
+Root owns Web FormSubmissionsWorkspace/model tests, catalogs/docs and serialized
+acceptance. draft_completion handed back Forms repository/submission persistence/
+input validation and tests, migration89, OpenAPI/client and query-plan gate.
+Outcome: a published form whose effective fields are all hidden can accept an
+empty validated answer list, persist one immutable response receipt, select its
+confirmation, route notifications, complete drafts and appear in Entries/detail/
+CSV with zero answers. Visible required fields remain enforced by Core.
+Response detail selection uses ?response=<key> for reload, Back and direct entry;
+missing or filtered list rows do not hide the selected detail/recovery state.
+Use existing receipt headers for new acceptance and answer aggregates for
+historical entries; do not fabricate old confirmations or add a second header
+authority. Admin entry reads stay bounded to the exact Site; respondent receipt
+GET still binds its owner explicitly. Keep receipt insert/mutation protections.
+Audit normal/required/hidden, missing/stale/malformed, owner/tenant, replay/concurrent,
+draft and notification rollback/capacity, empty export, cancellation/offline/retry.
+Storage failure rolls the receipt and dependent work back; no new queue, expiry,
+or client storage is added. Existing receipt recovery owns reconnect/reboot.
+Focused API44/Web9 and four composed PostgreSQL checks pass. Full PostgreSQL1176
+passes without skips; root68 and workspace API1139 (33 environment skips), Web439
+pass. Types, lint, isolated build, client drift, migration89 smoke, query plans and
+OpenAPI217/217 pass. One browser context verifies four inspected Entries widths,
+keyboard Close/Back, reload, empty draft/confirmation/count/detail/search/export,
+missing detail and visible-required rejection. No unexpected runtime errors or
+document overflow. Performance400 requests all200 and three readiness probes pass.
+Owned browser forms73–76 are archived; append-only responses remain protected.
+Evidence stays under ignored output/playwright. Root owns final publication.
+The broader Forms inventory stays open; durable duplication recovery is next.
+
 ## Verified authoritative confirmation slice
 
 draft_completion handed back Forms API/repository/persistence/service/types/tests,

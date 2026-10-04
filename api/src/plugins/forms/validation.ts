@@ -149,13 +149,13 @@ function safeRedirectUrl(value: string): boolean {
   }
 }
 
-export function submitFormInput(value: unknown, partial = false): SubmitFormInput {
+export function submitFormInput(value: unknown): SubmitFormInput {
   assertPayloadSize(value);
   const input = object(value);
   exactKeys(input, ['revision', 'answers']);
   const revision = boundedString(input.revision, 43, 43);
   if (!REVISION_PATTERN.test(revision)) invalid();
-  if (!Array.isArray(input.answers) || (!partial && input.answers.length < 1) || input.answers.length > MAXIMUM_ANSWERS) invalid();
+  if (!Array.isArray(input.answers) || input.answers.length > MAXIMUM_ANSWERS) invalid();
   const seen = new Set<string>();
   const answers = input.answers.map((raw) => {
     const answer = object(raw);

@@ -31,6 +31,7 @@ import {
   type FormRow,
 } from './form-records.ts';
 import { storeSubmission } from './submission-persistence.ts';
+import { submissionSummaries } from './submission-summaries.ts';
 import { submissionConfirmation } from './submission-confirmation.ts';
 import { assertNoHistoricalSubmission, reserveReceipt, storedReceipt } from './submission-receipts.ts';
 import { queueFormNotifications } from './submission-notifications.ts';
@@ -299,21 +300,14 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       if (!await formById(client, tenant, formId)) throw new FormNotFoundError();
       const search = page.search ? `%${escapedSearch(page.search)}%` : null;
       const count = await client.query<CountRow>(`
-        SELECT COUNT(DISTINCT submission_key)::TEXT AS total
-        FROM form_data
-        WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT
-          AND ($4::TEXT IS NULL OR submission_key::TEXT ILIKE $4 OR COALESCE(submitted_by_user_id::TEXT, '') ILIKE $4)
+        SELECT COUNT(*)::TEXT AS total FROM (${submissionSummaries()}) AS submissions
+        WHERE ($4::TEXT IS NULL OR submission_key::TEXT ILIKE $4 OR COALESCE(submitted_by_user_id, '') ILIKE $4)
       `, [tenant.network_id, tenant.site_id, formId, search]);
       const rows = await client.query<SubmissionSummaryRow>(`
-        SELECT submission_key::TEXT,
-               submitted_by_user_id::TEXT,
-               MIN(submitted_at) AS submitted_at,
-               COUNT(*)::TEXT AS answer_count
-        FROM form_data
-        WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT
-          AND ($4::TEXT IS NULL OR submission_key::TEXT ILIKE $4 OR COALESCE(submitted_by_user_id::TEXT, '') ILIKE $4)
-        GROUP BY submission_key, submitted_by_user_id
-        ORDER BY MIN(submitted_at) DESC, submission_key DESC
+        SELECT submission_key::TEXT, submitted_by_user_id, submitted_at, answer_count
+        FROM (${submissionSummaries()}) AS submissions
+        WHERE ($4::TEXT IS NULL OR submission_key::TEXT ILIKE $4 OR COALESCE(submitted_by_user_id, '') ILIKE $4)
+        ORDER BY submitted_at DESC, submission_key DESC
         LIMIT $5::INTEGER OFFSET $6::INTEGER
       `, [tenant.network_id, tenant.site_id, formId, search, page.limit, page.offset]);
       return {
@@ -336,6 +330,12 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
   ): Promise<FormSubmissionDetail> {
     return this.#runTransaction(context.transactionContext, async (client) => {
       if (!await formById(client, tenant, formId)) throw new FormNotFoundError();
+      const header = await client.query<SubmissionSummaryRow>(`
+        SELECT submission_key::TEXT, submitted_by_user_id, submitted_at, answer_count
+        FROM (${submissionSummaries(undefined, undefined, undefined, '$4::UUID')}) AS submissions
+      `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
+      const first = header.rows[0];
+      if (!first) throw new FormSubmissionNotFoundError();
       const result = await client.query<SubmissionAnswerRow>(`
         SELECT field.field_key, data.occurrence_path, data.value_kind,
                data.value_text, data.value_integer::TEXT, data.value_decimal::TEXT,
@@ -347,13 +347,11 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
           AND data.form_id = $3::BIGINT AND data.submission_key = $4::UUID
         ORDER BY field.field_key, data.occurrence_path
       `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
-      const first = result.rows[0];
-      if (!first) throw new FormSubmissionNotFoundError();
       return {
         submission_key: submissionKey,
         submitted_by_user_id: first.submitted_by_user_id,
         submitted_at: databaseTimestamp(first.submitted_at),
-        answer_count: result.rows.length,
+        answer_count: databaseCount(first.answer_count),
         answers: result.rows.map((row) => ({
           field_key: row.field_key,
           occurrence_path: row.occurrence_path,

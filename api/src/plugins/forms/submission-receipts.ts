@@ -41,11 +41,17 @@ export async function assertNoHistoricalSubmission(client: PoolClient, tenant: T
 
 export async function reserveReceipt(client: PoolClient, tenant: TenantContext, formId: string, key: string, owner: string, revision: string, fingerprint: string, confirmation: FormConfirmation): Promise<FormSubmissionReceipt> {
   if (!/^[a-f0-9]{64}$/u.test(fingerprint)) throw new InvalidStoredFormError();
-  const result = await client.query<{ submitted_at: Date }>(`
+  let result;
+  try { result = await client.query<{ submitted_at: Date }>(`
     INSERT INTO form_submission_receipt(network_id,site_id,form_id,submission_key,owner_user_id,submitted_revision,request_fingerprint,confirmation)
     VALUES($1::BIGINT,$2::BIGINT,$3::BIGINT,$4::UUID,$5::BIGINT,$6,$7,$8::JSONB)
     ON CONFLICT(network_id,site_id,form_id,submission_key) DO NOTHING RETURNING submitted_at
-  `, [tenant.network_id, tenant.site_id, formId, key, owner, revision, fingerprint, JSON.stringify(confirmation)]);
+  `, [tenant.network_id, tenant.site_id, formId, key, owner, revision, fingerprint, JSON.stringify(confirmation)]); }
+  catch (error) {
+    if ((error as { code?: string; constraint?: string }).code === '23505'
+      && (error as { constraint?: string }).constraint === 'form_submission_receipt_historical_key_unique') throw new FormSubmissionConflictError();
+    throw error;
+  }
   if (!result.rows[0]) throw new FormSubmissionConflictError();
   return { form_id: formId, submission_key: key, submitted_at: databaseTimestamp(result.rows[0].submitted_at), replayed: false, confirmation };
 }

@@ -37,3 +37,14 @@ test('serializes stable repeat identities without confusing checkbox arrays', ()
     { field_key: 'employer', occurrence_path: [first, nested], value: 'Example Ltd' },
   ]);
 });
+
+test('permits empty responses for hidden fields while enforcing visible required fields', () => {
+  const question = field({ key: 'question', label: 'Question', input: { required: true }, conditions: [{ key: 'hidden-when-empty', match: 'all', rules: [{ field_key: 'question', operator: 'is_empty' }], impacts: [{ setting: 'display.visible', value: false }] }] });
+  const schema = { context_key: 'form', schema_key: 'empty', revision: '1', groups: [group({ key: 'page', label: 'Page', fields: [question] })] };
+  assert.deepEqual(prepareFormResponse(schema, { question: '' }).answers, []);
+  assert.deepEqual(prepareFormResponse(schema, {}).answers, []);
+  const visible = { ...schema, groups: [group({ key: 'page', label: 'Page', fields: [{ ...question, conditions: [] }] })] };
+  assert.throws(() => prepareFormResponse(visible, {}));
+  assert.throws(() => prepareFormResponse(visible, { question: '' }));
+  assert.deepEqual(prepareFormResponse(visible, { question: 'Accepted' }).answers, [{ field_key: 'question', occurrence_path: [], value: 'Accepted' }]);
+});

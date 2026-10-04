@@ -368,3 +368,15 @@ test('receipt retrieval uses owner context and current membership without readin
   assert.equal((await instance.getReceipt(tenant,actor,'7','550e8400-e29b-41d4-a716-446655440000')).confirmation.message,'');
   await assert.rejects(instance.getReceipt(tenant,{...actor,networkMember:false},'7','550e8400-e29b-41d4-a716-446655440000'),FormsForbiddenError);
 });
+
+test('zero-answer input passes through the authoritative validator before acceptance', async () => {
+  let validations = 0;
+  const instance = service(repository({submit:async(_tenant,_context,_id,key,_revision,fingerprint,active,prepare)=>{
+    assert.equal(fingerprint,submissionRequestFingerprint({revision:form.revision,answers:[]}));
+    await active({} as never);
+    assert.deepEqual(await prepare(schema,{} as never),[]);
+    return {form_id:'7',submission_key:key,submitted_at:'2026-08-22T00:00:00.000Z',replayed:false,confirmation:{type:'message',message:'Received.'}};
+  }}),{validatedAnswers:answers=>{validations++;assert.deepEqual(answers,[]);},validate:async()=>[]}).instance;
+  assert.equal((await instance.submit(tenant,actor,'7','550e8400-e29b-41d4-a716-446655440000',{revision:form.revision,answers:[]})).replayed,false);
+  assert.equal(validations,1);
+});

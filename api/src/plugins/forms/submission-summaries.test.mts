@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { submissionSummaries } from './submission-summaries.ts';
+import { formSelect } from './form-records.ts';
+import type { PoolClient } from 'pg';
+import type { TenantContext } from '../../core/tenancy/resolver.ts';
+import { PostgreSQLFormsRepository } from './repository.ts';
+import { FormSubmissionNotFoundError } from './errors.ts';
+
+test('submission headers merge historical answers and receipt-only responses within exact scope', () => {
+  const sql = submissionSummaries();
+  assert.match(sql, /UNION ALL/u);
+  assert.match(sql, /GROUP BY data.submission_key/u);
+  assert.match(sql, /MIN\(data.submitted_at\)/u);
+  assert.match(sql, /COUNT\(DISTINCT data.submitted_by_user_id\) = 1/u);
+  assert.match(sql, /COUNT\(data.submitted_by_user_id\) = COUNT\(\*\)/u);
+  assert.match(sql, /NOT EXISTS/u);
+  assert.match(sql, /data.submission_key = receipt.submission_key/u);
+  assert.equal(sql.match(/data.network_id = \$1::BIGINT AND data.site_id = \$2::BIGINT AND data.form_id = \$3::BIGINT/gu)?.length, 2);
+  assert.match(sql, /receipt.network_id = \$1::BIGINT AND receipt.site_id = \$2::BIGINT AND receipt.form_id = \$3::BIGINT/u);
+  const detail = submissionSummaries(undefined, undefined, undefined, '$4::UUID');
+  assert.equal(detail.match(/submission_key = \$4::UUID/gu)?.length, 3);
+  assert.ok(formSelect().includes(submissionSummaries('form.network_id', 'form.site_id', 'form.id')));
+});
+
+test('entries count, list and detail share headers, preserving empty existence and missing404', async () => {
+  const tenant = {network_id:'3',site_id:'31'} as TenantContext;
+  const key = '550e8400-e29b-41d4-a716-446655440000';
+  const time = new Date('2026-10-05T00:00:00Z');
+  let missing = false;
+  const calls: {sql:string;values:readonly unknown[]}[] = [];
+  const client = {query:async(sql:string,values:readonly unknown[])=>{
+    calls.push({sql,values});
+    const rows = sql.includes('SELECT form.id::TEXT') ? [{id:'7'}]
+      : sql.includes('COUNT(*)::TEXT AS total') ? [{total:'1'}]
+      : sql.includes('AS submissions') ? missing ? [] : [{submission_key:key,submitted_by_user_id:'101',submitted_at:time,answer_count:'0'}]
+      : sql.includes('JOIN fields AS field') ? [] : undefined;
+    assert.ok(rows,`Unexpected query ${sql}`);
+    return {rows,rowCount:rows.length};
+  }} as unknown as PoolClient;
+  const repo = new PostgreSQLFormsRepository({} as never,async(_context,operation)=>operation(client));
+  const context = {transactionContext:{networkId:'3',siteId:'31',siteAdmin:true}};
+  const page = await repo.listSubmissions(tenant,context,'7',{limit:20,offset:0,search:'_%'});
+  assert.equal(page.page.total,1); assert.equal(page.items[0]?.answer_count,0);
+  const lists = calls.filter(({sql})=>sql.includes('AS submissions')&&!sql.includes('SELECT form.id::TEXT'));
+  assert.equal(lists.length,2);
+  for (const call of lists) { assert.ok(call.sql.includes(submissionSummaries())); assert.deepEqual(call.values.slice(0,4),['3','31','7','%\\_\\%%']); }
+  assert.deepEqual((await repo.getSubmission(tenant,context,'7',key)).answers,[]);
+  missing = true;
+  await assert.rejects(repo.getSubmission(tenant,context,'7',key),FormSubmissionNotFoundError);
+});

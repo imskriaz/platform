@@ -212,7 +212,7 @@ function runner(client: PoolClient, onRun: () => void = () => undefined): FormsT
 function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<QueryResult<never>>, accepted?: ReturnType<typeof frozenReceipt>, historical = false): PoolClient {
   return { query: (sql: string, values: readonly unknown[] = []) => {
     if (sql.includes('SELECT lock_published_form(')) return Promise.resolve(rows([{locked:true}]));
-    if (sql.includes('FROM form_submission_receipt')) return Promise.resolve(rows(accepted ? [accepted] : []));
+    if (sql.includes('SELECT request_fingerprint, confirmation, submitted_at FROM form_submission_receipt')) return Promise.resolve(rows(accepted ? [accepted] : []));
     if (sql.includes('INSERT INTO form_submission_receipt')) return Promise.resolve(rows([{submitted_at:timestamp}]));
     if (sql.includes('SELECT id FROM form_data')) return Promise.resolve(rows(historical ? [{id:'1'}] : []));
     return query(sql, values);

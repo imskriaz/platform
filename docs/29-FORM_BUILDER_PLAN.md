@@ -70,10 +70,14 @@ Current behavior and remaining gaps:
    including cross-page moves and cycle rejection. Selected fields use direct
    square edge/corner resize handles, keyboard arrows/Home/End and cancellation
    rollback. Redundant step buttons and width badges are removed.
-9. Reconcile zero-visible-field submissions: conditional visibility can produce
-   no accepted answers, while persistence currently requires at least one.
-   The response authority must represent that case consistently and test normal
-   completion, replay, Entries, notifications and confirmation selection.
+9. Zero-visible-field submissions persist an immutable receipt with no answer
+   rows. Core still enforces visible required fields. Shared response summaries
+   include receipt-only entries in counts, search, pagination, detail and CSV;
+   nonempty entries appear once. Entries details use `?response=<key>` and survive
+   reload, Back and list filtering. Exact-Site admin reads and private trigger
+   checks protect historical keys and reject cross-owner answer attachment.
+   Draft completion, conditional confirmations, notification rollback/retry and
+   replay use the same response transaction.
 
 ## Compact editor target
 

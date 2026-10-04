@@ -96,7 +96,7 @@ test('validates ordered conditional confirmations with bounded field conditions'
   assert.throws(() => updateFormInput({ ...base, confirmations: [{ key: 'bad', name: 'Bad', match: 'all', conditions: [{ field_key: 'membership', operator: 'equals' }], confirmation: { type: 'message', message: 'No' } }] }), InvalidFormInputError);
 });
 
-test('requires one to 500 unique answers and keeps idempotency outside the JSON body', () => {
+test('allows zero to 500 unique answers and keeps idempotency outside the JSON body', () => {
   assert.deepEqual(submitFormInput({
     revision,
     answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
@@ -104,7 +104,7 @@ test('requires one to 500 unique answers and keeps idempotency outside the JSON 
     revision,
     answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
   });
-  assert.throws(() => submitFormInput({ revision, answers: [] }), InvalidFormInputError);
+  assert.deepEqual(submitFormInput({ revision, answers: [] }), { revision, answers: [] });
   assert.throws(() => submitFormInput({
     revision,
     answers: [

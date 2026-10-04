@@ -77,7 +77,7 @@ test('Forms PostgreSQL submission atomically routes encrypted deliveries, preser
       return { providerMessageId: `acceptance-${attempts.length}` };
     } });
     drivers.freeze();
-    const deliveryRepository = (configuration = environment) => new NotificationDeliveryRepository(
+    const deliveryRepository = (configuration: NodeJS.ProcessEnv = environment) => new NotificationDeliveryRepository(
       (networkId, operation) => transact({ ...deliveryContext, networkId }, operation), configuration,
       // Scoped delivery visibility limits discovery to the disposable Network;
       // this test never claims another Network's real pending deliveries.
@@ -189,6 +189,20 @@ test('Forms PostgreSQL submission atomically routes encrypted deliveries, preser
     assert.equal((await submit(repo, dependency.submission, definition.revision, answers, dependency.hash, dependency.version)).replayed, false);
     assert.deepEqual(await count(dependency.submission), { answers: 1, receipts: 1, notices: 4, payloads: 4 });
     await assert.rejects(repo.getDraft(tenant, request, form, dependency.hash, async () => undefined, async () => undefined));
+    // Receipt-only responses still reserve real encrypted outbox work and retain
+    // empty drafts when capacity or storage dependencies fail.
+    await client.query('SAVEPOINT zero_answer_delivery');
+    const zeroDefinition = await configure([{ ...notice, condition: undefined }]);
+    const zeroBefore = await count();
+    const zeroConstrained = new NotificationDeliveryService(deliveryRepository({ ...environment, NOTIFICATION_OUTBOX_ACTIVE_CAPACITY: '1' }), drivers, environment);
+    const zeroCapacity = await failureCase(repository(zeroConstrained), zeroDefinition.revision, [], (error) => error instanceof NotificationSendFailedError && error.retryable);
+    const zeroDependency = await failureCase(repository(delivery, true), zeroDefinition.revision, [], (error) => (error as {code?:string}).code === '22012');
+    assert.equal((await submit(repo, zeroCapacity.submission, zeroDefinition.revision, [], zeroCapacity.hash, zeroCapacity.version)).replayed, false);
+    assert.equal((await submit(repo, zeroCapacity.submission, zeroDefinition.revision, [])).replayed, true);
+    assert.deepEqual(await count(zeroCapacity.submission), {answers:0,receipts:1,notices:zeroBefore.notices!+1,payloads:zeroBefore.payloads!+1});
+    assert.equal((await repo.getDraft(tenant,request,form,zeroDependency.hash,async()=>undefined,async()=>undefined)).version,zeroDependency.version);
+    await client.query('ROLLBACK TO SAVEPOINT zero_answer_delivery');
+    await client.query('RELEASE SAVEPOINT zero_answer_delivery');
     const expansionDefinition = await configure([{ ...notice, subject: 'First bounded subject' }, { ...notice, key: 'oversized', to: ['oversized@example.test'] }]);
     await failureCase(repo, expansionDefinition.revision, [answer('x'.repeat(241))], (error) => error instanceof Error && /too large/u.test(error.message));
 

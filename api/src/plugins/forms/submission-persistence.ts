@@ -1,7 +1,6 @@
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormSubmissionConflictError, InvalidStoredFormError } from './errors.ts';
-import { databaseTimestamp } from './form-records.ts';
 import type { NormalizedFormAnswer } from './types.ts';
 
 export async function storeSubmission(
@@ -11,15 +10,17 @@ export async function storeSubmission(
   submissionKey: string,
   submitterId: string,
   answers: readonly NormalizedFormAnswer[],
-): Promise<string> {
+): Promise<void> {
   validateNormalizedAnswers(answers);
+  // The already-reserved immutable receipt records a valid zero-answer response.
+  if (answers.length === 0) return;
   try {
-    return databaseTimestamp(await insertSubmission(client, tenant, formId, submissionKey, submitterId, answers));
+    await insertSubmission(client, tenant, formId, submissionKey, submitterId, answers);
   } catch (error) {
     // A different owner's historical response can be invisible under RLS.
     // Its unique key still cannot be reused to manufacture a new receipt.
     if ((error as { code?: string; constraint?: string }).code === '23505'
-      && (error as { constraint?: string }).constraint === 'form_data_submission_field_unique') throw new FormSubmissionConflictError();
+      && ['form_data_submission_field_unique', 'form_data_receipt_owner_unique'].includes((error as { constraint?: string }).constraint ?? '')) throw new FormSubmissionConflictError();
     throw error;
   }
 }
@@ -72,7 +73,7 @@ async function insertSubmission(
 }
 
 function validateNormalizedAnswers(answers: readonly NormalizedFormAnswer[]): void {
-  if (answers.length < 1 || answers.length > 500) throw new InvalidStoredFormError();
+  if (answers.length > 500) throw new InvalidStoredFormError();
   const keys = new Set<string>();
   const ids = new Set<string>();
   for (const answer of answers) {

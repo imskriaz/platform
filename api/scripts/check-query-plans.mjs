@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { submissionSummaries } from '../src/plugins/forms/submission-summaries.ts';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL is required.');
@@ -31,7 +32,7 @@ const checks = [
   },
   {
     name: 'Form submission list',
-    sql: `SELECT submission_key,MIN(submitted_at),COUNT(*) FROM form_data WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND form_id=$3::BIGINT GROUP BY submission_key,submitted_by_user_id ORDER BY MIN(submitted_at) DESC,submission_key DESC LIMIT 100`,
+    sql: `SELECT * FROM (${submissionSummaries()}) AS submissions ORDER BY submitted_at DESC,submission_key DESC LIMIT 100`,
     values: ['3', '31', '1'],
   },
   {

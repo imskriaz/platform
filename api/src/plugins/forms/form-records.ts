@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { InvalidStoredFormError } from './errors.ts';
 import { confirmationInput, confirmationsInput, notificationsInput } from './validation.ts';
+import { submissionSummaries } from './submission-summaries.ts';
 import type { FormConfirmation, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
 
 export type FormRow = {
@@ -115,8 +116,9 @@ export function formSelect(): string {
              SELECT meta.value_text FROM form_meta AS meta
              WHERE meta.form_id = form.id AND meta.meta_key = 'notifications_config' AND meta.value_kind = 'text'
            ) AS notifications_config,
-           (SELECT COUNT(DISTINCT data.submission_key)::TEXT
-            FROM form_data AS data WHERE data.form_id = form.id) AS submission_count,
+           (SELECT COUNT(*)::TEXT FROM (
+             ${submissionSummaries('form.network_id', 'form.site_id', 'form.id')}
+           ) AS submissions) AS submission_count,
            COALESCE((
              SELECT MAX(schema_change.changed_at)
              FROM (

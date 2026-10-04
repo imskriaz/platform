@@ -4124,3 +4124,6 @@ msgstr "একই উত্তর আবার জমা দেওয়ার �
 
 msgid "Review and start another response"
 msgstr "যাচাই করে আরেকটি উত্তর শুরু করুন"
+
+msgid "This response has no answers."
+msgstr "এই জমা দেওয়া উত্তরে কোনো তথ্য নেই।"

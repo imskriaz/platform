@@ -34,6 +34,12 @@ test('exports every answer with its occurrence path', () => {
   assert.equal(csv, 'Submission key,Submitted at,Submitted by,Field,Occurrence,Value\r\nabc,2026-10-04T09:00:00.000Z,member-1,name,0,"Ada, Lovelace"\r\n');
 });
 
+test('preserves zero-answer accepted responses in summary and answer exports', () => {
+  const response = { submission_key: 'empty', submitted_by_user_id: 'member-1', submitted_at: '2026-10-05T09:00:00.000Z', answer_count: 0, answers: [] };
+  assert.equal(submissionCsv([response]), 'Submission key,Submitted at,Submitted by,Answers\r\nempty,2026-10-05T09:00:00.000Z,member-1,0\r\n');
+  assert.equal(submissionAnswerCsv([response]), 'Submission key,Submitted at,Submitted by,Field,Occurrence,Value\r\nempty,2026-10-05T09:00:00.000Z,member-1,,,\r\n');
+});
+
 test('neutralizes spreadsheet formulas in response answers', () => {
   for (const value of ['=1+1', '+1+1', '-1+1', '@SUM(A1)', '  =1+1', '\t=1+1', '\n=1+1']) {
   const csv = submissionAnswerCsv([{

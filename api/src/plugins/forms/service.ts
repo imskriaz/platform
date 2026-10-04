@@ -202,7 +202,7 @@ export class FormsService {
     await this.#activation.assertActive(tenant);
     requireMember(actor);
     const id = formId(rawFormId);
-    const input = submitFormInput(rawInput, true);
+    const input = submitFormInput(rawInput);
     const token = draftToken(rawDraftToken);
     if (expectedVersion !== '' && !/^[A-Za-z0-9_-]{43}$/u.test(expectedVersion)) throw new InvalidFormInputError();
     const saved = await this.#repository.saveDraft(
@@ -248,7 +248,7 @@ export class FormsService {
       async (schema, answers, client) => {
         const audience = await this.#audience.resolve(tenant, actor, client);
         if (!audience.networkMember) throw new FormsForbiddenError();
-        const input = submitFormInput({ revision: schema.revision, answers }, true);
+        const input = submitFormInput({ revision: schema.revision, answers });
         await this.#values.validateDraft(schema, input.answers, audience.context);
       },
       (client) => this.#activation.assertActive(tenant, client),
