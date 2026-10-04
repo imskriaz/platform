@@ -35,7 +35,8 @@ import {
   PanelLeftOpen,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { text } from '@/lib/text';
 import { AssetPickerDialog } from './AssetPickerDialog';
@@ -53,6 +54,16 @@ import { useAppearanceMode, type AppearanceMode } from '@/components/AppearanceM
 type CustomiserDraft = Omit<UpdateSiteSettingsInput, 'design_system' | 'presentation'> & { design_system: SiteDesignSystemInput; presentation: UpdateSitePresentation };
 type CustomiserSection = 'identity' | 'theme' | 'style' | 'appearance' | 'navigation' | 'widgets' | 'pages';
 
+const customiserSections = new Set<CustomiserSection>(['identity', 'theme', 'style', 'appearance', 'navigation', 'widgets', 'pages']);
+
+function customiserLocationFromSearch(searchParams: URLSearchParams): { section: CustomiserSection | null; subsection: string | null } {
+  const rawSection = searchParams.get('section');
+  const section = rawSection && customiserSections.has(rawSection as CustomiserSection)
+    ? rawSection as CustomiserSection
+    : null;
+  return { section, subsection: section ? searchParams.get('subsection') : null };
+}
+
 /** A focused, live surface for the Site's canonical presentation settings. */
 export function CustomiserWorkspace() {
   const __ = useAdminTranslations();
@@ -65,6 +76,7 @@ export function CustomiserWorkspace() {
   const themes = useAdminThemes({ scope_type: 'site', limit: 50, offset: 0 });
   const updateTheme = useUpdateAdminThemeState({ onSuccess: async () => { await themes.refetch(); setSavedPreviewKey((key) => key + 1); } });
   const pages = useAdminPosts({ post_type: 'page', status: 'published', limit: 200, offset: 0 });
+  const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<CustomiserDraft | null>(null);
   const [draftIconURL, setDraftIconURL] = useState<string | null>(null);
   const [assetPickerTarget, setAssetPickerTarget] = useState<'logo' | 'icon' | 'cover' | null>(null);
@@ -73,7 +85,7 @@ export function CustomiserWorkspace() {
   const [previewInput, setPreviewInput] = useState('');
   const [previewURL, setPreviewURL] = useState('');
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [location, setLocation] = useState<{ section: CustomiserSection | null; subsection: string | null }>({ section: null, subsection: null });
+  const [location, setLocationState] = useState(() => customiserLocationFromSearch(searchParams));
   const [controlsHidden, setControlsHidden] = useState(false);
   const [previewEditing, setPreviewEditing] = useState(false);
   const [previewLoaded, setPreviewLoaded] = useState(0);
@@ -81,6 +93,20 @@ export function CustomiserWorkspace() {
   const logoButtonRef = useRef<HTMLButtonElement>(null);
   const coverButtonRef = useRef<HTMLButtonElement>(null);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
+
+  const setLocation = useCallback((next: { section: CustomiserSection | null; subsection: string | null }) => {
+    setLocationState(next);
+    const params = new URLSearchParams(searchParams);
+    if (next.section) params.set('section', next.section);
+    else params.delete('section');
+    if (next.section && next.subsection) params.set('subsection', next.subsection);
+    else params.delete('subsection');
+    setSearchParams(params);
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    setLocationState(customiserLocationFromSearch(searchParams));
+  }, [searchParams]);
 
   useEffect(() => {
     if (settings.data && draft === null) {
@@ -155,7 +181,7 @@ export function CustomiserWorkspace() {
       if (selected) delete selected.dataset.customiserSelected;
       selectionStyle.remove();
     };
-  }, [activeTheme.menuLocations, activeTheme.widgetAreas, previewEditing, previewLoaded]);
+  }, [activeTheme.menuLocations, activeTheme.widgetAreas, previewEditing, previewLoaded, setLocation]);
 
   useEffect(() => {
     const document_ = previewFrameRef.current?.contentDocument;

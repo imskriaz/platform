@@ -27,6 +27,10 @@ test('preserves settings that the Customiser does not edit', async () => {
 test('uses a focused section, subsection, and settings stack', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
+  assert.match(source, /useSearchParams/);
+  assert.match(source, /customiserLocationFromSearch/);
+  assert.match(source, /params\.set\('section'/);
+  assert.match(source, /params\.set\('subsection'/);
   assert.match(source, /location\.section === null/);
   assert.match(source, /location\.subsection === null/);
   assert.match(source, /IDENTITY_SECTIONS/);
