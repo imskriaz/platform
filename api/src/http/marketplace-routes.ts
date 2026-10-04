@@ -11,6 +11,7 @@ import {
   type LanguageMarketplaceClientService,
 } from '../core/extension-installation/runtime.ts';
 import { configuredPlatformURL } from '../core/platform/readiness.ts';
+import { isPlatformSite } from '../core/settings/environment.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 import { MAXIMUM_OFFSET, readKnownQuery } from './query.ts';
@@ -31,7 +32,7 @@ export async function routeMarketplaceOperation(
   runtime: MarketplaceClientRuntime,
 ): Promise<Response> {
   try {
-    if (tenant.url !== configuredPlatformURL()) return apiError(404, 'resource_not_found', 'The requested resource was not found.');
+    if (!isPlatformSite(tenant, configuredPlatformURL())) return apiError(404, 'resource_not_found', 'The requested resource was not found.');
     const principal = await authenticatedPrincipal(request, tenant, runtime.authentication);
     if (!principal.platform_admin) return apiError(403, 'capability_required', 'You do not have access to this extension action.');
     const query = searchQuery(request);

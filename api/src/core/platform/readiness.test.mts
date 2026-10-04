@@ -9,21 +9,20 @@ test('requires one canonical root Platform URL', () => {
   assert.throws(() => configuredPlatformURL('http://platform.localhost:3000/platform'), InvalidPlatformConfigurationError);
 });
 
-test('readiness requires the configured URL to resolve to an active root Site', async () => {
+test('readiness follows the configured URL without requiring a database Site row', async () => {
   const ready = await applicationReady({
-    query: async (sql: string, values: readonly unknown[]) => {
-      assert.deepEqual(values, ['http://platform.localhost:3000']);
-      assert.match(sql, /path_prefix='\/' AND is_primary/u);
-      assert.doesNotMatch(sql, /site_surface/u);
-      return { rows: [{ valid: true }] } as never;
+    query: async (sql: string, values: string[][]) => {
+      assert.match(sql, /FROM platform_applied_migration/u);
+      assert.ok(values[0].includes('1'));
+      return { rows: [{ ready: true }] } as never;
     },
   } as never, 'http://platform.localhost:3000', () => true);
   assert.equal(ready, true);
   assert.equal(await applicationReady(
-    { query: async () => ({ rows: [{ valid: false }] }) } as never,
+    { query: async () => ({ rows: [{ ready: true }] }) } as never,
     'http://platform.localhost:3000',
     () => true,
-  ), false);
+  ), true);
 });
 
 test('readiness fails before querying PostgreSQL when the managed worker heartbeat is stale', async () => {
@@ -31,7 +30,7 @@ test('readiness fails before querying PostgreSQL when the managed worker heartbe
   const ready = await applicationReady({
     query: async () => {
       queried = true;
-      return { rows: [{ valid: true }] } as never;
+      return { rows: [{ ready: 1 }] } as never;
     },
   } as never, 'http://platform.localhost:3000', () => false);
 
@@ -39,14 +38,21 @@ test('readiness fails before querying PostgreSQL when the managed worker heartbe
   assert.equal(queried, false);
 });
 
-test('readiness reports an unresolved Platform Site without an undefined diagnostic argument', async () => {
+test('readiness fails closed when a migration is missing or the inventory differs', async () => {
   const failures: Array<[string, unknown?]> = [];
   const ready = await applicationReady(
-    { query: async () => ({ rows: [{ valid: false }] }) } as never,
+    { query: async () => ({ rows: [{ ready: false }] }) } as never,
     'http://missing.localhost:3000',
     () => true,
     (area, error) => { failures.push([area, error]); },
   );
   assert.equal(ready, false);
-  assert.deepEqual(failures, [['platform_site', undefined]]);
+  assert.deepEqual(failures, [['schema', undefined]]);
+});
+
+test('readiness fails closed when migration history cannot be read', async () => {
+  const failures: string[] = [];
+  assert.equal(await applicationReady({ query: async () => { throw new Error('database offline'); } } as never,
+    'http://platform.localhost:3000', () => true, (area) => { failures.push(area); }), false);
+  assert.deepEqual(failures, ['database']);
 });

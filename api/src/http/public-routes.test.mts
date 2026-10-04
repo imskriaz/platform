@@ -78,6 +78,8 @@ function services(authenticated = true): PublicRouteServices {
       markAllRead: async () => ({ updated_count: 1 }),
     },
     forms: {
+      saveDraft: async () => { throw new Error('Draft service not configured for this fixture.'); },
+      getDraft: async () => { throw new Error('Draft service not configured for this fixture.'); },
       getPublished: async () => ({
         id: '11',
         name: 'Registration',
@@ -554,4 +556,22 @@ test('requires authentication for every resource on a private Site', async () =>
     services(),
   );
   assert.equal(authenticated.status, 200);
+});
+
+
+test('draft routes require a member and transport token and optimistic version only in headers', async () => {
+  const token = `${Date.now()}.550e8400-e29b-41d4-a716-446655440000`;
+  let saved = 0;
+  const draftServices = services();
+  draftServices.forms.saveDraft = async (_scope,actor,id,key,input,version) => {
+    saved++; assert.equal(actor.userId,'7'); assert.equal(id,'11'); assert.equal(key,token); assert.equal(version,'B'.repeat(43));
+    assert.deepEqual(input,{revision:'A'.repeat(43),answers:[]});
+    return {form_id:id,draft_key:token,version:'C'.repeat(43),revision:'A'.repeat(43),expires_at:new Date(Date.now()+86400000).toISOString(),saved_at:new Date().toISOString()};
+  };
+  const request = (body:unknown) => new Request('http://site.localhost/forms/11/draft',{method:'POST',headers:{'content-type':'application/json','X-Form-Draft-Token':token,'X-Form-Draft-Version':'B'.repeat(43)},body:JSON.stringify(body)});
+  const payload={revision:'A'.repeat(43),answers:[]};
+  assert.equal((await routePublicOperation('saveFormDraft',request(payload),tenant,draftServices,{formId:'11'})).status,200);
+  assert.equal((await routePublicOperation('saveFormDraft',request({...payload,draft_key:token}),tenant,draftServices,{formId:'11'})).status,400);
+  assert.equal((await routePublicOperation('saveFormDraft',request(payload),tenant,services(false),{formId:'11'})).status,401);
+  assert.equal(saved,1);
 });

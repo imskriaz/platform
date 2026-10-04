@@ -115,14 +115,14 @@ test('uses coordinating root locks for exact Site scope', async () => {
   const client = clientWith(async (sql, values) => {
     locks.push(sql);
     assert.deepEqual(values, ['9', 'form']);
-    return rows([{ id: '9' }]);
+    return rows(sql.includes('lock_site_field_schema') ? [{locked:true}] : [{ id: '9' }]);
   });
   await repository.lockForRead(client, '9');
   await repository.lockForWrite(client, '9');
-  assert.ok(locks[0]?.includes('FOR SHARE'));
+  assert.ok(locks[0]?.includes('lock_site_field_schema'));
   assert.ok(locks[1]?.includes('FOR UPDATE'));
-  assert.ok(locks.every((sql) => sql.includes('app_network_matches(network_id)')));
-  assert.ok(locks.every((sql) => sql.includes('app_site_matches(site_id)')));
+  assert.ok(locks[1]?.includes('app_network_matches(network_id)'));
+  assert.ok(locks[1]?.includes('app_site_matches(site_id)'));
 });
 
 test('writes definition metadata as typed Network-scoped JSON and preserves supplied IDs', async () => {

@@ -1,6 +1,8 @@
 import type { Pool } from 'pg';
 import { databasePool } from '../../database/pool.ts';
 import { builtInThemeRegistry } from '../themes/registry.ts';
+import { tenancyConfiguration, type TenancyConfiguration } from './configuration.ts';
+import { refreshRuntimeEnvironment } from '../platform/runtime-environment.ts';
 import type { SiteDesignSystem } from '@platform/api-client';
 import {
   hasNonURLASCII,
@@ -56,26 +58,34 @@ export class TenantRegistryUnavailableError extends Error {}
 export class TenantResolver {
   private readonly pending = new Map<string, Promise<TenantContext[]>>();
   private readonly pool: Pool;
+  private readonly environment: NodeJS.ProcessEnv;
 
-  constructor(pool: Pool = databasePool()) {
+  constructor(pool: Pool = databasePool(), environment: NodeJS.ProcessEnv = process.env) {
     this.pool = pool;
+    this.environment = environment;
   }
 
   async resolve(origin: string, rawPath: string): Promise<TenantContext> {
+    refreshRuntimeEnvironment(this.environment);
+    const configuration = tenancyConfiguration(this.environment);
     const canonicalOrigin = normalizeOrigin(origin);
+    // Central administration has an independent deployment URL. Its login
+    // and administration reuse the first active database Site's identity.
+    const platformOrigin = this.environment.PLATFORM_URL ? normalizeOrigin(this.environment.PLATFORM_URL) : undefined;
+    const routing = { multisite: configuration.multisite && canonicalOrigin !== platformOrigin };
     const path = normalizeRequestPath(rawPath);
-    const routes = await this.routesForRequest(canonicalOrigin, path);
+    const routes = await this.routesForRequest(canonicalOrigin, path, routing);
     const tenant = selectTenant(routes, path);
     if (!tenant) throw new UnknownSiteError('No active Site matches this URL.');
     return tenant;
   }
 
-  private async routesForRequest(origin: string, path: string): Promise<TenantContext[]> {
-    const requestKey = `${origin}\0${path}`;
+  private async routesForRequest(origin: string, path: string, configuration: TenancyConfiguration): Promise<TenantContext[]> {
+    const requestKey = `${configuration.multisite}\0${origin}\0${path}`;
     const existing = this.pending.get(requestKey);
     if (existing) return existing;
 
-    const query = this.loadRoutes(origin, path);
+    const query = this.loadRoutes(origin, path, configuration);
     // Coalesce normal duplicate lookups, but do not let attacker-controlled
     // unique paths turn the in-flight map into an unbounded memory queue.
     if (this.pending.size >= MAX_PENDING_RESOLUTIONS) return query;
@@ -86,7 +96,7 @@ export class TenantResolver {
     return tracked;
   }
 
-  private async loadRoutes(origin: string, path: string): Promise<TenantContext[]> {
+  private async loadRoutes(origin: string, path: string, configuration: TenancyConfiguration): Promise<TenantContext[]> {
     let rows: ResolutionRow[];
     try {
       const result = await this.pool.query<ResolutionRow>(`
@@ -107,22 +117,22 @@ export class TenantResolver {
                design_system,
                effective_site_search_engine_visibility(network_id::BIGINT, site_id::BIGINT) AS search_engine_visibility
         FROM active_site_resolution
-        WHERE origin = $1::TEXT
+        WHERE ${configuration.multisite ? `origin = $1::TEXT
           AND (
             path_prefix = '/'
             OR path_prefix = $2::TEXT
             OR $2::TEXT LIKE path_prefix || '/%'
-          )
-        ORDER BY LENGTH(path_prefix) DESC
+          )` : "address_type = 'primary'"}
+        ORDER BY ${configuration.multisite ? 'LENGTH(path_prefix) DESC, ' : ''}site_id::BIGINT, CASE WHEN address_type='primary' THEN 0 ELSE 1 END
         LIMIT 1
-      `, [origin, path]);
+      `, configuration.multisite ? [origin, path] : []);
       rows = result.rows;
     } catch (error) {
       throw new TenantRegistryUnavailableError('Site verification is unavailable.', { cause: error });
     }
 
     if (rows.length === 0) throw new UnknownSiteError('No active Site matches this URL.');
-    return rows.map((row) => tenantFromRow(row, origin));
+    return rows.map((row) => tenantFromRow(row, origin, !configuration.multisite));
   }
 }
 
@@ -149,7 +159,7 @@ function normalizeOrigin(raw: string): string {
   return parsed.origin;
 }
 
-function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext {
+function tenantFromRow(row: ResolutionRow, requestOrigin: string, singleSiteMode = false): TenantContext {
   let canonical: URL;
   try {
     canonical = new URL(row.canonical_url);
@@ -168,7 +178,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     || canonical.password
     || canonical.search
     || canonical.hash
-    || row.origin !== requestOrigin
+    || (!singleSiteMode && row.origin !== requestOrigin)
     || routePath !== row.path_prefix
     || !['public', 'private'].includes(row.status)
     || !['primary', 'alias', 'redirect'].includes(row.address_type)
@@ -190,8 +200,8 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     browser_locale_fallback: row.browser_locale_fallback,
     search_engine_visibility: row.search_engine_visibility,
     design_system: row.design_system,
-    origin: row.origin,
-    path_prefix: row.path_prefix,
+    origin: requestOrigin,
+    path_prefix: singleSiteMode ? '/' : row.path_prefix,
   };
 }
 

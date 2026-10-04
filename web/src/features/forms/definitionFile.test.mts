@@ -5,7 +5,7 @@ import { exportFormDefinition, importFormDefinition } from './definitionFile';
 import type { FormDefinition } from './types';
 
 const destination: FormDefinition = {
-  id: '9', name: 'Destination', view_count: 0, status: 'draft', description: '', submit_label: 'Submit',
+  id: '9', name: 'Destination', view_count: 0, status: 'draft', description: '', submit_label: 'Submit', save_and_continue: false,
   confirmation_message: 'Received.', submission_count: 0, created_at: '2026-10-04T00:00:00.000Z', updated_at: '2026-10-04T00:00:00.000Z',
   schema: { context_key: 'form', schema_key: 'form-destination', revision: 'A'.repeat(43), groups: [{ key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [], step: { key: 'step_1', label: 'Page 1', sort_order: 0 } }] },
   revision: 'B'.repeat(43),
@@ -15,6 +15,16 @@ test('exports portable definitions without persisted ids', () => {
   const text = exportFormDefinition(destination);
   assert.match(text, /"version": 1/u);
   assert.doesNotMatch(text, /"id"/u);
+});
+
+test('portable definitions retain draft opt-in and reject malformed policy values', () => {
+  const file = JSON.parse(exportFormDefinition({ ...destination, save_and_continue: true }));
+  assert.equal(importFormDefinition(JSON.stringify(file), destination).save_and_continue, true);
+  delete file.save_and_continue;
+  assert.equal(importFormDefinition(JSON.stringify(file), destination).save_and_continue, false);
+  for (const malformed of ['true', 1, null, {}]) {
+    assert.throws(() => importFormDefinition(JSON.stringify({ ...file, save_and_continue: malformed }), destination));
+  }
 });
 
 test('imports a bounded schema while preserving destination identity and revision', () => {

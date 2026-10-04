@@ -2,7 +2,7 @@ import { InvalidStoredFormError } from './errors.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PoolClient } from 'pg';
-import { definition, replaceFormMeta, type FormRow } from './form-records.ts';
+import { definition, matchesReplacement, replaceFormMeta, type FormRow } from './form-records.ts';
 
 test('conditional confirmation persistence retains the default redirect and ordered rules', async () => {
   let stored = '';
@@ -12,14 +12,14 @@ test('conditional confirmation persistence retains the default redirect and orde
   } } as unknown as PoolClient;
   const rules = [{ key: 'vip', name: 'VIP', match: 'all' as const, conditions: [{ field_key: 'member', operator: 'equals' as const, value: 'vip' }], confirmation: { type: 'message' as const, message: 'Welcome' } }];
   await replaceFormMeta(client, { network_id: '3', site_id: '31' } as never, '7', {
-    description: '', submit_label: 'Submit', confirmation_message: 'Continue',
+    description: '', submit_label: 'Submit', confirmation_message: 'Continue', save_and_continue: false,
     confirmation: { type: 'redirect', url: 'https://example.test/thanks', message: 'Continue' },
     confirmations: rules, notifications: [],
   });
   const date = new Date('2026-10-04T00:00:00Z');
   const row: FormRow = {
     id: '7', field_group_id: '70', name: 'Example', status: 'draft', view_count: '0',
-    description: '', submit_label: 'Submit', confirmation_message: 'Continue',
+    description: '', submit_label: 'Submit', confirmation_message: 'Continue', save_and_continue: false,
     confirmation_config: stored, notifications_config: '[]', submission_count: '0',
     schema_updated_at: date, created_at: date, updated_at: date,
   };
@@ -37,8 +37,37 @@ test('notification metadata retains routing and rejects malformed persisted rule
   const client = { query: async (sql: string, values: unknown[]) => { if (sql.includes("'notifications_config'")) stored = String(values[3]); return { rows: [] }; } } as unknown as PoolClient;
   await replaceFormMeta(client, { network_id: '3', site_id: '31' } as never, '7', { description: '', submit_label: 'Submit', confirmation_message: 'Received', notifications });
   const date = new Date('2026-10-04T00:00:00Z');
-  const row: FormRow = { id: '7', field_group_id: '70', name: 'Example', status: 'draft', view_count: '0', description: '', submit_label: 'Submit', confirmation_message: 'Received', confirmation_config: null, notifications_config: stored, submission_count: '0', schema_updated_at: date, created_at: date, updated_at: date };
+  const row: FormRow = { id: '7', field_group_id: '70', name: 'Example', status: 'draft', view_count: '0', description: '', submit_label: 'Submit', confirmation_message: 'Received', save_and_continue: false, confirmation_config: null, notifications_config: stored, submission_count: '0', schema_updated_at: date, created_at: date, updated_at: date };
   const schema = { context_key: 'form', schema_key: 'form-example', revision: 'A'.repeat(43), groups: [] };
   assert.deepEqual(definition(row, schema).notifications, notifications);
   for (const corrupt of ['{', '{}', '[{}]', JSON.stringify([{ ...notifications[0], condition: { match: 'all', conditions: [{ field_key: 'member', operator: 'invalid' }] } }])]) assert.throws(() => definition({ ...row, notifications_config: corrupt }, schema), InvalidStoredFormError);
+});
+
+test('member draft opt-in persists as a boolean and changes the optimistic form revision', async () => {
+  let enabled = false;
+  const client = { query: async (sql: string, values: unknown[]) => {
+    if (sql.includes("'save_and_continue'")) enabled = values[3] === true;
+    return { rows: [] };
+  } } as unknown as PoolClient;
+  const date = new Date('2026-10-04T00:00:00Z');
+  const row: FormRow = { id: '7', field_group_id: '70', name: 'Example', status: 'published', view_count: '0', description: '', submit_label: 'Submit', confirmation_message: 'Received', save_and_continue: false, confirmation_config: null, notifications_config: null, submission_count: '0', schema_updated_at: date, created_at: date, updated_at: date };
+  const schema = { context_key: 'form', schema_key: 'form-example', revision: 'A'.repeat(43), groups: [] };
+  const original = definition(row, schema);
+  assert.equal(original.save_and_continue, false);
+  await replaceFormMeta(client, { network_id: '3', site_id: '31' } as never, '7', { ...original, save_and_continue: true });
+  const updated = definition({ ...row, save_and_continue: enabled }, schema);
+  assert.equal(updated.save_and_continue, true);
+  assert.notEqual(updated.revision, original.revision);
+  assert.equal(matchesReplacement(updated, { ...updated, save_and_continue: false }), false);
+  await replaceFormMeta(client, { network_id: '3', site_id: '31' } as never, '7', { ...updated, save_and_continue: false });
+  assert.equal(enabled, false);
+});
+
+
+test('public view counters and timestamps do not invalidate saved answers or a form editing revision', () => {
+  const date=new Date('2026-10-04T00:00:00Z');
+  const row:FormRow={id:'7',field_group_id:'70',name:'Example',status:'published',view_count:'0',description:'',submit_label:'Submit',confirmation_message:'Received',save_and_continue:true,confirmation_config:null,notifications_config:'[]',submission_count:'0',schema_updated_at:date,created_at:date,updated_at:date};
+  const schema={context_key:'form',schema_key:'form-example',revision:'A'.repeat(43),groups:[]};
+  assert.equal(definition(row,schema).revision,definition({...row,view_count:'10',submission_count:'3',updated_at:new Date(date.getTime()+1000)},schema).revision);
+  assert.notEqual(definition(row,schema).revision,definition({...row,name:'Changed'},schema).revision);
 });

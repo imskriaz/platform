@@ -70,6 +70,8 @@ type SubmissionField = {
 export type FieldSubmissionOptions = {
   audience?: FieldAudienceContext;
   default_records?: Readonly<Record<string, readonly FieldSourceRecord[]>>;
+  /** Preserve type/visibility checks while allowing an incomplete draft. */
+  partial?: boolean;
 };
 
 export class InvalidFieldSubmissionError extends Error {
@@ -165,6 +167,7 @@ export function processFieldSubmission(
     submissionFields,
     suppliedPaths,
     issues,
+    options.partial === true,
   );
   applyDefaults(
     submissionFields,
@@ -183,6 +186,7 @@ export function processFieldSubmission(
     normalizedByIdentity,
     issues,
     options.audience,
+    options.partial === true,
   );
   if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
 
@@ -470,6 +474,7 @@ function applyConditionalRules(
   normalizedByIdentity: Map<string, NormalizedFieldSubmissionAnswer>,
   issues: FieldSubmissionIssue[],
   audience: FieldAudienceContext | undefined,
+  partial: boolean,
 ): void {
   for (const submissionField of fields) {
     const { field } = submissionField;
@@ -513,6 +518,8 @@ function applyConditionalRules(
         }
       }
       if (
+        !partial
+        &&
         state.field.input.required
         && !normalizedByIdentity.has(identity)
         && !invalidIdentities.has(identity)
@@ -634,6 +641,7 @@ function validateRepeatCardinality(
   fields: readonly SubmissionField[],
   suppliedPaths: ReadonlyMap<string, readonly string[][]>,
   issues: FieldSubmissionIssue[],
+  partial: boolean,
 ): ReadonlyMap<RepeatedGroup, readonly string[][]> {
   const occurrences = new Map<RepeatedGroup, string[][]>();
   for (const submissionField of fields) {
@@ -655,7 +663,7 @@ function validateRepeatCardinality(
     for (const parentPath of parentPaths) {
       const count = (occurrences.get(group) ?? [])
         .filter((path) => path.length === parentPath.length + 1 && hasPrefix(path, parentPath)).length;
-      if (count < group.group.repeat!.minimum_items || count > group.group.repeat!.maximum_items) {
+      if ((!partial && count < group.group.repeat!.minimum_items) || count > group.group.repeat!.maximum_items) {
         issues.push({ code: 'invalid_repeat', occurrence_path: parentPath });
       }
     }
@@ -666,7 +674,7 @@ function validateRepeatCardinality(
     for (const parentPath of parentOccurrencePaths(submissionField, occurrences)) {
       const count = uniquePaths(suppliedPaths.get(submissionField.field.key) ?? [])
         .filter((path) => path.length === parentPath.length + 1 && hasPrefix(path, parentPath)).length;
-      if (count < repeat.minimum_items || count > repeat.maximum_items) {
+      if ((!partial && count < repeat.minimum_items) || count > repeat.maximum_items) {
         issues.push({
           code: 'invalid_repeat',
           field_key: submissionField.field.key,

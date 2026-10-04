@@ -71,6 +71,13 @@ async function loadMigrations(directories) {
   }));
 }
 
+/** Read-only schema requirement; shares migration filename validation with deployment. */
+export async function requiredMigrationVersions(directories) {
+  const migrations = await migrationFiles(directories);
+  if (!migrations.length || migrations.length > 10000) throw new Error('Migration inventory is missing or exceeds its limit.');
+  return migrations.map(({ version }) => String(version));
+}
+
 async function ensureHistory(client, configuration) {
   await client.query(`
     CREATE TABLE IF NOT EXISTS ${configuration.historyTable} (

@@ -311,7 +311,11 @@ export class PostgreSQLCommentRepository implements CommentRepositoryContract {
       if (!current) throw new CommentNotFoundError();
       if (current.revision !== revision) throw new CommentConflictError();
       if (current.status !== 'trash') throw new CommentForbiddenError();
-      const child = await client.query(`SELECT 1 FROM comment WHERE parent_comment_id = $1::BIGINT LIMIT 1`, [commentId]);
+      // Match the scope enforced by the parent foreign key, even for privileged callers.
+      const child = await client.query(`SELECT 1 FROM comment
+        WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+          AND parent_comment_id = $3::BIGINT LIMIT 1`,
+      [tenant.network_id, tenant.site_id, commentId]);
       if (child.rows[0]) throw new CommentInUseError('A comment with replies cannot be permanently deleted.');
       await client.query(`DELETE FROM comment WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT`,
         [tenant.network_id, tenant.site_id, commentId]);
@@ -330,7 +334,10 @@ export class PostgreSQLCommentRepository implements CommentRepositoryContract {
       [tenant.network_id, tenant.site_id, commentId]);
       if (!target.rows[0]) throw new CommentNotFoundError();
       if (reaction === null) {
-        await client.query(`DELETE FROM comment_reaction WHERE comment_id=$1::BIGINT AND user_id=$2::BIGINT`, [commentId, actor.userId]);
+        await client.query(`DELETE FROM comment_reaction
+          WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT
+            AND comment_id=$3::BIGINT AND user_id=$4::BIGINT`,
+        [tenant.network_id, tenant.site_id, commentId, actor.userId]);
       } else {
         await client.query(`INSERT INTO comment_reaction (network_id,site_id,comment_id,user_id,reaction_key)
           VALUES ($1::BIGINT,$2::BIGINT,$3::BIGINT,$4::BIGINT,$5)

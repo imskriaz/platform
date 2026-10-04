@@ -18,6 +18,7 @@ import {
 } from 'node:fs';
 import net from 'node:net';
 import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { validateStorageRoots } from '@platform/marketplace-client/storage';
@@ -110,6 +111,8 @@ function runtimeEnvironment() {
   }
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/platform';
   env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
+  env.MULTISITE ||= 'false';
+  env.PLATFORM_ENV_FILE ||= path.join(repositoryRoot, '.env');
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
   const inheritedPath = pathKey ? env[pathKey] : '';
   if (isWindows) {
@@ -321,6 +324,7 @@ export function validateRuntimeEnvironment(env) {
   for (const name of ['DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL']) {
     if (!env[name]) throw new Error(`${name} is required.`);
   }
+  validateMultisiteMode(env.MULTISITE);
   let platformURL;
   try {
     platformURL = new URL(env.PLATFORM_URL);
@@ -349,6 +353,11 @@ export function validateRuntimeEnvironment(env) {
     }
   }
   validateStorageRoots(env);
+}
+
+export function validateMultisiteMode(value = 'false') {
+  if (!['true', 'false'].includes(value)) throw new Error('MULTISITE must be true or false.');
+  return value === 'true';
 }
 
 export function databaseEndpoint(connectionString) {
@@ -589,20 +598,57 @@ function tcpReady(host, port, timeoutMs = 800) {
   });
 }
 
-async function httpReady(url, acceptedStatuses = [200], timeoutMs = 5000) {
+function probeHeaders(requestOrigin) {
+  if (!requestOrigin) return undefined;
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
+    const origin = new URL(requestOrigin);
+    return { host: origin.host, 'x-forwarded-proto': origin.protocol.slice(0, -1) };
+  } catch {
+    return undefined;
+  }
+}
+
+function probeResponse(url, timeoutMs, requestOrigin, readBody = false) {
+  return new Promise((resolve, reject) => {
+    const destination = new URL(url);
+    const request = (destination.protocol === 'https:' ? httpsRequest : httpRequest)(destination, {
+      headers: probeHeaders(requestOrigin), signal: AbortSignal.timeout(timeoutMs),
+    }, (response) => {
+      const status = response.statusCode ?? 0;
+      if (!readBody) {
+        response.destroy();
+        resolve({ status });
+        return;
+      }
+      const chunks = [];
+      let bytes = 0;
+      response.on('data', (chunk) => {
+        bytes += chunk.length;
+        if (bytes > 64 * 1024) request.destroy(new Error('Readiness response exceeds its limit.'));
+        else chunks.push(chunk);
+      });
+      response.once('end', () => resolve({ status, body: Buffer.concat(chunks).toString('utf8') }));
+      response.once('error', reject);
+    });
+    request.once('error', reject);
+    request.end();
+  });
+}
+
+async function httpReady(url, acceptedStatuses = [200], timeoutMs = 5000, requestOrigin) {
+  try {
+    const response = await probeResponse(url, timeoutMs, requestOrigin);
     return acceptedStatuses.includes(response.status);
   } catch {
     return false;
   }
 }
 
-export async function siteApiReady(url, timeoutMs = 5000) {
+export async function siteApiReady(url, timeoutMs = 5000, requestOrigin) {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
+    const response = await probeResponse(url, timeoutMs, requestOrigin, true);
     if (response.status !== 200) return false;
-    const payload = await response.json();
+    const payload = JSON.parse(response.body);
     return payload !== null
       && typeof payload === 'object'
       && typeof payload.network_id === 'string'
@@ -616,12 +662,12 @@ export async function siteApiReady(url, timeoutMs = 5000) {
   }
 }
 
-export async function monolithReady(applicationURL, timeoutMs = 5000) {
-  if (!await httpReady(`${applicationURL}/ready`, [200], timeoutMs)) return false;
-  if (!await siteApiReady(`${applicationURL}/api/v1/info`, timeoutMs)) return false;
+export async function monolithReady(applicationURL, timeoutMs = 5000, requestOrigin = applicationURL) {
+  if (!await httpReady(`${applicationURL}/ready`, [200], timeoutMs, requestOrigin)) return false;
+  if (!await siteApiReady(`${applicationURL}/api/v1/info`, timeoutMs, requestOrigin)) return false;
   // Exercise the same proxy path browsers use. A process can expose /ready
   // and /api/v1/info while the proxy still points at an obsolete API port.
-  return httpReady(`${applicationURL}/login`, [200, 301, 302, 303, 307, 308], timeoutMs);
+  return httpReady(`${applicationURL}/login`, [200, 301, 302, 303, 307, 308], timeoutMs, requestOrigin);
 }
 
 export async function apiHealthReady(url, timeoutMs = 5000) {
@@ -661,33 +707,33 @@ function walkFiles(directory, matcher, files = []) {
   return files;
 }
 
+function workspacePackagePaths(repositoryRootInput = repositoryRoot) {
+  const paths = [];
+  for (const family of ['core', 'plugins', 'themes', 'languages', 'marketplace']) {
+    const familyRoot = path.join(repositoryRootInput, family);
+    if (!existsSync(familyRoot)) continue;
+    for (const entry of readdirSync(familyRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+      const packagePath = path.join(family, entry.name);
+      if (existsSync(path.join(repositoryRootInput, packagePath, 'package.json'))) paths.push(packagePath);
+    }
+  }
+  return paths.sort();
+}
+
 function productionWebFiles(repositoryRootInput = repositoryRoot) {
-  const workspacePaths = [
-    'marketplace/client',
-    'marketplace/server',
-    'core/field',
-    'core/notification-contracts',
-    'core/extensions',
-    'core/plugin-ui-sdk',
-    'core/i18n',
-    'themes/community',
-    'themes/twentytwentyfive',
-    'themes/folio',
-    'core/api-client',
-    'core/ui',
-    'languages/bangla',
-    'languages/english',
-    'plugins/whatsapp-baileys',
-  ];
+  const workspacePaths = workspacePackagePaths(repositoryRootInput);
   const sourceRoots = [
     path.join(repositoryRootInput, 'api', 'src'),
     path.join(repositoryRootInput, 'web', 'src'),
     path.join(repositoryRootInput, 'web', 'public'),
-    ...workspacePaths.map((workspacePath) => path.join(repositoryRootInput, workspacePath, 'src')),
+    ...workspacePaths.map((workspacePath) => path.join(repositoryRootInput, workspacePath)),
   ].filter(existsSync);
   const files = sourceRoots.flatMap((root) => walkFiles(root, (file) => {
     const name = path.basename(file);
-    return !file.endsWith('.tsbuildinfo') && !/\.test\.[cm]?[jt]sx?$/u.test(name);
+    return !file.endsWith('.tsbuildinfo') && !/\.test\.[cm]?[jt]sx?$/u.test(name)
+      && !name.startsWith('.') && name !== 'tsconfig.check.json'
+      && /\.(?:[cm]?[jt]sx?|json|css|html|po|pot|mo|svg|png|jpe?g|webp|woff2?|ttf|otf)$/u.test(name);
   }));
   // Runtime secrets and credentials are deliberately excluded from the build
   // fingerprint. Rotating a secret must not force a web rebuild or persist a
@@ -717,8 +763,7 @@ function productionWebFiles(repositoryRootInput = repositoryRoot) {
     const file = path.join(repositoryRootInput, name);
     if (existsSync(file)) files.push(file);
   }
-  files.sort();
-  return files;
+  return [...new Set(files)].sort();
 }
 
 export function discoverStaticPageRoutes(appRoot = path.join(repositoryRoot, 'web', 'src', 'app')) {
@@ -755,8 +800,9 @@ export function productionWebBuildDirectory(fingerprint, webRoot = path.join(rep
   return path.join(webRoot, `.web-production-${fingerprint.slice(0, 16)}`);
 }
 
-export function productionWebStagingDirectory(webRoot = path.join(repositoryRoot, 'web')) {
-  return path.join(webRoot, '.web-production-build');
+export function productionWebStagingDirectory(webRoot = path.join(repositoryRoot, 'web'), fingerprint = '') {
+  const suffix = fingerprint && /^[a-f0-9]{64}$/u.test(fingerprint) ? `-${fingerprint.slice(0, 16)}` : '';
+  return path.join(webRoot, `.web-production-build${suffix}`);
 }
 
 export function pruneProductionWebBuilds(
@@ -802,7 +848,7 @@ async function ensureProductionWebBuild(env, fingerprint) {
     return;
   }
   console.log('Building the production web application...');
-  const stagingRoot = productionWebStagingDirectory();
+  const stagingRoot = productionWebStagingDirectory(path.join(repositoryRoot, 'web'), fingerprint);
   const buildLock = acquireWebBuildLock({ environment: env, operation: 'platform production web build', targetDirectory: path.basename(buildRoot) });
   try {
     rmSync(stagingRoot, { recursive: true, force: true });
@@ -815,8 +861,11 @@ async function ensureProductionWebBuild(env, fingerprint) {
     const backupRoot = `${buildRoot}-backup`;
     // All fixed paths are confined to the workspace and protected by the build lock.
     if (existsSync(backupRoot)) {
-      if (!existsSync(buildRoot)) renameSync(backupRoot, buildRoot);
-      else rmSync(backupRoot, { recursive: true, force: true });
+      if (!existsSync(buildRoot)) {
+        if (!productionBuildIntegrity(backupRoot)) throw new Error('An interrupted production build has an incomplete backup; preserve it for recovery.');
+        renameSync(backupRoot, buildRoot);
+      } else if (productionBuildIntegrity(buildRoot)) rmSync(backupRoot, { recursive: true, force: true });
+      else throw new Error('An interrupted production build has a corrupt target; its backup was preserved for recovery.');
     }
     if (existsSync(buildRoot)) renameSync(buildRoot, backupRoot);
     try { renameSync(stagingRoot, buildRoot); }
@@ -948,13 +997,13 @@ function stopOwnedProcessWhenIdentityChanges(state, name, identity) {
   saveState(state);
 }
 
-async function ensureWebRuntime(state, env, mode, identity) {
+async function ensureWebRuntime(state, env, mode, identity, waitForReady = true) {
   const applicationURL = `http://${env.WEB_HOST}:${env.WEB_PORT}`;
   const existing = state.processes.web;
   const reusable = existing
     && processMatchesRecord(existing)
     && existing.identity === identity
-    && await monolithReady(applicationURL);
+    && (waitForReady ? await monolithReady(applicationURL, 5000, env.PLATFORM_URL) : await tcpReady(env.WEB_HOST, env.WEB_PORT));
   if (reusable) return existing;
 
   if (existing && processMatchesRecord(existing)) {
@@ -985,7 +1034,8 @@ async function ensureWebRuntime(state, env, mode, identity) {
   );
   try {
     const timeoutMs = mode === 'dev' ? nodeDevelopmentStartupTimeoutMs : 60_000;
-    await waitFor('Node readiness', () => monolithReady(applicationURL), timeoutMs);
+    await waitFor(waitForReady ? 'Node readiness' : 'Node listener',
+      () => waitForReady ? monolithReady(applicationURL, 5000, env.PLATFORM_URL) : tcpReady(env.WEB_HOST, env.WEB_PORT), timeoutMs);
     return record;
   } catch (error) {
     stopProcess(record);
@@ -1154,10 +1204,12 @@ async function start(command = 'start') {
     console.log('Infrastructure mode: installed PostgreSQL');
     await startNativeInfrastructure(env);
     requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
-    applyDatabaseMigrations(env);
-    // Do not spend time building or launch dependents until the database
-    // schema is reachable and migration history is current.
     if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);
+    // Start the listener before migrations so a slow or contended DDL change
+    // cannot leave the platform offline. Readiness independently checks the
+    // configured platform URL, complete migration inventory, and worker health.
+    await ensureWebRuntime(state, env, webMode, webIdentity, false);
+    applyDatabaseMigrations(env);
     const notificationWorker = startNotificationWorker(state, workerLaunch);
     await waitForNotificationWorker(state, notificationWorker);
     await ensureWebRuntime(state, env, webMode, webIdentity);
@@ -1185,16 +1237,12 @@ async function startNodeDevelopment(state, env, profile, workerLaunch) {
   console.log('Infrastructure mode: installed PostgreSQL');
   await startNativeInfrastructure(env);
   requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
+  await ensureWebRuntime(state, env, 'dev', webIdentity, false);
   applyDatabaseMigrations(env, 'dev');
   const notificationWorker = startNotificationWorker(state, workerLaunch);
   await waitForNotificationWorker(state, notificationWorker);
-  for (const name of ['api', 'proxy']) {
-    const record = state.processes[name];
-    if (record) stopProcess(record);
-    delete state.processes[name];
-  }
-  saveState(state);
   await ensureWebRuntime(state, env, 'dev', webIdentity);
+  saveState(state);
   const applicationURL = `http://${env.WEB_HOST}:${env.WEB_PORT}`;
   await warmDevelopmentRoutes(env);
   saveState(state);
@@ -1237,12 +1285,12 @@ async function status() {
   const checks = nodeDevelopment
     ? [
         ['PostgreSQL', databaseReady],
-        ['Node monolith', await monolithReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`)],
+        ['Node monolith', await monolithReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`, 5000, env.PLATFORM_URL)],
         ['Notification worker', notificationWorkerRunning],
       ]
     : [
         ['PostgreSQL', databaseReady],
-        ['Node monolith', await monolithReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`)],
+        ['Node monolith', await monolithReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`, 5000, env.PLATFORM_URL)],
         ['Notification worker', notificationWorkerRunning],
       ];
   if (profile.name === 'constrained') {

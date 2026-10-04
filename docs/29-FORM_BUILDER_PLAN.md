@@ -243,7 +243,21 @@ Latest browser clarification: after a fresh dev restart, the authenticated check
 
 Response export milestone: Entries now exports all authorized matching submissions, paginating up to a bounded 5,000-response cap and fetching answer details through existing scoped APIs. CSV output includes submission identity, timestamp, submitter, field key, occurrence path, and escaped answer value. Cancel/unmount aborts transport, over-capacity and dependency failures show retryable UI errors, and empty responses remain disabled. Focused export tests pass 3/3; full workspace regression passes API 1110/1139 with 29 database skips, web 423/423, OpenAPI 214/214, and four-viewport Forms render acceptance passes 24 screens with no overflow or runtime errors.
 
-Save and Continue implementation is in progress in the worktree. Draft migration/API/client/resume UI compile, but this slice remains open until configuration, concurrent revisions, scheduled retention cleanup, completion cleanup, immutable resume expiry after pruning, translations and database/browser/regression acceptance pass. The preceding export milestone also needs browser download acceptance after correcting its click invocation and CSV formula escaping.
+Save and Continue is opt-in and implemented through metadata, import/export,
+settings, public API, resume UI and translations. Member-owned drafts use
+forced RLS, immutable 30-day expiry, bounded payload/counts, version-fenced
+saves and final submission, exact replay, and scheduled bounded cleanup.
+Partial validation preserves field type/audience constraints; current schema
+and access are rechecked on every operation. Cancel, timeout and uncertain
+save recovery preserve answers without local answer storage. Configuration,
+rollback PostgreSQL and four-viewport browser gates pass, including stale
+final submission409, newer-answer recovery, offline retry and save/reload.
+Full workspace regression passes (API1125 with30 environment skips,
+web428); PostgreSQL-enabled API1159/1159 has no skips. Types/lint/build,
+OpenAPI216/216, generated-client drift, migration85 smoke and query-plan gates
+pass. One exact browser fixture
+form16 was archived with its append-only acceptance response; integrity
+protections were retained. Evidence is under ignored output/playwright.
 
 Export correction acceptance: the click now invokes the operation; CSV cells
 neutralize spreadsheet formulas, and limits reject changed/duplicate/partial

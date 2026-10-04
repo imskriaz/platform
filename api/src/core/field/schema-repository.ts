@@ -98,7 +98,12 @@ export class SiteFieldSchemaRepository {
   }
 
   async lockForRead(client: PoolClient, rootGroupId: string): Promise<void> {
-    await this.#lock(client, rootGroupId, 'FOR SHARE');
+    assertId(rootGroupId);
+    const result = await client.query<{ locked: boolean }>(
+      'SELECT lock_site_field_schema($1::BIGINT, $2::TEXT) AS locked',
+      [rootGroupId, this.#contextKey],
+    );
+    if (!result.rows[0]?.locked) throw new SiteFieldSchemaNotFoundError();
   }
 
   async lockForWrite(client: PoolClient, rootGroupId: string): Promise<void> {
@@ -232,7 +237,7 @@ export class SiteFieldSchemaRepository {
     return this.read(client, root.id);
   }
 
-  async #lock(client: PoolClient, rootGroupId: string, lock: 'FOR SHARE' | 'FOR UPDATE'): Promise<void> {
+  async #lock(client: PoolClient, rootGroupId: string, lock: 'FOR UPDATE'): Promise<void> {
     assertId(rootGroupId);
     const result = await client.query<{ id: string }>(`
       SELECT id::TEXT AS id

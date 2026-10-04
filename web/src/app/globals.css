@@ -2,8 +2,7 @@
 @import 'intl-tel-input/dist/css/intlTelInput-no-assets.css';
 @source '../';
 @source '../../../core/ui/src';
-@source '../../../themes/community/src';
-@source '../../../themes/twentytwentyfive/src';
+@source '../../../themes';
 
 :root {
   --iti-path-flags-1x: url('intl-tel-input/dist/img/flags.webp');

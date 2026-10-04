@@ -28,6 +28,7 @@ import type {
   SubscriptionInput,
 } from './types.ts';
 import { positiveCommentId, submitCommentInput } from './validation.ts';
+import { runPostCommitAction } from '../extensions/post-commit.ts';
 
 const COMMENT_CAPABILITY = 'core.comments';
 const SITE_SCOPE = (tenant: TenantContext) => ({
@@ -105,7 +106,7 @@ export class CommentsService {
       idempotency_key: filteredValue.idempotencyKey,
     });
     const comment = await this.#repository.submit(tenant, actor, postId, filtered);
-    await this.#postCommit('comment submitted hook', () => this.#hooks?.commentSubmitted?.(tenant, actor, comment));
+    await runPostCommitAction(() => this.#hooks?.commentSubmitted?.(tenant, actor, comment));
     return comment;
   }
 
@@ -133,7 +134,7 @@ export class CommentsService {
       repositoryActor = adminActor(tenant, actor, roleActor);
     }
     const result = await this.#repository.edit(tenant, repositoryActor, commentId, input, mode);
-    await this.#postCommit('comment updated hook', () => this.#hooks?.commentUpdated?.(tenant, repositoryActor, result));
+    await runPostCommitAction(() => this.#hooks?.commentUpdated?.(tenant, repositoryActor, result));
     return result;
   }
 
@@ -178,9 +179,9 @@ export class CommentsService {
     await this.#requireSupportedPostType(tenant, current.post_type);
     const result = await this.#repository.moderate(tenant, elevated, commentId, input);
     if (current.status !== 'approved' && result.status === 'approved') {
-      await this.#postCommit('comment subscriber notification', () => this.#notifySubscribers(tenant, elevated, result));
+      await runPostCommitAction(() => this.#notifySubscribers(tenant, elevated, result));
     }
-    await this.#postCommit('comment moderated hook', () => this.#hooks?.commentModerated?.(tenant, roleActor, result));
+    await runPostCommitAction(() => this.#hooks?.commentModerated?.(tenant, roleActor, result));
     return result;
   }
 
@@ -198,7 +199,7 @@ export class CommentsService {
     if (!current) throw new CommentNotFoundError();
     await this.#requireSupportedPostType(tenant, current.post_type);
     const result = await this.#repository.edit(tenant, elevated, commentId, input, 'admin');
-    await this.#postCommit('comment updated hook', () => this.#hooks?.commentUpdated?.(tenant, elevated, result));
+    await runPostCommitAction(() => this.#hooks?.commentUpdated?.(tenant, elevated, result));
     return result;
   }
 
@@ -216,7 +217,7 @@ export class CommentsService {
     if (!current) throw new CommentNotFoundError();
     await this.#requireSupportedPostType(tenant, current.post_type);
     await this.#repository.delete(tenant, elevated, commentId, revision);
-    await this.#postCommit('comment deleted hook', () => this.#hooks?.commentDeleted?.(tenant, roleActor, commentId));
+    await runPostCommitAction(() => this.#hooks?.commentDeleted?.(tenant, roleActor, commentId));
   }
 
   async setReaction(
@@ -340,13 +341,6 @@ export class CommentsService {
     }
   }
 
-  async #postCommit(label: string, operation: () => Promise<unknown> | undefined): Promise<void> {
-    try {
-      await operation();
-    } catch (error) {
-      console.error(`Post-commit ${label} failed.`, error);
-    }
-  }
 }
 
 function adminActor(tenant: TenantContext, actor: CommentActor, roleActor: RoleActor): CommentActor {

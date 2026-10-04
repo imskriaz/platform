@@ -242,6 +242,9 @@ msgstr ""
 msgid "Allow search engines to index this Site"
 msgstr ""
 
+msgid "Allow signed-in members to save answers and return within 30 days."
+msgstr ""
+
 msgid "Allowed actions"
 msgstr ""
 
@@ -729,6 +732,9 @@ msgid "Content types unavailable."
 msgstr ""
 
 msgid "Content unavailable"
+msgstr ""
+
+msgid "Continue"
 msgstr ""
 
 msgid "Control the public Posts list and search-engine indexing."
@@ -1470,6 +1476,9 @@ msgid "Load"
 msgstr ""
 
 msgid "Load latest settings"
+msgstr ""
+
+msgid "Load saved answers"
 msgstr ""
 
 msgid "Loading"
@@ -2614,6 +2623,9 @@ msgstr ""
 msgid "Response details"
 msgstr ""
 
+msgid "Response received"
+msgstr ""
+
 msgid "Response unavailable"
 msgstr ""
 
@@ -2632,6 +2644,9 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
+msgid "Resume link"
+msgstr ""
+
 msgid "Retry"
 msgstr ""
 
@@ -2645,6 +2660,9 @@ msgid "Return to website"
 msgstr ""
 
 msgid "Review and publish"
+msgstr ""
+
+msgid "Review and try again"
 msgstr ""
 
 msgid "Review autosave"
@@ -2722,6 +2740,12 @@ msgstr ""
 msgid "Save a Site-local draft first so every block has a revision-safe content owner."
 msgstr ""
 
+msgid "Save and Continue"
+msgstr ""
+
+msgid "Save and continue"
+msgstr ""
+
 msgid "Save blocks"
 msgstr ""
 
@@ -2750,6 +2774,9 @@ msgid "Saved for this Site"
 msgstr ""
 
 msgid "Saved translation"
+msgstr ""
+
+msgid "Saving answers…"
 msgstr ""
 
 msgid "Saving creates this {locale} translation. Leaving without saving creates nothing."
@@ -2950,6 +2977,12 @@ msgstr ""
 msgid "Sign in"
 msgstr ""
 
+msgid "Sign in again"
+msgstr ""
+
+msgid "Sign in to complete this form."
+msgstr ""
+
 msgid "Sign in to join the discussion."
 msgstr ""
 
@@ -3088,6 +3121,9 @@ msgstr ""
 msgid "Standard signed-in access."
 msgstr ""
 
+msgid "Start a new saved response"
+msgstr ""
+
 msgid "Start another draft"
 msgstr ""
 
@@ -3112,7 +3148,16 @@ msgstr ""
 msgid "Subject"
 msgstr ""
 
+msgid "Submit"
+msgstr ""
+
+msgid "Submit another response"
+msgstr ""
+
 msgid "Submit button"
+msgstr ""
+
+msgid "Submitting…"
 msgstr ""
 
 msgid "Subscription"
@@ -3209,6 +3254,9 @@ msgid "Template"
 msgstr ""
 
 msgid "Thank you for creating with {site}."
+msgstr ""
+
+msgid "Thank you. Your response has been received."
 msgstr ""
 
 msgid "That change could not be saved. Try again."
@@ -3367,6 +3415,12 @@ msgstr ""
 msgid "This destination does not belong to Site administration."
 msgstr ""
 
+msgid "This form changed while you were completing it. Reload the form, review the latest questions, and submit again."
+msgstr ""
+
+msgid "This form is not available."
+msgstr ""
+
 msgid "This member has not shared any additional details with this Network."
 msgstr ""
 
@@ -3392,6 +3446,9 @@ msgid "This places the Network in the hierarchy. Leave blank for a top-level Net
 msgstr ""
 
 msgid "This removes the selected content and cannot be undone."
+msgstr ""
+
+msgid "This saved response has expired. Start a new saved response to keep your current answers."
 msgstr ""
 
 msgid "This setting changed. Reload before saving."
@@ -3754,6 +3811,12 @@ msgstr ""
 msgid "Your account cannot view this profile."
 msgstr ""
 
+msgid "Your answers are saved until {expires}. Keep this link and sign in with the same account to continue."
+msgstr ""
+
+msgid "Your answers could not be saved. They are still here; try again. If another tab changed this saved response, reload it or start a new saved response."
+msgstr ""
+
 msgid "Your comment is awaiting moderation."
 msgstr ""
 
@@ -3761,6 +3824,24 @@ msgid "Your comment will be reviewed before it appears publicly."
 msgstr ""
 
 msgid "Your profile could not be saved. Try again."
+msgstr ""
+
+msgid "Your response was not submitted. Your answers are still here, so you can try again."
+msgstr ""
+
+msgid "Your saved answers are ready. Review them before submitting."
+msgstr ""
+
+msgid "Your saved answers could not be loaded. Reload to retry, or start a new saved response with the answers shown here."
+msgstr ""
+
+msgid "Your sign-in expired. Sign in again before saving your answers."
+msgstr ""
+
+msgid "Your sign-in expired. Sign in again before submitting."
+msgstr ""
+
+msgid "Your sign-in expired. Sign in again to resume your saved answers."
 msgstr ""
 
 msgid "You’re all caught up."

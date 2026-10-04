@@ -24,7 +24,7 @@ test('resolves a local alias while preserving the canonical Site URL', async () 
       }],
       };
     },
-  } as never);
+  } as never, { MULTISITE: 'true' });
 
   const tenant = await resolver.resolve('http://my.ateb.localhost:3000', '/admin');
 
@@ -61,7 +61,7 @@ test('asks PostgreSQL for only the longest route matching each requested path', 
         icon_url: null,
       }] };
     },
-  } as never);
+  } as never, { MULTISITE: 'true' });
 
   assert.equal((await resolver.resolve('https://example.com', '/site-17/admin')).site_id, '37');
   assert.equal((await resolver.resolve('https://example.com', '/')).site_id, '20');
@@ -87,9 +87,48 @@ test('rechecks mutable Site access state on every sequential request', async () 
         icon_url: null,
       }] };
     },
-  } as never);
+  } as never, { MULTISITE: 'true' });
 
   assert.equal((await resolver.resolve('https://example.com', '/')).status, 'public');
   assert.equal((await resolver.resolve('https://example.com', '/')).status, 'private');
   assert.equal(queryCount, 2);
+});
+
+test('a routing mode change does not reuse an in-flight lookup from the previous mode', async () => {
+  const environment = { MULTISITE: 'true' };
+  const releases: (() => void)[] = [];
+  const inputs: unknown[][] = [];
+  const resolver = new TenantResolver({ query: async (_sql: string, values: unknown[]) => {
+    inputs.push(values);
+    await new Promise<void>((resolve) => { releases.push(resolve); });
+    return { rows: [{ url: 'https://example.com', canonical_url: 'https://example.com', address_type: 'primary',
+      origin: 'https://example.com', path_prefix: '/', network_id: '2', site_id: '20', network_name: 'Network',
+      site_name: 'Root', status: 'public', theme_key: null, icon_url: null }] };
+  } } as never, environment);
+  const before = resolver.resolve('https://example.com', '/');
+  environment.MULTISITE = 'false';
+  const after = resolver.resolve('https://example.com', '/');
+  assert.equal(inputs.length, 2);
+  assert.deepEqual(inputs, [['https://example.com', '/'], []]);
+  releases.forEach((release) => release());
+  await Promise.all([before, after]);
+});
+
+test('independent central administration URL resolves a database Site without adding a tenant alias', async () => {
+  const queries: unknown[][] = [];
+  const resolver = new TenantResolver({ query: async (sql: string, values: unknown[]) => {
+    queries.push(values);
+    if (values.length) return { rows: [] };
+    assert.match(sql, /address_type = 'primary'/u);
+    return { rows: [{ url: 'https://tenant.example.com/community', canonical_url: 'https://tenant.example.com/community',
+      address_type: 'primary', origin: 'https://tenant.example.com', path_prefix: '/community', network_id: '2', site_id: '20',
+      network_name: 'Network', site_name: 'Root', status: 'private', theme_key: null, icon_url: null }] };
+  } } as never, { MULTISITE: 'true', PLATFORM_URL: 'https://platform.example.com' });
+  const central = await resolver.resolve('https://platform.example.com', '/login');
+  assert.equal(central.site_id, '20');
+  assert.equal(central.url, 'https://tenant.example.com/community');
+  assert.equal(central.origin, 'https://platform.example.com');
+  assert.equal(central.path_prefix, '/');
+  await assert.rejects(resolver.resolve('https://unknown.example.com', '/login'), /No active Site/u);
+  assert.deepEqual(queries, [[], ['https://unknown.example.com', '/login']]);
 });

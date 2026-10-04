@@ -14,12 +14,16 @@ test('production fingerprint ignores Vite build output but changes for source', 
       'marketplace/client',
       'core/field',
       'core/notification-contracts',
+      'core/plugin-ui-sdk',
       'themes/community',
       'core/api-client',
       'core/ui',
       'web/src',
       'web/scripts',
     ]) mkdirSync(path.join(root, directory), { recursive: true });
+    for (const workspace of ['marketplace/client', 'core/field', 'core/notification-contracts', 'themes/community', 'core/plugin-ui-sdk']) {
+      writeFileSync(path.join(root, workspace, 'package.json'), '{}');
+    }
     const sourcePath = path.join(root, 'web', 'src', 'source.ts');
     writeFileSync(sourcePath, 'export const value = 1;');
     const before = webFingerprint(root);
@@ -45,9 +49,10 @@ test('production fingerprint ignores Vite build output but changes for source', 
     const afterSourceChange = webFingerprint(root);
     writeFileSync(path.join(root, 'web', 'scripts', 'build.mjs'), 'build configuration');
     assert.notEqual(webFingerprint(root), afterSourceChange);
-    for (const workspace of ['core/plugin-ui-sdk', 'themes/folio']) {
+    for (const workspace of ['core/plugin-ui-sdk', 'themes/renamed-theme-folder']) {
       const previous = webFingerprint(root);
       mkdirSync(path.join(root, workspace, 'src'), { recursive: true });
+      writeFileSync(path.join(root, workspace, 'package.json'), '{}');
       writeFileSync(path.join(root, workspace, 'src', 'index.ts'), 'export const compiledAuthority = 1;');
       assert.notEqual(webFingerprint(root), previous);
     }

@@ -14,6 +14,7 @@ export type FormRow = {
   status: FormStatus;
   description: string;
   submit_label: string;
+  save_and_continue: boolean;
   confirmation_message: string;
   confirmation_config: string | null;
   notifications_config: string | null;
@@ -70,11 +71,15 @@ export async function lockedPublishedFormById(
   tenant: TenantContext,
   formId: string,
 ): Promise<FormRow | undefined> {
+  const lock = await client.query<{ locked: boolean }>(
+    'SELECT lock_published_form($1::BIGINT, $2::BIGINT, $3::BIGINT) AS locked',
+    [tenant.network_id, tenant.site_id, formId],
+  );
+  if (!lock.rows[0]?.locked) return undefined;
   const result = await client.query<FormRow>(`
     ${formSelect()}
     WHERE form.id = $1::BIGINT AND form.network_id = $2::BIGINT AND form.site_id = $3::BIGINT
       AND form.status = 'published'
-    FOR SHARE
   `, [formId, tenant.network_id, tenant.site_id]);
   return result.rows[0];
 }
@@ -86,6 +91,10 @@ export function formSelect(): string {
            form.name,
            form.view_count::TEXT,
            form.status,
+           COALESCE((
+             SELECT meta.value_boolean FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'save_and_continue' AND meta.value_kind = 'boolean'
+           ), FALSE) AS save_and_continue,
            COALESCE((
              SELECT meta.value_text FROM form_meta AS meta
              WHERE meta.form_id = form.id AND meta.meta_key = 'description' AND meta.value_kind = 'text'
@@ -137,9 +146,10 @@ export function formSelect(): string {
 
 export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDefinition {
   const summary = formSummary(row);
-  const { submission_count: _submissionCount, view_count: _viewCount, revision: _summaryRevision, ...stable } = summary;
+  const { submission_count: _submissionCount, view_count: _viewCount, updated_at: _updatedAt, revision: _summaryRevision, ...stable } = summary;
   const metadata = {
     description: row.description,
+    save_and_continue: row.save_and_continue === true,
     submit_label: row.submit_label,
     confirmation_message: row.confirmation_message,
     ...(parseConfirmation(row.confirmation_config) ? { confirmation: parseConfirmation(row.confirmation_config) } : {}),
@@ -167,6 +177,7 @@ export function formSummary(row: FormRow): FormSummary {
     revision: revisionFor({
       ...summary,
       description: row.description,
+      save_and_continue: row.save_and_continue === true,
       submit_label: row.submit_label,
       confirmation_message: row.confirmation_message,
       ...(parseConfirmation(row.confirmation_config) ? { confirmation: parseConfirmation(row.confirmation_config) } : {}),
@@ -180,6 +191,7 @@ export function formSummary(row: FormRow): FormSummary {
 export function matchesReplacement(current: FormDefinition, input: UpdateFormInput): boolean {
   return current.name === input.name
     && current.status === input.status
+    && (current.save_and_continue === true) === (input.save_and_continue === true)
     && current.description === input.description
     && current.submit_label === input.submit_label
     && current.confirmation_message === input.confirmation_message
@@ -189,9 +201,10 @@ export function matchesReplacement(current: FormDefinition, input: UpdateFormInp
     && JSON.stringify(current.schema) === JSON.stringify(input.schema);
 }
 
-export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications'> {
+export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue'> {
   return {
     description: '',
+    save_and_continue: false,
     submit_label: 'Submit',
     confirmation_message: 'Your response has been received.',
     confirmation: { type: 'message', message: 'Your response has been received.' },
@@ -204,8 +217,14 @@ export async function replaceFormMeta(
   client: PoolClient,
   tenant: TenantContext,
   formId: string,
-  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications'>,
+  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue'>,
 ): Promise<void> {
+  await client.query(`
+    INSERT INTO form_meta (network_id, site_id, form_id, meta_key, value_kind, value_boolean)
+    VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, 'save_and_continue', 'boolean', $4)
+    ON CONFLICT (form_id, meta_key) DO UPDATE SET value_kind = 'boolean', value_boolean = EXCLUDED.value_boolean,
+      value_text = NULL, value_integer = NULL, value_decimal = NULL, value_timestamp = NULL, value_json = NULL
+  `, [tenant.network_id, tenant.site_id, formId, input.save_and_continue === true]);
   const entries = [
     ['description', input.description],
     ['submit_label', input.submit_label],

@@ -38,7 +38,7 @@ test('shares atomic site and client admission through PostgreSQL bucket updates'
     return await operation(client);
   };
   const limiter = new PostgresPasswordAttemptLimiter(runner as never, 3, 1_000, 2, 5_000, { now: () => 1_000 });
-  assert.deepEqual(await limiter.consume('31', '192.0.2.1'), { allowed: true, retryAfterSeconds: 0 });
+  assert.deepEqual(await limiter.consume('31', '192.0.2.1', '3'), { allowed: true, retryAfterSeconds: 0 });
   assert.equal(queries.length, 2);
   assert.match(queries[0]!.sql, /runtime_rate_limit_buckets/u);
   assert.equal(queries[0]!.values[0], '31');

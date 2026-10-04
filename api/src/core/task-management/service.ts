@@ -2,6 +2,7 @@ import { withReadOnlyTransaction, withTransaction, type TransactionContext } fro
 import type { PoolClient } from 'pg';
 import { configureTaskAdmission } from '../tasks/repository.ts';
 import { CONNECTION_TASK_TYPE } from '../channels/connection-task-configuration.ts';
+import { MAX_TASK_ATTEMPTS } from '../tasks/validation.ts';
 
 export type QueueTaskStatus = 'pending' | 'running' | 'completed' | 'failed';
 
@@ -72,6 +73,13 @@ export type QueueTaskActor = { userId: string; platformAdmin: boolean };
 
 type TransactionRunner = <T>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>) => Promise<T>;
 
+// Keep administrative reads deliberately projection-based. This prevents payloads and
+// future ledger columns from leaking into summary paths and keeps row width bounded.
+const TASK_SUMMARY_COLUMNS = `id::text AS id, task_type, queue_key, network_id, site_id, priority, status,
+  attempt_count, max_attempts, available_at, lease_expires_at,
+  last_error_code, created_at, updated_at, completed_at`;
+const TASK_DETAIL_COLUMNS = `${TASK_SUMMARY_COLUMNS}, payload, deduplication_key`;
+
 /**
  * Administrative operations over the durable PostgreSQL task ledger.
  *
@@ -108,9 +116,7 @@ export class QueueManagementService {
       const count = await client.query<{ total: string }>(`SELECT COUNT(*)::text AS total FROM background_tasks ${where}`, args);
       args.push(limit, offset);
       const rows = await client.query<Record<string, unknown>>(`
-        SELECT id, task_type, queue_key, network_id, site_id, priority, status,
-          attempt_count, max_attempts, available_at, lease_expires_at,
-          last_error_code, created_at, updated_at, completed_at
+        SELECT ${TASK_SUMMARY_COLUMNS}
         FROM background_tasks ${where}
         ORDER BY created_at DESC, id DESC
         LIMIT $${args.length - 1} OFFSET $${args.length}
@@ -126,13 +132,21 @@ export class QueueManagementService {
     const context = taskAdminContext(actor);
     return this.readTransaction(context, async (client) => {
       const result = await client.query<Record<string, unknown>>(`
-        SELECT queue_key,
-          COUNT(*) FILTER (WHERE status = 'pending')::text AS pending,
-          COUNT(*) FILTER (WHERE status = 'running')::text AS running,
-          COUNT(*) FILTER (WHERE status = 'failed')::text AS failed,
-          COUNT(*) FILTER (WHERE status = 'completed' AND completed_at >= NOW() - INTERVAL '1 hour')::text AS completed_last_hour,
-          MIN(available_at) FILTER (WHERE status = 'pending') AS oldest_pending_at
-        FROM background_tasks GROUP BY queue_key ORDER BY queue_key LIMIT 100
+        WITH queue_keys AS (
+          SELECT DISTINCT queue_key FROM background_tasks ORDER BY queue_key LIMIT 100
+        )
+        SELECT q.queue_key, counts.pending, counts.running, counts.failed,
+          counts.completed_last_hour, counts.oldest_pending_at FROM queue_keys q
+        CROSS JOIN LATERAL (
+          SELECT COUNT(*) FILTER (WHERE status = 'pending')::text AS pending,
+            COUNT(*) FILTER (WHERE status = 'running')::text AS running,
+            COUNT(*) FILTER (WHERE status = 'failed')::text AS failed,
+            COUNT(*) FILTER (WHERE status = 'completed')::text AS completed_last_hour,
+            MIN(available_at) FILTER (WHERE status = 'pending') AS oldest_pending_at
+          FROM background_tasks
+          WHERE queue_key = q.queue_key AND (status IN ('pending', 'running', 'failed')
+            OR (status = 'completed' AND completed_at >= NOW() - INTERVAL '1 hour'))
+        ) counts ORDER BY q.queue_key
       `);
       return {
         generatedAt: new Date().toISOString(),
@@ -149,13 +163,13 @@ export class QueueManagementService {
     const context = taskAdminContext(actor);
     const id = requiredId(taskId);
     return this.readTransaction(context, async (client) => {
-      const task = await client.query<Record<string, unknown>>(`SELECT * FROM background_tasks WHERE id = $1`, [id]);
+      const task = await client.query<Record<string, unknown>>(`SELECT ${TASK_DETAIL_COLUMNS} FROM background_tasks WHERE id = $1`, [id]);
       const row = task.rows[0];
       if (!row) throw new QueueTaskNotFoundError();
       const attempts = await client.query<Record<string, unknown>>(`
         SELECT id, task_id, attempt_number, outcome, error_code, duration_ms, created_at
-        FROM background_task_attempts WHERE task_id = $1 ORDER BY attempt_number
-      `, [id]);
+        FROM background_task_attempts WHERE task_id = $1 ORDER BY attempt_number LIMIT $2
+      `, [id, MAX_TASK_ATTEMPTS]);
       return { ...toSummary(row), payload: isObject(row.payload) ? row.payload : {}, deduplicationKey: optionalString(row.deduplication_key), attempts: attempts.rows.map(toAttempt) };
     });
   }
@@ -170,9 +184,9 @@ export class QueueManagementService {
         SET status = 'pending', available_at = NOW(), lease_token = NULL,
           lease_expires_at = NULL, last_error_code = NULL, updated_at = NOW(),
           max_attempts = GREATEST(max_attempts, attempt_count + 1)
-        WHERE id = $1 AND status = 'failed' AND attempt_count < 20 AND task_type <> $2
-        RETURNING *
-      `, [id, CONNECTION_TASK_TYPE]);
+        WHERE id = $1 AND status = 'failed' AND attempt_count < $3 AND task_type <> $2
+        RETURNING ${TASK_SUMMARY_COLUMNS}
+      `, [id, CONNECTION_TASK_TYPE, MAX_TASK_ATTEMPTS]);
       const row = result.rows[0];
       if (!row) {
         const exists = await client.query('SELECT 1 FROM background_tasks WHERE id = $1', [id]);
@@ -198,14 +212,13 @@ export class QueueManagementService {
       if (row.task_type === CONNECTION_TASK_TYPE || row.task_type === 'plugins.dispatch') {
         throw new QueueTaskMutationRejectedError('This task must be managed through its owning feature.');
       }
-      await client.query(`
+      const inserted = await client.query<Record<string, unknown>>(`
         INSERT INTO background_tasks (task_type, queue_key, payload, network_id, site_id, priority, max_attempts, available_at, deduplication_key)
         VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, NOW(), NULL)
+        RETURNING ${TASK_SUMMARY_COLUMNS}
       `, [row.task_type, row.queue_key, JSON.stringify(row.payload ?? {}), row.network_id ?? null, row.site_id ?? null, row.priority, row.max_attempts]);
-      const identity = await client.query<{ id: string }>("SELECT currval('background_tasks_id_seq'::regclass)::text AS id");
-      const created = await client.query<Record<string, unknown>>(`SELECT * FROM background_tasks WHERE id = $1`, [identity.rows[0]?.id]);
-      if (!created.rows[0]) throw new QueueTaskMutationRejectedError('The replay could not be read back.');
-      return toSummary(created.rows[0]);
+      if (!inserted.rows[0]) throw new QueueTaskMutationRejectedError('The replay could not be created.');
+      return toSummary(inserted.rows[0]);
     }).catch(rethrowQueueCapacity);
   }
 }

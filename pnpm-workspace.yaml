@@ -6,6 +6,9 @@ packages:
   - 'themes/*'
   - 'languages/*'
   - 'marketplace/*'
+nodeLinker: hoisted
+sharedWorkspaceLockfile: true
+preferWorkspacePackages: true
 autoInstallPeers: false
 peerDependencyRules:
   ignoreMissing:

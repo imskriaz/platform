@@ -229,6 +229,7 @@ async function duplicateSelected(ids: string[], refetch: () => unknown, navigate
       status: 'draft',
       description: source.description,
       submit_label: source.submit_label,
+      save_and_continue: source.save_and_continue === true,
       confirmation_message: source.confirmation_message,
       ...(source.confirmation ? { confirmation: source.confirmation } : {}),
       ...(source.confirmations ? { confirmations: source.confirmations } : {}),

@@ -52,6 +52,7 @@ export type FormNotification = {
 };
 
 export type FormDefinition = FormSummary & {
+  save_and_continue?: boolean;
   description: string;
   submit_label: string;
   confirmation_message: string;
@@ -72,6 +73,7 @@ export type CreateFormInput = {
 };
 
 export type UpdateFormInput = {
+  save_and_continue?: boolean;
   name: string;
   status: FormStatus;
   description: string;
@@ -94,6 +96,7 @@ export type SubmitFormInput = {
   revision: string;
   answers: FormAnswerInput[];
 };
+export type SaveFormDraftInput = SubmitFormInput;
 
 export type NormalizedFormAnswer = {
   fieldId: string;
@@ -113,6 +116,22 @@ export type FormSubmissionReceipt = {
   submission_key: string;
   submitted_at: string;
   replayed: boolean;
+};
+export type FormDraftReceipt = {
+  version: string;
+  form_id: string;
+  draft_key: string;
+  revision: string;
+  expires_at: string;
+  saved_at: string;
+};
+export type FormDraft = {
+  version: string;
+  form_id: string;
+  revision: string;
+  answers: FormAnswerInput[];
+  expires_at: string;
+  updated_at: string;
 };
 
 export type FormSubmissionSummary = {
@@ -164,6 +183,11 @@ export interface FormsFieldSchemaStore {
 export interface FormsFieldValueValidator {
   assertSupported(schema: FieldSchemaDefinition): Promise<void>;
   validate(
+    schema: FieldSchemaDefinition,
+    answers: readonly FormAnswerInput[],
+    audience: FieldAudienceContext,
+  ): Promise<readonly NormalizedFormAnswer[]>;
+  validateDraft(
     schema: FieldSchemaDefinition,
     answers: readonly FormAnswerInput[],
     audience: FieldAudienceContext,
@@ -233,7 +257,28 @@ export interface FormsRepositoryContract {
       schema: FieldSchemaDefinition,
       client: PoolClient,
     ) => Promise<readonly NormalizedFormAnswer[]>,
+    completedDraftHash?: Buffer,
+    completedDraftVersion?: string,
   ): Promise<FormSubmissionReceipt>;
+  saveDraft(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    draftKeyHash: Buffer,
+    revision: string,
+    expectedVersion: string,
+    expiresAt: Date,
+    prepare: (schema: FieldSchemaDefinition, client: PoolClient) => Promise<readonly NormalizedFormAnswer[]>,
+    assertActive: (client: PoolClient) => Promise<void>,
+  ): Promise<{ version: string; revision: string; expiresAt: Date; savedAt: Date }>;
+  getDraft(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    draftKeyHash: Buffer,
+    verify: (schema: FieldSchemaDefinition, answers: FormAnswerInput[], client: PoolClient) => Promise<void>,
+    assertActive: (client: PoolClient) => Promise<void>,
+  ): Promise<{ version: string; revision: string; answers: FormAnswerInput[]; expiresAt: Date; updatedAt: Date }>;
   listSubmissions(
     tenant: TenantContext,
     context: FormsRequestContext,

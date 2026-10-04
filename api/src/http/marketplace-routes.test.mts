@@ -53,3 +53,23 @@ test('Marketplace guards authenticate and authorize before dependency work and r
     assert.equal((await routeMarketplaceOperation('searchPluginMarketplace', new Request(`${origin}/api/v1/marketplace/plugins`), tenant, {}, recovered.value)).status, 200);
   } finally { if (previousOrigin === undefined) delete process.env.PLATFORM_URL; else process.env.PLATFORM_URL = previousOrigin; }
 });
+
+test('Marketplace central administration uses request origin while retaining database tenant identity and role guards', async () => {
+  const previousOrigin = process.env.PLATFORM_URL;
+  process.env.PLATFORM_URL = origin;
+  const central = { ...tenant, url: 'https://tenant.example.com', origin };
+  try {
+    const admin = runtime();
+    assert.equal((await routeMarketplaceOperation('searchPluginMarketplace', new Request(`${origin}/api/v1/marketplace/plugins`), central, {}, admin.value)).status, 200);
+    assert.deepEqual(admin.calls, ['3']);
+    const member = runtime(undefined, true, false);
+    assert.equal((await routeMarketplaceOperation('searchPluginMarketplace', new Request(`${origin}/api/v1/marketplace/plugins`), central, {}, member.value)).status, 403);
+    assert.equal(member.calls.length, 0);
+    const foreign = runtime();
+    assert.equal((await routeMarketplaceOperation('searchPluginMarketplace', new Request('https://unknown.example.com/api/v1/marketplace/plugins'),
+      { ...central, origin: 'https://unknown.example.com' }, {}, foreign.value)).status, 404);
+    assert.equal(foreign.calls.length, 0);
+  } finally {
+    if (previousOrigin === undefined) delete process.env.PLATFORM_URL; else process.env.PLATFORM_URL = previousOrigin;
+  }
+});

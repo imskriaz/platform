@@ -31,6 +31,7 @@ import {
   runtimeNodeEnvironment,
   siteApiReady,
   validateRuntimeEnvironment,
+  validateMultisiteMode,
   waitForNotificationWorkerReadiness,
 } from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
@@ -220,7 +221,7 @@ test('production compilation uses one short fixed staging directory before immut
   assert.equal(path.basename(stagingRoot).length, 21);
 });
 
-test('production startup applies database migrations before building a replacement', () => {
+test('production startup keeps the listener available while migrations run', () => {
   const source = readFileSync(new URL('./platform.mjs', import.meta.url), 'utf8');
   const buildPosition = source.indexOf("if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);");
   const migrationPosition = source.indexOf('applyDatabaseMigrations(env);');
@@ -228,9 +229,13 @@ test('production startup applies database migrations before building a replaceme
   const cutoverPosition = source.indexOf('await ensureWebRuntime(state, env, webMode', workerPosition);
 
   assert.ok(buildPosition >= 0);
-  assert.ok(migrationPosition < buildPosition);
+  const listenerPosition = source.indexOf('await ensureWebRuntime(state, env, webMode, webIdentity, false);');
+  assert.ok(listenerPosition > buildPosition);
+  assert.ok(migrationPosition > listenerPosition);
   assert.ok(workerPosition > migrationPosition);
   assert.ok(cutoverPosition > workerPosition);
+  assert.match(source.slice(cutoverPosition, cutoverPosition + 100), /webIdentity\);/u);
+  assert.doesNotMatch(source, /Database migration deferred/u);
 });
 
 test('a timed-out production build terminates its complete process tree', () => {
@@ -391,6 +396,12 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
   assert.throws(() => validateRuntimeEnvironment({ ...environment, EXTENSION_STORAGE_ROOT: path.join(environment.MARKETPLACE_STORAGE_ROOT, 'installed') }), /without nesting/u);
 });
 
+test('runtime tenancy mode defaults to single-site and rejects invalid values', () => {
+  assert.equal(validateMultisiteMode(), false);
+  assert.equal(validateMultisiteMode('false'), false);
+  assert.throws(() => validateMultisiteMode('sometimes'), /MULTISITE/u);
+});
+
 test('Node readiness requires the Platform API health contract', async () => {
   let response = { status: 200, body: { status: 'ok', service: 'platform-api' } };
   const server = createServer((_request, result) => {
@@ -483,6 +494,25 @@ test('runtime log rotation retains two bounded generations', () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('canonical readiness preserves Host and scheme on loopback transport and bounds malformed responses', async () => {
+  const seen = [];
+  let oversized = false;
+  const server = createServer((request, response) => {
+    seen.push([request.url, request.headers.host, request.headers['x-forwarded-proto']]);
+    response.writeHead(200);
+    response.end(oversized ? 'x'.repeat(65537) : request.url === '/api/v1/info'
+      ? JSON.stringify({ network_id: '1', site_id: '2', url: 'https://central.example.com' }) : 'ready');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    assert.equal(await monolithReady(base, 1000, 'https://central.example.com'), true);
+    assert.deepEqual(seen, ['/ready', '/api/v1/info', '/login'].map((path) => [path, 'central.example.com', 'https']));
+    oversized = true;
+    assert.equal(await siteApiReady(`${base}/api/v1/info`, 1000, 'https://central.example.com'), false);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
 test('runtime log rotation rejects unbounded configuration', () => {

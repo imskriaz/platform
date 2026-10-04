@@ -110,12 +110,31 @@ test('duplicate host request IDs do not perform the effect twice and taint succe
 
 test('saturated host admission cannot be hidden by an unawaited SDK call', async () => {
   const item = await fixture(`void context.host.call('core.clock.read',{}); void context.host.call('core.clock.read',{}); return {result:true};`);
+  const holder = await fixture(`await context.host.call('core.clock.read',{}); return {result:true};`);
   const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS, maxHostOperations: 1 } });
+  const holderSupervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS, maxHostOperations: 1 } });
+  const hold = gate(); let calls = 0;
+  try {
+    const holdingPlugin = await holderSupervisor.start(holder.input);
+    const holding = invoke(holdingPlugin, async () => { calls += 1; await hold.promise; return {}; });
+    void holding.catch(() => undefined);
+    await until(() => calls === 1);
+    const plugin = await supervisor.start(item.input);
+    await assert.rejects(invoke(plugin, async () => { calls += 1; return {}; }), code('host.overloaded'));
+    assert.equal(calls, 1);
+    await plugin.ping(); hold.release(); await holding;
+  } finally { hold.release(); await supervisor.close(); await holderSupervisor.close(); await item.cleanup(); await holder.cleanup(); }
+});
+
+test('child RPC capacity rejection remains an invocation failure after the admitted call drains', async () => {
+  const item = await fixture(`void context.host.call('core.clock.read',{}); void context.host.call('core.clock.read',{}); return {result:true};`);
+  const supervisor = new IsolatedPluginSupervisor({ resources: { ...PLUGIN_SUPERVISOR_RESOURCE_DEFAULTS, maxPendingRequestsPerWorker: 1 } });
   const hold = gate(); let calls = 0;
   try {
     const plugin = await supervisor.start(item.input);
     const pending = assert.rejects(invoke(plugin, async () => { calls += 1; await hold.promise; return {}; }), code('host.overloaded'));
-    await until(() => calls === 1); await plugin.ping(); hold.release(); await pending; assert.equal(calls, 1);
+    await until(() => calls === 1); hold.release(); await pending;
+    assert.equal(calls, 1); await plugin.ping();
   } finally { hold.release(); await supervisor.close(); await item.cleanup(); }
 });
 

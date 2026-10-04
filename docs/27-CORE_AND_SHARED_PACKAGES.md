@@ -29,7 +29,7 @@ One Plugin may own a coherent user-facing domain and its records, routes, polici
 - Profile: member fields, privacy, directory, and connections;
 - Community: groups and activity;
 - Forums, Messaging, Moderation, and Memberships: separate domains;
-- Text Tools and similar developer/product tools: one coherent tool domain, with common editor behavior in shared Core packages.
+- Text Analysis and similar developer/product tools: one coherent tool domain, with common editor behavior in shared Core packages.
 
 Plugins consume Core contracts and publish contribution points. They do not edit Core or duplicate its storage, authorization, translation, or UI primitives.
 

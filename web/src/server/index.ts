@@ -6,6 +6,7 @@ import { createApplication, type Renderer } from './application.ts';
 import { webConfiguration } from './configuration.ts';
 import { pluginUiImportMap, productionBrowserAssets } from './browser-assets.ts';
 import { attachLive } from './live.ts';
+import { developmentAllowedHosts } from './development-hosts.ts';
 
 export async function startWeb() {
   await validatePhysicalStorageRoots(process.env);
@@ -52,8 +53,15 @@ export async function startWeb() {
   let render: Renderer;
   if (development) {
     const { createServer } = await import('vite');
-    vite = await createServer({ root: webRoot, server: { middlewareMode: true }, appType: 'custom' });
-    assetTags = pluginUiImportMap('/src/extensions/trusted-ui/host-sdk.ts');
+    vite = await createServer({ root: webRoot, server: { middlewareMode: true, allowedHosts: developmentAllowedHosts() }, appType: 'custom' });
+    // The client entry imports these styles for hydration, but waiting for that
+    // module leaves the SSR document unstyled for the first paint in dev. Keep
+    // the server-rendered shell visually coherent while Vite loads the client.
+    assetTags = [
+      '<link rel="stylesheet" href="/src/app/globals.css">',
+      '<link rel="stylesheet" href="/src/app/appearance.css">',
+      pluginUiImportMap('/src/extensions/trusted-ui/host-sdk.ts'),
+    ].join('');
     render = async (...args) => (await vite!.ssrLoadModule('/src/entry-server.tsx')).render(...args);
   } else {
     render = (await import('../entry-server.tsx')).render;

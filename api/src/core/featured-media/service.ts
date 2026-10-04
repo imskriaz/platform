@@ -24,6 +24,7 @@ import {
   validateFeaturedMediaAssets,
   validateFeaturedMediaRevision,
 } from './validation.ts';
+import { runPostCommitAction } from '../extensions/post-commit.ts';
 
 export class DefaultFeaturedMediaService implements FeaturedMediaService {
   private readonly runTransaction: AdminTransactionRunner;
@@ -74,7 +75,7 @@ export class DefaultFeaturedMediaService implements FeaturedMediaService {
       await authorize(client, { author_user_id: owner.authorUserId, post_type: owner.postType });
       return this.repository.replace(tenant, postId, filtered, (assets) => validateFeaturedMediaAssets(filtered, assets), client, authorize);
     });
-    await this.postCommit('featured media saved hook', () => this.hooks?.saved?.(tenant, actor, saved));
+    await runPostCommitAction(() => this.hooks?.saved?.(tenant, actor, saved));
     return saved;
   }
 
@@ -88,7 +89,7 @@ export class DefaultFeaturedMediaService implements FeaturedMediaService {
       await authorize(client, { author_user_id: owner.authorUserId, post_type: owner.postType });
       await this.repository.delete(tenant, postId, revision, client, authorize);
     });
-    await this.postCommit('featured media deleted hook', () => this.hooks?.deleted?.(tenant, actor, postId));
+    await runPostCommitAction(() => this.hooks?.deleted?.(tenant, actor, postId));
   }
 
   private currentAuthorization(tenant: TenantContext, actor: RoleActor) {
@@ -128,11 +129,4 @@ export class DefaultFeaturedMediaService implements FeaturedMediaService {
     throw new FeaturedMediaForbiddenError('Featured media access is forbidden.');
   }
 
-  private async postCommit(label: string, operation: () => Promise<unknown> | undefined): Promise<void> {
-    try {
-      await operation();
-    } catch (error) {
-      console.error(`Post-commit ${label} failed.`, error);
-    }
-  }
 }

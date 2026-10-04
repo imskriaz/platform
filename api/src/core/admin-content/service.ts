@@ -49,6 +49,7 @@ import {
 } from './mutation-validation.ts';
 import { authorizeCurrentPostEffect } from './current-post-authorization.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
+import { runPostCommitAction } from '../extensions/post-commit.ts';
 
 export {
   AdminContentConflictError,
@@ -212,7 +213,7 @@ export class DefaultAdminPostService implements AdminPostService {
       }
     }, signal);
     const result = await this.withPermalink(tenant, Promise.resolve(committed.post), definition);
-    if (committed.created) await this.hooks?.doAction('core.posts.created', tenant, actor, result);
+    if (committed.created) await runPostCommitAction(() => this.hooks?.doAction('core.posts.created', tenant, actor, result));
     return result;
   }
 
@@ -249,7 +250,7 @@ export class DefaultAdminPostService implements AdminPostService {
       await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
     }
     const result = await this.withPermalink(tenant, repository.update(tenant, actor.userId, postId, normalized, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'edit', normalized); }, signal), definition);
-    await this.hooks?.doAction('core.posts.updated', tenant, actor, result);
+    await runPostCommitAction(() => this.hooks?.doAction('core.posts.updated', tenant, actor, result));
     return result;
   }
 
@@ -266,7 +267,7 @@ export class DefaultAdminPostService implements AdminPostService {
     if (!current) throw new AdminContentNotFoundError();
     await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
     await repository.delete(tenant, actor.userId, postId, expectedRevision, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'delete'); }, signal);
-    await this.hooks?.doAction('core.posts.deleted', tenant, actor, postId);
+    await runPostCommitAction(() => this.hooks?.doAction('core.posts.deleted', tenant, actor, postId));
   }
 
   async assignment(
@@ -472,7 +473,7 @@ export class DefaultAdminTermService {
     await this.requireActiveLocale(tenant, normalized.locale);
     await this.requireManage(tenant, actor);
     const result = await this.termMutationRepository().create(tenant, normalized);
-    await this.hooks?.doAction('core.taxonomy.created', tenant, actor, result);
+    await runPostCommitAction(() => this.hooks?.doAction('core.taxonomy.created', tenant, actor, result));
     return result;
   }
 
@@ -492,7 +493,7 @@ export class DefaultAdminTermService {
     }
     await this.requireManage(tenant, actor);
     const result = await repository.update(tenant, termId, normalized);
-    await this.hooks?.doAction('core.taxonomy.updated', tenant, actor, result);
+    await runPostCommitAction(() => this.hooks?.doAction('core.taxonomy.updated', tenant, actor, result));
     return result;
   }
 
@@ -505,7 +506,7 @@ export class DefaultAdminTermService {
     if (!positiveId(termId) || !revision(expectedRevision)) throw new InvalidAdminContentInputError();
     await this.requireManage(tenant, actor);
     await this.termMutationRepository().delete(tenant, termId, expectedRevision);
-    await this.hooks?.doAction('core.taxonomy.deleted', tenant, actor, termId);
+    await runPostCommitAction(() => this.hooks?.doAction('core.taxonomy.deleted', tenant, actor, termId));
   }
 
   private async requireManage(tenant: TenantContext, actor: RoleActor): Promise<void> {

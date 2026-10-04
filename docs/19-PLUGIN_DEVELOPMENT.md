@@ -2,6 +2,13 @@
 
 Plugins extend Core through registered, bounded contracts. They do not fork Core routing, authorization, data, or UI. This guide describes what the current runtime actually supports.
 
+Workspace folder names are packaging locations, not Plugin identities. Build,
+catalog, and fixture tooling discovers each workspace package from its manifest
+and resolves it by family plus manifest key; moving a package directory does not
+change its owner key, routes, capabilities, or stored records. Installed
+Marketplace releases use their verified artifact metadata and never infer
+identity from a source folder name.
+
 ## Packaged roles and Post types
 
 The signed `contributions` SDK version 1 declares up to 16 owner-prefixed roles and 16 Post types, with at most 128 stable message identities. Labels resolve through the declared owner catalog. Post types reuse Core Posts, fields, taxonomies, routes and publishing actions; their capability must declare all nine existing publishing actions. Public rewrite bases cannot collide. The independently packaged Text analysis reference declares Notes and Reviewer without trusted registrar code.

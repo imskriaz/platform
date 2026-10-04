@@ -142,6 +142,17 @@ test('rejects malformed, duplicate, unknown, missing required, and invalid optio
   });
 });
 
+test('accepts incomplete drafts while preserving value and visibility validation', () => {
+  const required = field('name', { input: { ...field('x').input, required: true } });
+  const optional = field('note');
+  const draft = processFieldSubmission(schema([required, optional]), [], { partial: true });
+  assert.deepEqual(draft, []);
+  assert.throws(
+    () => processFieldSubmission(schema([required]), [answer('name', 7)], { partial: true }),
+    (error) => error instanceof InvalidFieldSubmissionError && issues(error).some((issue) => issue.code === 'invalid_value'),
+  );
+});
+
 test('evaluates conditional required and read-only rules from normalized values', () => {
   const fields = [
     field('attending', { field_type: 'toggle', value_kind: 'boolean' }),
@@ -433,4 +444,17 @@ test('fails publishing when a condition references an ambiguous repeated field',
     () => assertFieldSubmissionSchemaSupported(schema([repeatedSource, dependent])),
     (error) => issues(error).some((issue) => issue.field_key === 'summary'),
   );
+});
+
+
+test('partial responses omit required repeat minimums while keeping maximums and final validation', () => {
+  const repeated = field('alias', {repeat:{minimum_items:2,initial_items:2,maximum_items:2}});
+  const candidate = schema([repeated]);
+  assert.deepEqual(processFieldSubmission(candidate,[],{partial:true}),[]);
+  assert.throws(()=>processFieldSubmission(candidate,[]),(error)=>issues(error).some(issue=>issue.code==='invalid_repeat'));
+  const one = [answer('alias','first',['550e8400-e29b-41d4-a716-446655440000'])];
+  assert.equal(processFieldSubmission(candidate,one,{partial:true}).length,1);
+  assert.throws(()=>processFieldSubmission(candidate,one),(error)=>issues(error).some(issue=>issue.code==='invalid_repeat'));
+  const three = [...one,answer('alias','second',['550e8400-e29b-41d4-a716-446655440001']),answer('alias','third',['550e8400-e29b-41d4-a716-446655440002'])];
+  assert.throws(()=>processFieldSubmission(candidate,three,{partial:true}),(error)=>issues(error).some(issue=>issue.code==='invalid_repeat'));
 });

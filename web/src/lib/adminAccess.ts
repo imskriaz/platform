@@ -16,6 +16,7 @@ export function adminAreaFromPath(pathname: string): AdminArea {
 }
 
 export function canAccessAdminArea(environment: AdminEnvironment, area: AdminArea): boolean {
+  if (area === 'network' && !environment.multisite) return false;
   if (area === 'platform') {
     return environment.platform_admin && environment.platform_site;
   }
@@ -39,6 +40,7 @@ export function isAdminEnvironment(value: unknown): value is AdminEnvironment {
     && typeof environment.network_admin === 'boolean'
 		&& typeof environment.site_admin === 'boolean'
     && typeof environment.platform_site === 'boolean'
+    && typeof environment.multisite === 'boolean'
     && Boolean(user)
     && typeof user === 'object'
     && typeof (user as Record<string, unknown>).id === 'string'

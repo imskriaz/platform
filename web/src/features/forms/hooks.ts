@@ -110,10 +110,10 @@ export function usePublicForm(formId: string) {
 
 export function useSubmitForm(
   formId: string,
-  options: Pick<UseMutationOptions<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string }>, 'onSuccess'> = {},
+  options: Pick<UseMutationOptions<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string }>, 'onSuccess'> = {},
 ) {
-  return useMutation<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string }>({
-    mutationFn: ({ input, idempotencyKey }) => submitForm(formId, input, idempotencyKey),
+  return useMutation<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string }>({
+    mutationFn: ({ input, idempotencyKey, draftToken, draftVersion }) => submitForm(formId, input, idempotencyKey, draftToken, draftVersion),
     ...options,
   });
 }

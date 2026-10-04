@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { PoolClient } from 'pg';
 import { parsePluginManifest } from '@platform/extensions';
 import type { PluginTransactionRunner } from './types.ts';
 import type { AdminRequestContext } from '../admin-control/types.ts';
 import { TaskQueueFullError } from '../tasks/repository.ts';
+import { resolveWorkspaceExtension } from '../../../../core/extensions/scripts/workspace-extensions.mjs';
 
 // Numeric-only database vectors deliberately declare one field. The complete
 // packaged reference, text/locale lifecycle and real source projection have
 // independent acceptance coverage; this fixture does not stand in for them.
-const numericSource = JSON.parse(readFileSync(new URL('../../../../plugins/text-analysis/manifest.json', import.meta.url), 'utf8'));
+const numericSource = JSON.parse(readFileSync(path.join(await resolveWorkspaceExtension('plugin', 'text-analysis'), 'manifest.json'), 'utf8'));
 numericSource.application.settings = numericSource.application.settings.filter((field: { kind: string }) => field.kind === 'integer');
 numericSource.application.messages = numericSource.application.messages.filter((message: string) => message !== 'Heading');
 export const applicationManifest = parsePluginManifest(numericSource);

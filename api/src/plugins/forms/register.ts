@@ -4,7 +4,7 @@ import type { FormsHooks } from './hooks.ts';
 import type { CoreHooks } from '../../core/extensions/core-hooks.ts';
 
 export const formsOperationIds = Object.freeze({
-  public: Object.freeze(['getPublishedForm', 'submitForm'] as const),
+  public: Object.freeze(['getPublishedForm', 'submitForm', 'saveFormDraft', 'getFormDraft'] as const),
   admin: Object.freeze([
     'listAdminForms',
     'createAdminForm',

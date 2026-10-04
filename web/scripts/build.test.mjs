@@ -99,6 +99,21 @@ test('duplicate build refuses active ownership and leaves the running release in
   } finally { f.cleanup(); }
 });
 
+test('failed atomic promotion restores the complete prior release without a partial copy', async () => {
+  const f = fixture();
+  try {
+    await runWebBuild(f.env, compiler, f.root);
+    const previous = readFileSync(path.join(f.root, 'dist', 'build.json'), 'utf8');
+    await assert.rejects(runWebBuild(f.env, compiler, f.root, () => {
+      throw Object.assign(new Error('promotion denied'), { code: 'EPERM' });
+    }), /promotion denied/u);
+    assert.equal(readFileSync(path.join(f.root, 'dist', 'build.json'), 'utf8'), previous);
+    assert.equal(productionBuildIntegrity(path.join(f.root, 'dist')), true);
+    assert.equal(existsSync(path.join(f.root, '.web-backup-dist')), false);
+    assert.equal(activeWebBuildOwner({ environment: f.env }), undefined);
+  } finally { f.cleanup(); }
+});
+
 test('integrity rejects traversal, missing imports, and corrupt server contents', () => {
   const f = fixture();
   const output = path.join(f.root, 'dist');

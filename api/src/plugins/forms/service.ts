@@ -1,7 +1,10 @@
 import { projectFieldSchemaForAudience } from '@platform/field';
+import { createHash } from 'node:crypto';
+import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import {
   FormsForbiddenError,
+  InvalidFormInputError,
 } from './errors.ts';
 import type {
   FormDefinition,
@@ -9,6 +12,8 @@ import type {
   FormSubmissionPage,
   FormSubmissionDetail,
   FormSubmissionReceipt,
+  FormDraft,
+  FormDraftReceipt,
   FormsActivationGate,
   FormsActor,
   FormsAudienceResolver,
@@ -25,6 +30,7 @@ import {
   formsPageInput,
   submissionKey,
   submitFormInput,
+  draftToken,
   updateFormInput,
 } from './validation.ts';
 import { createFormsHooks, type FormsHooks } from './hooks.ts';
@@ -134,6 +140,8 @@ export class FormsService {
     rawFormId: string,
     rawSubmissionKey: unknown,
     rawInput: unknown,
+    rawDraftToken?: unknown,
+    rawDraftVersion?: unknown,
   ): Promise<FormSubmissionReceipt> {
     await this.#activation.assertActive(tenant);
     requireMember(actor);
@@ -155,9 +163,83 @@ export class FormsService {
         if (!audience.networkMember) throw new FormsForbiddenError();
         return this.#values.validate(schema, input.answers, audience.context);
       },
+      rawDraftToken === undefined ? undefined : draftHash(draftToken(rawDraftToken)),
+      typeof rawDraftVersion === 'string' ? rawDraftVersion : undefined,
     );
     if (!receipt.replayed) await this.#notifySubmission(tenant, actor, receipt);
     return receipt;
+  }
+
+  async saveDraft(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawDraftToken: unknown,
+    rawInput: unknown,
+    expectedVersion: string,
+  ): Promise<FormDraftReceipt> {
+    await this.#activation.assertActive(tenant);
+    requireMember(actor);
+    const id = formId(rawFormId);
+    const input = submitFormInput(rawInput, true);
+    const token = draftToken(rawDraftToken);
+    if (expectedVersion !== '' && !/^[A-Za-z0-9_-]{43}$/u.test(expectedVersion)) throw new InvalidFormInputError();
+    const saved = await this.#repository.saveDraft(
+      tenant,
+      publicRequestContext(tenant, actor),
+      id,
+      draftHash(token),
+      input.revision,
+      expectedVersion,
+      new Date(formDraftExpiry(token)!),
+      async (schema, client) => {
+        const audience = await this.#audience.resolve(tenant, actor, client);
+        if (!audience.networkMember) throw new FormsForbiddenError();
+        return this.#values.validateDraft(schema, input.answers, audience.context);
+      },
+      (client) => this.#activation.assertActive(tenant, client),
+    );
+    return {
+      form_id: id,
+      draft_key: token,
+      revision: saved.revision,
+      version: saved.version,
+      expires_at: saved.expiresAt.toISOString(),
+      saved_at: saved.savedAt.toISOString(),
+    };
+  }
+
+  async getDraft(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawDraftToken: unknown,
+  ): Promise<FormDraft> {
+    await this.#activation.assertActive(tenant);
+    requireMember(actor);
+    const id = formId(rawFormId);
+    const token = draftToken(rawDraftToken);
+    const draft = await this.#repository.getDraft(
+      tenant,
+      publicRequestContext(tenant, actor),
+      id,
+      draftHash(token),
+      async (schema, answers, client) => {
+        const audience = await this.#audience.resolve(tenant, actor, client);
+        if (!audience.networkMember) throw new FormsForbiddenError();
+        const input = submitFormInput({ revision: schema.revision, answers }, true);
+        await this.#values.validateDraft(schema, input.answers, audience.context);
+      },
+      (client) => this.#activation.assertActive(tenant, client),
+    );
+    return {
+      form_id: id,
+      revision: draft.revision,
+      version: draft.version,
+      answers: draft.answers,
+      expires_at: draft.expiresAt.toISOString(),
+      updated_at: draft.updatedAt.toISOString(),
+    };
   }
 
   async listSubmissions(
@@ -223,6 +305,10 @@ export class FormsService {
       console.error('Forms submission hook failed after the immutable submission was stored.', error);
     }
   }
+}
+
+function draftHash(token: string): Buffer {
+  return createHash('sha256').update(token, 'utf8').digest();
 }
 
 function requireMember(actor: FormsActor): void {

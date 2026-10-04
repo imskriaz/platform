@@ -2422,6 +2422,45 @@ msgstr "জমা দেওয়ার বোতাম"
 msgid "The action label shown to members."
 msgstr "সদস্যদের দেখানো কার্যক্রমের লেবেল।"
 
+msgid "Save and Continue"
+msgstr "সংরক্ষণ করে পরে চালিয়ে যান"
+
+msgid "Allow signed-in members to save answers and return within 30 days."
+msgstr "প্রবেশ করা সদস্যদের উত্তর সংরক্ষণ করে ৩০ দিনের মধ্যে ফিরে আসতে দিন।"
+
+msgid "This saved response has expired. Start a new saved response to keep your current answers."
+msgstr "এই সংরক্ষিত উত্তরের মেয়াদ শেষ হয়েছে। বর্তমান উত্তর রাখতে নতুন করে সংরক্ষণ শুরু করুন।"
+
+msgid "Your saved answers are ready. Review them before submitting."
+msgstr "আপনার সংরক্ষিত উত্তর প্রস্তুত। জমা দেওয়ার আগে যাচাই করুন।"
+
+msgid "Your sign-in expired. Sign in again to resume your saved answers."
+msgstr "আপনার প্রবেশের মেয়াদ শেষ হয়েছে। সংরক্ষিত উত্তর চালিয়ে যেতে আবার প্রবেশ করুন।"
+
+msgid "Your saved answers could not be loaded. Reload to retry, or start a new saved response with the answers shown here."
+msgstr "সংরক্ষিত উত্তর আনা যায়নি। আবার চেষ্টা করতে পৃষ্ঠা পুনরায় খুলুন, অথবা এখানে দেখানো উত্তর দিয়ে নতুন করে সংরক্ষণ শুরু করুন।"
+
+msgid "Your answers are saved until {expires}. Keep this link and sign in with the same account to continue."
+msgstr "আপনার উত্তর {expires} পর্যন্ত সংরক্ষিত থাকবে। এই লিংক রাখুন এবং চালিয়ে যেতে একই অ্যাকাউন্ট দিয়ে প্রবেশ করুন।"
+
+msgid "Your sign-in expired. Sign in again before saving your answers."
+msgstr "আপনার প্রবেশের মেয়াদ শেষ হয়েছে। উত্তর সংরক্ষণের আগে আবার প্রবেশ করুন।"
+
+msgid "Your answers could not be saved. They are still here; try again. If another tab changed this saved response, reload it or start a new saved response."
+msgstr "উত্তর সংরক্ষণ করা যায়নি। উত্তর এখানেই আছে; আবার চেষ্টা করুন। অন্য ট্যাবে এই উত্তর পরিবর্তিত হলে পৃষ্ঠা পুনরায় খুলুন অথবা নতুন করে সংরক্ষণ শুরু করুন।"
+
+msgid "Resume link"
+msgstr "চালিয়ে যাওয়ার লিংক"
+
+msgid "Start a new saved response"
+msgstr "নতুন করে উত্তর সংরক্ষণ শুরু করুন"
+
+msgid "Saving answers…"
+msgstr "উত্তর সংরক্ষণ করা হচ্ছে…"
+
+msgid "Save and continue"
+msgstr "সংরক্ষণ করে পরে চালিয়ে যান"
+
 msgid "Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results."
 msgstr "টেবিলের ফলাফলে প্রমাণীকরণ হ্যাশ, ডেলিভারি পরিচয়পত্র, এনক্রিপ্ট করা পেলোড ও পরিচালিত প্রদানকারীর অবস্থা সুরক্ষিত থাকে।"
 
@@ -3998,3 +4037,45 @@ msgstr "রপ্তানি হচ্ছে…"
 
 msgid "The response export could not be completed. Try again or narrow the search."
 msgstr "উত্তর রপ্তানি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন অথবা অনুসন্ধান সীমিত করুন।"
+
+msgid "Sign in again"
+msgstr "আবার সাইন ইন করুন"
+
+msgid "Sign in to complete this form."
+msgstr "এই ফর্ম পূরণ করতে সাইন ইন করুন।"
+
+msgid "This form is not available."
+msgstr "এই ফর্মটি উপলভ্য নয়।"
+
+msgid "Submitting…"
+msgstr "জমা দেওয়া হচ্ছে…"
+
+msgid "Response received"
+msgstr "উত্তর গ্রহণ করা হয়েছে"
+
+msgid "Thank you. Your response has been received."
+msgstr "ধন্যবাদ। আপনার উত্তর গ্রহণ করা হয়েছে।"
+
+msgid "Submit another response"
+msgstr "আরেকটি উত্তর জমা দিন"
+
+msgid "This form changed while you were completing it. Reload the form, review the latest questions, and submit again."
+msgstr "আপনি পূরণ করার সময় ফর্মটি পরিবর্তিত হয়েছে। ফর্মটি পুনরায় লোড করে সর্বশেষ প্রশ্নগুলো যাচাই করুন এবং আবার জমা দিন।"
+
+msgid "Your sign-in expired. Sign in again before submitting."
+msgstr "আপনার সাইন ইনের মেয়াদ শেষ হয়েছে। জমা দেওয়ার আগে আবার সাইন ইন করুন।"
+
+msgid "Your response was not submitted. Your answers are still here, so you can try again."
+msgstr "আপনার উত্তর জমা দেওয়া হয়নি। উত্তর এখানেই আছে, তাই আবার চেষ্টা করতে পারেন।"
+
+msgid "Review and try again"
+msgstr "যাচাই করে আবার চেষ্টা করুন"
+
+msgid "Continue"
+msgstr "চালিয়ে যান"
+
+msgid "Submit"
+msgstr "জমা দিন"
+
+msgid "Load saved answers"
+msgstr "সংরক্ষিত উত্তর লোড করুন"

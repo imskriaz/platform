@@ -46,6 +46,9 @@ import {
   FormNotFoundError,
   FormRevisionConflictError,
   FormSubmissionConflictError,
+  FormDraftExpiredError,
+  FormDraftNotFoundError,
+  FormDraftConflictError,
   FormsForbiddenError,
   FormsInactiveError,
   InvalidFormInputError,
@@ -110,7 +113,7 @@ export type PublicRouteServices = {
   languages: Pick<ActiveLanguagesService, 'list'>;
   languageCatalogs: Pick<LanguageCatalogService, 'get'>;
   notifications: NotificationServiceContract;
-  forms: Pick<FormsService, 'getPublished' | 'submit'>;
+  forms: Pick<FormsService, 'getPublished' | 'submit' | 'saveDraft' | 'getDraft'>;
   blocks: Pick<BlockService, 'types' | 'getPublic'>;
   settings: Pick<SettingsService, 'getPresentation'>;
   comments: Pick<CommentsService,
@@ -292,8 +295,33 @@ export async function routePublicOperation(
           pathParameters.formId ?? '',
           request.headers.get('idempotency-key'),
           body,
+          request.headers.get('x-form-draft-token') ?? undefined,
+          request.headers.get('x-form-draft-version') ?? undefined,
         );
         return jsonResponse(receipt, receipt.replayed ? 200 : 201);
+      }
+      case 'saveFormDraft': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(request, ['revision', 'answers'], ['revision', 'answers'], 300_000);
+        return jsonResponse(await services.forms.saveDraft(
+          tenant,
+          formsActor(principal),
+          pathParameters.formId ?? '',
+          request.headers.get('x-form-draft-token') ?? undefined,
+          body,
+          request.headers.get('x-form-draft-version') ?? '',
+        ));
+      }
+      case 'getFormDraft': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        return jsonResponse(await services.forms.getDraft(
+          tenant,
+          formsActor(principal),
+          pathParameters.formId ?? '',
+          request.headers.get('x-form-draft-token'),
+        ));
       }
       case 'updateNotificationState': {
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
@@ -355,13 +383,13 @@ export async function routePublicOperation(
     if (error instanceof CommentConflictError) {
       return apiError(409, 'comment_changed', 'This comment changed. Refresh and try again.');
     }
-    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError) {
+    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError || error instanceof FormDraftNotFoundError || error instanceof FormDraftExpiredError) {
       return apiError(404, 'form_not_found', 'This form is not available.');
     }
     if (error instanceof FormsForbiddenError) {
       return apiError(403, 'form_access_required', 'You do not have access to this form.');
     }
-    if (error instanceof FormRevisionConflictError || error instanceof FormSubmissionConflictError) {
+    if (error instanceof FormRevisionConflictError || error instanceof FormSubmissionConflictError || error instanceof FormDraftConflictError) {
       return apiError(409, 'form_changed', 'This form changed. Refresh and try again.');
     }
     if (error instanceof InvalidFieldSubmissionError) {
@@ -684,6 +712,8 @@ function unavailable(operationId: string): Response {
       return apiError(503, 'notifications_unavailable', 'Notifications are temporarily unavailable.');
     case 'getPublishedForm':
     case 'submitForm':
+    case 'saveFormDraft':
+    case 'getFormDraft':
       return apiError(503, 'forms_unavailable', 'Forms are temporarily unavailable.');
     default:
       return apiError(503, 'service_unavailable', 'The service is temporarily unavailable.');

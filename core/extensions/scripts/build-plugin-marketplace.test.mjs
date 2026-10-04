@@ -6,9 +6,10 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import yauzl from 'yauzl';
 import { buildPluginReleaseArtifact } from './build-plugin-marketplace.mjs';
+import { resolveWorkspaceExtension } from './workspace-extensions.mjs';
 import { PLUGIN_UI_SDK_IMPORT, PLUGIN_UI_MAX_BYTES } from '../src/plugin-ui.ts';
 
-const pluginRoot = path.resolve(import.meta.dirname, '../../../plugins/whatsapp-baileys');
+const pluginRoot = await resolveWorkspaceExtension('plugin', 'whatsapp-baileys');
 
 test('builds the exact deterministic independently installable Marketplace ZIP', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-baileys-release-'));
@@ -56,7 +57,7 @@ test('accepts valid Plugin manifest properties in any JSON key order', async () 
 test('independently builds a signed-archive-ready React UI with one host SDK external and no duplicate React', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-plugin-ui-'));
   try {
-    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-analysis');
+    const reference = await resolveWorkspaceExtension('plugin', 'text-analysis');
     const first = await buildPluginReleaseArtifact({ packageRoot: reference, outputPath: path.join(directory, 'first.zip') });
     const second = await buildPluginReleaseArtifact({ packageRoot: reference, outputPath: path.join(directory, 'second.zip') });
     assert.equal(first.sha256, second.sha256);
@@ -74,7 +75,7 @@ test('independently builds a signed-archive-ready React UI with one host SDK ext
 test('UI artifact packaging rejects undeclared and stale source catalog entries', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'platform-plugin-ui-catalog-'));
   try {
-    const reference = path.resolve(import.meta.dirname, '../../../plugins/text-analysis');
+    const reference = await resolveWorkspaceExtension('plugin', 'text-analysis');
     const manifest = JSON.parse(await readFile(path.join(reference, 'manifest.json'), 'utf8'));
     await mkdir(path.join(directory, 'ui'));
     await Promise.all([

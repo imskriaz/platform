@@ -46,7 +46,18 @@ async function main() {
     ? [path.resolve(environment.MIGRATIONS_DIR)]
     : defaultMigrationsDirectories;
   const seedPath = path.resolve(environment.SEED_FILE || defaultSeedPath);
-  const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 60_000 });
+  const timeout = (name, fallback) => {
+    const value = Number(environment[name] ?? fallback);
+    if (!Number.isInteger(value) || value < 1 || value > 86_400_000) throw new Error(`${name} must be an integer between 1 and 86400000.`);
+    return value;
+  };
+  const client = new pg.Client({
+    connectionString,
+    connectionTimeoutMillis: timeout('MIGRATION_CONNECTION_TIMEOUT_MS', 10_000),
+    statement_timeout: timeout('MIGRATION_STATEMENT_TIMEOUT_MS', 60_000),
+    lock_timeout: timeout('MIGRATION_LOCK_TIMEOUT_MS', 5_000),
+    idle_in_transaction_session_timeout: timeout('MIGRATION_IDLE_TRANSACTION_TIMEOUT_MS', 120_000),
+  });
   await client.connect();
   try {
     if (command === 'up') await applyMigrations(client, directories);

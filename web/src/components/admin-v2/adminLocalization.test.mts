@@ -15,10 +15,10 @@ test('loads a parsed Gettext catalog and retains safe interpolation', async () =
   const catalog = await readFile(banglaPOURL, 'utf8');
 
   assert.doesNotMatch(source, /banglaMessages|adminMessageCatalogs/);
-  assert.match(catalog, /msgid "Dashboard"\nmsgstr "ড্যাশবোর্ড"/);
-  assert.match(catalog, /msgid "General Settings"\nmsgstr "সাধারণ সেটিংস"/);
-  assert.match(catalog, /msgid "Language addresses"\nmsgstr "ভাষার ঠিকানা"/);
-  assert.match(catalog, /msgid "Upload files"\nmsgstr "ফাইল আপলোড করুন"/);
+  assert.match(catalog, /msgid "Dashboard"\r?\nmsgstr "ড্যাশবোর্ড"/);
+  assert.match(catalog, /msgid "General Settings"\r?\nmsgstr "সাধারণ সেটিংস"/);
+  assert.match(catalog, /msgid "Language addresses"\r?\nmsgstr "ভাষার ঠিকানা"/);
+  assert.match(catalog, /msgid "Upload files"\r?\nmsgstr "ফাইল আপলোড করুন"/);
   assert.match(source, /messageTranslator\(catalog\)/);
   assert.match(translatorSource, /function interpolate/);
 });

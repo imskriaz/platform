@@ -1,6 +1,7 @@
 import { normalizeNotification } from '../../core/channels/validation.ts';
 import { flattenFields, validateFieldSchemaDefinition, type FieldSchemaDefinition } from '@platform/field';
 import { InvalidFormInputError } from './errors.ts';
+import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import { compileFormText } from './text-templates.ts';
 import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 
@@ -24,10 +25,11 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   assertPayloadSize(value);
   const input = object(value);
   exactKeys(input, [
-    'name', 'status', 'description', 'submit_label',
+    'name', 'status', 'description', 'submit_label', 'save_and_continue',
     'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'revision', 'schema',
   ]);
   const status = input.status;
+  if (input.save_and_continue !== undefined && typeof input.save_and_continue !== 'boolean') invalid();
   if (!formStatuses.includes(status as never)) invalid();
   const revision = boundedString(input.revision, 43, 43);
   if (!REVISION_PATTERN.test(revision)) invalid();
@@ -42,6 +44,7 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   return {
     name: boundedTrimmedString(input.name, 200),
     status: status as UpdateFormInput['status'],
+    save_and_continue: input.save_and_continue === true,
     description: boundedString(input.description, 4_000, 0),
     submit_label: boundedTrimmedString(input.submit_label, 80),
     confirmation_message: confirmationMessage,
@@ -140,13 +143,13 @@ function safeRedirectUrl(value: string): boolean {
   }
 }
 
-export function submitFormInput(value: unknown): SubmitFormInput {
+export function submitFormInput(value: unknown, partial = false): SubmitFormInput {
   assertPayloadSize(value);
   const input = object(value);
   exactKeys(input, ['revision', 'answers']);
   const revision = boundedString(input.revision, 43, 43);
   if (!REVISION_PATTERN.test(revision)) invalid();
-  if (!Array.isArray(input.answers) || input.answers.length < 1 || input.answers.length > MAXIMUM_ANSWERS) invalid();
+  if (!Array.isArray(input.answers) || (!partial && input.answers.length < 1) || input.answers.length > MAXIMUM_ANSWERS) invalid();
   const seen = new Set<string>();
   const answers = input.answers.map((raw) => {
     const answer = object(raw);
@@ -170,6 +173,11 @@ export function submissionKey(value: unknown): string {
   const key = boundedString(value, 36, 36).toLowerCase();
   if (!UUID_PATTERN.test(key)) invalid();
   return key;
+}
+
+export function draftToken(value: unknown): string {
+  if (formDraftExpiry(value) === null) invalid();
+  return value as string;
 }
 
 export function formsPageInput(limit: unknown, offset: unknown, rawSearch?: unknown): FormsPageInput {

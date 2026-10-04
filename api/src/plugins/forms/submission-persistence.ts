@@ -26,6 +26,7 @@ export async function storeSubmission(
   submissionKey: string,
   submitterId: string,
   answers: readonly NormalizedFormAnswer[],
+  beforeInsert?: () => Promise<void>,
 ): Promise<FormSubmissionReceipt> {
   validateNormalizedAnswers(answers);
   const existing = await existingSubmission(client, tenant, formId, submissionKey);
@@ -33,6 +34,7 @@ export async function storeSubmission(
     if (!sameSubmission(existing, answers, submitterId)) throw new FormSubmissionConflictError();
     return receipt(formId, submissionKey, existing[0]!.submitted_at, true);
   }
+  await beforeInsert?.();
   const submittedAt = await insertSubmission(
     client,
     tenant,

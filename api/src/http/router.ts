@@ -23,6 +23,8 @@ import { routeTaskManagementOperation, type TaskManagementOperation } from './ta
 import { routePluginApplicationOperation, type PluginApplicationOperationId } from './plugin-application-routes.ts';
 import { routePluginUiAsset } from './plugin-ui-routes.ts';
 import { routePluginRecordOperation, PLUGIN_RECORD_OPERATIONS, type PluginRecordOperationId } from './plugin-record-routes.ts';
+import { tenancyConfiguration } from '../core/tenancy/configuration.ts';
+import { refreshRuntimeEnvironment } from '../core/platform/runtime-environment.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -52,6 +54,7 @@ export async function routeApiRequest(
   route: readonly string[],
   dependencies: RouteDependencies | ResolveTenant = {},
 ): Promise<Response> {
+  refreshRuntimeEnvironment();
   const requestId = randomUUID();
   const started = performance.now();
   let operationId: string | undefined;
@@ -81,6 +84,9 @@ async function routeRequest(
     : dependencies;
   const operation = matchImplementedOperation(request.method, route);
   if (!operation) return apiError(404, 'resource_not_found', 'The requested resource was not found.');
+  if (!tenancyConfiguration().multisite && route[0] === 'admin' && route[1] === 'network') {
+    return apiError(404, 'resource_not_found', 'Network administration is unavailable in single-site mode.');
+  }
   onOperation?.(operation.contract.operationId);
 
   const resolved = await resolveRequestTenant(request, resolvedDependencies.resolveTenant ?? defaultTenantResolver);
@@ -305,6 +311,8 @@ function isPublicOperation(operationId: string): operationId is
   | 'listNotifications'
   | 'getPublishedForm'
   | 'submitForm'
+  | 'saveFormDraft'
+  | 'getFormDraft'
   | 'updateNotificationState'
   | 'markAllNotificationsRead' {
   return [
@@ -335,6 +343,8 @@ function isPublicOperation(operationId: string): operationId is
     'listNotifications',
     'getPublishedForm',
     'submitForm',
+    'saveFormDraft',
+    'getFormDraft',
     'updateNotificationState',
     'markAllNotificationsRead',
   ].includes(operationId);

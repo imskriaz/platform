@@ -4,14 +4,16 @@ import path from 'node:path';
 import test from 'node:test';
 import yauzl from 'yauzl';
 import { buildLanguageReleaseArtifact, buildThemeReleaseArtifact } from './build-extension-marketplace.mjs';
+import { resolveWorkspaceExtension } from './workspace-extensions.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../../');
 
 test('builds deterministic Theme and Language release archives from declared assets only', async () => {
   const directory = await mkdtemp(path.join(root, 'tmp-extension-'));
   try {
-    const themeOne = await buildThemeReleaseArtifact({ packageRoot: path.join(root, 'themes/community'), outputPath: path.join(directory, 'theme-one.zip') });
-    const themeTwo = await buildThemeReleaseArtifact({ packageRoot: path.join(root, 'themes/community'), outputPath: path.join(directory, 'theme-two.zip') });
+    const community = await resolveWorkspaceExtension('theme', 'community', root);
+    const themeOne = await buildThemeReleaseArtifact({ packageRoot: community, outputPath: path.join(directory, 'theme-one.zip') });
+    const themeTwo = await buildThemeReleaseArtifact({ packageRoot: community, outputPath: path.join(directory, 'theme-two.zip') });
     assert.equal(themeOne.sha256, themeTwo.sha256);
     const themeEntries = await zipEntries(await readFile(themeOne.outputPath));
     assert.equal(themeEntries.includes('manifest.json'), true);
@@ -20,7 +22,8 @@ test('builds deterministic Theme and Language release archives from declared ass
     assert.equal(themeEntries.some((entry) => entry.startsWith('templates/')), true);
     assert.equal(themeEntries.some((entry) => entry.startsWith('src/')), false);
 
-    const language = await buildLanguageReleaseArtifact({ packageRoot: path.join(root, 'languages/bangla'), outputPath: path.join(directory, 'language.zip') });
+    const bangla = await resolveWorkspaceExtension('language', 'bangla', root);
+    const language = await buildLanguageReleaseArtifact({ packageRoot: bangla, outputPath: path.join(directory, 'language.zip') });
     const languageEntries = await zipEntries(await readFile(language.outputPath));
     assert.deepEqual(languageEntries.sort(), ['manifest.json', 'platform-bn.mo', 'platform-bn.po', 'platform.pot', 'text-analysis-bn.mo', 'text-analysis-bn.po', 'text-analysis.pot']);
   } finally {
@@ -30,7 +33,7 @@ test('builds deterministic Theme and Language release archives from declared ass
 
 test('rejects a data-only Language as a Marketplace archive', async () => {
   await assert.rejects(
-    buildLanguageReleaseArtifact({ packageRoot: path.join(root, 'languages/english') }),
+    resolveWorkspaceExtension('language', 'english', root).then((packageRoot) => buildLanguageReleaseArtifact({ packageRoot })),
     /requires a complete Gettext catalog/u,
   );
 });
@@ -38,7 +41,7 @@ test('rejects a data-only Language as a Marketplace archive', async () => {
 test('the complete Language release rejects one missing or stale owner catalog before writing an archive', async () => {
   const directory = await mkdtemp(path.join(root, 'tmp-language-release-'));
   try {
-    const reference = path.join(root, 'languages/bangla');
+    const reference = await resolveWorkspaceExtension('language', 'bangla', root);
     const manifest = JSON.parse(await readFile(path.join(reference, 'manifest.json'), 'utf8'));
     const files = ['manifest.json', ...manifest.catalogs.flatMap((catalog) => [catalog.templateEntry, catalog.sourceEntry, catalog.translationEntry])];
     for (const file of files) await writeFile(path.join(directory, file), await readFile(path.join(reference, file)));

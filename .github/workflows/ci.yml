@@ -32,8 +32,6 @@ jobs:
       ASSET_STORAGE_ROOT: /tmp/platform-assets
       MARKETPLACE_STORAGE_ROOT: /tmp/platform-marketplace
       DEVELOPMENT_RESET_DATABASE: platform_platform
-      DB_BIND_ADDRESS: 127.0.0.1
-      DB_PORT: 5432
     steps:
       - uses: actions/checkout@v7
 

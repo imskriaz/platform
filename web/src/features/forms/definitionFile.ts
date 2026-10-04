@@ -18,6 +18,7 @@ export function exportFormDefinition(form: FormDefinition): string {
     name: form.name,
     description: form.description,
     submit_label: form.submit_label,
+    save_and_continue: form.save_and_continue === true,
     confirmation_message: form.confirmation_message,
     confirmation: form.confirmation,
     confirmations: form.confirmations,
@@ -30,7 +31,8 @@ export function exportFormDefinition(form: FormDefinition): string {
 export function importFormDefinition(text: string, destination: FormDefinition): FormDefinition {
   if (new TextEncoder().encode(text).byteLength > maximumDefinitionFileBytes) throw new Error('Invalid definition');
   const file = record(JSON.parse(text));
-  if (file.version !== 1 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
+  if (file.version !== 1 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
+  if (file.save_and_continue !== undefined && typeof file.save_and_continue !== 'boolean') throw new Error('Invalid definition');
   const schema = validateFieldSchemaDefinition(file.schema, { contextKey: 'form' });
   const notifications = file.notifications === undefined ? [] : notificationDefinitions(file.notifications);
   const confirmationMessage = string(file.confirmation_message, 4_000, 1);
@@ -47,6 +49,7 @@ export function importFormDefinition(text: string, destination: FormDefinition):
     name: string(file.name, 200, 1, true),
     description: string(file.description, 4_000),
     submit_label: string(file.submit_label, 80, 1, true),
+    save_and_continue: file.save_and_continue === true,
     confirmation_message: confirmationMessage,
     confirmation,
     confirmations,

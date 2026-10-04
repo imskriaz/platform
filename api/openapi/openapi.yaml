@@ -765,6 +765,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/FormDefinition'}
         '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /forms/{formId}/submissions:
@@ -780,6 +781,16 @@ paths:
           in: header
           required: true
           schema: {type: string, format: uuid}
+        - name: X-Form-Draft-Token
+          in: header
+          required: false
+          description: Finalize the saved response only when its version is current; exact receipt replays remain recoverable.
+          schema: {type: string, minLength: 50, maxLength: 50, pattern: '^[0-9]{13}\.[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
+        - name: X-Form-Draft-Version
+          in: header
+          required: false
+          description: Required with a draft token for a new submission; stale or missing saved responses return 409.
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
       requestBody:
         required: true
         content:
@@ -798,6 +809,62 @@ paths:
               schema: {$ref: '#/components/schemas/FormSubmissionReceipt'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /forms/{formId}/draft:
+    get:
+      operationId: getFormDraft
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: formId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - {$ref: '#/components/parameters/FormDraftToken'}
+      responses:
+        '200':
+          description: The caller's unsubmitted partial response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDraft'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: saveFormDraft
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: formId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - {$ref: '#/components/parameters/FormDraftToken'}
+        - name: X-Form-Draft-Version
+          in: header
+          required: false
+          description: Empty for creation; use the last saved version for updates.
+          schema: {type: string, pattern: '^([A-Za-z0-9_-]{43})?$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SaveFormDraft'}
+      responses:
+        '200':
+          description: Partial response saved with its original expiry; exact retries return the same version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDraftReceipt'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
@@ -3487,6 +3554,11 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+    FormDraftToken:
+      name: X-Form-Draft-Token
+      in: header
+      required: true
+      schema: {type: string, minLength: 50, maxLength: 50, pattern: '^[0-9]{13}\.[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
     AdminScopeType:
       name: scope_type
       in: query
@@ -4935,6 +5007,7 @@ components:
           properties:
             description: {type: string, maxLength: 4000}
             submit_label: {type: string, minLength: 1, maxLength: 120}
+            save_and_continue: {type: boolean, default: false, description: 'Allow signed-in members to save incomplete answers and resume for up to 30 days.'}
             confirmation_message:
               type: string
               minLength: 1
@@ -5043,6 +5116,7 @@ components:
         status: {$ref: '#/components/schemas/FormStatus'}
         description: {type: string, maxLength: 4000}
         submit_label: {type: string, minLength: 1, maxLength: 120}
+        save_and_continue: {type: boolean, default: false, description: 'Enable member draft saving and resuming. Disabled by default.'}
         confirmation_message:
           type: string
           minLength: 1
@@ -5080,6 +5154,16 @@ components:
           minItems: 1
           maxItems: 500
           items: {$ref: '#/components/schemas/FormAnswer'}
+    SaveFormDraft:
+      type: object
+      additionalProperties: false
+      required: [revision, answers]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        answers:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormAnswer'}
     FormSubmissionReceipt:
       type: object
       additionalProperties: false
@@ -5089,6 +5173,32 @@ components:
         submission_key: {type: string, format: uuid}
         submitted_at: {type: string, format: date-time}
         replayed: {type: boolean}
+    FormDraftReceipt:
+      description: Exact retries preserve the original 30-day token deadline.
+      type: object
+      additionalProperties: false
+      required: [form_id, draft_key, revision, version, expires_at, saved_at]
+      properties:
+        form_id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+        draft_key: {type: string, minLength: 50, maxLength: 50}
+        version: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        expires_at: {type: string, format: date-time}
+        saved_at: {type: string, format: date-time}
+    FormDraft:
+      type: object
+      additionalProperties: false
+      required: [form_id, revision, version, answers, expires_at, updated_at]
+      properties:
+        form_id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+        version: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        answers:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormAnswer'}
+        expires_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
     FormSubmissionSummary:
       type: object
       additionalProperties: false

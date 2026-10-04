@@ -455,6 +455,7 @@ function updateInput(form: FormDefinition): UpdateFormInput {
     revision: form.revision,
     name: form.name.trim(),
     status: form.status,
+    save_and_continue: form.save_and_continue === true,
     description: form.description.trim(),
     submit_label: form.submit_label.trim(),
     confirmation_message: form.confirmation_message.trim(),
@@ -483,6 +484,7 @@ const formSettingsSchema: FieldSchemaDefinition = {
       settingsField('name', 'Name', 'text_input', 'text', 0),
       settingsField('description', 'Description', 'textarea', 'textarea', 1),
       settingsField('submit_label', 'Submit button', 'text_input', 'text', 2, 'The action label shown to members.'),
+      settingsField('save_and_continue', 'Save and Continue', 'toggle', 'toggle', 4, 'Allow signed-in members to save answers and return within 30 days.'),
       {
         ...settingsField('status', 'Status', 'select', 'select', 3),
         options: { type: 'entries', entries: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }, { value: 'archived', label: 'Archived' }] },
@@ -502,7 +504,7 @@ function settingsField(
   return {
     key,
     field_type: fieldType,
-    value_kind: fieldType === 'select' ? 'text' : 'text',
+    value_kind: fieldType === 'toggle' ? 'boolean' : 'text',
     sort_order: sortOrder,
     general: {
       label,
@@ -536,6 +538,7 @@ function formSettingsValues(draft: FormDefinition): FieldValueMap {
     description: draft.description,
     submit_label: draft.submit_label,
     status: draft.status,
+    save_and_continue: draft.save_and_continue === true,
   };
 }
 
@@ -547,5 +550,6 @@ function formFromSettingsValues(draft: FormDefinition, values: FieldValueMap): F
     description: text('description', draft.description),
     submit_label: text('submit_label', draft.submit_label),
     status: text('status', draft.status) as FormStatus,
+    save_and_continue: values.save_and_continue === true,
   };
 }

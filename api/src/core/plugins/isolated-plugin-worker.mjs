@@ -199,12 +199,24 @@ async function invoke(message, notificationDrivers, managedConnections, contract
   if (invocations.size >= workerResources.maxInvocations) return send({ type: 'result', id, ok: false, error: { code: 'worker.overloaded', retryable: true } });
   const controller = new AbortController();
   invocations.set(id, controller);
+  const pendingHostCalls = new Set();
+  let hostFailure;
   const timeout = setTimeout(() => controller.abort(new Error('Plugin invocation deadline exceeded.')), Math.max(1, message.deadlineAt - Date.now()));
   try {
     let operation;
     const host = Object.freeze({ call(service, input) {
-      if (!runtime?.services.includes(service) || controller.signal.aborted) throw coded('host.unavailable');
-      return request({ type: 'host-call', invocationId: id, service, input });
+      if (!runtime?.services.includes(service) || controller.signal.aborted) {
+        hostFailure ??= coded('host.unavailable');
+        throw hostFailure;
+      }
+      const requestPromise = request({ type: 'host-call', invocationId: id, service, input });
+      let tracked;
+      tracked = requestPromise.then(
+        () => { pendingHostCalls.delete(tracked); },
+        (error) => { hostFailure ??= error; pendingHostCalls.delete(tracked); },
+      );
+      pendingHostCalls.add(tracked);
+      return requestPromise;
     } });
     if (message.target === 'notificationDriver' && message.method === 'send') {
       const driver = notificationDrivers.get(message.key);
@@ -271,7 +283,12 @@ async function invoke(message, notificationDrivers, managedConnections, contract
     // Cooperative handlers settle; the supervisor terminates an uncooperative
     // process after its bounded cancellation grace period.
     const value = await invocationContext.run({ id }, async () => operation());
+    // A Plugin may intentionally start SDK work without awaiting it. Drain all
+    // requests created by the operation before publishing its result so the
+    // supervisor can account for overload, failure, and cancellation truthfully.
+    while (pendingHostCalls.size) await Promise.all([...pendingHostCalls]);
     controller.signal.throwIfAborted();
+    if (hostFailure) throw hostFailure;
     if (jsonBytes(value) > MAX_MESSAGE_BYTES) throw coded('invocation.result_too_large');
     send({ type: 'result', id, ok: true, value });
   } catch (error) {

@@ -9,7 +9,7 @@ import type {
   SubmitFormResult,
   UpdateFormInput,
 } from './types';
-import { ApiError, apiRequest } from '@platform/api-client';
+import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt } from '@platform/api-client';
 
 export class FormApiError extends ApiError {
   constructor(
@@ -68,10 +68,25 @@ export function getPublicForm(formId: string, signal?: AbortSignal): Promise<For
   return request<FormDefinition>(`/api/v1/forms/${encodeURIComponent(formId)}`, { signal });
 }
 
+export function saveFormDraft(formId: string, input: SubmitFormInput, token: string, version: string, signal?: AbortSignal): Promise<FormDraftReceipt> {
+  return request(`/api/v1/forms/${encodeURIComponent(formId)}/draft`, {
+    ...jsonRequest('POST', input), signal,
+    headers: { 'Content-Type': 'application/json', 'X-Form-Draft-Token': token, 'X-Form-Draft-Version': version },
+  });
+}
+
+export function getFormDraft(formId: string, token: string, signal?: AbortSignal): Promise<FormDraft> {
+  return request(`/api/v1/forms/${encodeURIComponent(formId)}/draft`, {
+    signal, headers: { 'X-Form-Draft-Token': token },
+  });
+}
+
 export function submitForm(
   formId: string,
   input: SubmitFormInput,
   idempotencyKey: string,
+  draftToken?: string,
+  draftVersion?: string,
 ): Promise<SubmitFormResult> {
   return request<SubmitFormResult>(
     `/api/v1/forms/${encodeURIComponent(formId)}/submissions`,
@@ -80,6 +95,7 @@ export function submitForm(
       headers: {
         'Content-Type': 'application/json',
         'Idempotency-Key': idempotencyKey,
+        ...(draftToken ? { 'X-Form-Draft-Token': draftToken, 'X-Form-Draft-Version': draftVersion ?? '' } : {}),
       },
     },
   );

@@ -163,6 +163,25 @@ test('authorizes and routes post creation through the mutation repository', asyn
   assert.deepEqual(received, { ...createPostInput(), title: 'Hello', slug: 'hello', excerpt: '', category_term_ids: ['2', '3'] });
 });
 
+test('post creation remains successful when its post-commit action fails', async () => {
+  const mutation: AdminPostMutationRepository = {
+    create: async () => ({ post: post(), created: true }),
+    getForMutation: async () => undefined,
+    update: async () => post(), delete: async () => undefined, owner: async () => undefined,
+    assignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+    replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+  };
+  const service = new DefaultAdminPostService(
+    Object.assign(new PostReads(), mutation),
+    new AllowAllRoles(),
+    { types: () => [definition] },
+    { list: async () => [{ locale: 'en', label: 'English' }] as never },
+    { doAction: async () => { throw new Error('hook failure'); } } as never,
+  );
+  const result = await service.create(tenant, actor, createPostInput());
+  assert.equal(result.id, '11');
+});
+
 test('rejects post mutation without the compiled capability', async () => {
   const mutation: AdminPostMutationRepository = {
     create: async () => ({ post: post(), created: true }), getForMutation: async () => undefined, update: async () => post(),

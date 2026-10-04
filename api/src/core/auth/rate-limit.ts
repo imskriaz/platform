@@ -18,7 +18,7 @@ export type PasswordAttemptAdmission = {
 };
 
 export interface PasswordAttemptLimiterContract {
-  consume(siteId: string, clientKey: string): PasswordAttemptAdmission | Promise<PasswordAttemptAdmission>;
+  consume(siteId: string, clientKey: string, networkId?: string): PasswordAttemptAdmission | Promise<PasswordAttemptAdmission>;
 }
 
 export class PasswordAttemptLimiter implements PasswordAttemptLimiterContract {
@@ -105,13 +105,14 @@ export class PostgresPasswordAttemptLimiter implements PasswordAttemptLimiterCon
     this.#clock = clock;
   }
 
-  async consume(siteId: string, clientKey: string): Promise<PasswordAttemptAdmission> {
-    if (!/^\d+$/u.test(siteId) || !Number.isSafeInteger(Number(siteId))) {
+  async consume(siteId: string, clientKey: string, networkId?: string): Promise<PasswordAttemptAdmission> {
+    if (!/^\d+$/u.test(siteId) || !Number.isSafeInteger(Number(siteId))
+      || !networkId || !/^[1-9][0-9]*$/u.test(networkId) || !Number.isSafeInteger(Number(networkId))) {
       return { allowed: false, retryAfterSeconds: 60 };
     }
     const now = new Date(this.#clock.now());
     return this.#runTransaction(
-      { siteId, authentication: true },
+      { networkId, siteId, authentication: true },
       async (client) => {
         const site = await consumePostgresBucket(client, siteId, digest('site'), now, this.#siteLimit, this.#siteWindowMs);
         if (!site.allowed) return site;

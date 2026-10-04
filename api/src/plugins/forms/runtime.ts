@@ -64,6 +64,13 @@ export function createFormsRegistration(
         schemaKey: schema.schema_key,
       }, { audience })).map(storedAnswer);
     },
+    async validateDraft(schema, answers, audience) {
+      return (await field.processSubmission(schema, answers, {
+        operation: 'forms.draft',
+        contextKey: schema.context_key,
+        schemaKey: schema.schema_key,
+      }, { audience, partial: true })).map(storedAnswer);
+    },
   };
   const hooks = createFormsHooks();
   const service = new FormsService(

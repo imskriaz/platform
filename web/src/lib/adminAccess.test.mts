@@ -12,6 +12,7 @@ const standardEnvironment = environment();
 const networkEnvironment = environment({ network_admin: true });
 const siteEnvironment = environment({ site_admin: true });
 const platformEnvironment = environment({ platform_admin: true, platform_site: true });
+const singleSiteNetworkEnvironment = environment({ platform_admin: true, multisite: false });
 
 test('recognizes only the admin route boundary', () => {
   assert.equal(isAdminPath('/admin'), true);
@@ -34,6 +35,7 @@ test('fails closed at each administration boundary', () => {
 	assert.equal(canAccessAdminArea(siteEnvironment,'network'),false);
   assert.equal(canAccessAdminArea(networkEnvironment, 'site'), true);
   assert.equal(canAccessAdminArea(networkEnvironment, 'network'), true);
+  assert.equal(canAccessAdminArea(singleSiteNetworkEnvironment, 'network'), false);
   assert.equal(canAccessAdminArea(networkEnvironment, 'platform'), false);
   assert.equal(canAccessAdminArea(environment({ platform_admin: true }), 'platform'), false);
   assert.equal(canAccessAdminArea(platformEnvironment, 'platform'), true);

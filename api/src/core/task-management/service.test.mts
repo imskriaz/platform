@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueueManagementService, QueueTaskForbiddenError, QueueTaskMutationRejectedError, QueueTaskNotFoundError } from './service.ts';
+import { MAX_TASK_ATTEMPTS } from '../tasks/validation.ts';
 
 const actor = { userId: '1', platformAdmin: true };
 
@@ -9,7 +10,7 @@ function transaction(readRows: readonly Record<string, unknown>[], attemptRows: 
     query: async (sql: string) => {
       if (sql.includes('COUNT(*)')) return { rows: [{ total: String(readRows.length) }] };
       if (sql.includes('background_task_attempts')) return { rows: attemptRows };
-      if (sql.includes('SELECT * FROM background_tasks')) return { rows: readRows };
+      if (sql.includes('FROM background_tasks WHERE id')) return { rows: readRows };
       if (sql.includes('ORDER BY created_at')) return { rows: readRows };
       return { rows: [] };
     },
@@ -58,12 +59,104 @@ test('refuses to elevate non-Platform actors', async () => {
 });
 
 test('reports bounded per-queue health from the durable ledger', async () => {
+  let healthSql = '';
   const read = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
-    query: async () => ({ rows: [{ queue_key: 'server', pending: '3', running: '1', failed: '2', completed_last_hour: '9', oldest_pending_at: '2026-08-29T00:00:00.000Z' }] }),
+    query: async (sql: string) => {
+      healthSql = sql;
+      return { rows: [{ queue_key: 'server', pending: '3', running: '1', failed: '2', completed_last_hour: '9', oldest_pending_at: '2026-08-29T00:00:00.000Z' }] };
+    },
   });
   const service = new QueueManagementService(read as any, transaction([]) as any);
   const result = await service.health(actor);
   assert.deepEqual(result.queues, [{ queueKey: 'server', pending: 3, running: 1, failed: 2, completedLastHour: 9, oldestPendingAt: '2026-08-29T00:00:00.000Z' }]);
+  assert.match(healthSql, /status IN \('pending', 'running', 'failed'\)/u);
+  assert.match(healthSql, /LIMIT 100/u);
+  assert.match(healthSql, /SELECT DISTINCT queue_key FROM background_tasks/u);
+  assert.match(healthSql, /CROSS JOIN LATERAL/u);
+});
+
+test('health retains historical-only queues with zero counters and no pending timestamp', async () => {
+  const read = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async () => ({ rows: [{ queue_key: 'historical', pending: '0', running: '0', failed: '0', completed_last_hour: '0', oldest_pending_at: null }] }),
+  });
+  const result = await new QueueManagementService(read as any).health(actor);
+  assert.deepEqual(result.queues, [{ queueKey: 'historical', pending: 0, running: 0, failed: 0, completedLastHour: 0 }]);
+});
+
+test('detail attempt history is bounded by the worker attempt authority', async () => {
+  const read = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async (sql: string, values: unknown[]) => {
+      if (sql.includes('background_task_attempts')) {
+        assert.match(sql, /ORDER BY attempt_number LIMIT \$2/u);
+        assert.deepEqual(values, ['7', MAX_TASK_ATTEMPTS]);
+        return { rows: [] };
+      }
+      return { rows: [task] };
+    },
+  });
+  await new QueueManagementService(read as any).get(actor, '7');
+});
+
+test('replay returns the inserted summary without sequence lookup or readback', async () => {
+  const sql: string[] = [];
+  const write = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async (statement: string) => {
+      sql.push(statement);
+      if (statement.includes('SELECT task_type')) return { rows: [task] };
+      if (statement.includes('INSERT INTO')) {
+        assert.match(statement, /RETURNING id::text AS id/u);
+        assert.doesNotMatch(statement, /RETURNING \*/u);
+        return { rows: [{ ...task, id: '8', status: 'pending' }] };
+      }
+      return { rows: [] };
+    },
+  });
+  const result = await new QueueManagementService(transaction([]) as any, write as any).replay(actor, '7');
+  assert.equal(result.id, '8');
+  assert.equal(result.status, 'pending');
+  assert.equal('payload' in result, false);
+  assert.equal(sql.length, 3);
+  assert.equal(sql.some((statement) => statement.includes('currval')), false);
+});
+
+test('retry distinguishes deleted tasks from rejected or concurrently changed tasks', async () => {
+  for (const present of [false, true]) {
+    const write = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+      query: async (sql: string, values: unknown[]) => {
+        if (sql.includes('UPDATE background_tasks')) {
+          assert.equal(values[2], MAX_TASK_ATTEMPTS);
+          return { rows: [] };
+        }
+        if (sql.includes('SELECT 1')) return { rows: present ? [{}] : [], rowCount: present ? 1 : 0 };
+        return { rows: [] };
+      },
+    });
+    await assert.rejects(() => new QueueManagementService(transaction([]) as any, write as any).retry(actor, '7'), present ? QueueTaskMutationRejectedError : QueueTaskNotFoundError);
+  }
+});
+
+test('replay of a missing task performs no insert', async () => {
+  let inserted = false;
+  const write = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async (sql: string) => { inserted ||= sql.includes('INSERT INTO'); return { rows: [] }; },
+  });
+  await assert.rejects(() => new QueueManagementService(transaction([]) as any, write as any).replay(actor, '7'), QueueTaskNotFoundError);
+  assert.equal(inserted, false);
+});
+
+test('task administrative SQL uses explicit projections', async () => {
+  const sql: string[] = [];
+  const read = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async (statement: string) => {
+      sql.push(statement);
+      if (statement.includes('COUNT(*)')) return { rows: [{ total: '0' }] };
+      return { rows: [] };
+    },
+  });
+  const service = new QueueManagementService(read as any, transaction([]) as any);
+  await service.list(actor);
+  await assert.rejects(() => service.get(actor, '7'), QueueTaskNotFoundError);
+  assert.equal(sql.some((statement) => /SELECT \*|RETURNING \*/u.test(statement)), false);
 });
 
 test('rejects replay of active work before inserting another task', async () => {

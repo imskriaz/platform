@@ -16,6 +16,7 @@ import type {
   NotificationStateInput,
 } from './types.ts';
 import { positiveId } from './validation.ts';
+import { runPostCommitAction } from '../extensions/post-commit.ts';
 
 export interface NotificationServiceContract {
   list(tenant: TenantContext, principal: AuthUser, input: NotificationListInput): Promise<NotificationPage>;
@@ -87,17 +88,13 @@ export class NotificationService implements NotificationServiceContract {
     notificationId: string,
     status: Notification['status'],
   ): Promise<void> {
-    try {
-      await this.hooks.doAction(
+    await runPostCommitAction(() => this.hooks.doAction(
         'core.notifications.inbox.state_changed',
         tenant,
         principal,
         notificationId,
         status,
-      );
-    } catch (error) {
-      console.error('Notification state hook failed after the durable state changed.', error);
-    }
+      ));
   }
 }
 

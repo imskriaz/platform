@@ -4,13 +4,27 @@ Requires Node.js 24, pnpm 11, PostgreSQL 18, and untracked `.env`. `DATABASE_URL
 
 Live PostgreSQL integration tests require `DATABASE_URL` to target an explicitly disposable database with the fixture/setup privileges required by the test. A production-style RLS-restricted runtime role is expected to fail those setup operations; never grant it broader access just to make tests pass.
 
-Run `platform doctor`, `pnpm db:migrate`, then `npm run dev` or `npm start`; use `platform status|logs|stop`. `db:reset` is only for an exactly confirmed disposable database.
+Run `platform doctor`, `pnpm db:migrate`, then `npm run dev` or `npm start`; use `platform status|logs|stop`. `db:reset` is only for an exactly confirmed disposable database. Startup opens the Node listener before migration work. Migration failures abort startup and clean up newly started, verified processes; unknown process ownership is preserved. Connections and migration waits are bounded. `/ready` verifies the complete applied migration inventory, PostgreSQL and the worker; startup also probes `/api/v1/info` and `/login`.
 
-pnpm is the pinned workspace installation/verification tool. Corepack and Turbo
-are not required by the runtime launcher. Production compilation launches the
-existing Node build worker directly under the resource profile and 15-minute
-deadline. Shortcut setup removes an old pnpm wrapper only when its bytes match
-the launcher's generated file; unrelated commands remain intact.
+`PLATFORM_URL` identifies central administration independently of tenant Site URLs. Its origin binds the first active primary database Site without changing that Site's identity or stored URL. Other origins use database Sites and aliases when `MULTISITE=true`; false or unset selects the same first Site without changing database data. The launcher-owned dotenv refresh is bounded and retains the last complete values during missing or partial publication. API routing refreshes without restarting Node. Development permits the validated canonical hostname in Vite's Host guard; changing that hostname requires a dev restart. Build promotion uses atomic rename and preserves recovery backups on failure.
+
+pnpm is the pinned workspace installation/verification tool. The checked-in
+`pnpm-workspace.yaml` uses pnpm's hoisted linker, so the repository and developer Plugin
+workspaces install through one root `node_modules` tree instead of duplicating
+the same packages in every extension. Keep developer Plugins under one of the
+workspace roots in `pnpm-workspace.yaml`; `pnpm install` then links them into
+that shared tree. Corepack and Turbo are not required by the runtime launcher.
+Production compilation launches the existing Node build worker directly under
+the resource profile and 15-minute deadline. Shortcut setup removes an old pnpm
+wrapper only when its bytes match the launcher's generated file; unrelated
+commands remain intact.
+
+After a clean checkout, run `corepack pnpm install` once from the repository
+root. Use `--offline` only when the pnpm store already contains every locked
+package; a missing store entry fails the install without changing source. If
+the shared tree is deleted or becomes stale, rerun the same root install rather
+than installing inside an individual Plugin. Runtime and release archives never
+include `node_modules`.
 
 The launcher preserves a live startup lock or process record when ownership
 cannot be inspected, including permission denial. Restore process inspection

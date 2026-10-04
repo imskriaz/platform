@@ -3,6 +3,9 @@ import { databasePool } from '../../database/pool.ts';
 import { notificationWorkerHealthy } from './notification-worker-health.ts';
 import { parseAbsoluteSiteURL } from '../tenancy/site-url.ts';
 import { runtimeFailed } from './runtime-failure.ts';
+import { refreshRuntimeEnvironment } from './runtime-environment.ts';
+import path from 'node:path';
+import { requiredMigrationVersions } from '../../../../tools/postgres-migrations.mjs';
 
 export class InvalidPlatformConfigurationError extends Error {}
 
@@ -22,14 +25,14 @@ export function configuredPlatformURL(raw = process.env.PLATFORM_URL): string {
 
 export async function applicationReady(
   pool: Pick<Pool, 'query'> = databasePool(),
-  rawPlatformURL = process.env.PLATFORM_URL,
+  rawPlatformURL?: string,
   workerHealthy: () => boolean = notificationWorkerHealthy,
   reportFailure: (area: string, error?: unknown) => void = reportReadinessFailure,
 ): Promise<boolean> {
+  refreshRuntimeEnvironment();
   if (runtimeFailed()) return false;
-  let url: string;
   try {
-    url = configuredPlatformURL(rawPlatformURL);
+    configuredPlatformURL(rawPlatformURL ?? process.env.PLATFORM_URL);
   } catch (error) {
     reportFailure('platform_url', error);
     return false;
@@ -41,16 +44,20 @@ export async function applicationReady(
   }
   reportedReadinessFailures.delete('notification_worker');
   try {
-    const result = await pool.query<{ valid: boolean }>(`
-      SELECT EXISTS(
-        SELECT 1 FROM active_site_resolution
-        WHERE url=$1 AND path_prefix='/' AND is_primary
-      ) AS valid`, [url]);
-    const ready = result.rows[0]?.valid === true;
+    const directory = path.basename(process.cwd());
+    const versions = await requiredMigrationVersions([path.resolve(process.cwd(), directory === 'api' ? 'db/migrations' : directory === 'web' ? '../api/db/migrations' : 'api/db/migrations')]);
+    const result = await pool.query<{ ready: boolean }>(`SELECT
+      COUNT(*) = cardinality($1::BIGINT[]) AND
+      COALESCE(bool_and(version_id = ANY($1::BIGINT[])), FALSE) AS ready
+      FROM platform_applied_migration`, [versions]);
+    if (result.rows[0]?.ready !== true) {
+      reportFailure('schema');
+      return false;
+    }
+    reportedReadinessFailures.delete('schema');
     reportedReadinessFailures.delete('database');
-    if (ready) reportedReadinessFailures.delete('platform_site');
-    else reportFailure('platform_site');
-    return ready;
+    reportedReadinessFailures.delete('platform_site');
+    return true;
   } catch (error) {
     reportFailure('database', error);
     return false;

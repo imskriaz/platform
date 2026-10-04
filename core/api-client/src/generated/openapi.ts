@@ -820,6 +820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/{formId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFormDraft"];
+        put?: never;
+        post: operations["saveFormDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/forms": {
         parameters: {
             query?: never;
@@ -3980,6 +3996,11 @@ export interface components {
         FormDefinition: components["schemas"]["FormSummary"] & {
             description: string;
             submit_label: string;
+            /**
+             * @description Allow signed-in members to save incomplete answers and resume for up to 30 days.
+             * @default false
+             */
+            save_and_continue: boolean;
             /** @description Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected. */
             confirmation_message: string;
             confirmation?: components["schemas"]["FormConfirmation"];
@@ -4036,6 +4057,11 @@ export interface components {
             status: components["schemas"]["FormStatus"];
             description: string;
             submit_label: string;
+            /**
+             * @description Enable member draft saving and resuming. Disabled by default.
+             * @default false
+             */
+            save_and_continue: boolean;
             /** @description Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected. */
             confirmation_message: string;
             confirmation?: components["schemas"]["FormConfirmation"];
@@ -4052,6 +4078,10 @@ export interface components {
             revision: string;
             answers: components["schemas"]["FormAnswer"][];
         };
+        SaveFormDraft: {
+            revision: string;
+            answers: components["schemas"]["FormAnswer"][];
+        };
         FormSubmissionReceipt: {
             form_id: string;
             /** Format: uuid */
@@ -4059,6 +4089,27 @@ export interface components {
             /** Format: date-time */
             submitted_at: string;
             replayed: boolean;
+        };
+        /** @description Exact retries preserve the original 30-day token deadline. */
+        FormDraftReceipt: {
+            form_id: string;
+            draft_key: string;
+            version: string;
+            revision: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            saved_at: string;
+        };
+        FormDraft: {
+            form_id: string;
+            version: string;
+            revision: string;
+            answers: components["schemas"]["FormAnswer"][];
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         FormSubmissionSummary: {
             /** Format: uuid */
@@ -5838,6 +5889,7 @@ export interface components {
         RoleKey: components["schemas"]["RoleKey"];
         AssetId: string;
         FormId: string;
+        FormDraftToken: string;
         /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
         AdminScopeType: components["schemas"]["AdminScopeType"];
     };
@@ -7501,6 +7553,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -7510,6 +7563,10 @@ export interface operations {
             query?: never;
             header: {
                 "Idempotency-Key": string;
+                /** @description Finalize the saved response only when its version is current; exact receipt replays remain recoverable. */
+                "X-Form-Draft-Token"?: string;
+                /** @description Required with a draft token for a new submission; stale or missing saved responses return 409. */
+                "X-Form-Draft-Version"?: string;
             };
             path: {
                 formId: string;
@@ -7542,6 +7599,75 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getFormDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Form-Draft-Token": components["parameters"]["FormDraftToken"];
+            };
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's unsubmitted partial response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDraft"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    saveFormDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Form-Draft-Token": components["parameters"]["FormDraftToken"];
+                /** @description Empty for creation; use the last saved version for updates. */
+                "X-Form-Draft-Version"?: string;
+            };
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFormDraft"];
+            };
+        };
+        responses: {
+            /** @description Partial response saved with its original expiry; exact retries return the same version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDraftReceipt"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];

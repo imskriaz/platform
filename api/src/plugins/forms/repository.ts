@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { formDraftPolicy } from '@platform/api-client/form-draft-policy';
 import { createFieldGroupDefinition, type FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
@@ -9,6 +10,9 @@ import {
   InvalidFormInputError,
   InvalidStoredFormError,
   FormSubmissionNotFoundError,
+  FormDraftNotFoundError,
+  FormDraftExpiredError,
+  FormDraftConflictError,
 } from './errors.ts';
 import {
   databaseCount,
@@ -34,6 +38,7 @@ import type {
   FormSubmissionPage,
   FormSubmissionDetail,
   FormSubmissionReceipt,
+  FormAnswerInput,
   FormsFieldSchemaStore,
   FormsListInput,
   NormalizedFormAnswer,
@@ -217,6 +222,8 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       schema: FieldSchemaDefinition,
       client: PoolClient,
     ) => Promise<readonly NormalizedFormAnswer[]>,
+    completedDraftHash?: Buffer,
+    completedDraftVersion?: string,
   ): Promise<FormSubmissionReceipt> {
     return this.#runTransaction({ ...context.transactionContext, notificationDelivery: true }, async (client) => {
       const row = await lockedPublishedFormById(client, tenant, formId);
@@ -233,8 +240,21 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       const submitterId = context.actor?.networkMember === true ? context.actor.userId : undefined;
       if (!submitterId) throw new InvalidStoredFormError();
       const answers = await prepare(schema, client);
-      const receipt = await storeSubmission(client, tenant, row.id, submissionKey, submitterId, answers);
+      const receipt = await storeSubmission(client, tenant, row.id, submissionKey, submitterId, answers, async () => {
+        if (!completedDraftHash) return;
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${submitterId}`]);
+        const saved = await client.query<{ version: string }>(`
+          SELECT version FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+            AND form_id = $3::BIGINT AND owner_user_id = $4::BIGINT AND draft_key_hash = $5::BYTEA
+            AND expires_at > clock_timestamp() FOR UPDATE
+        `, [tenant.network_id, tenant.site_id, formId, submitterId, completedDraftHash]);
+        if (!completedDraftVersion || saved.rows[0]?.version !== completedDraftVersion) throw new FormDraftConflictError();
+      });
       if (!receipt.replayed) await this.#queueNotifications(client, tenant, current, receipt, answers);
+      if (completedDraftHash && !receipt.replayed) await client.query(`
+        DELETE FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+          AND form_id = $3::BIGINT AND owner_user_id = $4::BIGINT AND draft_key_hash = $5::BYTEA AND version = $6::TEXT
+      `, [tenant.network_id, tenant.site_id, formId, submitterId, completedDraftHash, completedDraftVersion]);
       return receipt;
     });
   }
@@ -314,6 +334,92 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     });
   }
 
+  saveDraft(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    draftKeyHash: Buffer,
+    revision: string,
+    expectedVersion: string,
+    expiresAt: Date,
+    prepare: (schema: FieldSchemaDefinition, client: PoolClient) => Promise<readonly NormalizedFormAnswer[]>,
+    assertActive: (client: PoolClient) => Promise<void>,
+  ): Promise<{ version: string; revision: string; expiresAt: Date; savedAt: Date }> {
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      const row = await lockedPublishedFormById(client, tenant, formId);
+      if (!row || !row.save_and_continue) throw new FormNotFoundError();
+      await assertActive(client);
+      await this.#schemas.lockForRead(client, row.field_group_id);
+      const schema = await this.#schemas.read(client, row.field_group_id);
+      assertStoredFormSchema(schema);
+      if (definition(row, schema).revision !== revision) throw new FormRevisionConflictError();
+      const answers = await prepare(schema, client);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${creatorId(context)}`]);
+      await client.query(`DELETE FROM form_draft WHERE id IN (
+        SELECT id FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+          AND owner_user_id = $3::BIGINT AND expires_at <= clock_timestamp() AND draft_key_hash <> $4::BYTEA ORDER BY expires_at LIMIT $5::INTEGER
+      )`, [tenant.network_id, tenant.site_id, creatorId(context), draftKeyHash, formDraftPolicy.cleanupBatch]);
+      const serialized = answers.map(answerInput);
+      const version = createHash('sha256').update(JSON.stringify([revision, serialized])).digest('base64url');
+      const result = await client.query<{ version: string; revision: string; expires_at: Date; updated_at: Date }>(`
+        INSERT INTO form_draft (
+          network_id, site_id, form_id, draft_key_hash, draft_revision,
+          draft_answers, owner_user_id, expires_at, version
+        ) SELECT $1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BYTEA, $5, $6::JSONB, $7::BIGINT, $8::TIMESTAMPTZ, $9
+        WHERE $8::TIMESTAMPTZ > clock_timestamp() AND (
+          EXISTS (SELECT 1 FROM form_draft WHERE draft_key_hash = $4::BYTEA)
+          OR ($10::TEXT = '' AND (SELECT COUNT(*) FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND owner_user_id = $7::BIGINT) < $11::INTEGER))
+        ON CONFLICT (draft_key_hash) DO UPDATE SET
+          draft_revision = EXCLUDED.draft_revision,
+          draft_answers = EXCLUDED.draft_answers,
+          version = EXCLUDED.version,
+          updated_at = NOW()
+        WHERE form_draft.form_id = EXCLUDED.form_id
+          AND form_draft.network_id = EXCLUDED.network_id
+          AND form_draft.site_id = EXCLUDED.site_id
+          AND form_draft.owner_user_id = EXCLUDED.owner_user_id
+          AND form_draft.expires_at > clock_timestamp()
+          AND (form_draft.version = $10::TEXT OR form_draft.version = EXCLUDED.version)
+        RETURNING version, draft_revision AS revision, expires_at, updated_at
+      `, [tenant.network_id, tenant.site_id, formId, draftKeyHash, revision, JSON.stringify(serialized), creatorId(context), expiresAt, version, expectedVersion, formDraftPolicy.maximumPerMemberSite]);
+      const saved = result.rows[0];
+      if (!saved) throw new FormDraftConflictError();
+      return { version: saved.version, revision: saved.revision, expiresAt: saved.expires_at, savedAt: saved.updated_at };
+    });
+  }
+
+  getDraft(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    draftKeyHash: Buffer,
+    verify: (schema: FieldSchemaDefinition, answers: FormAnswerInput[], client: PoolClient) => Promise<void>,
+    assertActive: (client: PoolClient) => Promise<void>,
+  ): Promise<{ version: string; revision: string; answers: FormAnswerInput[]; expiresAt: Date; updatedAt: Date }> {
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      const form = await lockedPublishedFormById(client, tenant, formId);
+      if (!form || !form.save_and_continue) throw new FormNotFoundError();
+      await assertActive(client);
+      await this.#schemas.lockForRead(client, form.field_group_id);
+      const schema = await this.#schemas.read(client, form.field_group_id);
+      assertStoredFormSchema(schema);
+      const result = await client.query<{ version: string; revision: string; draft_answers: unknown; expires_at: Date; updated_at: Date; expired: boolean }>(`
+        SELECT version, draft_revision AS revision, draft_answers, expires_at, updated_at, expires_at <= clock_timestamp() AS expired
+        FROM form_draft
+        WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT
+          AND draft_key_hash = $4::BYTEA AND owner_user_id = $5::BIGINT
+        LIMIT 1
+      `, [tenant.network_id, tenant.site_id, formId, draftKeyHash, creatorId(context)]);
+      const row = result.rows[0];
+      if (!row) throw new FormDraftNotFoundError();
+      if (row.expired) throw new FormDraftExpiredError();
+      if (!Array.isArray(row.draft_answers)) throw new InvalidStoredFormError();
+      if (definition(form, schema).revision !== row.revision) throw new FormRevisionConflictError();
+      await verify(schema, row.draft_answers as FormAnswerInput[], client);
+      return { version: row.version, revision: row.revision, answers: row.draft_answers as FormAnswerInput[], expiresAt: row.expires_at, updatedAt: row.updated_at };
+    });
+  }
+
   async #definition(client: PoolClient, row: FormRow): Promise<FormDefinition> {
     const schema = await this.#schemas.read(client, row.field_group_id);
     assertStoredFormSchema(schema);
@@ -335,6 +441,14 @@ function storedAnswerValue(row: SubmissionAnswerRow): unknown {
 
 function creatorId(context: FormsRequestContext): string | null {
   return context.actor?.networkMember === true ? context.actor.userId : null;
+}
+
+function answerInput(answer: NormalizedFormAnswer): FormAnswerInput {
+  return {
+    field_key: answer.fieldKey,
+    occurrence_path: [...answer.occurrencePath],
+    value: answer.valueText ?? answer.valueInteger ?? answer.valueDecimal ?? answer.valueBoolean ?? answer.valueTimestamp ?? answer.valueJson,
+  };
 }
 
 function escapedSearch(value: string): string {

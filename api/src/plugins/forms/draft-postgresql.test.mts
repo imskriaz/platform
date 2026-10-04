@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { Client, type PoolClient } from 'pg';
+import {createFieldDefinition,createFieldGroupDefinition} from '@platform/field';
+import {SiteFieldSchemaRepository} from '../../core/field/schema-repository.ts';
+import type { TenantContext } from '../../core/tenancy/resolver.ts';
+import { PostgreSQLFormsRepository } from './repository.ts';
+import { FormDraftConflictError,FormDraftExpiredError } from './errors.ts';
+import type { NormalizedFormAnswer } from './types.ts';
+
+const connectionString = process.env.DATABASE_URL;
+
+test('PostgreSQL draft writes survive uncertain replay, reject stale updates and enforce expiry, capacity and owner RLS', {
+  skip: connectionString ? false : 'DATABASE_URL is not configured for PostgreSQL integration testing.', timeout: 30_000,
+}, async () => {
+  const client = new Client({connectionString,connectionTimeoutMillis:5_000,statement_timeout:15_000});
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE app_runtime');
+    await authority(client,{admin:true});
+    const network = (await client.query<{id:string}>("INSERT INTO networks(name) VALUES('Draft acceptance') RETURNING id::TEXT")).rows[0]!.id;
+    const suffix = randomUUID();
+    const site = (await client.query<{id:string}>("INSERT INTO sites(network_id,name,url,is_primary,status) VALUES($1,'Draft acceptance',$2,true,'public') RETURNING id::TEXT",[network,`https://draft-${suffix}.example.test`])).rows[0]!.id;
+    const owner = (await client.query<{id:string}>("INSERT INTO users(email,display_name) VALUES($1,'Draft owner') RETURNING id::TEXT",[`draft-${suffix}@example.test`])).rows[0]!.id;
+    const other = (await client.query<{id:string}>("INSERT INTO users(email,display_name) VALUES($1,'Other owner') RETURNING id::TEXT",[`other-draft-${suffix}@example.test`])).rows[0]!.id;
+    await client.query("INSERT INTO user_data(network_id,user_id,member_slug,role,status,joined_at) VALUES($1::BIGINT,$2::BIGINT,$2::BIGINT::TEXT,'member','active',NOW()),($1::BIGINT,$3::BIGINT,$3::BIGINT::TEXT,'member','active',NOW())",[network,owner,other]);
+    await authority(client,{admin:true,network,site,user:owner});
+    const schemas=new SiteFieldSchemaRepository('form');
+    const created=await schemas.create(client as unknown as PoolClient,{networkId:network,siteId:site},'draft-acceptance',[createFieldGroupDefinition({key:'page_1',label:'Page 1',fields:[createFieldDefinition({key:'name',label:'Name'})]})]);
+    const group=created.rootGroupId;
+    const form = (await client.query<{id:string}>("INSERT INTO form(network_id,site_id,field_group_id,created_by_user_id,name,status) VALUES($1,$2,$3,$4,'Draft acceptance','published') RETURNING id::TEXT",[network,site,group,owner])).rows[0]!.id;
+    await client.query("INSERT INTO form_meta(network_id,site_id,form_id,meta_key,value_kind,value_boolean) VALUES($1,$2,$3,'save_and_continue','boolean',true)",[network,site,form]);
+    await authority(client,{network,site,user:owner});
+    const repo=new PostgreSQLFormsRepository(schemas,async(_context,operation)=>operation(client as unknown as PoolClient));
+    const scope={network_id:network,site_id:site} as TenantContext;
+    const request={actor:{userId:owner,networkMember:true,platformAdmin:false,networkAdmin:false,siteAdmin:false},transactionContext:{networkId:network,siteId:site,userId:owner}};
+    const definition=await repo.getPublished(scope,request,form);
+    const hash=createHash('sha256').update(suffix).digest();
+    const expiry=new Date(Date.now()+86_400_000);
+    const save=(version:string,answers:NormalizedFormAnswer[]=[],key=hash,expires=expiry)=>repo.saveDraft(scope,request,form,key,definition.revision,version,expires,async()=>answers,async()=>undefined);
+    assert.equal((await client.query("UPDATE form SET name='Unauthorized' WHERE id=$1",[form])).rowCount,0);
+    assert.equal((await client.query("UPDATE field_groups SET label='Unauthorized' WHERE id=$1",[group])).rowCount,0);
+    const first=await save('');
+    const replay=await save('');
+    assert.equal(replay.version,first.version); assert.equal(replay.expiresAt.getTime(),first.expiresAt.getTime());
+    const changed:NormalizedFormAnswer={fieldId:created.schema.groups[0]!.fields[0]!.id!,fieldKey:'name',occurrencePath:[],valueKind:'text',valueText:'Changed',valueInteger:null,valueDecimal:null,valueBoolean:null,valueTimestamp:null,valueJson:null};
+    const next=await save(first.version,[changed]);
+    assert.notEqual(next.version,first.version);
+    await assert.rejects(save(first.version,[]),FormDraftConflictError);
+    assert.equal((await repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined)).version,next.version);
+    await assert.rejects(save(next.version,[changed],hash,new Date(Date.now()-1_000)),FormDraftConflictError);
+    await authority(client,{network,site,user:other});
+    assert.equal((await client.query('SELECT id FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
+    await assert.rejects(repo.submit(scope,request,form,randomUUID(),definition.revision,async()=>undefined,async()=>[changed],hash,next.version),FormDraftConflictError);
+    assert.equal((await client.query('DELETE FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
+    await authority(client,{network,site:userSiteMismatch(site),user:owner});
+    assert.equal((await client.query('SELECT id FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
+    await authority(client,{network,site,user:owner});
+    await client.query("INSERT INTO form_draft(network_id,site_id,form_id,owner_user_id,draft_key_hash,draft_revision,version,draft_answers,expires_at) SELECT $1,$2,$3,$4,decode(md5(n::TEXT)||md5((n+1000)::TEXT),'hex'),$5,$5,'[]'::JSONB,NOW()+INTERVAL '1 day' FROM generate_series(1,99)n",[network,site,form,owner,'A'.repeat(43)]);
+    await assert.rejects(save('',[],Buffer.alloc(32,12)),FormDraftConflictError);
+    // Worker authority sees and deletes expired rows only, even without tenant context.
+    await client.query('UPDATE form_draft SET expires_at=NOW()-INTERVAL \'1 second\' WHERE draft_key_hash=$1',[hash]);
+    await assert.rejects(repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined),FormDraftExpiredError);
+    await authority(client,{worker:true});
+    assert.equal((await client.query('SELECT id FROM form_draft')).rowCount,1);
+    assert.equal((await client.query('DELETE FROM form_draft RETURNING id')).rowCount,1);
+    await authority(client,{network,site,user:owner});
+    assert.equal((await client.query('SELECT id FROM form_draft')).rowCount,99);
+    const submittedKey=randomUUID();
+    const completion = await save('',[changed]);
+    await assert.rejects(repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,first.version),FormDraftConflictError);
+    await assert.rejects(repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,''),FormDraftConflictError);
+    assert.equal((await client.query('SELECT submission_key FROM form_data WHERE form_id=$1',[form])).rowCount,0);
+    assert.equal((await repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined)).version,completion.version);
+    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,completion.version)).replayed,false);
+    assert.equal((await client.query('SELECT id FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
+    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,completion.version)).replayed,true);
+    const later = await save('',[changed]);
+    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,completion.version)).replayed,true);
+    assert.equal((await repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined)).version,later.version);
+    assert.equal((await client.query('SELECT submission_key FROM form_data WHERE form_id=$1',[form])).rowCount,1);
+    await client.query('SET LOCAL enable_seqscan = off');
+    const ownerPlan=await client.query('EXPLAIN (FORMAT JSON) SELECT id FROM form_draft WHERE network_id=$1 AND site_id=$2 AND owner_user_id=$3 ORDER BY updated_at DESC LIMIT 100',[network,site,owner]);
+    assert.match(JSON.stringify(ownerPlan.rows),/form_draft_owner_idx/u);
+    const expiryPlan=await client.query('EXPLAIN (FORMAT JSON) SELECT id FROM form_draft WHERE expires_at <= NOW() ORDER BY expires_at LIMIT 100');
+    assert.match(JSON.stringify(expiryPlan.rows),/form_draft_expiry_idx/u);
+    await client.query('SAVEPOINT oversized');
+    await assert.rejects(client.query("INSERT INTO form_draft(network_id,site_id,form_id,owner_user_id,draft_key_hash,draft_revision,version,draft_answers,expires_at) VALUES($1,$2,$3,$4,$5,$6,$6,$7::JSONB,NOW()+INTERVAL '1 day')",[network,site,form,owner,Buffer.alloc(32,13),'A'.repeat(43),JSON.stringify([{field_key:'name',occurrence_path:[],value:'x'.repeat(300_001)}])]),(error:unknown)=>(error as {code?:string}).code==='23514');
+    await client.query('ROLLBACK TO SAVEPOINT oversized');
+    const forced=await client.query<{relforcerowsecurity:boolean}>("SELECT relforcerowsecurity FROM pg_class WHERE oid='form_draft'::regclass");
+    assert.equal(forced.rows[0]!.relforcerowsecurity,true);
+  } finally {
+    await client.query('ROLLBACK').catch(()=>undefined);
+    await client.end();
+  }
+});
+
+function userSiteMismatch(site:string) { return (BigInt(site)+1n).toString(); }
+async function authority(client:Client,scope:{admin?:boolean;worker?:boolean;network?:string;site?:string;user?:string}) {
+  await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.network_id',$2,true),set_config('app.site_id',$3,true),set_config('app.user_id',$4,true),set_config('app.task_worker',$5,true)",[String(scope.admin??false),scope.network??'',scope.site??'',scope.user??'',String(scope.worker??false)]);
+}

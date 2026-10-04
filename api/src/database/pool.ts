@@ -69,11 +69,33 @@ export async function withReadOnlyTransaction<T>(
   return runTransaction(context, true, operation);
 }
 
+/**
+ * Validate the trusted scope before acquiring a connection.  Request and
+ * plugin code can construct TransactionContext values, but it must never be
+ * able to smuggle malformed or orphaned tenant identifiers into RLS settings.
+ */
+export function assertTransactionContext(context: TransactionContext): void {
+  for (const [name, value] of [
+    ['networkId', context.networkId],
+    ['siteId', context.siteId],
+    ['userId', context.userId],
+  ] as const) {
+    if (value !== undefined && (typeof value !== 'string'
+      || !/^[1-9][0-9]{0,18}$/u.test(value) || BigInt(value) > 9_223_372_036_854_775_807n)) {
+      throw new TypeError(`${name} must be a positive integer identifier`);
+    }
+  }
+  if (context.siteId !== undefined && context.networkId === undefined) {
+    throw new TypeError('siteId requires networkId');
+  }
+}
+
 async function runTransaction<T>(
   context: TransactionContext,
   readOnly: boolean,
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
+  assertTransactionContext(context);
   assertTransactionActive(context);
   const client = await databasePool().connect();
   let transactionStarted = false;

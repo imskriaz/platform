@@ -37,6 +37,8 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
     getPublished: async () => form,
     create: async () => ({ ...form, status: 'draft', schema: { ...schema, groups: [] } }),
     replace: async () => form,
+    saveDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, expiresAt: new Date('2026-10-31T00:00:00Z'), savedAt: new Date('2026-10-01T00:00:00Z') }),
+    getDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, answers: [], expiresAt: new Date('2026-10-31T00:00:00Z'), updatedAt: new Date('2026-10-01T00:00:00Z') }),
     submit: async (_tenant, _context, _formId, key) => ({
       form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false,
     }),
@@ -71,6 +73,7 @@ function service(
     {
       assertSupported: options.assertSupported ?? (async () => undefined),
       validate: async (_schema, _answers, audience) => options.validate?.(audience) ?? [normalizedAnswer()],
+      validateDraft: async (_schema, _answers, audience) => options.validate?.(audience) ?? [],
     },
     {
       resolve: async () => options.audience ?? ({
@@ -285,4 +288,41 @@ test('respondent definitions never disclose admin notification destinations or r
     assert.equal(published.revision, privateForm.revision);
   }
   assert.deepEqual((await instance.get(tenant, actor, '7')).notifications, privateForm.notifications);
+});
+
+
+test('draft identity is validated before persistence and never grants ownership through input', async () => {
+  const token = `${Date.now()}.550e8400-e29b-41d4-a716-446655440000`;
+  let writes = 0;
+  const repo = repository({saveDraft:async (_tenant,request,id,hash,revision,version,expiry,prepare,active) => {
+    writes++;
+    assert.equal(request.transactionContext.userId,actor.userId);
+    assert.equal(id,'7'); assert.equal(hash.length,32); assert.equal(revision,form.revision);
+    assert.equal(version,''); assert.ok(expiry.getTime() > Date.now());
+    const client = {} as never;
+    await active(client); await prepare(schema,client);
+    return {version:'C'.repeat(43),revision,expiresAt:expiry,savedAt:new Date()};
+  }});
+  const draftInput = {revision:form.revision,answers:[]};
+  const instance = service(repo).instance;
+  assert.equal((await instance.saveDraft(tenant,actor,'7',token,draftInput,'')).draft_key,token);
+  for (const invalid of ['bad', `${Date.now()+60_000}.550e8400-e29b-41d4-a716-446655440000`, `${Date.now()-31*86_400_000}.550e8400-e29b-41d4-a716-446655440000`]) {
+    await assert.rejects(instance.saveDraft(tenant,actor,'7',invalid,draftInput,''));
+  }
+  await assert.rejects(instance.saveDraft(tenant,{...actor,networkMember:false},'7',token,draftInput,''),FormsForbiddenError);
+  await assert.rejects(instance.saveDraft(tenant,actor,'7',token,{...draftInput,owner_user_id:'other'},''));
+  await assert.rejects(instance.saveDraft(tenant,actor,'7',token,draftInput,'bad'));
+  assert.equal(writes,1);
+});
+
+test('draft save and resume recheck current membership inside their owning transaction', async () => {
+  const token = `${Date.now()}.550e8400-e29b-41d4-a716-446655440000`;
+  const client = {} as never;
+  const repo = repository({
+    saveDraft:async (_tenant,_request,_id,_hash,_revision,_version,_expires,prepare) => { await prepare(schema,client); throw new Error('must reject before persistence'); },
+    getDraft:async (_tenant,_request,_id,_hash,verify) => { await verify(schema,[],client); throw new Error('must reject before returning'); },
+  });
+  const instance = service(repo,{audience:{context:{roles:[],member_types:[],user_memberships:[]},networkMember:false}}).instance;
+  await assert.rejects(instance.saveDraft(tenant,actor,'7',token,{revision:form.revision,answers:[]},''),FormsForbiddenError);
+  await assert.rejects(instance.getDraft(tenant,actor,'7',token),FormsForbiddenError);
 });

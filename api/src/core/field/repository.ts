@@ -48,7 +48,7 @@ export class FieldGroupsRepository {
     `, [tenant.network_id, tenant.site_id]);
     const result = await client.query<FieldGroupRow>(`
       WITH selected_groups AS (
-        SELECT *
+        SELECT id, parent_group_id, context_key, schema_key, group_key, label, sort_order
         FROM field_groups
         WHERE (network_id IS NULL OR network_id = $1::BIGINT)
           AND (site_id IS NULL OR site_id = $2::BIGINT)

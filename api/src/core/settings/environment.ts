@@ -9,6 +9,10 @@ export type AdminEnvironmentInput = {
   siteAdmin: boolean;
 };
 
+export function isPlatformSite(tenant: TenantContext, platformUrl: string | null): boolean {
+  return platformUrl !== null && (tenant.origin === platformUrl || tenant.url === platformUrl);
+}
+
 export function adminEnvironment(input: AdminEnvironmentInput): AdminEnvironment {
   const { tenant, user } = input;
   const networkAdmin = user.network_role === 'network_admin';
@@ -24,8 +28,7 @@ export function adminEnvironment(input: AdminEnvironmentInput): AdminEnvironment
     platform_admin: user.platform_admin,
     network_admin: networkAdmin,
     site_admin: input.siteAdmin,
-    platform_site: input.platformUrl !== null
-      && (tenant.origin === input.platformUrl || tenant.url === input.platformUrl),
+    platform_site: isPlatformSite(tenant, input.platformUrl),
     multisite: tenancyConfiguration().multisite,
   };
 }

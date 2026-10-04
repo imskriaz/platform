@@ -10,7 +10,7 @@ import { writeServerRuntimeAssets } from './server-runtime-assets.mjs';
 const scriptPath = fileURLToPath(import.meta.url);
 const webRoot = path.resolve(path.dirname(scriptPath), '..');
 
-export async function runWebBuild(environment = process.env, buildImplementation, root = webRoot) {
+export async function runWebBuild(environment = process.env, buildImplementation, root = webRoot, promote = renameSync) {
   const directory = confinedBuildDirectory(environment.WEB_BUILD_DIR || 'dist');
   const buildLock = acquireWebBuildLock({ environment, operation: 'production web build', targetDirectory: directory });
   const suffix = directory.replace(/^\./u, '');
@@ -40,7 +40,7 @@ export async function runWebBuild(environment = process.env, buildImplementation
     writeBuildIntegrity(staging);
     if (!productionBuildIntegrity(staging)) throw new Error('Production build integrity failed.');
     if (existsSync(target)) { renameSync(target, previous); backedUp = true; }
-    try { renameSync(staging, target); promoted = true; }
+    try { promote(staging, target); promoted = true; }
     catch (error) { if (backedUp) renameSync(previous, target); backedUp = false; throw error; }
     if (backedUp) { rmSync(previous, { recursive: true, force: true }); backedUp = false; }
     return 0;

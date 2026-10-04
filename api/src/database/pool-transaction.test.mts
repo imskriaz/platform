@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Pool } from 'pg';
-import { databasePool, withTransaction, withReadOnlyTransaction } from './pool.ts';
+import { assertTransactionContext, databasePool, withTransaction, withReadOnlyTransaction } from './pool.ts';
 
 type PoolState = typeof globalThis & { platformDatabasePool?: Pool };
+
+test('transaction context rejects malformed and orphaned tenant identifiers before pool access', () => {
+  assert.throws(() => assertTransactionContext({ networkId: '0' }), /networkId/u);
+  assert.throws(() => assertTransactionContext({ siteId: '9' }), /siteId requires networkId/u);
+  assert.throws(() => assertTransactionContext({ networkId: '7', userId: 'abc' }), /userId/u);
+  assert.doesNotThrow(() => assertTransactionContext({ networkId: '7', siteId: '9', userId: '11' }));
+});
 
 async function fixture(execute: (events: string[], releases: boolean[]) => Promise<void>, hooks: Readonly<{
   connected?: () => void; query?: (statement: string) => void | Promise<void>;

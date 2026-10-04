@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient, QueryResult } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
-import { FormRevisionConflictError, FormSubmissionConflictError } from './errors.ts';
+import { FormRevisionConflictError, FormSubmissionConflictError, FormDraftConflictError, FormDraftNotFoundError, FormDraftExpiredError, FormNotFoundError } from './errors.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import type {
   FormsFieldSchemaStore,
@@ -21,7 +21,7 @@ const schema: FieldSchemaDefinition = {
 };
 const formRow = {
   id: '7', field_group_id: '70', name: 'Example', view_count: '0', status: 'published',
-  description: '', submit_label: 'Submit', confirmation_message: 'Received.',
+  description: '', submit_label: 'Submit', save_and_continue: false, confirmation_message: 'Received.',
   submission_count: '0', schema_updated_at: timestamp, created_at: timestamp, updated_at: timestamp,
 };
 const answer: NormalizedFormAnswer = {
@@ -62,7 +62,7 @@ test('creates a draft with one default page and bounded default metadata', async
     key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [],
     step: { key: 'page_1_step', label: 'Page 1', sort_order: 0 },
   }]);
-  assert.equal(metaWrites, 5);
+  assert.equal(metaWrites, 6);
   assert.equal(created.status, 'draft');
 });
 
@@ -275,7 +275,7 @@ function runner(client: PoolClient, onRun: () => void = () => undefined): FormsT
 }
 
 function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<QueryResult<never>>): PoolClient {
-  return { query: (sql: string, values: readonly unknown[] = []) => query(sql, values) } as unknown as PoolClient;
+  return { query: (sql: string, values: readonly unknown[] = []) => sql.includes('SELECT lock_published_form(') ? Promise.resolve(rows([{locked:true}])) : query(sql, values) } as unknown as PoolClient;
 }
 
 function rows<T extends object>(resultRows: T[]): QueryResult<never> {
@@ -308,5 +308,86 @@ test('notification reservation shares submission commit, replay skips it and fai
     if (scenario === 'failure') await assert.rejects(submit, /queue full/);
     else assert.equal((await submit).replayed, scenario === 'replay');
     assert.equal(queued, scenario === 'replay' ? 0 : 1);
+  }
+});
+
+
+test('draft writes bind owner, immutable expiry and optimistic version; failures never return a receipt', async () => {
+  const expires = new Date(Date.now() + 86_400_000);
+  const tokenHash = Buffer.alloc(32, 3);
+  let allowed = true;
+  let persistedVersion = '';
+  let calls = 0;
+  const client = clientWith(async (sql, values) => {
+    if (sql.includes('INSERT INTO form_draft')) {
+      calls++;
+      assert.deepEqual(values.slice(0, 5), ['3', '31', '7', tokenHash, published.revision]);
+      assert.equal(values[6], '101'); assert.equal(values[7], expires);
+      assert.equal(values[9], persistedVersion); assert.equal(values[10], 100);
+      const serialized = JSON.parse(values[5] as string);
+      assert.deepEqual(serialized, [{field_key:'email', occurrence_path:[], value:'member@example.test'}]);
+      assert.match(sql, /form_draft.version = \$10::TEXT OR form_draft.version = EXCLUDED.version/u);
+      assert.doesNotMatch(sql, /DO UPDATE SET[\s\S]*expires_at =/u);
+      if (!allowed) return rows([]);
+      persistedVersion = values[8] as string;
+      return rows([{ version:persistedVersion, revision:values[4], expires_at:expires, updated_at:timestamp }]);
+    }
+    if (sql.includes('FROM form_draft') || sql.includes('pg_advisory_xact_lock')) return rows([]);
+    if (sql.includes('FROM form')) return rows([{...formRow, save_and_continue:true}]);
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
+    throw new Error('Unexpected SQL');
+  });
+  const repo = new PostgreSQLFormsRepository(schemaStore(), runner(client));
+  const published = await repo.getPublished(tenant, context, '7');
+  const write = () => repo.saveDraft(tenant, context, '7', tokenHash, published.revision, persistedVersion, expires, async () => [answer], async () => undefined);
+  const saved = await write();
+  assert.match(saved.version,/^[A-Za-z0-9_-]{43}$/u);
+  assert.equal((await write()).version, saved.version);
+  allowed = false;
+  await assert.rejects(write(), FormDraftConflictError);
+  assert.equal(calls,3);
+});
+
+test('draft reads fail closed for disabled, absent, expired and stale responses before validating values', async () => {
+  for (const state of ['disabled','missing','expired','stale','available']) {
+    let verified = 0;
+    const client = clientWith(async (sql, values) => {
+      if (sql.includes('FROM form_draft')) {
+        assert.deepEqual(values, ['3','31','7',Buffer.alloc(32, 4),'101']);
+        return rows(state === 'missing' ? [] : [{version:'D'.repeat(43), revision:state === 'stale' ? 'Z'.repeat(43) : published.revision,
+          draft_answers:[], expires_at:new Date(Date.now()+86_400_000), updated_at:timestamp, expired:state === 'expired'}]);
+      }
+      if (sql.includes('UPDATE form SET view_count')) return rows([]);
+      if (sql.includes('FROM form')) return rows([{...formRow,save_and_continue:state !== 'disabled'}]);
+      throw new Error('Unexpected SQL');
+    });
+    const repo = new PostgreSQLFormsRepository(schemaStore(),runner(client));
+    const published = await repo.getPublished(tenant,context,'7');
+    const read = repo.getDraft(tenant,context,'7',Buffer.alloc(32,4),async (_schema,answers, candidate) => {
+      assert.equal(candidate,client); assert.deepEqual(answers,[]); verified++;
+    },async () => undefined);
+    if (state === 'available') assert.equal((await read).version,'D'.repeat(43));
+    else await assert.rejects(read,{disabled:FormNotFoundError,missing:FormDraftNotFoundError,expired:FormDraftExpiredError,stale:FormRevisionConflictError}[state]!);
+    assert.equal(verified,state === 'available' ? 1 : 0);
+  }
+});
+
+test('new submissions fence and delete their current draft; receipt replay preserves later progress', async () => {
+  for (const replay of [false,true]) {
+    let deleted = 0;
+    const hash = Buffer.alloc(32,9);
+    const client = clientWith(async (sql, values) => {
+      if (sql.includes('DELETE FROM form_draft')) { deleted++; assert.deepEqual(values,['3','31','7','101',hash,'A'.repeat(43)]); return rows([]); }
+      if (sql.includes('SELECT version FROM form_draft')) return rows([{version:'A'.repeat(43)}]);
+      if (sql.includes('JOIN fields AS field')) return rows(replay ? [storedAnswer(answer.valueText!)] : []);
+      if (sql.includes('UPDATE form SET view_count') || sql.includes('pg_advisory_xact_lock')) return rows([]);
+      if (sql.includes('FROM form')) return rows([formRow]);
+      if (sql.includes('INSERT INTO form_data')) return rows([{submitted_at:timestamp}]);
+      throw new Error('Unexpected SQL');
+    });
+    const repo = new PostgreSQLFormsRepository(schemaStore(),runner(client));
+    const published = await repo.getPublished(tenant,context,'7');
+    const receipt = await repo.submit(tenant,context,'7','550e8400-e29b-41d4-a716-446655440000',published.revision,async()=>undefined,async()=>[answer],hash,'A'.repeat(43));
+    assert.equal(receipt.replayed,replay); assert.equal(deleted,replay ? 0 : 1);
   }
 });
