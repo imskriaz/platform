@@ -216,3 +216,10 @@ destinations. Richer providers and database/rendered acceptance remain open.
 Respondent form definitions omit administrator notification recipients,
 message configuration and routing. Administrator definition reads retain
 them; respondent projection keeps the authoritative revision for submission.
+
+Current rendered evidence: builder, General, Confirmations, Notifications, PDF
+and Entries passed four-viewport page overflow/runtime-error checks (24 screens).
+Merge-tag panels were opened; mobile and desktop snapshots inspected. A
+confirmation template survived UI save/reload and the original was restored.
+This does not close drag/drop, resize, conditional delivery, failure-state or
+full regression acceptance. Evidence stays under ignored output/playwright.

@@ -268,3 +268,12 @@ large/nonfinite output, inherited properties and recursive expansion covered.
 Pure rendering has no separate offline, expiry, queue or cleanup lifecycle.
 Save/reload/replay and transactional reservation retain existing ownership;
 render failure preserves web answers or aborts notification reservation.
+
+Root claims Forms acceptance evidence paragraphs in this log and docs/29.
+Rendered current Forms builder/settings/confirmations/notifications/PDF/Entries:
+24 screens across required four sizes, no page overflow or runtime errors.
+Opened merge-tag panels and inspected mobile/desktop captures. Confirmation
+merge-tag message saved/reloaded; original message restored through UI.
+Direct API restoration lacked request authorization and returned403; UI recovery
+succeeded. Full regression is running with a durable exit marker. Drag/drop,
+resize, conditional submission/delivery and broader feature gates remain open.
