@@ -23,6 +23,9 @@ msgstr ""
 msgid "A focused place for people, stories, and the next chapter of your community."
 msgstr ""
 
+msgid "A form copy is awaiting confirmation. Retry retrieves the same copy. Dismissing this request can leave an existing copy in the list."
+msgstr ""
+
 msgid "A previous save may already exist. Review your drafts before starting another."
 msgstr ""
 
@@ -752,6 +755,9 @@ msgstr ""
 msgid "Copy a tag into a message, email subject or body. Links and recipients stay unchanged."
 msgstr ""
 
+msgid "Copying…"
+msgstr ""
+
 msgid "Count"
 msgstr ""
 
@@ -981,6 +987,9 @@ msgid "Discussion unavailable"
 msgstr ""
 
 msgid "Dismiss"
+msgstr ""
+
+msgid "Dismiss request"
 msgstr ""
 
 msgid "Display name"
@@ -2533,6 +2542,9 @@ msgstr ""
 msgid "Reconnect, then try loading this workspace again."
 msgstr ""
 
+msgid "Recover form copy"
+msgstr ""
+
 msgid "Redirect"
 msgstr ""
 
@@ -2675,6 +2687,9 @@ msgid "Retry"
 msgstr ""
 
 msgid "Retry continues a failed task. Replay creates a new task from the original input."
+msgstr ""
+
+msgid "Retry copy"
 msgstr ""
 
 msgid "Retry original request"
@@ -3328,6 +3343,12 @@ msgstr ""
 msgid "The comment changed or the action could not be completed. Refresh the list and try again."
 msgstr ""
 
+msgid "The copy may already exist. Retry to recover it."
+msgstr ""
+
+msgid "The copy recovery address is invalid. Check the forms list before starting another copy."
+msgstr ""
+
 msgid "The current Site Icon is also used as this Site’s favicon. A Network’s icon is derived from its root Site Icon. Change it from this Site’s Settings and Media Library."
 msgstr ""
 
@@ -3358,6 +3379,9 @@ msgstr ""
 msgid "The operation may have completed. Review its result before discarding this recovery command. Discard it?"
 msgstr ""
 
+msgid "The original form or its copy is unavailable."
+msgstr ""
+
 msgid "The original operation completed."
 msgstr ""
 
@@ -3371,6 +3395,12 @@ msgid "The primary language uses the Site address without a language directory. 
 msgstr ""
 
 msgid "The primary language uses the Site root."
+msgstr ""
+
+msgid "The recovery address could not be cleared."
+msgstr ""
+
+msgid "The recovery address could not be saved. No copy was requested."
 msgstr ""
 
 msgid "The recovery command has expired."
@@ -3440,6 +3470,9 @@ msgid "This changes availability for {scope}."
 msgstr ""
 
 msgid "This comment changed elsewhere or could not be saved. Copy your draft, refresh, and try again."
+msgstr ""
+
+msgid "This copy request expired or conflicts with an earlier request."
 msgstr ""
 
 msgid "This destination does not belong to Network administration."
@@ -3512,6 +3545,9 @@ msgid "Timezone"
 msgstr ""
 
 msgid "Title"
+msgstr ""
+
+msgid "Too many recent copies. Retry this request later."
 msgstr ""
 
 msgid "Top level"
@@ -3839,6 +3875,9 @@ msgid "You are customising"
 msgstr ""
 
 msgid "Your Site administration access changed before these settings could be saved."
+msgstr ""
+
+msgid "Your access changed before the copy could be recovered."
 msgstr ""
 
 msgid "Your access changed before these settings could be saved."

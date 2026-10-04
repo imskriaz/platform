@@ -9,6 +9,7 @@ import {
   FormRevisionConflictError,
   InvalidFormInputError,
   InvalidStoredFormError,
+  FormsForbiddenError,
   FormSubmissionNotFoundError,
   FormSubmissionConflictError,
   FormDraftNotFoundError,
@@ -32,6 +33,7 @@ import {
 } from './form-records.ts';
 import { storeSubmission } from './submission-persistence.ts';
 import { submissionSummaries } from './submission-summaries.ts';
+import { duplicateSavedForm } from './duplication.ts';
 import { submissionConfirmation } from './submission-confirmation.ts';
 import { assertNoHistoricalSubmission, reserveReceipt, storedReceipt } from './submission-receipts.ts';
 import { queueFormNotifications } from './submission-notifications.ts';
@@ -181,6 +183,12 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       if (!row) throw new Error('PostgreSQL did not return the created Form.');
       return definition(row, stored.schema);
     });
+  }
+
+  duplicate(tenant:TenantContext,context:FormsRequestContext,sourceFormId:string,commandKey:string,authorize:(client:PoolClient)=>Promise<void>):Promise<FormDefinition> {
+    const requester=context.actor?.userId??context.transactionContext.userId;
+    if (!requester) return Promise.reject(new FormsForbiddenError());
+    return this.#runTransaction(context.transactionContext,client=>duplicateSavedForm(client,tenant,requester,creatorId(context),sourceFormId,commandKey,this.#schemas,authorize));
   }
 
   replace(

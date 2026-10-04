@@ -869,6 +869,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/forms/{formId}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["duplicateAdminForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/forms/{formId}": {
         parameters: {
             query?: never;
@@ -4098,6 +4114,13 @@ export interface components {
             field_key: components["schemas"]["ProfileFieldKey"];
             occurrence_path: string[];
             value: components["schemas"]["ProfileFieldValue"];
+        };
+        DuplicateForm: {
+            /**
+             * Format: uuid
+             * @description UUIDv7 command identity with immutable 24-hour expiry; persist before dispatch and reuse only for the same source Form.
+             */
+            command_key: string;
         };
         SubmitForm: {
             revision: string;
@@ -7786,6 +7809,39 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    duplicateAdminForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateForm"];
+            };
+        };
+        responses: {
+            /** @description Saved Form copied into one independent draft; identical commands return the currently authorized destination. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDefinition"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -199,6 +199,7 @@ export const saveFormDraftOperation = Object.freeze({ operationId: 'saveFormDraf
 export const getFormDraftOperation = Object.freeze({ operationId: 'getFormDraft', method: 'GET', path: '/forms/{formId}/draft' } satisfies OperationContract);
 export const listAdminFormsOperation = Object.freeze({ operationId: 'listAdminForms', method: 'GET', path: '/admin/forms' } satisfies OperationContract);
 export const createAdminFormOperation = Object.freeze({ operationId: 'createAdminForm', method: 'POST', path: '/admin/forms' } satisfies OperationContract);
+export const duplicateAdminFormOperation = Object.freeze({ operationId: 'duplicateAdminForm', method: 'POST', path: '/admin/forms/{formId}/duplicate' } satisfies OperationContract);
 export const getAdminFormOperation = Object.freeze({ operationId: 'getAdminForm', method: 'GET', path: '/admin/forms/{formId}' } satisfies OperationContract);
 export const updateAdminFormOperation = Object.freeze({ operationId: 'updateAdminForm', method: 'PUT', path: '/admin/forms/{formId}' } satisfies OperationContract);
 export const listAdminFormSubmissionsOperation = Object.freeze({ operationId: 'listAdminFormSubmissions', method: 'GET', path: '/admin/forms/{formId}/submissions' } satisfies OperationContract);
@@ -402,6 +403,7 @@ export const implementedOperationContracts = Object.freeze([
   getFormReceiptOperation,
   listAdminFormsOperation,
   createAdminFormOperation,
+  duplicateAdminFormOperation,
   getAdminFormOperation,
   updateAdminFormOperation,
   listAdminFormSubmissionsOperation,

@@ -12,6 +12,29 @@ import {
   writeNotificationWorkerHeartbeat,
 } from './notification-worker-health.ts';
 
+test('default readiness samples time after reading a concurrently replaced heartbeat', (context) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'notification-worker-clock-'));
+  const readyPath = path.join(directory, 'ready.json');
+  const environment = {
+    NOTIFICATION_WORKER_READY_PATH: readyPath,
+    NOTIFICATION_WORKER_IDENTITY: 'worker:clock',
+    NOTIFICATION_WORKER_HEARTBEAT_STALE_MS: '10000',
+  };
+  try {
+    writeNotificationWorkerHeartbeat(environment, 50_000, 1234);
+    // Reproduce a replacement between sampling the clock and the file read.
+    context.mock.method(Date, 'now', () => {
+      writeNotificationWorkerHeartbeat(environment, 50_001, 1234);
+      return 50_000;
+    });
+    assert.equal(notificationWorkerHealthy(environment, undefined, 1234), true);
+    assert.equal(notificationWorkerHealthy(environment, 50_000, 1234), false);
+  } finally {
+    context.mock.restoreAll();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('heartbeat is atomic, identity-bound, and becomes unhealthy after a crash', () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'notification-worker-health-'));
   const readyPath = path.join(directory, 'ready.json');

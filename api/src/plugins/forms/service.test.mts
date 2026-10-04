@@ -1,4 +1,5 @@
 import { submissionRequestFingerprint } from './submission-receipts.ts';
+import { createFormDuplicationCommandKey } from '@platform/api-client/form-duplication-command';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFieldDefinition, type FieldAudienceContext, type FieldSchemaDefinition } from '@platform/field';
@@ -37,6 +38,7 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
     get: async () => form,
     getPublished: async () => form,
     create: async () => ({ ...form, status: 'draft', schema: { ...schema, groups: [] } }),
+    duplicate: async () => ({...form,status:'draft'}),
     replace: async () => form,
     saveDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, expiresAt: new Date('2026-10-31T00:00:00Z'), savedAt: new Date('2026-10-01T00:00:00Z') }),
     getDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, answers: [], expiresAt: new Date('2026-10-31T00:00:00Z'), updatedAt: new Date('2026-10-01T00:00:00Z') }),
@@ -379,4 +381,25 @@ test('zero-answer input passes through the authoritative validator before accept
   }}),{validatedAnswers:answers=>{validations++;assert.deepEqual(answers,[]);},validate:async()=>[]}).instance;
   assert.equal((await instance.submit(tenant,actor,'7','550e8400-e29b-41d4-a716-446655440000',{revision:form.revision,answers:[]})).replayed,false);
   assert.equal(validations,1);
+});
+
+test('duplication gates create and view both before admission and in the owning transaction', async () => {
+  const client = {} as never;
+  const command_key=createFormDuplicationCommandKey();
+  let effects=0;
+  const candidate=repository({duplicate:async(_tenant,request,source,key,authorize)=>{
+    assert.equal(source,'7');assert.equal(key,command_key);assert.equal(request.transactionContext.siteAdmin,true);
+    await authorize(client);effects++;return {...form,id:'8',status:'draft'};
+  }});
+  const {instance,actions}=service(candidate);
+  assert.equal((await instance.duplicate(tenant,actor,'7',{command_key})).id,'8');
+  assert.deepEqual(actions,['create','view','create','view']);assert.equal(effects,1);
+  await assert.rejects(service(candidate,{allowed:false}).instance.duplicate(tenant,actor,'7',{command_key}),FormsForbiddenError);
+  assert.equal(effects,1);
+  const administrator={...actor,networkMember:false,platformAdmin:true};
+  const privileged=service(repository({duplicate:async(_tenant,request,_source,_key,authorize)=>{
+    assert.equal(request.actor?.networkMember,false);assert.equal(request.transactionContext.userId,administrator.userId);
+    await authorize(client);return {...form,id:'9',status:'draft'};
+  }})).instance;
+  assert.equal((await privileged.duplicate(tenant,administrator,'7',{command_key:createFormDuplicationCommandKey()})).id,'9');
 });

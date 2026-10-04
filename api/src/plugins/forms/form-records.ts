@@ -41,13 +41,16 @@ export async function lockedFormById(
   client: PoolClient,
   tenant: TenantContext,
   formId: string,
+  lock: 'UPDATE' | 'SHARE' = 'UPDATE',
 ): Promise<FormRow | undefined> {
-  const result = await client.query<FormRow>(`
-    ${formSelect()}
+  const result = await client.query<{id:string}>(`
+    SELECT form.id::TEXT FROM form
     WHERE form.id = $1::BIGINT AND form.network_id = $2::BIGINT AND form.site_id = $3::BIGINT
-    FOR UPDATE
+    FOR ${lock} OF form
   `, [formId, tenant.network_id, tenant.site_id]);
-  return result.rows[0];
+  // Read metadata in a fresh statement after any lock wait; the earlier
+  // statement snapshot may predate a concurrent definition replacement.
+  return result.rows[0] ? formById(client,tenant,formId) : undefined;
 }
 
 export async function publishedFormById(

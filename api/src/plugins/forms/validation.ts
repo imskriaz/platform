@@ -2,11 +2,23 @@ import { normalizeNotification } from '../../core/channels/validation.ts';
 import { flattenFields, validateFieldSchemaDefinition, type FieldSchemaDefinition } from '@platform/field';
 import { InvalidFormInputError } from './errors.ts';
 import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
+import { formDuplicationCommandExpiry } from '@platform/api-client/form-duplication-command';
 import { compileFormText } from './text-templates.ts';
 import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 
 const MAXIMUM_INPUT_BYTES = 1_000_000;
 const MAXIMUM_ANSWERS = 500;
+
+export function duplicateFormInput(value: unknown): {command_key:string} {
+  assertPayloadSize(value);
+  const input = object(value);
+  exactKeys(input,['command_key']);
+  const key = input.command_key;
+  // Validate syntax here; the transaction's database clock rejects expired or
+  // future commands with409, including after recovery metadata was pruned.
+  if (typeof key !== 'string' || formDuplicationCommandExpiry(key,Number.parseInt(key.slice(0,13).replace('-',''),16)) === null) invalid();
+  return {command_key:key};
+}
 const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const POSITIVE_ID_PATTERN = /^[1-9][0-9]{0,18}$/u;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;

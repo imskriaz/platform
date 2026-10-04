@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FormApiError, getFormReceipt, submitForm } from './api';
+import { duplicateForm, FormApiError, getFormReceipt, submitForm } from './api';
 
 test('receipt transport is owner lookup only, preserves identity and rejects incomplete or unsafe confirmations', async () => {
   const original = globalThis.fetch;
@@ -25,6 +25,28 @@ test('receipt transport is owner lookup only, preserves identity and rejects inc
       { ...receipt, confirmation: { type: 'page', message: 'Unsafe', page: '/\\evil.test' } }]) {
       response = invalid;
       await assert.rejects(getFormReceipt('7', key), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
+    }
+  } finally { globalThis.fetch = original; }
+});
+
+test('atomic copy transport preserves command identity and rejects partial replies', async () => {
+  const original = globalThis.fetch;
+  const commandKey = '019abcde-0000-7000-8000-000000000000';
+  const form = { id: '8', revision: 'A_-'.repeat(14) + 'A', status: 'draft', name: 'Copy', schema: { groups: [] } };
+  let reply: unknown = form;
+  const controller = new AbortController();
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), '/api/v1/admin/forms/7/duplicate');
+    assert.equal(init?.method, 'POST');
+    assert.deepEqual(JSON.parse(String(init?.body)), { command_key: commandKey });
+    assert.ok(init?.signal);
+    return new Response(JSON.stringify(reply), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    assert.deepEqual(await duplicateForm('7', commandKey, controller.signal), form);
+    for (const invalid of [null, {}, { ...form, id: '7' }, { ...form, revision: undefined }, { ...form, schema: null }]) {
+      reply = invalid;
+      await assert.rejects(duplicateForm('7', commandKey, controller.signal), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
     }
   } finally { globalThis.fetch = original; }
 });

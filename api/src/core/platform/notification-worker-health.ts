@@ -60,7 +60,7 @@ export function writeNotificationWorkerHeartbeat(
 
 export function notificationWorkerHealthy(
   environment: NodeJS.ProcessEnv = process.env,
-  now = Date.now(),
+  now?: number,
   expectedPid?: number,
 ): boolean {
   const status = notificationWorkerStatus(environment, now);
@@ -69,7 +69,7 @@ export function notificationWorkerHealthy(
 
 export function notificationWorkerStatus(
   environment: NodeJS.ProcessEnv = process.env,
-  now = Date.now(),
+  now?: number,
 ): NotificationWorkerStatus {
   const readyPath = environment.NOTIFICATION_WORKER_READY_PATH;
   const identity = environment.NOTIFICATION_WORKER_IDENTITY;
@@ -82,7 +82,9 @@ export function notificationWorkerStatus(
   try {
     if (statSync(readyPath).size > MAXIMUM_MARKER_BYTES) return { configured: true, healthy: false, staleAfterMs: staleMs };
     const marker = JSON.parse(readFileSync(readyPath, 'utf8')) as Partial<NotificationWorkerMarker>;
-    const age = now - Number(marker.heartbeatAt);
+    // A worker can replace the file during this read. Sample time after the
+    // snapshot so its freshly written heartbeat cannot appear to be future-dated.
+    const age = (now ?? Date.now()) - Number(marker.heartbeatAt);
     const valid = marker.version === MARKER_VERSION
       && Number.isSafeInteger(marker.pid)
       && Number(marker.pid) > 0
@@ -105,7 +107,7 @@ export function notificationWorkerStatus(
 
 export function requestNotificationWorkerShutdown(
   environment: NodeJS.ProcessEnv = process.env,
-  now = Date.now(),
+  now?: number,
 ): NotificationWorkerStatus {
   const shutdownPath = environment.NOTIFICATION_WORKER_SHUTDOWN_PATH;
   const identity = environment.NOTIFICATION_WORKER_IDENTITY;

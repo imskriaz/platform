@@ -10,3 +10,5 @@ export class FormDraftExpiredError extends Error {}
 export class FormDraftConflictError extends Error {}
 export class InvalidStoredFormError extends Error {}
 export class FormReceiptUnavailableError extends Error {}
+export class FormDuplicationConflictError extends Error {}
+export class FormDuplicationCapacityError extends Error {}

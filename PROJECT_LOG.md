@@ -4,6 +4,29 @@ Read the documentation index, then the owning guide. Root owns final acceptance
 and publication. Prior milestone ownership is handed back; active claims below
 own further edits. Completed history remains in Git.
 
+## Verified duplication recovery slice
+
+All agent claims handed back; root owns acceptance and publication. Atomic copies
+retain saved settings, independent schema IDs and no responses/drafts/counters.
+Owner-bound commands expire immutably after24hours; bounded scheduled pruning
+cannot reopen expired identity. URL fragments retain only source/key before POST.
+Reload/manual retry recover the same destination; reconnect never auto-writes.
+Source/destination reads lock rows before fresh metadata and schema snapshots.
+Current permissions are rechecked in the transaction; authorized nonmember
+administrators own receipts while the Form creator remains nullable. Missing
+destinations fail closed. Schema/storage/permission failures roll all writes back.
+Core worker readiness samples time after reading its heartbeat snapshot; future,
+stale, wrong-identity and wrong-PID checks remain fail closed. Focused113 checks,
+five composed PostgreSQL checks and full PostgreSQL1186 pass without skips.
+Root68, workspace API1148 (34 environment skips) and Web441 pass. Types/lint/build,
+client drift, migration90 smoke, query plans and OpenAPI218/218 pass. Eight settled
+browser views cover four widths, keyboard, reload/lost/partial reply, offline,
+deadline/cancel, malformed identity, history failure and no duplicate creation.
+No unexpected runtime errors or document overflow. Evidence stays ignored under
+output/playwright; owned forms108/109/124/125 are archived with zero responses.
+Performance400 requests all200 and all three readiness probes pass.
+Ordinary blank-form creation recovery and the broader Forms inventory remain open.
+
 ## Verified empty-response slice
 
 Root owns Web FormSubmissionsWorkspace/model tests, catalogs/docs and serialized

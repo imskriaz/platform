@@ -60,8 +60,14 @@ Current behavior and remaining gaps:
 6. Responses now have an authorized detail view, bounded server-side search,
    pagination, and visible CSV export. The editor also supports bounded JSON
    definition export/import while preserving the current form identity and
-   revision. Portable duplication supports same-session retry; durable
-   recovery after an uncertain creation response remains open. Retention/
+   revision. Duplication atomically copies the saved settings and schema into an
+   independent draft without entries, saved responses or counters. Owner-bound
+   commands retain immutable 24-hour expiry and bounded cleanup; exact retries
+   return the current authorized destination after source edits or deletion.
+   A URL fragment carries only source/key identity before dispatch. Reload,
+   explicit retry, cancellation, deadline and lost/partial replies preserve
+   recovery without reconnect writes. Deleted destinations fail closed.
+   Durable recovery for ordinary blank-form creation remains open. Retention/
    deletion, audit history, and templates remain open.
 7. The form switcher now uses a debounced server-side search instead of
    filtering only its first 100 loaded forms. Save conflicts now expose a

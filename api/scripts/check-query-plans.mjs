@@ -36,6 +36,11 @@ const checks = [
     values: ['3', '31', '1'],
   },
   {
+    name: 'Form duplication command recovery',
+    sql: `SELECT destination_form_id FROM form_duplication_command WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND command_key=$3::UUID AND requester_user_id=$4::BIGINT`,
+    values: ['3','31','00000000-0000-7000-8000-000000000001','1'],
+  },
+  {
     name: 'Network membership list',
     sql: `SELECT membership.id FROM user_data membership JOIN users account ON account.id=membership.user_id WHERE membership.network_id=$1::BIGINT AND membership.record_type='membership' AND membership.status='active' ORDER BY account.display_name,account.id LIMIT 200`,
     values: ['3'],

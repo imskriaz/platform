@@ -44,12 +44,14 @@ export function createFormsRegistration(
       capability: 'forms.definitions' | 'forms.submissions',
       action: 'view' | 'create' | 'edit' | 'publish' | 'archive',
       transactionContext: Parameters<RoleAuthorizationService['allowed']>[4],
+      client?: Parameters<RoleAuthorizationService['allowed']>[5],
     ) => authorization.allowed(
       { ...actor, networkId: scope.networkId },
       scope,
       capability,
       action,
       transactionContext,
+      client,
     ),
   };
   const field = new FieldRuntime(coreHooks);

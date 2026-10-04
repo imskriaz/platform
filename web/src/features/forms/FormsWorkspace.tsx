@@ -13,8 +13,9 @@ import {
   Input,
 } from '@platform/ui';
 import { FileText, Plus } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { createFormDuplicationCommandKey, formDuplicationCommandPolicy } from '@platform/api-client/form-duplication-command';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { buildCSV } from '../../lib/csv.ts';
 import { formatMediumDate } from '../../lib/dateFormat.ts';
@@ -34,18 +35,20 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { createForm, getAdminForm, updateForm, FormApiError } from './api';
+import { duplicateForm, FormApiError } from './api';
 import { useAdminForms, useCreateForm } from './hooks';
 import { formStatusLabel } from './model';
-import { exportFormDefinition, importFormDefinition } from './definitionFile';
-import type { FormDefinition, FormStatus, FormSummary } from './types';
+import { formCopyFragment, pendingFormCopy, type PendingFormCopy } from './duplicationRecovery';
+import type { FormStatus, FormSummary } from './types';
 
 const pageSize = 20;
 type StatusFilter = 'all' | FormStatus;
+type CopyError = '' | 'storage' | 'forbidden' | 'missing' | 'conflict' | 'capacity' | 'uncertain' | 'clear';
 
 export function FormsWorkspace() {
   const __ = useAdminTranslations();
   const navigate = useNavigate();
+  const location = useLocation();
   const siteHref = useSiteHref();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [searchInput, setSearchInput] = useState('');
@@ -55,18 +58,79 @@ export function FormsWorkspace() {
   const [bulkAction, setBulkAction] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [duplicatePending, setDuplicatePending] = useState(false);
-  const [duplicateError, setDuplicateError] = useState(false);
-  const duplicateDestination = useRef<{ sourceId: string; form: FormDefinition } | undefined>(undefined);
+  const [duplicateError, setDuplicateError] = useState<CopyError>('');
+  const [copyCommand, setCopyCommand] = useState<PendingFormCopy | null>(null);
+  const [copyInvalid, setCopyInvalid] = useState(false);
+  const duplicateAbort = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    const restore = () => {
+      duplicateAbort.current?.abort();
+      const command = pendingFormCopy(window.location.hash);
+      setCopyCommand(command);
+      setCopyInvalid(!command && new URLSearchParams(window.location.hash.slice(1)).has('form-copy'));
+    };
+    restore();
+    window.addEventListener('popstate', restore);
+    window.addEventListener('hashchange', restore);
+    return () => {
+      mounted.current = false;
+      duplicateAbort.current?.abort();
+      window.removeEventListener('popstate', restore);
+      window.removeEventListener('hashchange', restore);
+    };
+  }, [location.key]);
   const query = useAdminForms({
     limit: pageSize,
     offset,
     ...(status === 'all' ? {} : { status }),
     ...(search ? { search } : {}),
   });
+  const preserveCopy = (command: PendingFormCopy | null) => {
+    const url = new URL(window.location.href);
+    url.hash = formCopyFragment(url.hash, command);
+    window.history.replaceState(window.history.state, '', url);
+    setCopyCommand(command);
+    setCopyInvalid(false);
+  };
+  const duplicateSelected = async (existing?: PendingFormCopy) => {
+    if (duplicateAbort.current || (!existing && selectedIds.length !== 1)) return;
+    const controller = new AbortController();
+    duplicateAbort.current = controller;
+    setDuplicatePending(true);
+    setDuplicateError('');
+    let dispatched = false;
+    let activeCommand: PendingFormCopy | null = null;
+    const deadline = window.setTimeout(() => controller.abort(), formDuplicationCommandPolicy.requestTimeoutMs);
+    try {
+      const command = existing ?? { sourceId: selectedIds[0]!, commandKey: createFormDuplicationCommandKey() };
+      preserveCopy(command);
+      activeCommand = command;
+      dispatched = true;
+      const copied = await duplicateForm(command.sourceId, command.commandKey, controller.signal);
+      const current = pendingFormCopy(window.location.hash);
+      if (!mounted.current || controller.signal.aborted || current?.sourceId !== command.sourceId || current.commandKey !== command.commandKey) return;
+      await navigate(siteHref(`/admin/forms/${encodeURIComponent(copied.id)}`));
+    } catch (error) {
+      if (!mounted.current) return;
+      if (dispatched && pendingFormCopy(window.location.hash)?.commandKey !== activeCommand?.commandKey) return;
+      setDuplicateError(!dispatched ? 'storage'
+        : error instanceof FormApiError && error.status === 403 ? 'forbidden'
+        : error instanceof FormApiError && error.status === 404 ? 'missing'
+        : error instanceof FormApiError && error.status === 409 ? 'conflict'
+        : error instanceof FormApiError && error.status === 429 ? 'capacity' : 'uncertain');
+    } finally {
+      window.clearTimeout(deadline);
+      if (duplicateAbort.current === controller) {
+        duplicateAbort.current = null;
+        if (mounted.current) setDuplicatePending(false);
+      }
+    }
+  };
   const applyBulkAction = () => {
-    setDuplicateError(false);
     if (bulkAction === 'duplicate') {
-      void duplicateSelected(selectedIds, query.refetch, navigate, siteHref, setDuplicatePending, duplicateDestination).catch(() => setDuplicateError(true));
+      if (!copyCommand && !copyInvalid) void duplicateSelected();
     } else exportForms(query.data?.items ?? [], selectedIds, __);
   };
 
@@ -92,9 +156,20 @@ export function FormsWorkspace() {
           ))}
         </AdminListFilters>
       }
-      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, applyBulkAction, query.isLoading || duplicatePending, __)} />}
+      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, applyBulkAction, query.isLoading || duplicatePending || !!copyCommand || copyInvalid, __)} />}
     >
-      {duplicateError && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__('The form could not be duplicated. Try again.')}</p>}
+      {duplicateError && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{copyErrorMessage(duplicateError, __)}</p>}
+      {(copyCommand || copyInvalid) && <section className="mb-3 border border-[var(--border)] bg-[var(--surface)] p-3" aria-label={__('Recover form copy')}>
+        {copyInvalid && <p role="alert">{__('The copy recovery address is invalid. Check the forms list before starting another copy.')}</p>}
+        <p className="text-sm text-[var(--text-secondary)]">{__('A form copy is awaiting confirmation. Retry retrieves the same copy. Dismissing this request can leave an existing copy in the list.')}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={duplicatePending || !copyCommand} onClick={() => { if (copyCommand) void duplicateSelected(copyCommand); }}>{__(duplicatePending ? 'Copying…' : 'Retry copy')}</Button>
+          {duplicatePending && <Button type="button" size="sm" variant="outline" onClick={() => duplicateAbort.current?.abort()}>{__('Cancel')}</Button>}
+          <Button type="button" size="sm" variant="outline" disabled={duplicatePending} onClick={() => {
+            try { preserveCopy(null); setDuplicateError(''); } catch { setDuplicateError('clear'); }
+          }}>{__('Dismiss request')}</Button>
+        </div>
+      </section>}
       {query.isLoading ? (
         <p className="border border-[var(--border-strong)] bg-[var(--surface)] py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading forms…')}</p>
       ) : query.error ? (
@@ -109,7 +184,7 @@ export function FormsWorkspace() {
         <>
           <FormsTable items={query.data?.items ?? []} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} />
           {query.data && (
-            <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, applyBulkAction, query.isLoading || duplicatePending, __)}>
+            <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, applyBulkAction, query.isLoading || duplicatePending || !!copyCommand || copyInvalid, __)}>
               <AdminListPagination embedded label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelectedIds([]); setBulkAction(''); }} />
             </AdminListBottomControls>
           )}
@@ -214,36 +289,6 @@ function formsBulkControls(id: string, selectedIds: string[], action: string, on
   );
 }
 
-async function duplicateSelected(ids: string[], refetch: () => unknown, navigate: ReturnType<typeof useNavigate>, siteHref: (path: string) => string, setPending: (pending: boolean) => void, destination: { current: { sourceId: string; form: FormDefinition } | undefined }): Promise<void> {
-  const sourceId = ids[0];
-  if (!sourceId || ids.length !== 1) return;
-  setPending(true);
-  try {
-    const source = await getAdminForm(sourceId);
-    const created = destination.current?.sourceId === sourceId ? destination.current.form : await createForm({ name: `${source.name.trim()} Copy`.slice(0, 200) });
-    destination.current = { sourceId, form: created };
-    const imported = importFormDefinition(exportFormDefinition(source), created);
-    const copied = await updateForm(created.id, {
-      revision: created.revision,
-      name: `${source.name.trim()} Copy`.slice(0, 200),
-      status: 'draft',
-      description: source.description,
-      submit_label: source.submit_label,
-      save_and_continue: source.save_and_continue === true,
-      confirmation_message: source.confirmation_message,
-      ...(source.confirmation ? { confirmation: source.confirmation } : {}),
-      ...(source.confirmations ? { confirmations: source.confirmations } : {}),
-      ...(source.notifications ? { notifications: source.notifications } : {}),
-      schema: imported.schema,
-    });
-    await refetch();
-    destination.current = undefined;
-    navigate(siteHref(`/admin/forms/${encodeURIComponent(copied.id)}`));
-  } finally {
-    setPending(false);
-  }
-}
-
 function exportForms(items: FormSummary[], ids: string[], __: ReturnType<typeof useAdminTranslations>) {
   const selected = items.filter((item) => ids.includes(item.id));
   if (selected.length === 0) return;
@@ -306,4 +351,16 @@ function emptyTitle(status: StatusFilter, search: string, __: ReturnType<typeof 
 function createError(error: Error): string {
   if (error instanceof FormApiError && error.status === 403) return 'Your access changed before the form could be created.';
   return 'The form could not be created. Check the details and try again.';
+}
+
+function copyErrorMessage(error: CopyError, __: ReturnType<typeof useAdminTranslations>): string {
+  switch (error) {
+    case 'storage': return __('The recovery address could not be saved. No copy was requested.');
+    case 'clear': return __('The recovery address could not be cleared.');
+    case 'forbidden': return __('Your access changed before the copy could be recovered.');
+    case 'missing': return __('The original form or its copy is unavailable.');
+    case 'conflict': return __('This copy request expired or conflicts with an earlier request.');
+    case 'capacity': return __('Too many recent copies. Retry this request later.');
+    default: return __('The copy may already exist. Retry to recover it.');
+  }
 }

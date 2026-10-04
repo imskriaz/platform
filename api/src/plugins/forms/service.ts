@@ -1,6 +1,7 @@
 import { submissionRequestFingerprint } from './submission-receipts.ts';
 import { projectFieldSchemaForAudience } from '@platform/field';
 import { createHash } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import {
@@ -26,6 +27,7 @@ import type {
 } from './types.ts';
 import {
   createFormInput,
+  duplicateFormInput,
   formId,
   formsListInput,
   formsPageInput,
@@ -90,6 +92,24 @@ export class FormsService {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.definitions', 'create');
     return this.#repository.create(tenant, adminRequestContext(tenant, actor), createFormInput(rawInput));
+  }
+
+  async duplicate(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawInput: unknown,
+  ): Promise<FormDefinition> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant,actor,'forms.definitions','create');
+    await this.#require(tenant,actor,'forms.definitions','view');
+    const id = formId(rawFormId);
+    const {command_key} = duplicateFormInput(rawInput);
+    return this.#repository.duplicate(tenant,adminRequestContext(tenant,actor),id,command_key,async client=>{
+      await this.#activation.assertActive(tenant,client);
+      await this.#require(tenant,actor,'forms.definitions','create',client);
+      await this.#require(tenant,actor,'forms.definitions','view',client);
+    });
   }
 
   async replace(
@@ -300,6 +320,7 @@ export class FormsService {
     actor: FormsActor,
     capability: 'forms.definitions' | 'forms.submissions',
     action: 'view' | 'create' | 'edit' | 'publish' | 'archive',
+    client?: PoolClient,
   ): Promise<void> {
     if (!await this.#authorization.allowed(
       actor,
@@ -307,6 +328,7 @@ export class FormsService {
       capability,
       action,
       transactionContext(tenant, actor),
+      client,
     )) throw new FormsForbiddenError();
   }
 

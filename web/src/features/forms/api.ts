@@ -36,6 +36,17 @@ export function createForm(input: CreateFormInput): Promise<FormDefinition> {
   return request<FormDefinition>('/api/v1/admin/forms', jsonRequest('POST', input));
 }
 
+export async function duplicateForm(sourceId: string, commandKey: string, signal?: AbortSignal): Promise<FormDefinition> {
+  const form = await request<FormDefinition>(`/api/v1/admin/forms/${encodeURIComponent(sourceId)}/duplicate`, {
+    ...jsonRequest('POST', { command_key: commandKey }), signal,
+  });
+  // A partial reply must retain the command for replay rather than navigate away.
+  if (!form || typeof form.id !== 'string' || !/^[1-9][0-9]{0,18}$/u.test(form.id) || form.id === sourceId
+    || typeof form.revision !== 'string' || !/^[A-Za-z0-9_-]{43}$/u.test(form.revision) || !['draft', 'published', 'archived'].includes(form.status)
+    || typeof form.name !== 'string' || !form.schema || !Array.isArray(form.schema.groups)) throw new FormApiError(0, 'invalid_response');
+  return form;
+}
+
 export function getAdminForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {
   return request<FormDefinition>(`/api/v1/admin/forms/${encodeURIComponent(formId)}`, { signal });
 }

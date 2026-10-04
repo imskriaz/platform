@@ -217,6 +217,7 @@ export interface FormsAuthorizer {
     capability: FormsCapability,
     action: FormsCapabilityAction,
     transactionContext: TransactionContext,
+    client?: PoolClient,
   ): Promise<boolean>;
 }
 
@@ -240,6 +241,13 @@ export interface FormsRepositoryContract {
     tenant: TenantContext,
     context: FormsRequestContext,
     input: CreateFormInput,
+  ): Promise<FormDefinition>;
+  duplicate(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    sourceFormId: string,
+    commandKey: string,
+    authorize: (client: PoolClient) => Promise<void>,
   ): Promise<FormDefinition>;
   replace(
     tenant: TenantContext,

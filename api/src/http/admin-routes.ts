@@ -72,7 +72,7 @@ import {
   ProfileInactiveError,
 } from '../plugins/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
-import { FormNotFoundError, FormRevisionConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../plugins/forms/index.ts';
+import { FormNotFoundError, FormRevisionConflictError, FormDuplicationConflictError, FormDuplicationCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../plugins/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 import {
   InvalidNotificationError,
@@ -132,7 +132,7 @@ type AdminOperation =
   | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
-  | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'getAdminFormSubmission'
+  | 'listAdminForms' | 'createAdminForm' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'getAdminFormSubmission'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
@@ -430,6 +430,9 @@ export async function routeAdminOperation(
           formsActor(principal),
           await readBody(request, ['name']),
         ), 201);
+      case 'duplicateAdminForm':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.duplicate(tenant,formsActor(principal),pathParameters.formId??'',await readBody(request,['command_key'],1024)));
       case 'getAdminForm':
         assertNoQuery(request);
         return jsonResponse(await runtime.forms.get(tenant, formsActor(principal), pathParameters.formId ?? ''));
@@ -923,6 +926,8 @@ export async function routeAdminOperation(
     if (error instanceof InvalidFormInputError) return apiError(400, 'invalid_request', 'Check the form settings and try again.');
     if (error instanceof InvalidFieldSubmissionError) return apiError(400, 'unsupported_form_fields', 'Review the form fields before publishing.');
     if (error instanceof FormRevisionConflictError) return apiError(409, 'form_conflict', 'This form changed. Refresh and try again.');
+    if (error instanceof FormDuplicationConflictError) return apiError(409,'form_duplication_conflict','This duplication command expired or conflicts with an accepted command.');
+    if (error instanceof FormDuplicationCapacityError) return apiError(429,'form_duplication_capacity','Too many recent form copies. Wait for command expiry before starting another copy.');
     if (error instanceof NotificationRevisionConflictError) return apiError(409, 'revision_conflict', 'The channel settings changed. Refresh and try again.');
     if (error instanceof InvalidNotificationError) return apiError(400, 'invalid_channel_configuration', 'Check the channel settings and try again.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');

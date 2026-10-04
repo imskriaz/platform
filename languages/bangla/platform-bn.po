@@ -4127,3 +4127,42 @@ msgstr "যাচাই করে আরেকটি উত্তর শুর�
 
 msgid "This response has no answers."
 msgstr "এই জমা দেওয়া উত্তরে কোনো তথ্য নেই।"
+
+msgid "Recover form copy"
+msgstr "ফর্মের অনুলিপি পুনরুদ্ধার করুন"
+
+msgid "The copy recovery address is invalid. Check the forms list before starting another copy."
+msgstr "অনুলিপি পুনরুদ্ধারের ঠিকানা সঠিক নয়। আরেকটি অনুলিপি করার আগে ফর্মের তালিকা দেখুন।"
+
+msgid "A form copy is awaiting confirmation. Retry retrieves the same copy. Dismissing this request can leave an existing copy in the list."
+msgstr "ফর্মের অনুলিপি নিশ্চিত হওয়ার অপেক্ষায় আছে। আবার চেষ্টা করলে একই অনুলিপি পাওয়া যাবে। অনুরোধটি বন্ধ করলেও তৈরি হওয়া অনুলিপি তালিকায় থাকতে পারে।"
+
+msgid "Copying…"
+msgstr "অনুলিপি করা হচ্ছে…"
+
+msgid "Retry copy"
+msgstr "অনুলিপির জন্য আবার চেষ্টা করুন"
+
+msgid "Dismiss request"
+msgstr "অনুরোধ বন্ধ করুন"
+
+msgid "The recovery address could not be saved. No copy was requested."
+msgstr "পুনরুদ্ধারের ঠিকানা সংরক্ষণ করা যায়নি। অনুলিপি করার অনুরোধ পাঠানো হয়নি।"
+
+msgid "The recovery address could not be cleared."
+msgstr "পুনরুদ্ধারের ঠিকানা মুছে ফেলা যায়নি।"
+
+msgid "Your access changed before the copy could be recovered."
+msgstr "অনুলিপি পুনরুদ্ধারের আগে আপনার প্রবেশাধিকার বদলে গেছে।"
+
+msgid "The original form or its copy is unavailable."
+msgstr "মূল ফর্ম বা তার অনুলিপি পাওয়া যাচ্ছে না।"
+
+msgid "This copy request expired or conflicts with an earlier request."
+msgstr "অনুলিপির এই অনুরোধের মেয়াদ শেষ হয়েছে অথবা আগের অনুরোধের সঙ্গে মিলছে না।"
+
+msgid "The copy may already exist. Retry to recover it."
+msgstr "অনুলিপি ইতিমধ্যে তৈরি হয়ে থাকতে পারে। পুনরুদ্ধারের জন্য আবার চেষ্টা করুন।"
+
+msgid "Too many recent copies. Retry this request later."
+msgstr "সম্প্রতি অনেক অনুলিপি করা হয়েছে। এই অনুরোধটি পরে আবার চেষ্টা করুন।"

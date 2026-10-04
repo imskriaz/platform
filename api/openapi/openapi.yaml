@@ -939,6 +939,30 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/{formId}/duplicate:
+    post:
+      operationId: duplicateAdminForm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DuplicateForm'}
+      responses:
+        '200':
+          description: Saved Form copied into one independent draft; identical commands return the currently authorized destination.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDefinition'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/forms/{formId}:
     get:
       operationId: getAdminForm
@@ -5179,6 +5203,16 @@ components:
           maxItems: 4
           items: {type: string, format: uuid, pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'}
         value: {$ref: '#/components/schemas/ProfileFieldValue'}
+    DuplicateForm:
+      type: object
+      additionalProperties: false
+      required: [command_key]
+      properties:
+        command_key:
+          type: string
+          format: uuid
+          pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'
+          description: UUIDv7 command identity with immutable 24-hour expiry; persist before dispatch and reuse only for the same source Form.
     SubmitForm:
       type: object
       additionalProperties: false

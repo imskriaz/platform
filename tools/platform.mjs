@@ -964,7 +964,7 @@ function notificationWorkerShutdownPending(identity) {
 
 function notificationWorkerReady(worker) {
   return processMatchesRecord(worker.record)
-    && notificationWorkerHealthy(worker.environment, Date.now(), worker.record.pid);
+    && notificationWorkerHealthy(worker.environment, undefined, worker.record.pid);
 }
 
 async function waitForNotificationWorker(state, worker) {
