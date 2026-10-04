@@ -41,6 +41,10 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
       form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false,
     }),
     listSubmissions: async () => ({ items: [], page: { limit: 20, offset: 0, total: 0 } }),
+    getSubmission: async (_tenant, _context, _formId, key) => ({
+      form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z',
+      submitted_by_user_id: '101', answer_count: 0, answers: [],
+    }),
     ...overrides,
   };
 }
@@ -83,6 +87,30 @@ function service(
   );
   return { instance, actions };
 }
+
+test('response detail validates identity and authorizes before reading answers', async () => {
+  const key = '550e8400-e29b-41d4-a716-446655440000';
+  let reads = 0;
+  const repo = repository({ getSubmission: async (_tenant, _context, id, selectedKey) => {
+    reads++;
+    assert.equal(id, '7');
+    assert.equal(selectedKey, key);
+    return { submission_key: key, submitted_at: form.created_at, submitted_by_user_id: '101', answer_count: 0, answers: [] };
+  } });
+  const { instance, actions } = service(repo);
+  assert.equal((await instance.getSubmission(tenant, actor, '7', key)).submission_key, key);
+  assert.deepEqual(actions, ['view']);
+  await assert.rejects(instance.getSubmission(tenant, actor, '7', 'invalid'));
+  await assert.rejects(service(repo, { allowed: false }).instance.getSubmission(tenant, actor, '7', key), FormsForbiddenError);
+  assert.equal(reads, 1);
+});
+
+test('forwards bounded response search to the repository without widening scope', async () => {
+  let received: import('./types.ts').FormsPageInput | undefined;
+  const { instance } = service(repository({ listSubmissions: async (_tenant, _context, _formId, page) => { received = page; return { items: [], page: { limit: page.limit, offset: page.offset, total: 0 } }; } }));
+  await instance.listSubmissions(tenant, actor, '7', { limit: 20, offset: 0, search: 'member' });
+  assert.deepEqual(received, { limit: 20, offset: 0, search: 'member' });
+});
 
 test('creates a draft with the minimal name contract', async () => {
   let received: unknown;
@@ -245,3 +273,16 @@ function normalizedAnswer(): NormalizedFormAnswer {
     valueTimestamp: null, valueJson: null,
   };
 }
+
+
+test('respondent definitions never disclose admin notification destinations or rules', async () => {
+  const privateForm = { ...form, notifications: [{ key: 'owner', enabled: true, to: ['private-owner@example.test'], subject: 'Private delivery', body: 'Private content', condition: { match: 'all' as const, conditions: [] } }] };
+  const { instance } = service(repository({ getPublished: async () => privateForm, get: async () => privateForm }));
+  for (const viewer of [actor, { ...actor, siteAdmin: true }]) {
+    const published = await instance.getPublished(tenant, viewer, '7');
+    assert.equal(Object.hasOwn(published, 'notifications'), false);
+    assert.equal(JSON.stringify(published).includes('private-owner'), false);
+    assert.equal(published.revision, privateForm.revision);
+  }
+  assert.deepEqual((await instance.get(tenant, actor, '7')).notifications, privateForm.notifications);
+});

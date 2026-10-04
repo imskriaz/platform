@@ -13,6 +13,86 @@ export type TemplateExpression =
   | Readonly<{ kind: 'path'; path: string }>
   | Readonly<{ kind: 'helper'; name: string; arguments: readonly TemplateArgument[] }>;
 
+export type TextTemplateNode =
+  | Readonly<{ kind: 'text'; value: string }>
+  | Readonly<{ kind: 'expression'; expression: TemplateExpression }>;
+
+/** Plain text preserves markup and @ characters; only {{ expressions }} are interpreted. */
+export function compileTextTemplateSource(source: string, references?: Readonly<{
+  paths: readonly string[];
+  lookupHelpers: Readonly<Record<string, ReadonlySet<string> | undefined>>;
+}>): readonly TextTemplateNode[] {
+  if (typeof source !== 'string' || source.length > TEMPLATE_SOURCE_LIMIT)
+    throw new TypeError(`Template source must not exceed ${TEMPLATE_SOURCE_LIMIT} characters.`);
+  const nodes: TextTemplateNode[] = [];
+  let cursor = 0;
+  const append = (node: TextTemplateNode) => {
+    if (nodes.length >= TEMPLATE_NODE_LIMIT) throw new TypeError(`Template may contain at most ${TEMPLATE_NODE_LIMIT} nodes.`);
+    nodes.push(Object.freeze(node));
+  };
+  while (cursor < source.length) {
+    const start = source.indexOf('{{', cursor);
+    if (start < 0) {
+      append({ kind: 'text', value: source.slice(cursor) });
+      break;
+    }
+    if (start > cursor) append({ kind: 'text', value: source.slice(cursor, start) });
+    const end = source.indexOf('}}', start + 2);
+    if (end < 0) throw new TypeError('Template expression is not closed.');
+    const expression = parseExpression(source.slice(start + 2, end));
+    if (references) {
+      if (expression.kind === 'path') {
+        if (!references.paths.includes(expression.path)) throw new TypeError('Unknown text template path.');
+      } else {
+        const argument = expression.arguments[0];
+        if (!Object.hasOwn(references.lookupHelpers, expression.name) || expression.arguments.length !== 1 || argument?.kind !== 'literal' || typeof argument.value !== 'string')
+          throw new TypeError('Invalid text template lookup.');
+        const keys = references.lookupHelpers[expression.name];
+        if (keys && !keys.has(argument.value)) throw new TypeError('Unknown text template lookup key.');
+      }
+    }
+    append({ kind: 'expression', expression });
+    cursor = end + 2;
+  }
+  return Object.freeze(nodes);
+}
+
+/** Callers supply authorized flat paths and trusted pure helpers; values are never reparsed. */
+export function renderTextTemplate(nodes: readonly TextTemplateNode[], configuration: Readonly<{
+  values: Readonly<Record<string, TemplatePrimitive>>;
+  helpers?: Readonly<Record<string, (...argumentsList: TemplatePrimitive[]) => TemplatePrimitive>>;
+  maximumOutputLength?: number;
+}>): string {
+  const maximum = configuration.maximumOutputLength ?? TEMPLATE_SOURCE_LIMIT;
+  if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > TEMPLATE_SOURCE_LIMIT)
+    throw new TypeError('Text template output limit is invalid.');
+  if (nodes.length > TEMPLATE_NODE_LIMIT) throw new TypeError('Text template contains too many nodes.');
+  const resolve = (path: string) => Object.hasOwn(configuration.values, path) ? configuration.values[path] : undefined;
+  const parts: string[] = [];
+  let length = 0;
+  for (const node of nodes) {
+    let value: TemplatePrimitive;
+    if (node.kind === 'text') value = node.value;
+    else if (node.kind === 'expression') {
+      const expression = node.expression;
+      if (expression.kind === 'path') value = resolve(expression.path);
+      else {
+        const helper = configuration.helpers && Object.hasOwn(configuration.helpers, expression.name) ? configuration.helpers[expression.name] : undefined;
+        if (!helper || expression.arguments.length > 16) throw new TypeError(`Text template helper ${expression.name} is not registered or has too many arguments.`);
+        value = helper(...expression.arguments.map((argument) => argument.kind === 'path' ? resolve(argument.path) : argument.value));
+      }
+    } else throw new TypeError('Text template node is invalid.');
+    if (value !== null && value !== undefined && !['string', 'number', 'boolean'].includes(typeof value))
+      throw new TypeError('Text template values must be primitives.');
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('Text template numbers must be finite.');
+    const part = value === null || value === undefined ? '' : String(value);
+    length += part.length;
+    if (length > maximum) throw new TypeError('Text template output is too large.');
+    parts.push(part);
+  }
+  return parts.join('');
+}
+
 export type TemplateNode =
   | Readonly<{ kind: 'text'; value: string }>
   | Readonly<{ kind: 'element'; tag: string; attributes: Readonly<Record<string, string | true>>; children: readonly TemplateNode[] }>
@@ -322,11 +402,11 @@ function splitArguments(source: string): string[] {
 }
 
 function parseArgument(source: string): TemplateArgument {
-  if (pathPattern.test(source)) return Object.freeze({ kind: 'path', path: source });
   if ((source.startsWith("'") && source.endsWith("'")) || (source.startsWith('"') && source.endsWith('"')))
     return Object.freeze({ kind: 'literal', value: source.slice(1, -1).replace(/\\(['"\\])/gu, '$1') });
   if (source === 'true' || source === 'false') return Object.freeze({ kind: 'literal', value: source === 'true' });
   if (source === 'null') return Object.freeze({ kind: 'literal', value: null });
+  if (pathPattern.test(source)) return Object.freeze({ kind: 'path', path: source });
   if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(source)) {
     const number = Number(source);
     if (!Number.isFinite(number)) throw new TypeError(`Template helper argument “${source}” is not finite.`);

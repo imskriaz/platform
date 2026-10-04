@@ -11,6 +11,7 @@ export const formsOperationIds = Object.freeze({
     'getAdminForm',
     'updateAdminForm',
     'listAdminFormSubmissions',
+    'getAdminFormSubmission',
   ] as const),
 });
 

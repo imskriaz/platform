@@ -1,5 +1,7 @@
+import { notificationsInput } from './validation.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createFieldDefinition, createFieldGroupDefinition } from '@platform/field';
 import { InvalidFormInputError } from './errors.ts';
 import {
   createFormInput,
@@ -12,6 +14,22 @@ import {
 
 const revision = 'A'.repeat(43);
 const occurrence = '550e8400-e29b-41d4-a716-446655440000';
+
+test('validates merge tags against surviving fields in every message surface', () => {
+  const base = { name: 'Survey', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: '{{ form.name }}', revision,
+    schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [createFieldDefinition({ key: 'name', label: 'Name' })] })] } };
+  const message = '{{ field("name") }}';
+  assert.equal(updateFormInput({ ...base, confirmation: { type: 'message', message } }).confirmation?.message, message);
+  const bad = '{{ field("removed") }}';
+  for (const extension of [
+    { confirmation_message: bad },
+    { confirmation: { type: 'message', message: bad } },
+    { confirmations: [{ key: 'rule', name: 'Rule', match: 'all', conditions: [], confirmation: { type: 'message', message: bad } }] },
+    { notifications: [{ key: 'owner', enabled: true, to: ['owner@example.test'], subject: bad, body: 'Response' }] },
+    { notifications: [{ key: 'owner', enabled: false, to: ['owner@example.test'], subject: 'Response', body: bad }] },
+  ]) assert.throws(() => updateFormInput({ ...base, ...extension }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmation_message: '{{ field("name") }}', schema: { ...base.schema, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [createFieldDefinition({ key: 'name', label: 'Name', input: { remove_field: true } })] })] } }), InvalidFormInputError);
+});
 
 test('creates a Form from only its bounded name', () => {
   assert.deepEqual(createFormInput({ name: 'Event registration' }), {
@@ -36,6 +54,45 @@ test('validates the complete revisioned Form replacement contract', () => {
   assert.equal(input.status, 'published');
   assert.equal(input.submit_label, 'Register');
   assert.deepEqual(input.schema.groups, []);
+});
+
+test('validates confirmation modes and rejects mode-specific fields', () => {
+  const base = {
+    name: 'Event registration', status: 'draft' as const, description: '', submit_label: 'Register',
+    confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [] },
+  };
+  assert.equal(updateFormInput({ ...base, confirmation: { type: 'page', message: 'Continue', page: '/thanks' } }).confirmation?.type, 'page');
+  assert.equal(updateFormInput({ ...base, confirmation: { type: 'redirect', message: 'Continue', url: 'https://example.test/thanks' } }).confirmation?.type, 'redirect');
+  assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'page', message: 'Continue' } }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'message', message: 'Continue', url: 'https://example.test' } }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'page', message: 'Continue', page: 'https://example.test' } }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'redirect', message: 'Continue', url: 'javascript:alert(1)' } }), InvalidFormInputError);
+});
+
+test('bounds notification definitions and recipient lists', () => {
+  const base = {
+    name: 'Event registration', status: 'draft' as const, description: '', submit_label: 'Register',
+    confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [] },
+  };
+  const result = updateFormInput({ ...base, notifications: [{ key: 'owner-email', enabled: true, to: ['owner@example.test'], subject: 'New response', body: 'A response was received.' }] });
+  assert.equal(result.notifications?.[0]?.key, 'owner-email');
+  assert.throws(() => updateFormInput({ ...base, notifications: [{ key: 'owner-email', enabled: true, to: [], subject: 'New response', body: 'A response was received.' }] }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, notifications: [{ key: 'owner-email', enabled: true, to: ['owner@example.test'], subject: 'New response', body: 'A response was received.', extra: true }] }), InvalidFormInputError);
+});
+
+test('validates ordered conditional confirmations with bounded field conditions', () => {
+  const base = {
+    name: 'Event registration', status: 'draft' as const, description: '', submit_label: 'Register',
+    confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [createFieldGroupDefinition({ key: 'main', label: 'Main', fields: [createFieldDefinition({ key: 'membership', label: 'Membership' })] })] },
+  };
+  const result = updateFormInput({ ...base, confirmations: [{ key: 'vip', name: 'VIP', match: 'all', conditions: [{ field_key: 'membership', operator: 'equals', value: 'vip' }], confirmation: { type: 'message', message: 'Welcome VIP' } }] });
+  assert.equal(result.confirmations?.[0]?.conditions[0]?.operator, 'equals');
+  const rule = result.confirmations![0]!;
+  assert.throws(() => updateFormInput({ ...base, confirmations: [rule, rule] }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmations: [{ ...rule, conditions: [{ field_key: 'removed', operator: 'is_empty' }] }] }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmations: [{ ...rule, conditions: [{ field_key: 'membership', operator: 'is_empty', value: 'vip' }] }] }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmations: [{ ...rule, conditions: Array.from({ length: 21 }, () => rule.conditions[0]) }] }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmations: [{ key: 'bad', name: 'Bad', match: 'all', conditions: [{ field_key: 'membership', operator: 'equals' }], confirmation: { type: 'message', message: 'No' } }] }), InvalidFormInputError);
 });
 
 test('requires one to 500 unique answers and keeps idempotency outside the JSON body', () => {
@@ -83,6 +140,8 @@ test('normalizes a UUID idempotency header and bounds pagination', () => {
   );
   assert.deepEqual(formsPageInput(undefined, undefined), { limit: 20, offset: 0 });
   assert.throws(() => formsPageInput(101, 0), InvalidFormInputError);
+  assert.deepEqual(formsPageInput(20, 0, 'member'), { limit: 20, offset: 0, search: 'member' });
+  assert.throws(() => formsPageInput(20, 0, 'x'.repeat(201)), InvalidFormInputError);
 });
 
 test('normalizes bounded Form list filters without ignoring status or search', () => {
@@ -91,4 +150,30 @@ test('normalizes bounded Form list filters without ignoring status or search', (
   });
   assert.throws(() => formsListInput({ status: 'deleted' }), InvalidFormInputError);
   assert.throws(() => formsListInput({ unknown: true }), InvalidFormInputError);
+});
+
+
+test('notification destinations reuse Core normalization and reject duplicate identities', () => {
+  const notice = { key: 'owner', enabled: true, to: ['Owner@EXAMPLE.TEST'], subject: 'Response', body: 'Stored.' };
+  assert.deepEqual(notificationsInput([notice])[0]?.to, ['Owner@example.test']);
+  assert.throws(() => notificationsInput([notice, notice]), InvalidFormInputError);
+  assert.throws(() => notificationsInput([{ ...notice, subject: '   ' }]), InvalidFormInputError);
+  assert.throws(() => notificationsInput([{ ...notice, to: ['bad-address'] }]), InvalidFormInputError);
+  assert.throws(() => notificationsInput([{ ...notice, to: ['owner@example.test', 'owner@EXAMPLE.TEST'] }]), InvalidFormInputError);
+});
+
+
+test('conditional notifications validate bounded groups against the saved schema', () => {
+  const notice = { key: 'owner', enabled: true, to: ['owner@example.test'], subject: 'Response', body: 'Stored.', condition: { match: 'all', conditions: [{ field_key: 'amount', operator: 'equals', value: '5' }] } };
+  assert.deepEqual(notificationsInput([notice], new Set(['amount']))[0]?.condition, notice.condition);
+  assert.throws(() => notificationsInput([notice], new Set()), InvalidFormInputError);
+  assert.throws(() => notificationsInput([{ ...notice, condition: { ...notice.condition, match: 'none' } }]), InvalidFormInputError);
+  assert.throws(() => notificationsInput([{ ...notice, condition: { ...notice.condition, conditions: Array(21).fill(notice.condition.conditions[0]) } }]), InvalidFormInputError);
+  assert.throws(() => notificationsInput([{ ...notice, condition: { match: 'all', conditions: [{ field_key: 'amount', operator: 'is_empty', value: 'stale' }] } }]), InvalidFormInputError);
+  assert.throws(() => notificationsInput([{ ...notice, condition: { ...notice.condition, extra: true } }]), InvalidFormInputError);
+  const base = { name: 'Example', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form', revision, groups: [] }, notifications: [notice] };
+  assert.throws(() => updateFormInput(base), InvalidFormInputError);
+  const field = createFieldDefinition({ key: 'amount', label: 'Amount' });
+  assert.equal(updateFormInput({ ...base, schema: { ...base.schema, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [field] })] } }).notifications?.[0]?.condition?.match, 'all');
+  assert.throws(() => updateFormInput({ ...base, schema: { ...base.schema, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [{ ...field, input: { ...field.input, remove_field: true } }] })] } }), InvalidFormInputError);
 });

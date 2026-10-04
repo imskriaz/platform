@@ -12,6 +12,7 @@ import {
   getPublicForm,
   listForms,
   listFormSubmissions,
+  getFormSubmission,
   submitForm,
   updateForm,
 } from './api';
@@ -20,6 +21,7 @@ import type {
   FormDefinition,
   FormListQuery,
   FormSubmissionPage,
+  FormSubmissionDetail,
   SubmitFormInput,
   SubmitFormResult,
   UpdateFormInput,
@@ -30,15 +32,17 @@ export const formQueryKeys = {
   adminLists: ['forms', 'admin', 'list'] as const,
   adminList: (query: FormListQuery) => ['forms', 'admin', 'list', query] as const,
   adminDetail: (formId: string) => ['forms', 'admin', 'detail', formId] as const,
-  submissions: (formId: string, limit: number, offset: number) =>
-    ['forms', 'admin', formId, 'submissions', limit, offset] as const,
+  submissions: (formId: string, limit: number, offset: number, search: string) =>
+    ['forms', 'admin', formId, 'submissions', limit, offset, search] as const,
+  submission: (formId: string, submissionKey: string) => ['forms', 'admin', formId, 'submission', submissionKey] as const,
   publicDetail: (formId: string) => ['forms', 'public', formId] as const,
 };
 
-export function useAdminForms(query: FormListQuery) {
+export function useAdminForms(query: FormListQuery, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: formQueryKeys.adminList(query),
     queryFn: ({ signal }) => listForms(query, signal),
+    enabled: options.enabled,
   });
 }
 
@@ -80,11 +84,19 @@ export function useUpdateForm(
   });
 }
 
-export function useFormSubmissions(formId: string, page: { limit: number; offset: number }) {
+export function useFormSubmissions(formId: string, page: { limit: number; offset: number; search?: string }) {
   return useQuery<FormSubmissionPage, Error>({
-    queryKey: formQueryKeys.submissions(formId, page.limit, page.offset),
+    queryKey: formQueryKeys.submissions(formId, page.limit, page.offset, page.search ?? ''),
     queryFn: ({ signal }) => listFormSubmissions(formId, page, signal),
     enabled: formId !== '',
+  });
+}
+
+export function useFormSubmission(formId: string, submissionKey: string) {
+  return useQuery<FormSubmissionDetail, Error>({
+    queryKey: formQueryKeys.submission(formId, submissionKey),
+    queryFn: ({ signal }) => getFormSubmission(formId, submissionKey, signal),
+    enabled: formId !== '' && submissionKey !== '',
   });
 }
 

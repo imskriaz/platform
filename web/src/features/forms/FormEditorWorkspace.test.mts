@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const source = await readFile(new URL('./FormEditorWorkspace.tsx', import.meta.url), 'utf8');
+const source = await readFile(new URL('./FormEditorWorkspace.tsx', import.meta.url), 'utf8')
+  + await readFile(new URL('./FormWorkspaceHeader.tsx', import.meta.url), 'utf8');
 
 test('uses the compact Gutenberg-style form work surface with connected views', () => {
   assert.match(source, /useSearchParams/);
@@ -21,10 +22,20 @@ test('uses the compact Gutenberg-style form work surface with connected views', 
   assert.match(source, /__\('Settings'\).*<ChevronDown/);
   assert.match(source, /__\('Form settings'\)/);
   assert.match(source, /__\('Confirmations'\)/);
+  assert.match(source, /__\('Notifications'\)/);
   assert.match(source, /__\('Entries'\)/);
   assert.match(source, /'Save form'/);
   assert.match(source, /<FieldSchemaBuilder/);
-  assert.match(source, /id="form-confirmation-message"/);
+  assert.match(source, /fieldSubmissionSchemaIssues/);
+  assert.match(source, /Resolve these field issues before publishing/);
+  assert.match(source, /form-confirmation-message/);
+  assert.match(source, /__\('Export definition'\)/);
+  assert.match(source, /__\('Import definition'\)/);
+  assert.match(source, /Add conditional confirmation/);
+  assert.match(source, /All conditions/);
+  assert.match(source, /Any condition/);
+  assert.match(source, /SettingsScreen/);
+  assert.match(source, /downloadFormDefinition/);
   assert.doesNotMatch(source, /value="build">Build/);
   assert.doesNotMatch(source, />Preview</);
 });

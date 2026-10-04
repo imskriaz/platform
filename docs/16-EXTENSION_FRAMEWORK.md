@@ -17,6 +17,12 @@ complete cutover is accepted.
 
 ## Plugins
 
+Workspace Theme and Plugin directories are packaging locations only. Tooling
+discovers them from validated manifests and uses the declared family/key as the
+identity, so a directory move does not require changing routes, capabilities,
+catalog domains, or stored lifecycle records. Installed releases resolve assets
+from their verified release metadata rather than a repository folder name.
+
 Plugins extend Core behavior. Their `manifest.json` declares a stable key, display name, summary, public author/publisher, semantic version, supported scopes, exact dependencies, and one `server.mjs` entry. Trusted, compiled Plugins are loaded only through Core’s activation boundary and receive typed registration contexts for actions/filters, post types, blocks, capabilities, settings, notifications, and other published Core seams. Marketplace Plugin archives are downloaded, verified, and activated only through the isolated Plugin supervisor: the bundle runs in a separate Node process with a secret-free environment, permission-limited read access, bounded startup/heartbeat/invocation/shutdown, and a versioned descriptor/RPC protocol. Core mediates every transaction through invocation-derived RLS context; the worker never receives a pool, credentials, or a database connection. A Plugin does not access another extension’s private state directly.
 
 Frontend registrations are compiled browser code, but availability is runtime data. Public `SitePresentation.active_plugin_keys` is resolved from the complete Site/Network/Platform lifecycle hierarchy and exact Plugin dependency graph in one bounded query. Its response ETag includes the sorted effective snapshot. Core derives one filtered registry for regions, widgets, navigation, connections, admin menus, and shortcodes; Core-owned contributions remain available and every Plugin-owned contribution fails closed until its owner is effectively active. Public Markdown invokes only registered shortcodes from that filtered registry, with bounded content, match, attribute, and error-isolation rules; unknown or inactive tags remain literal text.
@@ -58,7 +64,7 @@ Plugin and Theme settings use the same per-language editing experience as Core-o
 - Plugin data lifecycle is owner-defined but host-controlled: migrations are append-only and dependency-ordered, install/upgrade callbacks run only after the required migration prefix, and uninstall is an explicit idempotent removal hook for Plugin-owned data. Large cleanup resumes through the durable task ledger; shared identity, Core data, legal/audit records, lifecycle ledgers, and diagnostic evidence are retained. Content-addressed extension files are garbage-collected only when no active or rollback release references them and the retention policy permits removal.
 - Translation identity and fallback behavior belong to each resource authority, while locale catalogs belong to the Language registry. Do not store editable translations in an opaque global meta blob or duplicate the same message in Core, a Plugin, a Theme, and a Language.
 - A release is compliant only when every user-facing Core/Plugin/Theme string is catalog-addressable and every supported editable object has explicit per-locale coverage states (override, fallback, or unavailable) with safe reset and conflict handling.
-- Plugin and Theme source code may use the single shared Core extension TypeScript config; per-family configs contain only local include globs. Generated `node_modules/` links are workspace artifacts, ignored by Git, and are never release contents.
+- Plugin and Theme source code may use the single shared Core extension TypeScript config; per-family configs contain only local include globs. The repository's hoisted pnpm linker, configured in `pnpm-workspace.yaml`, gives all workspace extensions one root `node_modules` tree, while the pnpm store deduplicates package contents. Generated dependency links are workspace artifacts, ignored by Git, and are never release contents. A developer Plugin must live under a declared workspace root and must be installed from the repository root; installing it separately recreates duplicate dependencies and is unsupported.
 
 ## Cross-family compatibility contract
 
@@ -72,3 +78,11 @@ Plugins, Themes, and Languages are intentionally separate authorities: a manifes
 | Core runtime | All three family registries | Separate lifecycle rows and storage roots, exact dependency graphs per family, shared host API validation, and fail-closed activation |
 
 The shared manifest parser is the sole identity/dependency validator. It requires the WordPress-compatible public `author` and `version` metadata on every shipped family manifest. Family registries must call it rather than maintaining a second copy of key, version, scope, or dependency rules. Frontend contribution registries validate all untrusted runtime values (paths, labels, priorities, surfaces, areas, and render callbacks) before returning frozen snapshots. This prevents a valid Plugin-to-Theme-to-Language composition from weakening authorization, localization, or lifecycle isolation.
+
+Plain-text messages use `compileTextTemplateSource` and `renderTextTemplate`
+from the same Core parser. Only interpolation is interpreted; markup, email
+addresses and control directives remain literal text. Callers own their
+authorized flat path vocabulary and trusted pure helpers. Missing values are
+empty, values are not recursively parsed, inherited properties are inaccessible,
+and source/node/output limits apply. Text output must enter a text sink; this
+mode does not produce escaped HTML.

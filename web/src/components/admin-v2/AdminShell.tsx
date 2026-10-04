@@ -166,7 +166,9 @@ export function AdminShell({
   const rawNavigation = useMemo(() => area === 'platform'
     ? createPlatformAdminNavigation(profileEnabled, enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [])
     : area === 'network'
-      ? createNetworkAdminNavigation(profileEnabled, membershipsEnabled, enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [])
+      ? environment.multisite
+        ? createNetworkAdminNavigation(profileEnabled, membershipsEnabled, enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [])
+        : []
       : createSiteAdminNavigation(
           postTypes.data?.items ?? [],
           enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [],
@@ -179,6 +181,7 @@ export function AdminShell({
           installedApplications.data?.items,
           postTypes.data?.items,
           profileEnabled,
+          environment.multisite,
         ]);
   const surfaceName = area === 'network'
     ? environment.network_name

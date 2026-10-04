@@ -1,0 +1,120 @@
+import { flattenFields, validateFieldSchemaDefinition, type FieldGroupDefinition } from '@platform/field';
+import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification } from './types';
+import { compileFormTextTemplate } from './templateModel';
+
+export const maximumDefinitionFileBytes = 1_000_000;
+
+function portableGroups(groups: readonly FieldGroupDefinition[]): FieldGroupDefinition[] {
+  return groups.map(({ id: _id, groups: children, fields, ...group }) => ({
+    ...(void _id, group),
+    groups: portableGroups(children),
+    fields: fields.map(({ id: _fieldId, ...field }) => (void _fieldId, field)),
+  }));
+}
+
+export function exportFormDefinition(form: FormDefinition): string {
+  return JSON.stringify({
+    version: 1,
+    name: form.name,
+    description: form.description,
+    submit_label: form.submit_label,
+    confirmation_message: form.confirmation_message,
+    confirmation: form.confirmation,
+    confirmations: form.confirmations,
+    notifications: form.notifications,
+    schema: { ...form.schema, groups: portableGroups(form.schema.groups as FieldGroupDefinition[]) },
+  }, null, 2);
+}
+
+/** Validate everything consumed by the editor before replacing its current draft. */
+export function importFormDefinition(text: string, destination: FormDefinition): FormDefinition {
+  if (new TextEncoder().encode(text).byteLength > maximumDefinitionFileBytes) throw new Error('Invalid definition');
+  const file = record(JSON.parse(text));
+  if (file.version !== 1 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
+  const schema = validateFieldSchemaDefinition(file.schema, { contextKey: 'form' });
+  const notifications = file.notifications === undefined ? [] : notificationDefinitions(file.notifications);
+  const confirmationMessage = string(file.confirmation_message, 4_000, 1);
+  const confirmation = file.confirmation === undefined
+    ? { type: 'message' as const, message: confirmationMessage }
+    : confirmationDefinition(file.confirmation);
+  const confirmations = file.confirmations === undefined ? [] : confirmationRules(file.confirmations);
+  const fields = new Set(flattenFields(schema.groups).filter((field) => !field.input.remove_field).map((field) => field.key));
+  if (confirmations.some((rule) => rule.conditions.some((condition) => !fields.has(condition.field_key)))) throw new Error('Invalid confirmation field');
+  if (notifications.some((notification) => notification.condition?.conditions.some((condition) => !fields.has(condition.field_key)))) throw new Error('Invalid notification field');
+  for (const text of [confirmationMessage, confirmation.message, ...confirmations.map((rule) => rule.confirmation.message), ...notifications.flatMap((notification) => [notification.subject, notification.body])]) compileFormTextTemplate(text, fields);
+  return {
+    ...destination,
+    name: string(file.name, 200, 1, true),
+    description: string(file.description, 4_000),
+    submit_label: string(file.submit_label, 80, 1, true),
+    confirmation_message: confirmationMessage,
+    confirmation,
+    confirmations,
+    notifications,
+    schema: { ...destination.schema, groups: portableGroups(schema.groups) },
+  };
+}
+
+function confirmationRules(value: unknown): FormConfirmationRule[] {
+  if (!Array.isArray(value) || value.length > 20) throw new Error('Invalid confirmations');
+  const keys = new Set<string>();
+  return value.map((raw) => {
+    const item = record(raw);
+    if (typeof item.key !== 'string' || keys.has(item.key) || typeof item.name !== 'string' || Object.keys(item).some((key) => !['key', 'name', 'match', 'conditions', 'confirmation'].includes(key))) throw new Error('Invalid confirmations');
+    keys.add(item.key);
+    return { key: string(item.key, 80, 1, true), name: string(item.name, 160, 1), ...conditionGroup({ match: item.match, conditions: item.conditions }), confirmation: confirmationDefinition(item.confirmation) };
+  });
+}
+
+function conditionGroup(value: unknown): { match: 'all' | 'any'; conditions: FormConfirmationCondition[] } {
+  const item = record(value);
+  if ((item.match !== 'all' && item.match !== 'any') || !Array.isArray(item.conditions) || item.conditions.length > 20 || Object.keys(item).some((key) => !['match', 'conditions'].includes(key))) throw new Error('Invalid condition group');
+  const conditions = item.conditions.map((condition) => {
+    const entry = record(condition);
+    if (typeof entry.field_key !== 'string' || !['equals', 'not_equals', 'contains', 'is_empty', 'is_not_empty'].includes(String(entry.operator)) || Object.keys(entry).some((key) => !['field_key', 'operator', 'value'].includes(key))) throw new Error('Invalid condition');
+    const empty = entry.operator === 'is_empty' || entry.operator === 'is_not_empty';
+    if (empty ? entry.value !== undefined : entry.value === undefined) throw new Error('Invalid condition value');
+    return { field_key: string(entry.field_key, 100, 1), operator: entry.operator as FormConfirmationCondition['operator'], ...(empty ? {} : { value: string(entry.value, 500) }) };
+  });
+  return { match: item.match, conditions };
+}
+
+function notificationDefinitions(value: unknown): FormNotification[] {
+  if (!Array.isArray(value) || value.length > 20) throw new Error('Invalid notifications');
+  const keys = new Set<string>();
+  return value.map((raw) => {
+    const item = record(raw);
+    const key = string(item.key, 80, 1, true);
+    if (keys.has(key) || typeof item.enabled !== 'boolean' || !Array.isArray(item.to) || item.to.length < 1 || item.to.length > 20 || Object.keys(item).some((name) => !['key', 'enabled', 'to', 'subject', 'body', 'condition'].includes(name))) throw new Error('Invalid notification');
+    keys.add(key);
+    return { key, enabled: item.enabled, to: item.to.map((recipient) => string(recipient, 254, 1, true)), subject: string(item.subject, 240, 1), body: string(item.body, 8_000, 1), ...(item.condition === undefined ? {} : { condition: conditionGroup(item.condition) }) };
+  });
+}
+
+function confirmationDefinition(value: unknown): FormConfirmation {
+  const item = record(value);
+  const message = string(item.message, 4_000, 1);
+  if (item.type === 'message') return { type: 'message', message };
+  if (item.type === 'page') {
+    const page = string(item.page, 500, 1, true);
+    if (!/^\/(?!\/)[^\s\\]*$/u.test(page)) throw new Error('Invalid page');
+    return { type: 'page', message, page };
+  }
+  if (item.type === 'redirect') {
+    const url = string(item.url, 2_000, 1, true);
+    const parsed = new URL(url);
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error('Invalid redirect');
+    return { type: 'redirect', message, url };
+  }
+  throw new Error('Invalid confirmation');
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid definition');
+  return value as Record<string, unknown>;
+}
+
+function string(value: unknown, maximum: number, minimum = 0, trimmed = false): string {
+  if (typeof value !== 'string' || [...value].length < minimum || [...value].length > maximum || (trimmed && (value.trim() !== value || !value.trim()))) throw new Error('Invalid definition');
+  return value;
+}

@@ -2,6 +2,7 @@
 
 import {
   flattenFields,
+  fieldSubmissionSchemaIssues,
   type FieldDefinition,
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
@@ -19,28 +20,27 @@ import {
   DialogTitle,
   ErrorState,
   Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Tabs,
   TabsContent,
 } from '@platform/ui';
-import { CheckCircle2, ChevronDown, Circle, CircleAlert, FileDown, LoaderCircle, Plus, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CheckCircle2, Circle, CircleAlert, FileDown, LoaderCircle, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
-import { addPage } from '@/components/fields/fieldBuilderModel';
+import { addPage, moveFieldToGroup, moveGroupToParent } from '@/components/fields/fieldBuilderModel';
 import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
-import type { FormDefinition, FormStatus, UpdateFormInput } from './types';
+import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, UpdateFormInput } from './types';
 import { PdfExportPreview } from './PdfExportPreview';
+import { exportFormDefinition, importFormDefinition, maximumDefinitionFileBytes } from './definitionFile';
+import { changeConfirmationOperator, moveConfirmationRule } from './confirmationModel';
 
-type EditorSection = 'edit' | 'settings' | 'confirmations' | 'pdf';
+import { FormWorkspaceHeader, FormSwitcher, SettingsMenu, toolbarItemClass, settingsMenuItemClass, type EditorSection } from './FormWorkspaceHeader';
 
-const editorSections = new Set<EditorSection>(['edit', 'settings', 'confirmations', 'pdf']);
+const editorSections = new Set<EditorSection>(['edit', 'settings', 'confirmations', 'notifications', 'pdf']);
 
 function editorSectionFromSearch(searchParams: URLSearchParams): EditorSection {
   const value = searchParams.get('section');
@@ -59,11 +59,17 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [section, setSectionState] = useState<EditorSection>(() => editorSectionFromSearch(searchParams));
   const [reviewOpen, setReviewOpen] = useState(false);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
-  const [activePageKey, setActivePageKey] = useState<string>();
+  const requestedPageKey = searchParams.get('page') ?? undefined;
+  const [activePageKey, setActivePageKey] = useState<string | undefined>(requestedPageKey);
 
-  const setSection = (next: EditorSection) => {
+  useEffect(() => {
+    setActivePageKey(requestedPageKey);
+  }, [requestedPageKey]);
+
+  const setSection = (next: EditorSection, pageKey?: string) => {
     setSectionState(next);
     const params = new URLSearchParams(searchParams);
+    if (pageKey) params.set('page', pageKey);
     if (next === 'edit') params.delete('section');
     else params.set('section', next);
     setSearchParams(params);
@@ -94,7 +100,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
   const dirty = Boolean(draft && query.data && !sameForm(draft, query.data));
   const publishing = draft?.status === 'published' && query.data?.status !== 'published';
-  const publishReady = Boolean(draft && flattenFields(draft.schema.groups as FieldGroupDefinition[]).length > 0);
+  const publishIssues = draft ? fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition) : [];
+  const publishReady = Boolean(draft && flattenFields(draft.schema.groups as FieldGroupDefinition[]).length > 0 && publishIssues.length === 0);
   useUnsavedChanges(dirty && !update.isPending, __('Discard your unsaved form changes?'));
 
   const save = () => {
@@ -112,7 +119,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     update.reset();
     setDraft((current) => current ? { ...current, schema: result.schema as FormDefinition['schema'] } : current);
     setActivePageKey(result.groupKey);
-    setSection('edit');
+    setSection('edit', result.groupKey);
   };
 
   if (query.isLoading || (!draft && !query.error)) {
@@ -130,23 +137,30 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     <main id="admin-main" tabIndex={-1} className={`relative p-2 sm:p-3${pdfPreviewOpen ? ' print:hidden' : ''}`}>
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
         <h1 className="sr-only">{__('Edit form')}</h1>
-        <div className="sticky top-0 z-30 mb-1 flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto border border-[var(--border-strong)] bg-[var(--surface)] p-1 shadow-sm">
-          <FormSwitcher formId={formId} forms={formOptions} onSelect={switchForm} />
-          <span className="mx-0.5 hidden h-6 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
-          <PageToolbar
+        <FormWorkspaceHeader
+          switcher={<FormSwitcher formId={formId} forms={formOptions} onSelect={switchForm} />}
+          pages={<PageToolbar
             activePageKey={activePageKey}
             active={section === 'edit'}
             groups={draft.schema.groups as FieldGroupDefinition[]}
             onAdd={addFormPage}
-            onSelect={(pageKey) => { setActivePageKey(pageKey); setSection('edit'); }}
-          />
-          <div className="ml-auto flex shrink-0 items-center gap-1">
+            onSelect={(pageKey) => { setActivePageKey(pageKey); setSection('edit', pageKey); }}
+            onReorder={(groupKey, index) => { update.reset(); setDraft((current) => current ? { ...current, schema: moveGroupToParent(current.schema as FieldSchemaDefinition, groupKey, null, index) as FormDefinition['schema'] } : current); }}
+            onMoveToPage={(elementKey, pageKey) => { update.reset(); setDraft((current) => {
+              if (!current) return current;
+              const schema = current.schema as FieldSchemaDefinition;
+              if (elementKey.startsWith('field_')) return { ...current, schema: moveFieldToGroup(schema, elementKey, pageKey, schema.groups.find((group) => group.key === pageKey)?.fields.length ?? 0) as FormDefinition['schema'] };
+              if (schema.groups.some((group) => group.key === elementKey)) return current;
+              return { ...current, schema: moveGroupToParent(schema, elementKey, pageKey, schema.groups.find((group) => group.key === pageKey)?.groups.length ?? 0) as FormDefinition['schema'] };
+            }); setActivePageKey(pageKey); }}
+          />}
+          actions={<>
             <SettingsMenu section={section} onSelect={setSection} />
             <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>{__('Entries')}</Link>
-            <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
-            <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} />
-          </div>
-        </div>
+            <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
+            <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} hasPublishIssues={publishIssues.length > 0} onReload={() => { if (query.data) setDraft(query.data); update.reset(); }} />
+          </>}
+        />
 
         <TabsContent value="edit" className="max-w-full overflow-x-auto">
           <FieldSchemaBuilder
@@ -159,24 +173,52 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
             onChange={(schema) => { update.reset(); setDraft((current) => current ? { ...current, schema: schema as FormDefinition['schema'] } : current); }}
           />
         </TabsContent>
-        <TabsContent value="settings"><FormSettings draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></TabsContent>
-        <TabsContent value="confirmations"><FormConfirmations draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></TabsContent>
-        <TabsContent value="pdf"><FormPdfSettings draft={draft} onPreview={() => setPdfPreviewOpen(true)} /></TabsContent>
       </Tabs>
 
-      <PublishDialog open={reviewOpen} pending={update.isPending} draft={draft} onOpenChange={setReviewOpen} onConfirm={save} />
+      {section !== 'edit' && <SettingsScreen
+        section={section}
+        draft={draft}
+        onSectionChange={setSection}
+        onChange={(next) => { update.reset(); setDraft(next); }}
+        onPreviewPdf={() => setPdfPreviewOpen(true)}
+        onImport={(next) => { update.reset(); setDraft(next); setSection('edit'); }}
+      />}
+      <PublishDialog open={reviewOpen} pending={update.isPending} draft={draft} issues={publishIssues} onOpenChange={setReviewOpen} onConfirm={save} />
     </main>
     <PdfExportPreview open={pdfPreviewOpen} draft={draft} onClose={() => setPdfPreviewOpen(false)} />
     </>
   );
 }
 
-function PageToolbar({ activePageKey, active, groups, onAdd, onSelect }: { activePageKey?: string; active: boolean; groups: FieldGroupDefinition[]; onAdd: () => void; onSelect: (pageKey: string) => void }) {
+function SettingsScreen({ section, draft, onSectionChange, onChange, onPreviewPdf, onImport }: { section: Exclude<EditorSection, 'edit'>; draft: FormDefinition; onSectionChange: (section: EditorSection) => void; onChange: (draft: FormDefinition) => void; onPreviewPdf: () => void; onImport: (draft: FormDefinition) => void }) {
   const __ = useAdminTranslations();
+  const items: Array<{ key: Exclude<EditorSection, 'edit'>; label: string }> = [
+    { key: 'settings', label: 'General' },
+    { key: 'confirmations', label: 'Confirmations' },
+    { key: 'notifications', label: 'Notifications' },
+    { key: 'pdf', label: 'PDF and export' },
+  ];
+  return <section className="mt-2 grid min-h-[calc(100dvh-8rem)] overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] md:grid-cols-[190px_minmax(0,1fr)]" aria-labelledby="form-settings-heading">
+    <nav className="flex gap-1 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-2)] p-2 md:block md:border-b-0 md:border-r" aria-label={__('Form settings sections')}>
+      <h2 id="form-settings-heading" className="sr-only">{__('Form settings')}</h2>
+      {items.map((item) => <button key={item.key} type="button" className={`${settingsMenuItemClass(section === item.key)} md:mb-1 md:min-h-10`} aria-current={section === item.key ? 'page' : undefined} onClick={() => onSectionChange(item.key)}>{__(item.label)}</button>)}
+    </nav>
+    <div className="min-w-0 overflow-y-auto p-3 sm:p-5">
+      {section === 'settings' && <FormSettings draft={draft} onChange={onChange} />}
+      {section === 'confirmations' && <FormConfirmations draft={draft} onChange={onChange} />}
+      {section === 'notifications' && <FormNotifications draft={draft} onChange={onChange} />}
+      {section === 'pdf' && <FormPdfSettings draft={draft} onPreview={onPreviewPdf} onImport={onImport} />}
+    </div>
+  </section>;
+}
+
+function PageToolbar({ activePageKey, active, groups, onAdd, onSelect, onReorder, onMoveToPage }: { activePageKey?: string; active: boolean; groups: FieldGroupDefinition[]; onAdd: () => void; onSelect: (pageKey: string) => void; onReorder: (groupKey: string, index: number) => void; onMoveToPage: (elementKey: string, pageKey: string) => void }) {
+  const __ = useAdminTranslations();
+  const [draggedPageKey, setDraggedPageKey] = useState<string>();
   return (
     <div className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label={__('Form pages')}>
       {groups.map((group) => (
-        <button key={group.key} type="button" className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onDragEnter={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) onSelect(group.key); }} onDragOver={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) event.preventDefault(); }} onClick={() => onSelect(group.key)}>
+        <button key={group.key} type="button" draggable className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', group.key); setDraggedPageKey(group.key); }} onDragEnd={() => setDraggedPageKey(undefined)} onDragEnter={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) onSelect(group.key); }} onDragOver={(event) => { if (draggedPageKey && draggedPageKey !== group.key) event.preventDefault(); if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE) || event.dataTransfer.types.includes('text/plain')) { event.preventDefault(); onSelect(group.key); } }} onDrop={(event) => { event.preventDefault(); const elementKey = event.dataTransfer.getData('text/plain'); if (draggedPageKey && draggedPageKey !== group.key) onReorder(draggedPageKey, group.sort_order); else if (elementKey && elementKey !== group.key && (elementKey.startsWith('field_') || elementKey.startsWith('group_'))) onMoveToPage(elementKey, group.key); setDraggedPageKey(undefined); }} onClick={() => onSelect(group.key)}>
           {group.label || __('Page {number}', { number: group.sort_order + 1 })}
         </button>
       ))}
@@ -187,82 +229,103 @@ function PageToolbar({ activePageKey, active, groups, onAdd, onSelect }: { activ
   );
 }
 
-function FormSwitcher({ formId, forms, onSelect }: { formId: string; forms: Array<{ id: string; name: string }>; onSelect: (formId: string) => void }) {
+function FormNotifications({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
   const __ = useAdminTranslations();
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const currentForm = forms.find((form) => form.id === formId) ?? forms[0];
-  const normalizedSearch = search.trim().toLowerCase();
-  const visibleForms = forms.filter((form) => form.name.toLowerCase().includes(normalizedSearch));
-
-  return (
-    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(''); }}>
-      <PopoverTrigger asChild>
-        <button type="button" id="form-switcher" className="flex min-h-10 min-w-36 max-w-[min(20rem,60vw)] shrink-0 items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:min-h-8 sm:max-w-[min(26rem,40vw)]" aria-label={__('Switch form. Current form: {name}', { name: currentForm?.name ?? __('Untitled form') })}>
-          <span className="truncate">{currentForm?.name ?? __('Untitled form')}</span>
-          <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={5} className="w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-[2px] p-0">
-        <div className="relative border-b border-[var(--border)] p-2">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
-          <Input type="search" value={search} className="h-10 rounded-[2px] pl-8 text-[13px]" placeholder={__('Search forms')} aria-label={__('Search forms')} onChange={(event) => setSearch(event.target.value)} />
-        </div>
-        <div className="max-h-64 overflow-y-auto p-1" role="listbox" aria-label={__('Forms')}>
-          {visibleForms.map((form) => (
-            <button key={form.id} type="button" role="option" aria-selected={form.id === formId} className={`flex min-h-10 w-full items-center rounded-[2px] px-3 text-left text-[13px] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] ${form.id === formId ? 'bg-[var(--surface-2)] font-semibold text-[var(--link)]' : ''}`} onClick={() => { setOpen(false); onSelect(form.id); }}>
-              <span className="truncate">{form.name}</span>
-            </button>
-          ))}
-          {visibleForms.length === 0 && <p className="px-3 py-5 text-center text-[13px] text-[var(--text-secondary)]">{__('No forms match “{search}”.', { search: search.trim() })}</p>}
-        </div>
-        <div className="border-t border-[var(--border)] bg-[var(--surface-2)] p-2"><Link href="/admin/forms" className="inline-flex min-h-9 items-center px-2 text-[13px] font-medium text-[var(--link)] hover:underline">{__('Manage all forms')}</Link></div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function SettingsMenu({ section, onSelect }: { section: EditorSection; onSelect: (section: EditorSection) => void }) {
-  const __ = useAdminTranslations();
-  const [open, setOpen] = useState(false);
-  const active = section === 'settings' || section === 'confirmations' || section === 'pdf';
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button type="button" className={`${toolbarItemClass(active)} gap-1`} aria-current={active ? 'page' : undefined}>{__('Settings')} <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></button>
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={5} className="w-56 rounded-[2px] p-1">
-        <button type="button" className={settingsMenuItemClass(section === 'settings')} onClick={() => { onSelect('settings'); setOpen(false); }}>{__('Form settings')}</button>
-        <button type="button" className={settingsMenuItemClass(section === 'confirmations')} onClick={() => { onSelect('confirmations'); setOpen(false); }}>{__('Confirmations')}</button>
-        <button type="button" className={settingsMenuItemClass(section === 'pdf')} onClick={() => { onSelect('pdf'); setOpen(false); }}>{__('PDF')}</button>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function toolbarItemClass(active: boolean): string {
-  return `inline-flex min-h-10 shrink-0 items-center justify-center rounded-[2px] px-2.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:min-h-8 ${active ? 'bg-[var(--surface-2)] text-[var(--link)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--link)]'}`;
-}
-
-function settingsMenuItemClass(active: boolean): string {
-  return `flex min-h-10 w-full items-center rounded-[2px] px-3 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] ${active ? 'bg-[var(--surface-2)] font-semibold text-[var(--link)]' : 'hover:bg-[var(--surface-2)]'}`;
+  const notifications = draft.notifications ?? [];
+  const fields = flattenFields(draft.schema.groups as FieldGroupDefinition[]).filter((field) => !field.input.remove_field).map((field) => ({ key: field.key, label: field.general.label }));
+  const setNotifications = (next: FormNotification[]) => onChange({ ...draft, notifications: next });
+  const updateNotification = (index: number, next: FormNotification) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? next : item));
+  return <section className="max-w-3xl border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5" aria-labelledby="form-notifications-heading">
+    <h2 id="form-notifications-heading" className="text-base font-semibold">{__('Notifications')}</h2>
+    <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{__('Send an email after a response is saved.')}</p>
+    <MergeTagHints fields={fields} />
+    <div className="mt-4 grid gap-3">
+      {notifications.map((notification, index) => <div key={notification.key} className="border border-[var(--border)] p-3">
+        <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.enabled} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} />{__('Enabled')}</label><button type="button" className="text-xs text-[var(--danger)] underline" onClick={() => setNotifications(notifications.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove notification')}</button></div>
+        <label htmlFor={`${notification.key}-recipients`} className="mt-3 block text-[13px] font-semibold">{__('Recipients')}</label><Input id={`${notification.key}-recipients`} className="mt-1 h-10 rounded-[2px]" value={notification.to.join(', ')} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, to: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) } : item))} />
+        <label htmlFor={`${notification.key}-subject`} className="mt-3 block text-[13px] font-semibold">{__('Subject')}</label><Input id={`${notification.key}-subject`} className="mt-1 h-10 rounded-[2px]" value={notification.subject} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, subject: event.target.value } : item))} />
+        <label htmlFor={`${notification.key}-body`} className="mt-3 block text-[13px] font-semibold">{__('Body')}</label><textarea id={`${notification.key}-body`} className="mt-1 min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={notification.body} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, body: event.target.value } : item))} />
+        <label className="mt-4 flex items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.condition !== undefined} onChange={(event) => {
+          if (event.target.checked) updateNotification(index, { ...notification, condition: { match: 'all', conditions: [] } });
+          else { const { condition: _condition, ...unconditional } = notification; void _condition; updateNotification(index, unconditional); }
+        }} />{__('Send only when conditions match')}</label>
+        {notification.condition && <ConditionGroupEditor prefix={notification.key} group={notification.condition} fields={fields} onChange={(condition) => updateNotification(index, { ...notification, condition })} />}
+      </div>)}
+    </div>
+    <Button type="button" size="sm" variant="outline" className="mt-4 rounded-[2px]" disabled={notifications.length >= 20} onClick={() => setNotifications([...notifications, { key: `notification-${crypto.randomUUID()}`, enabled: true, to: [''], subject: '', body: '' }])}>{__('Add notification')}</Button>
+  </section>;
 }
 
 function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
   const __ = useAdminTranslations();
+  const confirmation: FormConfirmation = draft.confirmation ?? { type: 'message', message: draft.confirmation_message };
+  const rules = draft.confirmations ?? [];
+  const fields = flattenFields(draft.schema.groups as FieldGroupDefinition[]).filter((field) => !field.input.remove_field).map((field) => ({ key: field.key, label: field.general.label }));
+  const updateConfirmation = (next: FormConfirmation) => onChange({ ...draft, confirmation: next, confirmation_message: next.message });
+  const updateRules = (next: FormConfirmationRule[]) => onChange({ ...draft, confirmations: next });
+  const addRule = () => updateRules([...rules, { key: `confirmation-${crypto.randomUUID()}`, name: `Confirmation ${rules.length + 1}`, match: 'all', conditions: [], confirmation: { type: 'message', message: draft.confirmation_message } }]);
   return (
-    <section className="max-w-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-4" aria-labelledby="form-confirmations-heading">
-      <h2 id="form-confirmations-heading" className="text-base font-semibold">{__('Default confirmation')}</h2>
-      <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{__('Shown after a response is accepted.')}</p>
-      <label htmlFor="form-confirmation-message" className="mt-4 block text-[13px] font-semibold">{__('Message')}</label>
-      <textarea
-        id="form-confirmation-message"
-        className="mt-1 min-h-28 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px] focus:border-[var(--focus)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)]"
-        value={draft.confirmation_message}
-        onChange={(event) => onChange({ ...draft, confirmation_message: event.target.value })}
-      />
+    <section className="max-w-4xl" aria-labelledby="form-confirmations-heading">
+      <h2 id="form-confirmations-heading" className="text-lg font-semibold">{__('Confirmations')}</h2>
+      <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{__('Choose the first matching confirmation after a response. Rules are evaluated in order; the default is used when none match.')}</p>
+      <MergeTagHints fields={fields} />
+      <div className="mt-5 border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{__('Default confirmation')}</h3><p className="mt-1 text-xs text-[var(--text-secondary)]">{__('Shown when no conditional rule matches.')}</p></div><span className="text-xs text-[var(--text-secondary)]">{__('Always')}</span></div>
+        <ConfirmationEditor prefix="default" confirmation={confirmation} fields={fields} onChange={updateConfirmation} />
+      </div>
+      <div className="mt-4 grid gap-3">
+        {rules.map((rule, index) => <div key={rule.key} className="border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><Input aria-label={__('Confirmation rule name')} value={rule.name} className="h-10 rounded-[2px] font-semibold" onChange={(event) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /><p className="mt-1 text-xs text-[var(--text-secondary)]">{__('Rule {number} · evaluated in order', { number: index + 1 })}</p></div><Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" onClick={() => updateRules(rules.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove')}</Button></div>
+          <div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="outline" disabled={index === 0} onClick={() => updateRules(moveConfirmationRule(rules, index, -1))}>{__('Move up')}</Button><Button type="button" size="sm" variant="outline" disabled={index === rules.length - 1} onClick={() => updateRules(moveConfirmationRule(rules, index, 1))}>{__('Move down')}</Button></div>
+          <ConditionGroupEditor prefix={rule.key} group={rule} fields={fields} onChange={(group) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, ...group } : item))} />
+          <ConfirmationEditor prefix={rule.key} confirmation={rule.confirmation} fields={fields} onChange={(next) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, confirmation: next } : item))} />
+        </div>)}
+      </div>
+      <Button type="button" size="sm" variant="outline" className="mt-4 rounded-[2px]" onClick={addRule} disabled={rules.length >= 20}>{__('Add conditional confirmation')}</Button>
     </section>
   );
+}
+
+function MergeTagHints({ fields }: { fields: Array<{ key: string; label: string }> }) {
+  const __ = useAdminTranslations();
+  const [selected, setSelected] = useState('{{ form.name }}');
+  const tags = [{ value: '{{ form.name }}', label: __('Form name') }, { value: '{{ form.id }}', label: __('Form ID') }, ...fields.map((field) => ({ value: `{{ field(${JSON.stringify(field.key)}) }}`, label: field.label }))];
+  const value = tags.some((tag) => tag.value === selected) ? selected : tags[0]!.value;
+  return <details className="mt-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
+    <summary className="cursor-pointer text-[13px] font-semibold">{__('Merge tags')}</summary>
+    <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Copy a tag into a message, email subject or body. Links and recipients stay unchanged.')}</p>
+    <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label={__('Select a merge tag')} className="h-10 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={value} onChange={(event) => setSelected(event.target.value)}>{tags.map((tag) => <option key={tag.value} value={tag.value}>{tag.label}</option>)}</select><Input aria-label={__('Merge tag')} readOnly className="h-10 min-w-0 rounded-[2px]" value={value} onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} /></div>
+  </details>;
+}
+
+function ConditionGroupEditor({ prefix, group, fields, onChange }: { prefix: string; group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }; fields: Array<{ key: string; label: string }>; onChange: (group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }) => void }) {
+  const __ = useAdminTranslations();
+  return <div>
+    <div className="mt-4 flex flex-wrap items-center gap-2"><label htmlFor={`${prefix}-match`} className="text-[13px] font-semibold">{__('Match')}</label><select id={`${prefix}-match`} className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={group.match} onChange={(event) => onChange({ ...group, match: event.target.value as 'all' | 'any' })}><option value="all">{__('All conditions')}</option><option value="any">{__('Any condition')}</option></select></div>
+    {group.conditions.length === 0 && <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Add a condition. Empty rules do not match any response.')}</p>}
+    <div className="mt-3 grid gap-2">{group.conditions.map((condition, index) => <ConditionEditor key={`${prefix}-${index}`} condition={condition} fields={fields} onChange={(next) => onChange({ ...group, conditions: group.conditions.map((entry, entryIndex) => entryIndex === index ? next : entry) })} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, entryIndex) => entryIndex !== index) })} />)}</div>
+    <Button type="button" size="sm" variant="outline" className="mt-3 rounded-[2px]" onClick={() => onChange({ ...group, conditions: [...group.conditions, { field_key: fields[0]?.key ?? '', operator: 'equals', value: '' }] })} disabled={!fields.length || group.conditions.length >= 20}>{__('Add condition')}</Button>
+  </div>;
+}
+
+function ConditionEditor({ condition, fields, onChange, onRemove }: { condition: FormConfirmationCondition; fields: Array<{ key: string; label: string }>; onChange: (condition: FormConfirmationCondition) => void; onRemove: () => void }) {
+  const __ = useAdminTranslations();
+  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface-2)] p-2 sm:grid-cols-[1.2fr_1fr_1.2fr_auto] sm:items-center">
+    <select aria-label={__('Field')} className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={condition.field_key} onChange={(event) => onChange({ ...condition, field_key: event.target.value })}>
+      {!fields.some((field) => field.key === condition.field_key) && <option value={condition.field_key}>{condition.field_key}</option>}
+      {fields.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
+    </select>
+    <select aria-label={__('Operator')} className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={condition.operator} onChange={(event) => onChange(changeConfirmationOperator(condition, event.target.value as FormConfirmationCondition['operator']))}>
+      <option value="equals">{__('Equals')}</option><option value="not_equals">{__('Does not equal')}</option><option value="contains">{__('Contains')}</option><option value="is_empty">{__('Is empty')}</option><option value="is_not_empty">{__('Is not empty')}</option>
+    </select>
+    {condition.operator !== 'is_empty' && condition.operator !== 'is_not_empty' ? <Input aria-label={__('Value')} className="h-9 rounded-[2px]" value={condition.value ?? ''} onChange={(event) => onChange({ ...condition, value: event.target.value })} placeholder={__('Value')} /> : <span className="text-xs text-[var(--text-secondary)]">{__('No value required')}</span>}
+    <Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" onClick={onRemove}>{__('Remove')}</Button>
+  </div>;
+}
+
+function ConfirmationEditor({ prefix, confirmation, onChange }: { prefix: string; confirmation: FormConfirmation; fields: Array<{ key: string; label: string }>; onChange: (confirmation: FormConfirmation) => void }) {
+  const __ = useAdminTranslations();
+  return <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-4"><label htmlFor={`${prefix}-type`} className="text-[13px] font-semibold">{__('Confirmation type')}</label><select id={`${prefix}-type`} className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[14px]" value={confirmation.type} onChange={(event) => { const type = event.target.value as FormConfirmation['type']; onChange(type === 'page' ? { type, message: confirmation.message, page: confirmation.page ?? '/' } : type === 'redirect' ? { type, message: confirmation.message, url: confirmation.url ?? 'https://' } : { type: 'message', message: confirmation.message }); }}><option value="message">{__('Show message')}</option><option value="page">{__('Show page')}</option><option value="redirect">{__('Redirect')}</option></select>{confirmation.type === 'page' && <Input aria-label={__('Page path')} className="h-10 rounded-[2px]" value={confirmation.page ?? ''} onChange={(event) => onChange({ ...confirmation, page: event.target.value })} />}{confirmation.type === 'redirect' && <Input aria-label={__('Redirect URL')} className="h-10 rounded-[2px]" type="url" value={confirmation.url ?? ''} onChange={(event) => onChange({ ...confirmation, url: event.target.value })} />}<textarea id={prefix === 'default' ? 'form-confirmation-message' : `${prefix}-message`} className="min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={confirmation.message} onChange={(event) => onChange({ ...confirmation, message: event.target.value })} aria-label={__('Message')} /></div>;
 }
 
 function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
@@ -279,8 +342,29 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
   );
 }
 
-function FormPdfSettings({ draft, onPreview }: { draft: FormDefinition; onPreview: () => void }) {
+function FormPdfSettings({ draft, onPreview, onImport }: { draft: FormDefinition; onPreview: () => void; onImport: (draft: FormDefinition) => void }) {
   const __ = useAdminTranslations();
+  const [importError, setImportError] = useState(false);
+  const [importPending, setImportPending] = useState(false);
+  const importGeneration = useRef(0);
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
+  useEffect(() => () => { importGeneration.current++; }, []);
+  const importDefinition = async (file: File) => {
+    const generation = ++importGeneration.current;
+    const destination = draft;
+    setImportPending(true);
+    setImportError(false);
+    try {
+      if (file.size > maximumDefinitionFileBytes) throw new Error('oversized');
+      const text = await file.text();
+      if (generation !== importGeneration.current) return;
+      if (latestDraft.current !== destination) throw new Error('Draft changed');
+      const imported = importFormDefinition(text, destination);
+      onImport(imported);
+    } catch { if (generation === importGeneration.current) setImportError(true); }
+    finally { if (generation === importGeneration.current) setImportPending(false); }
+  };
   return (
     <section className="max-w-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5" aria-labelledby="form-pdf-heading">
       <h2 id="form-pdf-heading" className="text-base font-semibold">{__('PDF design and export')}</h2>
@@ -296,18 +380,28 @@ function FormPdfSettings({ draft, onPreview }: { draft: FormDefinition; onPrevie
       <Button type="button" size="sm" className="mt-4 rounded-[2px]" onClick={onPreview}>
         <FileDown size={15} aria-hidden="true" /> {__('Preview and export PDF')}
       </Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={() => downloadFormDefinition(draft)}>{__('Export definition')}</Button>
+        <label className="inline-flex min-h-9 cursor-pointer items-center rounded-[2px] border border-[var(--border-strong)] px-3 text-[13px] font-medium hover:bg-[var(--surface-2)]">{__('Import definition')}<input type="file" accept="application/json,.json" className="sr-only" disabled={importPending} aria-busy={importPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importDefinition(file); event.currentTarget.value = ''; }} /></label>
+      </div>
+      {importError && <p className="mt-2 text-[13px] text-[var(--danger)]" role="alert">{__('Invalid form definition file')}</p>}
     </section>
   );
 }
 
-function PublishDialog({ open, pending, draft, onOpenChange, onConfirm }: { open: boolean; pending: boolean; draft: FormDefinition; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+function downloadFormDefinition(draft: FormDefinition): void {
+  const url = URL.createObjectURL(new Blob([exportFormDefinition(draft)], { type: 'application/json' }));
+  const link = document.createElement('a'); link.href = url; link.download = `${draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/gu, '-') || 'form'}.json`; link.click(); URL.revokeObjectURL(url);
+}
+
+function PublishDialog({ open, pending, draft, issues, onOpenChange, onConfirm }: { open: boolean; pending: boolean; draft: FormDefinition; issues: readonly { code: string; field_key?: string }[]; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
   const __ = useAdminTranslations();
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent closeDisabled={pending}>
         <DialogHeader><DialogTitle>{__('Publish {name}?', { name: draft.name })}</DialogTitle><DialogDescription>{__('The form will accept responses wherever it is embedded.')}</DialogDescription></DialogHeader>
-        <DialogBody><dl className="grid grid-cols-2 gap-3 text-center"><Summary label="Sections" value={draft.schema.groups.length} /><Summary label="Fields" value={flattenFields(draft.schema.groups as FieldGroupDefinition[]).length} /></dl></DialogBody>
-        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Keep editing')}</Button><Button type="button" disabled={pending} onClick={onConfirm}>{__(pending ? 'Publishing…' : 'Publish form')}</Button></DialogFooter>
+        <DialogBody><dl className="grid grid-cols-2 gap-3 text-center"><Summary label="Sections" value={draft.schema.groups.length} /><Summary label="Fields" value={flattenFields(draft.schema.groups as FieldGroupDefinition[]).length} /></dl>{issues.length > 0 && <div className="mt-4 border border-[var(--warning-border)] bg-[var(--warning-surface)] p-3 text-sm text-[var(--warning)]" role="alert"><p className="font-semibold">{__('Resolve these field issues before publishing.')}</p><ul className="mt-2 list-disc pl-5">{issues.map((issue, index) => <li key={`${issue.field_key ?? 'schema'}-${index}`}>{issue.field_key ? `${issue.field_key}: ` : ''}{issue.code}</li>)}</ul></div>}</DialogBody>
+        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Keep editing')}</Button><Button type="button" disabled={pending || issues.length > 0} onClick={onConfirm}>{__(pending ? 'Publishing…' : 'Publish form')}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -318,18 +412,23 @@ function Summary({ label, value }: { label: string; value: React.ReactNode }) {
   return <div className="min-w-0 border border-[var(--border)] bg-[var(--surface-2)] p-3"><dt className="text-xs text-[var(--text-secondary)]">{__(label)}</dt><dd className="mt-1 truncate text-sm font-semibold text-[var(--text-primary)]">{value}</dd></div>;
 }
 
-function SaveStateIcon({ error, saved, dirty, saving, blocked }: { error: Error | null; saved: boolean; dirty: boolean; saving: boolean; blocked: boolean }) {
+function SaveStateIcon({ error, saved, dirty, saving, blocked, hasPublishIssues, onReload }: { error: Error | null; saved: boolean; dirty: boolean; saving: boolean; blocked: boolean; hasPublishIssues: boolean; onReload: () => void }) {
   const __ = useAdminTranslations();
-  const state = saveState(error, saved, dirty, saving, blocked);
+  const state = saveState(error, saved, dirty, saving, blocked, hasPublishIssues);
   const Icon = state.icon;
-  return (
+  const conflict = error instanceof FormApiError && error.status === 409;
+  return conflict ? (
+    <button type="button" className={`inline-flex min-h-10 shrink-0 items-center gap-1 px-2 text-xs font-medium sm:min-h-8 ${state.className}`} role="alert" aria-label={__('Reload server version')} title={__(state.message)} onClick={onReload}>
+      <Icon className="h-4 w-4" aria-hidden="true" /> {__('Reload')}
+    </button>
+  ) : (
     <span className={`grid min-h-10 min-w-10 shrink-0 place-items-center sm:min-h-8 sm:min-w-8 ${state.className}`} role={error ? 'alert' : 'status'} aria-label={__(state.message)} title={__(state.message)}>
       <Icon className={`h-4 w-4 ${saving ? 'animate-spin' : ''}`} aria-hidden="true" />
     </span>
   );
 }
 
-function saveState(error: Error | null, saved: boolean, dirty: boolean, saving: boolean, blocked: boolean) {
+function saveState(error: Error | null, saved: boolean, dirty: boolean, saving: boolean, blocked: boolean, hasPublishIssues: boolean) {
   if (saving) return { icon: LoaderCircle, message: 'Saving form', className: 'text-[var(--link)]' };
   if (error) {
     const message = error instanceof FormApiError && error.status === 409
@@ -337,8 +436,8 @@ function saveState(error: Error | null, saved: boolean, dirty: boolean, saving: 
       : 'Form could not be saved. Try again.';
     return { icon: CircleAlert, message, className: 'text-[var(--danger)]' };
   }
-  if (blocked) return { icon: CircleAlert, message: 'Add at least one field before publishing.', className: 'text-[var(--warning)]' };
-  if (dirty) return { icon: Circle, message: 'Unsaved changes', className: 'text-amber-600' };
+  if (blocked) return { icon: CircleAlert, message: hasPublishIssues ? 'Review unsupported fields before publishing.' : 'Add at least one field before publishing.', className: 'text-[var(--warning)]' };
+  if (dirty) return { icon: Circle, message: 'Unsaved changes', className: 'text-[var(--warning)]' };
   if (saved) return { icon: CheckCircle2, message: 'Form saved', className: 'text-[var(--success)]' };
   return { icon: CheckCircle2, message: 'All changes saved', className: 'text-[var(--text-secondary)]' };
 }
@@ -351,6 +450,9 @@ function updateInput(form: FormDefinition): UpdateFormInput {
     description: form.description.trim(),
     submit_label: form.submit_label.trim(),
     confirmation_message: form.confirmation_message.trim(),
+    ...(form.confirmation ? { confirmation: form.confirmation } : {}),
+    ...(form.confirmations ? { confirmations: form.confirmations } : {}),
+    ...(form.notifications ? { notifications: form.notifications } : {}),
     schema: form.schema,
   };
 }

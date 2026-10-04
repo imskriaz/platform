@@ -11,6 +11,9 @@ test('uses the canonical SchemaForm and retry-safe authenticated submission flow
   assert.match(source, /Sign in to complete this form/);
   assert.match(source, /encodeURIComponent\(returnTo\)/);
   assert.match(source, /Your answers are still here/);
+  assert.match(source, /confirmation\.type/);
+  assert.match(source, /window\.location\.assign/);
+  assert.match(source, /confirmation\.page/);
 });
 
 test('renders quiet success without exposing replay or provider details', () => {

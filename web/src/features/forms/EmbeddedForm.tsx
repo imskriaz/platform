@@ -14,13 +14,17 @@ import { SiteLink as Link } from "@/components/SitePathProvider";
 import { FormApiError } from "./api";
 import { usePublicForm, useSubmitForm } from "./hooks";
 import { formAnswers } from "./model";
-import type { SubmitFormResult } from "./types";
+import type { FormConfirmation, SubmitFormResult } from "./types";
+import { selectConfirmation } from './confirmationModel';
+import { renderFormTextTemplate } from './templateModel';
 
 export function EmbeddedForm({ formId }: { formId: string }) {
   const query = usePublicForm(formId);
   const [values, setValues] = useState<FieldValueMap>({});
   const [loadedRevision, setLoadedRevision] = useState("");
   const [result, setResult] = useState<SubmitFormResult>();
+  const [templateError, setTemplateError] = useState<Error>();
+  const submittedConfirmation = useRef<FormConfirmation | undefined>(undefined);
   const submit = useSubmitForm(formId, { onSuccess: setResult });
   const [returnTo, setReturnTo] = useState('/');
   const idempotency = useRef<{ fingerprint: string; key: string } | undefined>(
@@ -64,12 +68,14 @@ export function EmbeddedForm({ formId }: { formId: string }) {
   ) : query.error || !query.data ? (
     <ErrorState title="Form unavailable" onRetry={() => query.refetch()} />
   ) : result ? (
-    <SubmissionSuccess
-      message={query.data.confirmation_message}
+      <SubmissionSuccess
+      confirmation={submittedConfirmation.current ?? { type: "message", message: query.data.confirmation_message }}
       onAnother={() => {
         setResult(undefined);
+        setTemplateError(undefined);
         submit.reset();
         idempotency.current = undefined;
+        submittedConfirmation.current = undefined;
         setValues(
           defaultValues(query.data!.schema.groups as FieldGroupDefinition[]),
         );
@@ -77,15 +83,16 @@ export function EmbeddedForm({ formId }: { formId: string }) {
     />
   ) : (
     <>
-      {submit.error && (
+      {(submit.error || templateError) && (
         <SubmissionError
-          error={submit.error}
+          error={submit.error ?? templateError!}
           returnTo={returnTo}
           onRetry={() => {
             const stale =
               submit.error instanceof FormApiError &&
               submit.error.status === 409;
             submit.reset();
+            setTemplateError(undefined);
             if (stale) query.refetch();
           }}
         />
@@ -103,6 +110,7 @@ export function EmbeddedForm({ formId }: { formId: string }) {
         }
         onValuesChange={(nextValues) => {
           submit.reset();
+          setTemplateError(undefined);
           setValues(nextValues);
         }}
         onSubmit={(nextValues) => {
@@ -115,6 +123,14 @@ export function EmbeddedForm({ formId }: { formId: string }) {
             !idempotency.current ||
             idempotency.current.fingerprint !== fingerprint
           ) {
+            const selected = selectConfirmation(query.data!.confirmations, nextValues, query.data!.confirmation ?? { type: 'message', message: query.data!.confirmation_message });
+            try {
+              submittedConfirmation.current = { ...selected, message: renderFormTextTemplate(selected.message, query.data!, nextValues, 4_000) };
+              setTemplateError(undefined);
+            } catch (error) {
+              setTemplateError(error instanceof Error ? error : new Error('Invalid confirmation template'));
+              return;
+            }
             idempotency.current = { fingerprint, key: crypto.randomUUID() };
           }
           submit.mutate({ input, idempotencyKey: idempotency.current.key });
@@ -127,12 +143,16 @@ export function EmbeddedForm({ formId }: { formId: string }) {
 }
 
 function SubmissionSuccess({
-  message,
+  confirmation,
   onAnother,
 }: {
-  message?: string;
+  confirmation: FormConfirmation;
   onAnother: () => void;
 }) {
+  useEffect(() => {
+    if (confirmation.type !== "redirect" || !confirmation.url) return;
+    window.location.assign(confirmation.url);
+  }, [confirmation]);
   return (
     <section
       className="rounded-xl border border-emerald-200 bg-white px-5 py-10 text-center sm:px-8"
@@ -145,8 +165,9 @@ function SubmissionSuccess({
         Response received
       </h1>
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">
-        {message?.trim() || "Thank you. Your response has been received."}
+        {confirmation.message?.trim() || "Thank you. Your response has been received."}
       </p>
+      {confirmation.type === "page" && confirmation.page && <Link href={confirmation.page} className="mt-4 inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2">Continue</Link>}
       <Button
         type="button"
         variant="outline"

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchesConditionGroup, matchesRule, resolveConditionalSetting, resolveConditionImpacts } from './conditions.ts';
+import { matchesConditionGroup, matchesTextConditionGroup, matchesRule, resolveConditionalSetting, resolveConditionImpacts } from './conditions.ts';
 import { validateConditionGroup } from './validation.ts';
 
 test('matches scalar, collection, empty, and numeric rules', () => {
@@ -62,4 +62,15 @@ test('resolves matching impacts in declaration order with later settings winning
     rules: [{ field_key: 'age', operator: 'greater_than_or_equal', value: 18 }],
     impacts: [{ setting: 'input.required', value: true }],
   }], { age: 22 }), true);
+});
+
+
+test('text-entered comparisons reuse typed matching without changing ordinary strict rules', () => {
+  const rules = [{ field_key: 'amount', operator: 'equals' as const, value: '5' }, { field_key: 'accepted', operator: 'equals' as const, value: 'false' }];
+  assert.equal(matchesTextConditionGroup('all', rules, { amount: 5, accepted: false }), true);
+  assert.equal(matchesConditionGroup('all', rules, { amount: 5, accepted: false }), false);
+  assert.equal(matchesTextConditionGroup('all', [{ field_key: 'tags', operator: 'contains', value: 'false' }], { tags: [false, true] }), true);
+  assert.equal(matchesTextConditionGroup('any', [], {}), false);
+  assert.equal(matchesTextConditionGroup('all', [{ field_key: 'constructor', operator: 'is_empty' }], {}), true);
+  assert.equal(matchesTextConditionGroup('all', [{ ...rules[0]!, value: 'invalid' }], { amount: 5 }), false);
 });

@@ -3789,6 +3789,147 @@ msgstr "এই নেটওয়ার্কে সম্পাদনার অ
 msgid "Your profile could not be saved. Try again."
 msgstr "আপনার প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
 
+msgid "Add conditional confirmation"
+msgstr ""
+
+msgid "Add notification"
+msgstr "বিজ্ঞপ্তি যোগ করুন"
+
+msgid "All conditions"
+msgstr ""
+
+msgid "Always"
+msgstr ""
+
+msgid "Any condition"
+msgstr ""
+
+msgid "Body"
+msgstr "বিষয়বস্তু"
+
+msgid "Choose the first matching confirmation after a response. Rules are evaluated in order; the default is used when none match."
+msgstr ""
+
+msgid "Configure behavior and follow-up actions without leaving the builder."
+msgstr "বিল্ডার থেকে বের না হয়ে আচরণ ও পরবর্তী কার্যক্রম নির্ধারণ করুন।"
+
+msgid "Confirmation rule name"
+msgstr ""
+
+msgid "Confirmation type"
+msgstr "নিশ্চিতকরণের ধরন"
+
+msgid "Contains"
+msgstr "অন্তর্ভুক্ত"
+
+msgid "Does not equal"
+msgstr "সমান নয়"
+
+msgid "Duplicate selected"
+msgstr ""
+
+msgid "Enabled"
+msgstr "সক্রিয়"
+
+msgid "Equals"
+msgstr "সমান"
+
+msgid "Export definition"
+msgstr ""
+
+msgid "Export visible"
+msgstr "দৃশ্যমান তথ্য রপ্তানি করুন"
+
+msgid "Field"
+msgstr "ফিল্ড"
+
+msgid "Form settings sections"
+msgstr "ফর্ম সেটিংসের বিভাগসমূহ"
+
+msgid "Import definition"
+msgstr ""
+
+msgid "Invalid form definition file"
+msgstr ""
+
+msgid "Is empty"
+msgstr "খালি"
+
+msgid "Is not empty"
+msgstr "খালি নয়"
+
+msgid "Loading response…"
+msgstr ""
+
+msgid "Match"
+msgstr ""
+
+msgid "No value required"
+msgstr ""
+
+msgid "Operator"
+msgstr "অপারেটর"
+
+msgid "Page 1"
+msgstr ""
+
+msgid "Page path"
+msgstr "পৃষ্ঠার পথ"
+
+msgid "Queue bounded notifications after a response is stored. Provider delivery remains owned by the notification service."
+msgstr "উত্তর সংরক্ষণের পর সীমাবদ্ধ বিজ্ঞপ্তি কিউ করুন। প্রদানকারী ডেলিভারি বিজ্ঞপ্তি সেবার অধীনে থাকে।"
+
+msgid "Recipients"
+msgstr "প্রাপক"
+
+msgid "Redirect"
+msgstr "রিডাইরেক্ট"
+
+msgid "Redirect URL"
+msgstr "রিডাইরেক্ট URL"
+
+msgid "Reload"
+msgstr "পুনরায় লোড করুন"
+
+msgid "Reload server version"
+msgstr "সার্ভারের সংস্করণ পুনরায় লোড করুন"
+
+msgid "Remove notification"
+msgstr "বিজ্ঞপ্তি সরান"
+
+msgid "Resolve these field issues before publishing."
+msgstr ""
+
+msgid "Response details"
+msgstr ""
+
+msgid "Response unavailable"
+msgstr ""
+
+msgid "Rule {number} · evaluated in order"
+msgstr ""
+
+msgid "Search responses"
+msgstr ""
+
+msgid "Searching forms…"
+msgstr "ফর্ম খোঁজা হচ্ছে…"
+
+msgid "Show message"
+msgstr "বার্তা দেখান"
+
+msgid "Show page"
+msgstr "পৃষ্ঠা দেখান"
+
+msgid "Shown when no conditional rule matches."
+msgstr ""
+
+msgid "Subject"
+msgstr "বিষয়"
+
+msgid "The form could not be duplicated. Try again."
+msgstr ""
+
 msgid "Add a Site and its addresses."
 msgstr "একটি সাইট ও তার ঠিকানাগুলো যোগ করুন।"
 
@@ -3810,12 +3951,6 @@ msgstr "একটি নেটওয়ার্ক ও তার প্রথ�
 msgid "Primary"
 msgstr "প্রধান"
 
-msgid "Primary address"
-msgstr "প্রধান ঠিকানা"
-
-msgid "Redirect"
-msgstr "রিডাইরেক্ট"
-
 msgid "Remove address {number}"
 msgstr "ঠিকানা {number} সরান"
 
@@ -3824,3 +3959,33 @@ msgstr "এই সাইটের বিবরণ ও ঠিকানাগু�
 
 msgid "We could not delete this Site. Try again."
 msgstr "এই সাইটটি মুছে ফেলা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "Primary address"
+msgstr "প্রধান ঠিকানা"
+
+msgid "Send an email after a response is saved."
+msgstr "উত্তর সংরক্ষণের পর একটি ইমেইল পাঠান।"
+
+msgid "Send only when conditions match"
+msgstr "শর্ত মিললেই পাঠান"
+
+msgid "Add a condition. Empty rules do not match any response."
+msgstr "একটি শর্ত যোগ করুন। খালি নিয়ম কোনো উত্তরের সঙ্গে মেলে না।"
+
+msgid "Merge tags"
+msgstr "মার্জ ট্যাগ"
+
+msgid "Form name"
+msgstr "ফর্মের নাম"
+
+msgid "Form ID"
+msgstr "ফর্ম আইডি"
+
+msgid "Select a merge tag"
+msgstr "একটি মার্জ ট্যাগ বাছুন"
+
+msgid "Merge tag"
+msgstr "মার্জ ট্যাগ"
+
+msgid "Copy a tag into a message, email subject or body. Links and recipients stay unchanged."
+msgstr "বার্তা, ইমেইলের বিষয় বা মূল লেখায় একটি ট্যাগ কপি করুন। লিংক ও প্রাপক অপরিবর্তিত থাকবে।"

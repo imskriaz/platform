@@ -22,8 +22,25 @@ export function matchesConditionGroup(
   values: FieldValueMap,
 ): boolean {
   if (rules.length === 0) return false;
-  const results = rules.map((rule) => matchesRule(rule, values[rule.field_key]));
+  const results = rules.map((rule) => matchesRule(rule, Object.hasOwn(values, rule.field_key) ? values[rule.field_key] : undefined));
   return match === 'all' ? results.every(Boolean) : results.some(Boolean);
+}
+
+/** Match comparison values entered as text against typed field answers. */
+export function matchesTextConditionGroup(
+  match: ConditionGroup['match'],
+  rules: readonly ConditionRule[],
+  values: FieldValueMap,
+): boolean {
+  return matchesConditionGroup(match, rules.map((rule) => {
+    const actual = Object.hasOwn(values, rule.field_key) ? values[rule.field_key] : undefined;
+    const scalar = Array.isArray(actual) ? actual.find((value) => value !== null) : actual;
+    const expected = rule.value;
+    const value = typeof expected === 'string' && typeof scalar === 'number' && expected.trim() && Number.isFinite(Number(expected)) ? Number(expected)
+      : typeof scalar === 'boolean' && (expected === 'true' || expected === 'false') ? expected === 'true'
+      : expected;
+    return { ...rule, value };
+  }), values);
 }
 
 export function resolveConditionImpacts(

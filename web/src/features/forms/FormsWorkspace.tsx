@@ -14,7 +14,7 @@ import {
 } from '@platform/ui';
 import { FileText, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { buildCSV } from '../../lib/csv.ts';
 import { formatMediumDate } from '../../lib/dateFormat.ts';
@@ -34,10 +34,11 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { FormApiError } from './api';
+import { createForm, getAdminForm, updateForm, FormApiError } from './api';
 import { useAdminForms, useCreateForm } from './hooks';
 import { formStatusLabel } from './model';
-import type { FormStatus, FormSummary } from './types';
+import { exportFormDefinition, importFormDefinition } from './definitionFile';
+import type { FormDefinition, FormStatus, FormSummary } from './types';
 
 const pageSize = 20;
 type StatusFilter = 'all' | FormStatus;
@@ -53,12 +54,21 @@ export function FormsWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [duplicatePending, setDuplicatePending] = useState(false);
+  const [duplicateError, setDuplicateError] = useState(false);
+  const duplicateDestination = useRef<{ sourceId: string; form: FormDefinition } | undefined>(undefined);
   const query = useAdminForms({
     limit: pageSize,
     offset,
     ...(status === 'all' ? {} : { status }),
     ...(search ? { search } : {}),
   });
+  const applyBulkAction = () => {
+    setDuplicateError(false);
+    if (bulkAction === 'duplicate') {
+      void duplicateSelected(selectedIds, query.refetch, navigate, siteHref, setDuplicatePending, duplicateDestination).catch(() => setDuplicateError(true));
+    } else exportForms(query.data?.items ?? [], selectedIds, __);
+  };
 
   return (
     <AdminWorkspace
@@ -82,8 +92,9 @@ export function FormsWorkspace() {
           ))}
         </AdminListFilters>
       }
-      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds, __), query.isLoading, __)} />}
+      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, applyBulkAction, query.isLoading || duplicatePending, __)} />}
     >
+      {duplicateError && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__('The form could not be duplicated. Try again.')}</p>}
       {query.isLoading ? (
         <p className="border border-[var(--border-strong)] bg-[var(--surface)] py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading forms…')}</p>
       ) : query.error ? (
@@ -98,7 +109,7 @@ export function FormsWorkspace() {
         <>
           <FormsTable items={query.data?.items ?? []} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} />
           {query.data && (
-            <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds, __), query.isLoading, __)}>
+            <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, applyBulkAction, query.isLoading || duplicatePending, __)}>
               <AdminListPagination embedded label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelectedIds([]); setBulkAction(''); }} />
             </AdminListBottomControls>
           )}
@@ -196,10 +207,40 @@ function formsBulkControls(id: string, selectedIds: string[], action: string, on
       <select id={id} className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9" value={action} disabled={pending} onChange={(event) => onActionChange(event.target.value)}>
         <option value="">{__('Bulk actions')}</option>
         <option value="export">{__('Export selected')}</option>
+        <option value="duplicate">{__('Duplicate selected')}</option>
       </select>
-      <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={action !== 'export' || selectedIds.length === 0 || pending} onClick={onApply}>{__('Apply')}</Button>
+      <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={pending || (action === 'duplicate' ? selectedIds.length !== 1 : action !== 'export' || selectedIds.length === 0)} onClick={onApply}>{__('Apply')}</Button>
     </div>
   );
+}
+
+async function duplicateSelected(ids: string[], refetch: () => unknown, navigate: ReturnType<typeof useNavigate>, siteHref: (path: string) => string, setPending: (pending: boolean) => void, destination: { current: { sourceId: string; form: FormDefinition } | undefined }): Promise<void> {
+  const sourceId = ids[0];
+  if (!sourceId || ids.length !== 1) return;
+  setPending(true);
+  try {
+    const source = await getAdminForm(sourceId);
+    const created = destination.current?.sourceId === sourceId ? destination.current.form : await createForm({ name: `${source.name.trim()} Copy`.slice(0, 200) });
+    destination.current = { sourceId, form: created };
+    const imported = importFormDefinition(exportFormDefinition(source), created);
+    const copied = await updateForm(created.id, {
+      revision: created.revision,
+      name: `${source.name.trim()} Copy`.slice(0, 200),
+      status: 'draft',
+      description: source.description,
+      submit_label: source.submit_label,
+      confirmation_message: source.confirmation_message,
+      ...(source.confirmation ? { confirmation: source.confirmation } : {}),
+      ...(source.confirmations ? { confirmations: source.confirmations } : {}),
+      ...(source.notifications ? { notifications: source.notifications } : {}),
+      schema: imported.schema,
+    });
+    await refetch();
+    destination.current = undefined;
+    navigate(siteHref(`/admin/forms/${encodeURIComponent(copied.id)}`));
+  } finally {
+    setPending(false);
+  }
 }
 
 function exportForms(items: FormSummary[], ids: string[], __: ReturnType<typeof useAdminTranslations>) {

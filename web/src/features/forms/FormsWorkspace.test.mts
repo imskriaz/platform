@@ -29,6 +29,8 @@ test('keeps the default Forms collection compact and complete', () => {
   assert.match(list, /selection=\{/);
   assert.match(list, /Bulk actions/);
   assert.match(list, /Export selected/);
+  assert.match(list, /Duplicate selected/);
+  assert.match(list, /duplicateSelected/);
   assert.match(list, /Name the form now\. Fields and settings come next\./);
   assert.match(list, /forms-bulk-action-top/);
   assert.match(list, /forms-bulk-action-bottom/);
@@ -47,12 +49,13 @@ test('preserves drafts and exposes publish conflicts and response recovery', () 
   assert.match(editor, /AdminSchemaForm/);
   assert.match(editor, /PDF design and export/);
   assert.match(editor, /Preview and export PDF/);
-  assert.match(editor, /<TabsContent value="pdf">/);
+  assert.match(editor, /<SettingsScreen/);
+  assert.match(editor, /section === 'pdf'/);
   assert.doesNotMatch(editor, /form_type|formTypeLabel/);
   assert.match(submissions, /No responses yet/);
   assert.match(submissions, /Responses unavailable/);
   assert.match(submissions, /listId="form-submissions"/);
-  assert.match(submissions, /columns=\{submissionColumns\(__\)\}/);
+  assert.match(submissions, /columns=\{submissionColumns\(__, setSelectedKey\)\}/);
   assert.match(submissions, /AdminListBottomControls/);
   assert.doesNotMatch(submissions, /AdminListTable(?:Head|Foot|Row)/);
 });

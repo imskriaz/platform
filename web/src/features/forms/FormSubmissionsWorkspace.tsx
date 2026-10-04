@@ -1,8 +1,10 @@
 'use client';
 
-import { ErrorState } from '@platform/ui';
+import { Button, ErrorState, Input } from '@platform/ui';
+import { Download } from 'lucide-react';
 import { useState } from 'react';
-import { SiteLink as Link } from '@/components/SitePathProvider';
+import { useNavigate } from 'react-router';
+import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import {
   AdminListEmpty,
   AdminListBottomControls,
@@ -13,13 +15,15 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { useAdminForm, useFormSubmissions } from './hooks';
+import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissions } from './hooks';
 import { formatSubmissionTime } from './model';
-import type { FormSubmissionSummary } from './types';
+import type { FormDefinition, FormSubmissionDetail, FormSubmissionSummary } from './types';
+
+import { FormWorkspaceHeader, FormSwitcher, SettingsMenu, toolbarItemClass } from './FormWorkspaceHeader';
 
 const pageSize = 20;
 
-function submissionColumns(__: ReturnType<typeof useAdminTranslations>): AdminListColumn<FormSubmissionSummary>[] { return [
+function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: (key: string) => void): AdminListColumn<FormSubmissionSummary>[] { return [
   {
     key: 'received',
     header: 'Received',
@@ -42,22 +46,41 @@ function submissionColumns(__: ReturnType<typeof useAdminTranslations>): AdminLi
     className: 'px-3 py-3 text-[var(--text-secondary)]',
     render: (submission) => submission.answer_count,
   },
+  {
+    key: 'actions', header: 'Actions', kind: 'actions', align: 'end',
+    render: (submission) => <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={() => onView(submission.submission_key)}>{__('View')}</Button>,
+  },
 ]; }
 
 export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
   const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
+  const [selectedKey, setSelectedKey] = useState('');
+  const [search, setSearch] = useState('');
   const form = useAdminForm(formId);
-  const submissions = useFormSubmissions(formId, { limit: pageSize, offset });
+  const submissions = useFormSubmissions(formId, { limit: pageSize, offset, search: search.trim() || undefined });
+  const detail = useFormSubmission(formId, selectedKey);
   const title = form.data ? __('{name} responses', { name: form.data.name }) : __('Form responses');
+  const exportVisible = () => {
+    if (!submissions.data?.items.length) return;
+    const csv = submissionCsv(submissions.data.items);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${slugify(form.data?.name ?? 'form')}-responses.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <AdminWorkspace
       title={title}
       description="Review responses received by this form."
       help="Responses are read-only. Each row shows when a response arrived and how many answers it contains."
+      hidePageHeader
+      header={<FormEntriesHeader formId={formId} form={form.data} />}
       action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:min-h-8">{__('Edit form')}</Link>}
-      listControls={<AdminListToolbar label="Responses" total={submissions.data?.page.total} />}
+      listControls={<div className="flex flex-wrap items-center gap-2"><AdminListToolbar label="Responses" total={submissions.data?.page.total} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__('Search responses')} aria-label={__('Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} /><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.items.length} onClick={exportVisible}><Download size={15} aria-hidden="true" /> {__('Export visible')}</Button></div>}
     >
       {form.error ? (
         <ErrorState title={__('Form unavailable')} onRetry={() => form.refetch()} />
@@ -74,7 +97,7 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
             caption={__('Responses received by {name}', { name: form.data?.name ?? __('this form') })}
             items={submissions.data?.items ?? []}
             getRowKey={(submission) => submission.submission_key}
-            columns={submissionColumns(__)}
+            columns={submissionColumns(__, setSelectedKey)}
             className="min-w-[620px]"
           />
           {submissions.data && (
@@ -82,8 +105,61 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
               <AdminListPagination embedded label="Responses" limit={pageSize} offset={offset} total={submissions.data.page.total} onOffsetChange={setOffset} />
             </AdminListBottomControls>
           )}
+          {selectedKey && <SubmissionDetailPanel detail={detail.data} loading={detail.isLoading} error={detail.error} onRetry={() => detail.refetch()} onClose={() => setSelectedKey('')} />}
         </>
       )}
     </AdminWorkspace>
   );
+}
+
+function FormEntriesHeader({ formId, form }: { formId: string; form?: FormDefinition }) {
+  const __ = useAdminTranslations();
+  const navigate = useNavigate();
+  const siteHref = useSiteHref();
+  const forms = useAdminForms({ limit: 100, offset: 0 });
+  const options = forms.data?.items.some((item) => item.id === formId)
+    ? forms.data.items
+    : [{ id: formId, name: form?.name ?? __('Form responses') }, ...(forms.data?.items ?? [])];
+  const editHref = `/admin/forms/${encodeURIComponent(formId)}`;
+  return <FormWorkspaceHeader
+    switcher={<FormSwitcher formId={formId} forms={options} onSelect={(id) => navigate(siteHref(`/admin/forms/${encodeURIComponent(id)}/submissions`))} />}
+    pages={<div className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label={__('Form pages')}>
+      {form?.schema.groups.map((group, index) => <Link key={group.key} href={`${editHref}?page=${encodeURIComponent(group.key)}`} className={toolbarItemClass(false)}>{group.label || __('Page {number}', { number: index + 1 })}</Link>)}
+    </div>}
+    actions={<>
+      <SettingsMenu section="edit" onSelect={(section) => navigate(siteHref(`${editHref}?section=${section}`))} />
+      <span className={toolbarItemClass(true)} aria-current="page">{__('Entries')}</span>
+      <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled>{__('Save form')}</Button>
+    </>}
+  />;
+}
+
+function SubmissionDetailPanel({ detail, loading, error, onRetry, onClose }: { detail?: FormSubmissionDetail; loading: boolean; error: Error | null; onRetry: () => void; onClose: () => void }) {
+  const __ = useAdminTranslations();
+  return <section className="mt-3 border border-[var(--border-strong)] bg-[var(--surface)] p-4" aria-labelledby="submission-detail-heading">
+    <div className="flex items-center justify-between gap-2"><h2 id="submission-detail-heading" className="text-base font-semibold">{__('Response details')}</h2><Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={onClose}>{__('Close')}</Button></div>
+    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{formatAnswer(answer.value)}</dd></div>)}</dl> : null}
+  </section>;
+}
+
+function formatAnswer(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value === null || value === undefined) return '';
+  try { return JSON.stringify(value); } catch { return String(value); }
+}
+
+export function submissionCsv(items: readonly FormSubmissionSummary[]): string {
+  const rows = [
+    ['Submission key', 'Submitted at', 'Submitted by', 'Answers'],
+    ...items.map((item) => [item.submission_key, item.submitted_at, item.submitted_by_user_id ?? '', String(item.answer_count)]),
+  ];
+  return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+}
+
+function csvCell(value: string): string {
+  return /[",\r\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+function slugify(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '') || 'form';
 }

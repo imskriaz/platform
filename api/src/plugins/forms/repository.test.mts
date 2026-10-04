@@ -62,7 +62,7 @@ test('creates a draft with one default page and bounded default metadata', async
     key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [],
     step: { key: 'page_1_step', label: 'Page 1', sort_order: 0 },
   }]);
-  assert.equal(metaWrites, 3);
+  assert.equal(metaWrites, 5);
   assert.equal(created.status, 'draft');
 });
 
@@ -281,3 +281,32 @@ function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<
 function rows<T extends object>(resultRows: T[]): QueryResult<never> {
   return { rows: resultRows, rowCount: resultRows.length } as unknown as QueryResult<never>;
 }
+
+
+test('notification reservation shares submission commit, replay skips it and failures abort', async () => {
+  for (const scenario of ['new', 'replay', 'failure']) {
+    let queued = 0;
+    let inserted = 0;
+    const client = clientWith(async (sql) => {
+      if (sql.includes('UPDATE form SET view_count')) return rows([]);
+      if (sql.includes('JOIN fields AS field')) return rows(scenario === 'replay' ? [storedAnswer(answer.valueText!)] : []);
+      if (sql.includes('FROM form')) return rows([formRow]);
+      if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+      if (sql.includes('INSERT INTO form_data')) { inserted++; return rows([{ submitted_at: timestamp }]); }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    });
+    const run: FormsTransactionRunner = async (scope, operation) => { assert.equal(scope.notificationDelivery, true); return operation(client); };
+    const repository = new PostgreSQLFormsRepository(schemaStore(), run, async (candidate, scope, current, receipt, snapshot) => {
+      assert.equal(candidate, client); assert.equal(scope, tenant); assert.equal(current.id, '7'); assert.equal(receipt.replayed, false); assert.deepEqual(snapshot, [answer]);
+      assert.equal(inserted, 1); queued++;
+      if (scenario === 'failure') throw new Error('queue full');
+    });
+    // This helper read uses the ordinary request context, so compute revision
+    // with the unmodified repository rather than asserting delivery privileges.
+    const published = await new PostgreSQLFormsRepository(schemaStore(), runner(client)).getPublished(tenant, context, '7');
+    const submit = repository.submit(tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000', published.revision, async () => undefined, async () => [answer]);
+    if (scenario === 'failure') await assert.rejects(submit, /queue full/);
+    else assert.equal((await submit).replayed, scenario === 'replay');
+    assert.equal(queued, scenario === 'replay' ? 0 : 1);
+  }
+});

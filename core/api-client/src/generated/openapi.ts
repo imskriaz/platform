@@ -868,6 +868,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/forms/{formId}/submissions/{submissionKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminFormSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/comments": {
         parameters: {
             query?: never;
@@ -3964,8 +3980,48 @@ export interface components {
         FormDefinition: components["schemas"]["FormSummary"] & {
             description: string;
             submit_label: string;
+            /** @description Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected. */
             confirmation_message: string;
+            confirmation?: components["schemas"]["FormConfirmation"];
+            confirmations?: components["schemas"]["FormConfirmationRule"][];
+            notifications?: components["schemas"]["FormNotification"][];
             schema: components["schemas"]["FormFieldSchema"];
+        };
+        FormConfirmation: {
+            /** @enum {string} */
+            type: "message" | "page" | "redirect";
+            /** @description Plain text template with form.name, form.id and field("field-key") expressions. Answer values are literal; missing values render empty. */
+            message: string;
+            page?: string;
+            url?: string;
+        };
+        FormConfirmationRule: {
+            key: string;
+            name: string;
+            /** @enum {string} */
+            match: "all" | "any";
+            conditions: components["schemas"]["FormConfirmationCondition"][];
+            confirmation: components["schemas"]["FormConfirmation"];
+        };
+        FormConfirmationCondition: {
+            field_key: string;
+            /** @enum {string} */
+            operator: "equals" | "not_equals" | "contains" | "is_empty" | "is_not_empty";
+            value?: string;
+        };
+        FormNotification: {
+            condition?: {
+                /** @enum {string} */
+                match: "all" | "any";
+                conditions: components["schemas"]["FormConfirmationCondition"][];
+            };
+            key: string;
+            enabled: boolean;
+            to: string[];
+            /** @description Plain text merge-tag template; expanded output is bounded and line breaks become spaces. */
+            subject: string;
+            /** @description Plain text merge-tag template rendered from normalized persisted answers. Expansion failure aborts the submission transaction. */
+            body: string;
         };
         FormPage: {
             items: components["schemas"]["FormSummary"][];
@@ -3980,7 +4036,11 @@ export interface components {
             status: components["schemas"]["FormStatus"];
             description: string;
             submit_label: string;
+            /** @description Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected. */
             confirmation_message: string;
+            confirmation?: components["schemas"]["FormConfirmation"];
+            confirmations?: components["schemas"]["FormConfirmationRule"][];
+            notifications?: components["schemas"]["FormNotification"][];
             schema: components["schemas"]["FormFieldSchema"];
         };
         FormAnswer: {
@@ -4011,6 +4071,16 @@ export interface components {
         FormSubmissionPage: {
             items: components["schemas"]["FormSubmissionSummary"][];
             page: components["schemas"]["PageInfo"];
+        };
+        FormSubmissionAnswer: {
+            field_key: components["schemas"]["ProfileFieldKey"];
+            occurrence_path: string[];
+            /** @enum {string} */
+            value_kind: "text" | "integer" | "decimal" | "boolean" | "timestamp" | "json";
+            value: components["schemas"]["ProfileFieldValue"];
+        };
+        FormSubmissionDetail: components["schemas"]["FormSubmissionSummary"] & {
+            answers: components["schemas"]["FormSubmissionAnswer"][];
         };
         Field: {
             id: string;
@@ -4992,6 +5062,7 @@ export interface components {
             network_admin: boolean;
             site_admin: boolean;
             platform_site: boolean;
+            multisite: boolean;
         };
         PlatformDashboard: {
             /** Format: int64 */
@@ -7420,7 +7491,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Published Form definition for the resolved Site. */
+            /** @description Published Form definition for the resolved Site. Administrator notification delivery configuration is omitted. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7599,6 +7670,7 @@ export interface operations {
     listAdminFormSubmissions: {
         parameters: {
             query?: {
+                search?: components["parameters"]["Search"];
                 limit?: number;
                 offset?: components["parameters"]["Offset"];
             };
@@ -7617,6 +7689,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormSubmissionPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminFormSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                submissionKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One immutable submission and its answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionDetail"];
                 };
             };
             400: components["responses"]["Error"];

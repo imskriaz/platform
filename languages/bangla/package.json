@@ -17,7 +17,7 @@
     "check:gettext": "node ../../core/extensions/scripts/generate-language-catalogs.mjs --root . --check",
     "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest manifest.json",
     "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family language --root .",
-    "check:coverage": "node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog platform.pot --root ../../web/src --root ../../themes/community/src --root ../../themes/twentytwentyfive/src --root ../../core/ui/src --root ../../core/plugin-ui-sdk/src && node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog text-analysis.pot --root ../../plugins/text-analysis/src --root ../../plugins/text-analysis/ui --manifest ../../plugins/text-analysis/manifest.json",
+    "check:coverage": "node ../../core/extensions/scripts/check-workspace-catalogs.mjs --root .",
     "check:release": "pnpm check:gettext && pnpm check:manifest && pnpm check:coverage && pnpm build:marketplace",
     "test": "pnpm check:gettext && pnpm check:manifest && pnpm check:coverage"
   }

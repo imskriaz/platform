@@ -134,6 +134,9 @@ msgstr ""
 msgid "Add a condition to limit who can take this membership."
 msgstr ""
 
+msgid "Add a condition. Empty rules do not match any response."
+msgstr ""
+
 msgid "Add address"
 msgstr ""
 
@@ -149,6 +152,9 @@ msgstr ""
 msgid "Add condition"
 msgstr ""
 
+msgid "Add conditional confirmation"
+msgstr ""
+
 msgid "Add from Marketplace"
 msgstr ""
 
@@ -156,6 +162,9 @@ msgid "Add media"
 msgstr ""
 
 msgid "Add more"
+msgstr ""
+
+msgid "Add notification"
 msgstr ""
 
 msgid "Add page"
@@ -224,6 +233,9 @@ msgstr ""
 msgid "All Categories"
 msgstr ""
 
+msgid "All conditions"
+msgstr ""
+
 msgid "Allow comments on new Posts"
 msgstr ""
 
@@ -242,6 +254,9 @@ msgstr ""
 msgid "Alumni network"
 msgstr ""
 
+msgid "Always"
+msgstr ""
+
 msgid "An autosave is available from {date}."
 msgstr ""
 
@@ -258,6 +273,9 @@ msgid "Anchor text"
 msgstr ""
 
 msgid "Another author saved blocks first."
+msgstr ""
+
+msgid "Any condition"
 msgstr ""
 
 msgid "Appearance"
@@ -363,6 +381,9 @@ msgid "Block type"
 msgstr ""
 
 msgid "Block {number}"
+msgstr ""
+
+msgid "Body"
 msgstr ""
 
 msgid "Bold"
@@ -551,6 +572,9 @@ msgstr ""
 msgid "Choose the Site Icon from this Site’s Settings after creation. It becomes the Site favicon, and a Network’s icon is derived from its root Site Icon."
 msgstr ""
 
+msgid "Choose the first matching confirmation after a response. Rules are evaluated in order; the default is used when none match."
+msgstr ""
+
 msgid "Choose the presentation available to {scope}."
 msgstr ""
 
@@ -653,7 +677,16 @@ msgstr ""
 msgid "Configure a Site in this Network. Network ownership is set automatically."
 msgstr ""
 
+msgid "Configure behavior and follow-up actions without leaving the builder."
+msgstr ""
+
 msgid "Configure this language’s public address and primary status."
+msgstr ""
+
+msgid "Confirmation rule name"
+msgstr ""
+
+msgid "Confirmation type"
 msgstr ""
 
 msgid "Confirmations"
@@ -666,6 +699,9 @@ msgid "Connections"
 msgstr ""
 
 msgid "Connections unavailable"
+msgstr ""
+
+msgid "Contains"
 msgstr ""
 
 msgid "Content"
@@ -696,6 +732,9 @@ msgid "Content unavailable"
 msgstr ""
 
 msgid "Control the public Posts list and search-engine indexing."
+msgstr ""
+
+msgid "Copy a tag into a message, email subject or body. Links and recipients stay unchanged."
 msgstr ""
 
 msgid "Count"
@@ -932,6 +971,9 @@ msgstr ""
 msgid "Display name"
 msgstr ""
 
+msgid "Does not equal"
+msgstr ""
+
 msgid "Draft"
 msgstr ""
 
@@ -951,6 +993,9 @@ msgid "Duplicate block"
 msgstr ""
 
 msgid "Duplicate row {number}"
+msgstr ""
+
+msgid "Duplicate selected"
 msgstr ""
 
 msgid "Each Plugin owns its connection, permissions, and secure credential lifecycle. Core never stores generic provider keys."
@@ -1001,6 +1046,9 @@ msgstr ""
 msgid "Enable auto-updates"
 msgstr ""
 
+msgid "Enabled"
+msgstr ""
+
 msgid "Enabled for Sites"
 msgstr ""
 
@@ -1014,6 +1062,9 @@ msgid "Enter the directory without slashes."
 msgstr ""
 
 msgid "Entries"
+msgstr ""
+
+msgid "Equals"
 msgstr ""
 
 msgid "Every Network must retain its root Site, so this Site cannot be deleted."
@@ -1040,7 +1091,13 @@ msgstr ""
 msgid "Export PDF"
 msgstr ""
 
+msgid "Export definition"
+msgstr ""
+
 msgid "Export selected"
+msgstr ""
+
+msgid "Export visible"
 msgstr ""
 
 msgid "Export visible rows as CSV"
@@ -1068,6 +1125,9 @@ msgid "Featured media could not be loaded."
 msgstr ""
 
 msgid "Featured media could not be saved. Refresh and try again."
+msgstr ""
+
+msgid "Field"
 msgstr ""
 
 msgid "Fields"
@@ -1112,6 +1172,12 @@ msgstr ""
 msgid "Form"
 msgstr ""
 
+msgid "Form ID"
+msgstr ""
+
+msgid "Form name"
+msgstr ""
+
 msgid "Form pages"
 msgstr ""
 
@@ -1119,6 +1185,9 @@ msgid "Form responses"
 msgstr ""
 
 msgid "Form settings"
+msgstr ""
+
+msgid "Form settings sections"
 msgstr ""
 
 msgid "Form unavailable"
@@ -1211,6 +1280,9 @@ msgstr ""
 msgid "Import Markdown"
 msgstr ""
 
+msgid "Import definition"
+msgstr ""
+
 msgid "Important"
 msgstr ""
 
@@ -1284,6 +1356,15 @@ msgid "Installed"
 msgstr ""
 
 msgid "Installing…"
+msgstr ""
+
+msgid "Invalid form definition file"
+msgstr ""
+
+msgid "Is empty"
+msgstr ""
+
+msgid "Is not empty"
 msgstr ""
 
 msgid "Italic"
@@ -1484,6 +1565,9 @@ msgstr ""
 msgid "Loading responses…"
 msgstr ""
 
+msgid "Loading response…"
+msgstr ""
+
 msgid "Loading rich content editor"
 msgstr ""
 
@@ -1604,6 +1688,9 @@ msgstr ""
 msgid "Marketplace unavailable"
 msgstr ""
 
+msgid "Match"
+msgstr ""
+
 msgid "Match all rules"
 msgstr ""
 
@@ -1662,6 +1749,12 @@ msgid "Membership unavailable"
 msgstr ""
 
 msgid "Memberships"
+msgstr ""
+
+msgid "Merge tag"
+msgstr ""
+
+msgid "Merge tags"
 msgstr ""
 
 msgid "Message"
@@ -1946,6 +2039,9 @@ msgstr ""
 msgid "No users match this search."
 msgstr ""
 
+msgid "No value required"
+msgstr ""
+
 msgid "No {items} found"
 msgstr ""
 
@@ -2035,6 +2131,9 @@ msgstr ""
 msgid "Operations"
 msgstr ""
 
+msgid "Operator"
+msgstr ""
+
 msgid "Optional word used before category archive addresses."
 msgstr ""
 
@@ -2068,6 +2167,9 @@ msgstr ""
 msgid "Page"
 msgstr ""
 
+msgid "Page 1"
+msgstr ""
+
 msgid "Page block canvas"
 msgstr ""
 
@@ -2075,6 +2177,9 @@ msgid "Page blocks"
 msgstr ""
 
 msgid "Page not found"
+msgstr ""
+
+msgid "Page path"
 msgstr ""
 
 msgid "Page unavailable"
@@ -2374,6 +2479,9 @@ msgstr ""
 msgid "Queue"
 msgstr ""
 
+msgid "Queue bounded notifications after a response is stored. Provider delivery remains owned by the notification service."
+msgstr ""
+
 msgid "Queue health"
 msgstr ""
 
@@ -2386,6 +2494,9 @@ msgstr ""
 msgid "Reading"
 msgstr ""
 
+msgid "Recipients"
+msgstr ""
+
 msgid "Reconnect with people, follow association updates, and take part in the life of {site}."
 msgstr ""
 
@@ -2393,6 +2504,9 @@ msgid "Reconnect, then try loading this workspace again."
 msgstr ""
 
 msgid "Redirect"
+msgstr ""
+
+msgid "Redirect URL"
 msgstr ""
 
 msgid "Redo"
@@ -2416,7 +2530,13 @@ msgstr ""
 msgid "Release channel"
 msgstr ""
 
+msgid "Reload"
+msgstr ""
+
 msgid "Reload latest"
+msgstr ""
+
+msgid "Reload server version"
 msgstr ""
 
 msgid "Remove"
@@ -2449,6 +2569,9 @@ msgstr ""
 msgid "Remove link"
 msgstr ""
 
+msgid "Remove notification"
+msgstr ""
+
 msgid "Remove this saved override?"
 msgstr ""
 
@@ -2477,6 +2600,15 @@ msgid "Reset this setting? Its saved translations will also be removed."
 msgstr ""
 
 msgid "Reset translation"
+msgstr ""
+
+msgid "Resolve these field issues before publishing."
+msgstr ""
+
+msgid "Response details"
+msgstr ""
+
+msgid "Response unavailable"
 msgstr ""
 
 msgid "Responses received by {name}"
@@ -2558,6 +2690,9 @@ msgid "Rows"
 msgstr ""
 
 msgid "Rows per page"
+msgstr ""
+
+msgid "Rule {number} · evaluated in order"
 msgstr ""
 
 msgid "Run"
@@ -2665,6 +2800,9 @@ msgstr ""
 msgid "Search published content"
 msgstr ""
 
+msgid "Search responses"
+msgstr ""
+
 msgid "Search results for {query}"
 msgstr ""
 
@@ -2674,7 +2812,13 @@ msgstr ""
 msgid "Searching directory…"
 msgstr ""
 
+msgid "Searching forms…"
+msgstr ""
+
 msgid "Select"
+msgstr ""
+
+msgid "Select a merge tag"
 msgstr ""
 
 msgid "Select a plan"
@@ -2728,6 +2872,12 @@ msgstr ""
 msgid "Selecting this replaces the current signed-in default when the role is created."
 msgstr ""
 
+msgid "Send an email after a response is saved."
+msgstr ""
+
+msgid "Send only when conditions match"
+msgstr ""
+
 msgid "Sender identity"
 msgstr ""
 
@@ -2779,7 +2929,16 @@ msgstr ""
 msgid "Show latest posts"
 msgstr ""
 
+msgid "Show message"
+msgstr ""
+
+msgid "Show page"
+msgstr ""
+
 msgid "Shown after a response is accepted."
+msgstr ""
+
+msgid "Shown when no conditional rule matches."
 msgstr ""
 
 msgid "Sign in"
@@ -2944,6 +3103,9 @@ msgstr ""
 msgid "Stopping…"
 msgstr ""
 
+msgid "Subject"
+msgstr ""
+
 msgid "Submit button"
 msgstr ""
 
@@ -3095,6 +3257,9 @@ msgid "The extension changed. Review the previous result."
 msgstr ""
 
 msgid "The extension screen could not be loaded."
+msgstr ""
+
+msgid "The form could not be duplicated. Try again."
 msgstr ""
 
 msgid "The form will accept responses wherever it is embedded."

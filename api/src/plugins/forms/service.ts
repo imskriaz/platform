@@ -7,6 +7,7 @@ import type {
   FormDefinition,
   FormPage,
   FormSubmissionPage,
+  FormSubmissionDetail,
   FormSubmissionReceipt,
   FormsActivationGate,
   FormsActor,
@@ -123,7 +124,8 @@ export class FormsService {
       this.#audience.resolve(tenant, actor),
     ]);
     if (!audience.networkMember) throw new FormsForbiddenError();
-    return { ...form, schema: projectFieldSchemaForAudience(form.schema, audience.context) };
+    const { notifications: _notifications, ...published } = form;
+    return { ...published, schema: projectFieldSchemaForAudience(form.schema, audience.context) };
   }
 
   async submit(
@@ -170,7 +172,23 @@ export class FormsService {
       tenant,
       adminRequestContext(tenant, actor),
       formId(rawFormId),
-      formsPageInput(page.limit, page.offset),
+      formsPageInput(page.limit, page.offset, page.search),
+    );
+  }
+
+  async getSubmission(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawSubmissionKey: unknown,
+  ): Promise<FormSubmissionDetail> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.submissions', 'view');
+    return this.#repository.getSubmission(
+      tenant,
+      adminRequestContext(tenant, actor),
+      formId(rawFormId),
+      submissionKey(rawSubmissionKey),
     );
   }
 

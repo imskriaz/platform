@@ -4,6 +4,7 @@ import type {
   FormListQuery,
   FormPage,
   FormSubmissionPage,
+  FormSubmissionDetail,
   SubmitFormInput,
   SubmitFormResult,
   UpdateFormInput,
@@ -48,14 +49,19 @@ export function updateForm(formId: string, input: UpdateFormInput): Promise<Form
 
 export function listFormSubmissions(
   formId: string,
-  page: { limit: number; offset: number },
+  page: { limit: number; offset: number; search?: string },
   signal?: AbortSignal,
 ): Promise<FormSubmissionPage> {
   const parameters = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset) });
+  if (page.search) parameters.set('search', page.search);
   return request<FormSubmissionPage>(
     `/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions?${parameters}`,
     { signal },
   );
+}
+
+export function getFormSubmission(formId: string, submissionKey: string, signal?: AbortSignal): Promise<FormSubmissionDetail> {
+  return request<FormSubmissionDetail>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionKey)}`, { signal });
 }
 
 export function getPublicForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {

@@ -1,6 +1,8 @@
-import { validateFieldSchemaDefinition, type FieldSchemaDefinition } from '@platform/field';
+import { normalizeNotification } from '../../core/channels/validation.ts';
+import { flattenFields, validateFieldSchemaDefinition, type FieldSchemaDefinition } from '@platform/field';
 import { InvalidFormInputError } from './errors.ts';
-import { formStatuses, type CreateFormInput, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
+import { compileFormText } from './text-templates.ts';
+import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 
 const MAXIMUM_INPUT_BYTES = 1_000_000;
 const MAXIMUM_ANSWERS = 500;
@@ -23,21 +25,119 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   const input = object(value);
   exactKeys(input, [
     'name', 'status', 'description', 'submit_label',
-    'confirmation_message', 'revision', 'schema',
+    'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'revision', 'schema',
   ]);
   const status = input.status;
   if (!formStatuses.includes(status as never)) invalid();
   const revision = boundedString(input.revision, 43, 43);
   if (!REVISION_PATTERN.test(revision)) invalid();
+  const confirmation = input.confirmation === undefined ? undefined : confirmationInput(input.confirmation);
+  const confirmations = input.confirmations === undefined ? undefined : confirmationsInput(input.confirmations);
+  const schema = validateFieldSchemaDefinition(input.schema, { contextKey: 'form' });
+  const fields = new Set(flattenFields(schema.groups).filter((field) => !field.input.remove_field).map((field) => field.key));
+  if (confirmations?.some((rule) => rule.conditions.some((condition) => !fields.has(condition.field_key)))) invalid();
+  const notifications = input.notifications === undefined ? undefined : notificationsInput(input.notifications, fields);
+  const confirmationMessage = boundedString(input.confirmation_message, 4_000, 1);
+  for (const message of [confirmationMessage, ...(confirmation ? [confirmation.message] : []), ...(confirmations ?? []).map((rule) => rule.confirmation.message)]) validateFormText(message, fields);
   return {
     name: boundedTrimmedString(input.name, 200),
     status: status as UpdateFormInput['status'],
     description: boundedString(input.description, 4_000, 0),
     submit_label: boundedTrimmedString(input.submit_label, 80),
-    confirmation_message: boundedString(input.confirmation_message, 4_000, 1),
+    confirmation_message: confirmationMessage,
+    ...(confirmation ? { confirmation } : {}),
+    ...(confirmations ? { confirmations } : {}),
+    ...(notifications ? { notifications } : {}),
     revision,
-    schema: validateFieldSchemaDefinition(input.schema, { contextKey: 'form' }),
+    schema,
   };
+}
+
+function confirmationsInput(value: unknown): FormConfirmationRule[] {
+  if (!Array.isArray(value) || value.length > 20) invalid();
+  const keys = new Set<string>();
+  return value.map((raw) => {
+    const input = object(raw);
+    exactKeys(input, ['key', 'name', 'match', 'conditions', 'confirmation']);
+    const key = boundedTrimmedString(input.key, 80);
+    if (keys.has(key)) invalid();
+    keys.add(key);
+    const name = boundedTrimmedString(input.name, 160);
+    return { key, name, ...conditionGroupInput({ match: input.match, conditions: input.conditions }), confirmation: confirmationInput(input.confirmation) };
+  });
+}
+
+function conditionGroupInput(value: unknown): Pick<FormConfirmationRule, 'match' | 'conditions'> {
+  const input = object(value);
+  exactKeys(input, ['match', 'conditions']);
+  if (input.match !== 'all' && input.match !== 'any') invalid();
+  if (!Array.isArray(input.conditions) || input.conditions.length > 20) invalid();
+  const conditions = input.conditions.map((condition) => {
+    const item = object(condition);
+    exactKeys(item, ['field_key', 'operator', 'value']);
+    const field_key = boundedString(item.field_key, 100, 1);
+    if (!formConfirmationConditionOperators.includes(item.operator as never)) invalid();
+    const operator = item.operator as FormConfirmationCondition['operator'];
+    const value = item.value === undefined ? undefined : boundedString(item.value, 500, 0);
+    if ((operator === 'is_empty' || operator === 'is_not_empty') && value !== undefined) invalid();
+    if ((operator !== 'is_empty' && operator !== 'is_not_empty') && value === undefined) invalid();
+    return { field_key, operator, ...(value === undefined ? {} : { value }) };
+  });
+  return { match: input.match, conditions };
+}
+
+export function notificationsInput(value: unknown, fields?: ReadonlySet<string>): FormNotification[] {
+  if (!Array.isArray(value) || value.length > 20) invalid();
+  const keys = new Set<string>();
+  return value.map((raw) => {
+    const input = object(raw);
+    exactKeys(input, ['key', 'enabled', 'to', 'subject', 'body', 'condition']);
+    const key = boundedTrimmedString(input.key, 80);
+    if (typeof input.enabled !== 'boolean' || !Array.isArray(input.to) || input.to.length < 1 || input.to.length > 20) invalid();
+    if (keys.has(key)) invalid();
+    keys.add(key);
+    const subject = boundedString(input.subject, 240, 1);
+    const body = boundedString(input.body, 8_000, 1);
+    validateFormText(subject, fields);
+    validateFormText(body, fields);
+    const to = input.to.map((recipient) => {
+      try {
+        return normalizeNotification({ type: 'mail', recipient: boundedTrimmedString(recipient, 254), subject, body, notificationType: 'forms.submission', idempotencyKey: 'forms.validation' }).recipient;
+      } catch { invalid(); }
+    });
+    if (new Set(to).size !== to.length) invalid();
+    const condition = input.condition === undefined ? undefined : conditionGroupInput(input.condition);
+    if (fields && condition?.conditions.some((entry) => !fields.has(entry.field_key))) invalid();
+    return { key, enabled: input.enabled, to, subject, body, ...(condition ? { condition } : {}) };
+  });
+}
+
+function validateFormText(source: string, fields?: ReadonlySet<string>): void {
+  try { compileFormText(source, fields); }
+  catch { invalid(); }
+}
+
+function confirmationInput(value: unknown): FormConfirmation {
+  const input = object(value);
+  exactKeys(input, ['type', 'message', 'page', 'url']);
+  if (!formConfirmationTypes.includes(input.type as never)) invalid();
+  const message = boundedString(input.message, 4_000, 1);
+  const page = input.page === undefined ? undefined : boundedTrimmedString(input.page, 500);
+  const url = input.url === undefined ? undefined : boundedTrimmedString(input.url, 2_000);
+  if (input.type === 'page' && (!page || !/^\/(?!\/)[^\s]*$/u.test(page))) invalid();
+  if (input.type === 'redirect' && (!url || !safeRedirectUrl(url))) invalid();
+  if (input.type !== 'page' && page !== undefined) invalid();
+  if (input.type !== 'redirect' && url !== undefined) invalid();
+  return { type: input.type as FormConfirmation['type'], message, ...(page ? { page } : {}), ...(url ? { url } : {}) };
+}
+
+function safeRedirectUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
 }
 
 export function submitFormInput(value: unknown): SubmitFormInput {
@@ -72,11 +172,13 @@ export function submissionKey(value: unknown): string {
   return key;
 }
 
-export function formsPageInput(limit: unknown, offset: unknown): FormsPageInput {
-  return {
+export function formsPageInput(limit: unknown, offset: unknown, rawSearch?: unknown): FormsPageInput {
+  const result: FormsPageInput = {
     limit: boundedInteger(limit, 20, 1, 100),
     offset: boundedInteger(offset, 0, 0, 1_000_000),
   };
+  if (rawSearch !== undefined) result.search = boundedTrimmedString(rawSearch, 200);
+  return result;
 }
 
 export function formsListInput(value: unknown): FormsListInput {

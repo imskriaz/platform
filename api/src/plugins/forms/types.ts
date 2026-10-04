@@ -30,10 +30,35 @@ export type FormSummary = {
   revision: string;
 };
 
+export const formConfirmationTypes = ['message', 'page', 'redirect'] as const;
+export type FormConfirmationType = (typeof formConfirmationTypes)[number];
+export type FormConfirmation = {
+  type: FormConfirmationType;
+  message: string;
+  page?: string;
+  url?: string;
+};
+export const formConfirmationConditionOperators = ['equals', 'not_equals', 'contains', 'is_empty', 'is_not_empty'] as const;
+export type FormConfirmationConditionOperator = (typeof formConfirmationConditionOperators)[number];
+export type FormConfirmationCondition = { field_key: string; operator: FormConfirmationConditionOperator; value?: string };
+export type FormConfirmationRule = { key: string; name: string; match: 'all' | 'any'; conditions: FormConfirmationCondition[]; confirmation: FormConfirmation };
+export type FormNotification = {
+  condition?: Pick<FormConfirmationRule, 'match' | 'conditions'>;
+  key: string;
+  enabled: boolean;
+  to: string[];
+  subject: string;
+  body: string;
+};
+
 export type FormDefinition = FormSummary & {
   description: string;
   submit_label: string;
   confirmation_message: string;
+  /** Optional during the clean metadata cutover; absent rows use the message default. */
+  confirmation?: FormConfirmation;
+  confirmations?: FormConfirmationRule[];
+  notifications?: FormNotification[];
   schema: FieldSchemaDefinition;
 };
 
@@ -52,6 +77,9 @@ export type UpdateFormInput = {
   description: string;
   submit_label: string;
   confirmation_message: string;
+  confirmation?: FormConfirmation;
+  confirmations?: FormConfirmationRule[];
+  notifications?: FormNotification[];
   schema: FieldSchemaDefinition;
   revision: string;
 };
@@ -98,8 +126,17 @@ export type FormSubmissionPage = {
   items: FormSubmissionSummary[];
   page: { limit: number; offset: number; total: number };
 };
+export type FormSubmissionAnswer = {
+  field_key: string;
+  occurrence_path: string[];
+  value_kind: FieldValueKind;
+  value: unknown;
+};
+export type FormSubmissionDetail = FormSubmissionSummary & {
+  answers: FormSubmissionAnswer[];
+};
 
-export type FormsPageInput = { limit: number; offset: number };
+export type FormsPageInput = { limit: number; offset: number; search?: string };
 export type FormsListInput = FormsPageInput & { status?: FormStatus; search?: string };
 
 export type FormsRequestContext = {
@@ -203,6 +240,12 @@ export interface FormsRepositoryContract {
     formId: string,
     page: FormsPageInput,
   ): Promise<FormSubmissionPage>;
+  getSubmission(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    submissionKey: string,
+  ): Promise<FormSubmissionDetail>;
 }
 
 export type FormsTransactionRunner = <T>(

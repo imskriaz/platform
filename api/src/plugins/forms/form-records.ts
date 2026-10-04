@@ -3,7 +3,8 @@ import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { InvalidStoredFormError } from './errors.ts';
-import type { FormDefinition, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
+import { notificationsInput } from './validation.ts';
+import type { FormConfirmation, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
 
 export type FormRow = {
   id: string;
@@ -14,6 +15,8 @@ export type FormRow = {
   description: string;
   submit_label: string;
   confirmation_message: string;
+  confirmation_config: string | null;
+  notifications_config: string | null;
   submission_count: string;
   schema_updated_at: Date;
   created_at: Date;
@@ -95,6 +98,14 @@ export function formSelect(): string {
              SELECT meta.value_text FROM form_meta AS meta
              WHERE meta.form_id = form.id AND meta.meta_key = 'confirmation_message' AND meta.value_kind = 'text'
            ), 'Your response has been received.') AS confirmation_message,
+           (
+             SELECT meta.value_text FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'confirmation_config' AND meta.value_kind = 'text'
+           ) AS confirmation_config,
+           (
+             SELECT meta.value_text FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'notifications_config' AND meta.value_kind = 'text'
+           ) AS notifications_config,
            (SELECT COUNT(DISTINCT data.submission_key)::TEXT
             FROM form_data AS data WHERE data.form_id = form.id) AS submission_count,
            COALESCE((
@@ -131,6 +142,9 @@ export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDef
     description: row.description,
     submit_label: row.submit_label,
     confirmation_message: row.confirmation_message,
+    ...(parseConfirmation(row.confirmation_config) ? { confirmation: parseConfirmation(row.confirmation_config) } : {}),
+    ...(parseConfirmations(row.confirmation_config) ? { confirmations: parseConfirmations(row.confirmation_config) } : {}),
+    ...(parseNotifications(row.notifications_config) ? { notifications: parseNotifications(row.notifications_config) } : {}),
   };
   return { ...summary, ...metadata, schema, revision: revisionFor({ ...stable, ...metadata, schema }) };
 }
@@ -155,6 +169,9 @@ export function formSummary(row: FormRow): FormSummary {
       description: row.description,
       submit_label: row.submit_label,
       confirmation_message: row.confirmation_message,
+      ...(parseConfirmation(row.confirmation_config) ? { confirmation: parseConfirmation(row.confirmation_config) } : {}),
+      ...(parseConfirmations(row.confirmation_config) ? { confirmations: parseConfirmations(row.confirmation_config) } : {}),
+      ...(parseNotifications(row.notifications_config) ? { notifications: parseNotifications(row.notifications_config) } : {}),
       schema_updated_at: databaseTimestamp(row.schema_updated_at),
     }),
   };
@@ -166,14 +183,20 @@ export function matchesReplacement(current: FormDefinition, input: UpdateFormInp
     && current.description === input.description
     && current.submit_label === input.submit_label
     && current.confirmation_message === input.confirmation_message
+    && JSON.stringify(current.confirmation ?? null) === JSON.stringify(input.confirmation ?? null)
+    && JSON.stringify(current.confirmations ?? null) === JSON.stringify(input.confirmations ?? null)
+    && JSON.stringify(current.notifications ?? null) === JSON.stringify(input.notifications ?? null)
     && JSON.stringify(current.schema) === JSON.stringify(input.schema);
 }
 
-export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message'> {
+export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications'> {
   return {
     description: '',
     submit_label: 'Submit',
     confirmation_message: 'Your response has been received.',
+    confirmation: { type: 'message', message: 'Your response has been received.' },
+    confirmations: [],
+    notifications: [],
   };
 }
 
@@ -181,7 +204,7 @@ export async function replaceFormMeta(
   client: PoolClient,
   tenant: TenantContext,
   formId: string,
-  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message'>,
+  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications'>,
 ): Promise<void> {
   const entries = [
     ['description', input.description],
@@ -199,6 +222,57 @@ export async function replaceFormMeta(
                     value_boolean = NULL, value_timestamp = NULL, value_json = NULL
     `, [tenant.network_id, tenant.site_id, formId, key, value]);
   }
+  {
+    const confirmation = {
+      ...(input.confirmation ?? { type: 'message' as const, message: input.confirmation_message }),
+      rules: input.confirmations ?? [],
+    };
+    await client.query(`
+      INSERT INTO form_meta (network_id, site_id, form_id, meta_key, value_kind, value_text)
+      VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, 'confirmation_config', 'text', $4)
+      ON CONFLICT (form_id, meta_key) DO UPDATE SET value_kind = 'text', value_text = EXCLUDED.value_text,
+        value_integer = NULL, value_decimal = NULL, value_boolean = NULL, value_timestamp = NULL, value_json = NULL
+    `, [tenant.network_id, tenant.site_id, formId, JSON.stringify(confirmation)]);
+  }
+  {
+    await client.query(`
+      INSERT INTO form_meta (network_id, site_id, form_id, meta_key, value_kind, value_text)
+      VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, 'notifications_config', 'text', $4)
+      ON CONFLICT (form_id, meta_key) DO UPDATE SET value_kind = 'text', value_text = EXCLUDED.value_text,
+        value_integer = NULL, value_decimal = NULL, value_boolean = NULL, value_timestamp = NULL, value_json = NULL
+    `, [tenant.network_id, tenant.site_id, formId, JSON.stringify(input.notifications ?? [])]);
+  }
+}
+
+function parseConfirmation(value: string | null): FormConfirmation | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = JSON.parse(value) as Partial<FormConfirmation>;
+    if ((parsed.type === 'message' || parsed.type === 'page' || parsed.type === 'redirect') && typeof parsed.message === 'string') {
+      if (parsed.type === 'page' && typeof parsed.page !== 'string') return undefined;
+      if (parsed.type === 'redirect' && typeof parsed.url !== 'string') return undefined;
+      return { type: parsed.type, message: parsed.message,
+        ...(parsed.type === 'page' ? { page: parsed.page } : {}),
+        ...(parsed.type === 'redirect' ? { url: parsed.url } : {}),
+      };
+    }
+  } catch { /* Invalid optional metadata falls back to the legacy message. */ }
+  return undefined;
+}
+
+function parseConfirmations(value: string | null): FormConfirmationRule[] | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = JSON.parse(value) as { rules?: unknown };
+    if (!Array.isArray(parsed.rules)) return undefined;
+    return parsed.rules as FormConfirmationRule[];
+  } catch { return undefined; }
+}
+
+function parseNotifications(value: string | null): FormNotification[] | undefined {
+  if (value === null || value === undefined) return undefined;
+  try { return notificationsInput(JSON.parse(value)); }
+  catch { throw new InvalidStoredFormError(); }
 }
 
 export function databaseTimestamp(value: Date): string {

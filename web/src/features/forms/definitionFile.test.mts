@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createFieldDefinition, createFieldGroupDefinition } from '@platform/field';
+import { exportFormDefinition, importFormDefinition } from './definitionFile';
+import type { FormDefinition } from './types';
+
+const destination: FormDefinition = {
+  id: '9', name: 'Destination', view_count: 0, status: 'draft', description: '', submit_label: 'Submit',
+  confirmation_message: 'Received.', submission_count: 0, created_at: '2026-10-04T00:00:00.000Z', updated_at: '2026-10-04T00:00:00.000Z',
+  schema: { context_key: 'form', schema_key: 'form-destination', revision: 'A'.repeat(43), groups: [{ key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [], step: { key: 'step_1', label: 'Page 1', sort_order: 0 } }] },
+  revision: 'B'.repeat(43),
+};
+
+test('exports portable definitions without persisted ids', () => {
+  const text = exportFormDefinition(destination);
+  assert.match(text, /"version": 1/u);
+  assert.doesNotMatch(text, /"id"/u);
+});
+
+test('imports a bounded schema while preserving destination identity and revision', () => {
+  const imported = importFormDefinition(exportFormDefinition({ ...destination, name: 'Imported' }), destination);
+  assert.equal(imported.id, destination.id);
+  assert.equal(imported.revision, destination.revision);
+  assert.equal(imported.name, 'Imported');
+  assert.equal(imported.schema.schema_key, destination.schema.schema_key);
+});
+
+test('duplication preserves the destination schema identity and removes stored group ids', () => {
+  const source = { ...destination, id: '7', schema: { ...destination.schema, schema_key: 'source-schema', groups: destination.schema.groups.map((group) => ({ ...group, id: '70' })) } };
+  const copy = importFormDefinition(exportFormDefinition(source), destination);
+  assert.equal(copy.id, '9');
+  assert.equal(copy.schema.schema_key, destination.schema.schema_key);
+  assert.equal(copy.schema.revision, destination.schema.revision);
+  assert.equal(copy.schema.groups[0]?.id, undefined);
+});
+
+test('rejects malformed, unknown-key, and oversized definition files', () => {
+  assert.throws(() => importFormDefinition('{"version":1,"name":"x","schema":{}}', destination));
+  assert.throws(() => importFormDefinition(JSON.stringify({ version: 1, name: 'x', schema: destination.schema, extra: true }), destination));
+  assert.throws(() => importFormDefinition('x'.repeat(1_000_001), destination));
+});
+
+test('rejects duplicate confirmation identities, removed fields and oversized condition lists', () => {
+  const rule = { key: 'vip', name: 'VIP', match: 'all', conditions: [], confirmation: { type: 'message', message: 'VIP' } };
+  const file = JSON.parse(exportFormDefinition(destination));
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...file, confirmations: [rule, rule] }), destination));
+  const condition = { field_key: 'removed', operator: 'is_empty' };
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...file, confirmations: [{ ...rule, conditions: [condition] }] }), destination));
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...file, confirmations: [{ ...rule, conditions: Array.from({ length: 21 }, () => condition) }] }), destination));
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...file, confirmations: [{ ...rule, conditions: [{ ...condition, value: 'old' }] }] }), destination));
+});
+
+test('preserves optional notification routing through portable export and import', () => {
+  const source: FormDefinition = {
+    ...destination,
+    schema: { ...destination.schema, groups: [createFieldGroupDefinition({ key: 'main', label: 'Main', fields: [createFieldDefinition({ key: 'membership', label: 'Membership' })] })] },
+    notifications: [
+      { key: 'all-responses', enabled: true, to: ['owner@example.test'], subject: 'Response', body: 'Received.' },
+      { key: 'vip', enabled: true, to: ['vip@example.test'], subject: 'VIP response', body: 'Received.', condition: { match: 'any', conditions: [{ field_key: 'membership', operator: 'equals', value: 'vip' }] } },
+      { key: 'empty', enabled: false, to: ['owner@example.test'], subject: 'Inactive', body: 'Received.', condition: { match: 'all', conditions: [] } },
+    ],
+  };
+  const imported = importFormDefinition(exportFormDefinition(source), destination);
+  assert.deepEqual(imported.notifications, source.notifications);
+  assert.equal(Object.hasOwn(imported.notifications![0]!, 'condition'), false);
+});
+
+test('rejects malformed notification groups and stale fields without changing the destination', () => {
+  const field = createFieldDefinition({ key: 'membership', label: 'Membership' });
+  const file = JSON.parse(exportFormDefinition({ ...destination, schema: { ...destination.schema, groups: [createFieldGroupDefinition({ key: 'main', label: 'Main', fields: [field] })] } }));
+  const notification = { key: 'vip', enabled: true, to: ['owner@example.test'], subject: 'VIP response', body: 'Received.' };
+  const condition = { field_key: 'membership', operator: 'equals', value: 'vip' };
+  for (const group of [null, [], {}, { match: 'some', conditions: [] }, { match: 'all', conditions: [], extra: true }, { match: 'all', conditions: Array.from({ length: 21 }, () => condition) }, { match: 'all', conditions: [{ ...condition, field_key: 'missing' }] }, { match: 'all', conditions: [{ ...condition, operator: 'is_empty' }] }, { match: 'all', conditions: [{ field_key: 'membership', operator: 'equals' }] }, { match: 'all', conditions: [{ ...condition, extra: true }] }, { match: 'all', conditions: [{ ...condition, value: 'x'.repeat(501) }] }]) {
+    assert.throws(() => importFormDefinition(JSON.stringify({ ...file, notifications: [{ ...notification, condition: group }] }), destination));
+  }
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...file, notifications: [{ ...notification, extra: true }] }), destination));
+  const removed = { ...field, input: { ...field.input, remove_field: true } };
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...file, schema: { ...file.schema, groups: [createFieldGroupDefinition({ key: 'main', label: 'Main', fields: [removed] })] }, notifications: [{ ...notification, condition: { match: 'all', conditions: [condition] } }] }), destination));
+  assert.equal(destination.name, 'Destination');
+  assert.equal(destination.notifications, undefined);
+});
+
+test('imports merge tags only in text content and rejects missing field or unknown references everywhere', () => {
+  const schema = { ...destination.schema, groups: [createFieldGroupDefinition({ key: 'main', label: 'Main', fields: [createFieldDefinition({ key: 'name', label: 'Name' })] })] };
+  const file = JSON.parse(exportFormDefinition({ ...destination, schema }));
+  const notice = { key: 'owner', enabled: true, to: ['owner@example.test'], subject: '{{ form.name }}', body: '{{ field("name") }}' };
+  const good = { ...file, confirmation_message: '{{ field("name") }}', confirmation: { type: 'redirect', message: '{{ form.name }}', url: 'https://example.test/thanks' }, notifications: [notice] };
+  assert.equal(importFormDefinition(JSON.stringify(good), destination).notifications![0]!.body, notice.body);
+  for (const invalid of [
+    { ...good, confirmation_message: '{{ field("removed") }}' },
+    { ...good, confirmation: { ...good.confirmation, message: '{{ form.secret }}' } },
+    { ...good, confirmations: [{ key: 'one', name: 'One', match: 'all', conditions: [], confirmation: { type: 'message', message: '{{ eval("name") }}' } }] },
+    { ...good, notifications: [{ ...notice, subject: '{{ field(name) }}' }] },
+    { ...good, notifications: [{ ...notice, body: '{{ field("removed") }}' }] },
+  ]) assert.throws(() => importFormDefinition(JSON.stringify(invalid), destination));
+});
