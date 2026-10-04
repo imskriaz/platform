@@ -5,6 +5,9 @@ import test from 'node:test';
 const source = await readFile(new URL('./FormEditorWorkspace.tsx', import.meta.url), 'utf8');
 
 test('uses the compact Gutenberg-style form work surface with connected views', () => {
+  assert.match(source, /useSearchParams/);
+  assert.match(source, /editorSectionFromSearch/);
+  assert.match(source, /params\.set\('section'/);
   assert.match(source, /id="form-switcher"/);
   assert.match(source, /placeholder=\{__\('Search forms'\)\}/);
   assert.match(source, /__\('Manage all forms'\)/);

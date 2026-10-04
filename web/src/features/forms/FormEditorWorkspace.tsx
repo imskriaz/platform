@@ -27,7 +27,7 @@ import {
 } from '@platform/ui';
 import { CheckCircle2, ChevronDown, Circle, CircleAlert, FileDown, LoaderCircle, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
@@ -40,18 +40,38 @@ import { PdfExportPreview } from './PdfExportPreview';
 
 type EditorSection = 'edit' | 'settings' | 'confirmations' | 'pdf';
 
+const editorSections = new Set<EditorSection>(['edit', 'settings', 'confirmations', 'pdf']);
+
+function editorSectionFromSearch(searchParams: URLSearchParams): EditorSection {
+  const value = searchParams.get('section');
+  return value && editorSections.has(value as EditorSection) ? value as EditorSection : 'edit';
+}
+
 export function FormEditorWorkspace({ formId }: { formId: string }) {
   const __ = useAdminTranslations();
   const navigate = useNavigate();
   const siteHref = useSiteHref();
+  const [searchParams, setSearchParams] = useSearchParams();
   const query = useAdminForm(formId);
   const formsQuery = useAdminForms({ limit: 100, offset: 0 });
   const update = useUpdateForm({ onSuccess: (saved) => { setDraft(saved); setReviewOpen(false); } });
   const [draft, setDraft] = useState<FormDefinition>();
-  const [section, setSection] = useState<EditorSection>('edit');
+  const [section, setSectionState] = useState<EditorSection>(() => editorSectionFromSearch(searchParams));
   const [reviewOpen, setReviewOpen] = useState(false);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [activePageKey, setActivePageKey] = useState<string>();
+
+  const setSection = (next: EditorSection) => {
+    setSectionState(next);
+    const params = new URLSearchParams(searchParams);
+    if (next === 'edit') params.delete('section');
+    else params.set('section', next);
+    setSearchParams(params);
+  };
+
+  useEffect(() => {
+    setSectionState(editorSectionFromSearch(searchParams));
+  }, [searchParams]);
 
   useEffect(() => {
     if (query.data && !draft) {
