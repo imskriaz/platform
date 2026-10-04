@@ -313,3 +313,5 @@ latestDraft refs now ensure sequential picker/page actions compose over the
 latest schema. Focused web builder/editor tests:24/24; web types/lint pass.
 A live server cache still showed the old behavior during one reproduction, so
 post-reload browser confirmation remains required after the next dev restart.
+
+Form builder browser clarification: sequential Name insertion followed by Page 2 creation retained the field on Page 1; the active canvas intentionally showed the new empty page. Latest form commits are pushed on feat/node-react-cutover.

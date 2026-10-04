@@ -238,3 +238,5 @@ Stale draft fix: sequential field insertion followed by page creation now
 uses latest schema refs in both shared builder and workspace toolbar callbacks,
 preventing unsaved fields from disappearing. Focused builder/editor tests pass
 24/24; browser confirmation after a fresh dev module reload remains open.
+
+Latest browser clarification: after a fresh dev restart, the authenticated check confirmed Page 1 retains the inserted field when Page 2 is added. The canvas switches to the new empty page by design; the earlier zero-field observation counted only the active page and was not data loss. The latest form commits are pushed on feat/node-react-cutover.
