@@ -299,3 +299,9 @@ The four-viewport Forms render pass remains 24 screens, no overflow/runtime
 errors. The focused resize model suite is 22/22; keyboard browser resize
 interaction was attempted but produced no durable output, so pointer/keyboard
 rendered resize acceptance remains open.
+
+Browser persistence acceptance now covered field insertion: authenticated
+UI picker added Name, inspector Apply closed the modal, Save form persisted one
+field, API read confirmed it, and an authorized UI-compatible restore returned
+200 with the original empty schema. Resize gesture script was inconclusive
+while the server was settling; model and keyboard focused tests remain green.

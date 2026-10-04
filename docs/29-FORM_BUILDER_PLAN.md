@@ -228,3 +228,8 @@ Full post-fix workspace regression: API 1110 passed with 29 database
 environment skips, web 421 passed, zero failures. Core/API/Web types and
 contract/catalog checks passed. Resize model tests are 22/22; the rendered
 resize gesture still needs a durable browser assertion.
+
+Authenticated UI persistence evidence: the field picker added a Name field,
+the inspector Apply action closed the settings surface, Save form persisted the
+field, an API read confirmed it, and the original definition was restored with
+HTTP 200. Resize pointer gesture evidence remains open; model tests pass.
