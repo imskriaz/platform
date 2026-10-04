@@ -169,7 +169,10 @@ export function duplicateField(
         const index = group.fields.findIndex((field) => field.key === fieldKey);
         if (index < 0) return group;
         const fields = [...group.fields];
-        fields.splice(index + 1, 0, { ...structuredClone(group.fields[index]!), key: nextFieldKey });
+        const copy = structuredClone(group.fields[index]!);
+        delete copy.id;
+        copy.conditions = copy.conditions.map((condition) => ({ ...condition, rules: condition.rules.map((rule) => rule.field_key === fieldKey ? { ...rule, field_key: nextFieldKey } : rule) }));
+        fields.splice(index + 1, 0, { ...copy, key: nextFieldKey });
         return { ...group, fields: reindex(fields) };
       }),
     },
@@ -181,16 +184,31 @@ export function removeSelection(
   selection: FieldSelection,
 ): FieldSchemaDefinition {
   if (selection.kind === 'field') {
-    return {
+    return cleanRemovedReferences({
       ...schema,
       groups: mapGroups(schema.groups, (group) => ({
         ...group,
         fields: reindex(group.fields.filter((field) => field.key !== selection.key)),
       })),
-    };
+    });
   }
   if (schema.groups.length === 1 && schema.groups[0]?.key === selection.key) return schema;
-  return { ...schema, groups: reindexRootGroups(removeGroup(schema.groups, selection.key)) };
+  return cleanRemovedReferences({ ...schema, groups: reindexRootGroups(removeGroup(schema.groups, selection.key)) });
+}
+
+function cleanRemovedReferences(schema: FieldSchemaDefinition): FieldSchemaDefinition {
+  const keys = new Set(flattenFields(schema.groups).map((field) => field.key));
+  return { ...schema, groups: mapGroups(schema.groups, (group) => ({ ...group, fields: group.fields.map((field) => {
+    const next = { ...field, conditions: field.conditions.filter((condition) => condition.rules.every((rule) => keys.has(rule.field_key))) };
+    if (next.options?.type === 'delegate' && !keys.has(next.options.delegate_field_key!)) next.options = { type: 'entries', entries: [] };
+    if (next.default?.type === 'delegate' && !keys.has(next.default.delegate_field_key!)) delete next.default;
+    if (next.suggestions) {
+      const mappings = next.suggestions.mappings.filter((mapping) => keys.has(mapping.target_field_key));
+      if (next.suggestions.source.type === 'delegate' && !keys.has(next.suggestions.source.delegate_field_key!)) delete next.suggestions;
+      else next.suggestions = { ...next.suggestions, mappings, enabled: next.suggestions.enabled && (next.suggestions.mode !== 'auto_fill' || mappings.length > 0) };
+    }
+    return next;
+  }) })) };
 }
 
 export function moveSelection(
@@ -339,7 +357,10 @@ function optionSource(values: readonly string[]): NonNullable<FieldDefinition['o
 export function insertionGroupKey(
   schema: FieldSchemaDefinition,
   selection?: FieldSelection,
+  activePageKey?: string,
 ): string | undefined {
+  const page = schema.groups.find((group) => group.key === activePageKey);
+  if (page) return insertionGroupKey({ ...schema, groups: [page] }, selection);
   if (selection?.kind === 'group' && findGroup(schema, selection.key)) return selection.key;
   if (selection?.kind === 'field') {
     const owner = flattenGroups(schema.groups).find((group) =>

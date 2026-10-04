@@ -248,7 +248,7 @@ export function FieldSchemaBuilder({
 
   const createBasicElement = (fieldType: FieldType, label: string, preset: FieldPreset = 'default') => {
     let schema = definition;
-    let groupKey = insertionGroupKey(schema, selection);
+    let groupKey = insertionGroupKey(schema, selection, activePageKey);
     let createdPageKey: string | undefined;
     if (!groupKey) {
       const page = addPage(schema);
@@ -287,7 +287,7 @@ export function FieldSchemaBuilder({
 
   const createContainerElement = () => {
     let schema = definition;
-    let parentKey = insertionGroupKey(schema, selection);
+    let parentKey = insertionGroupKey(schema, selection, activePageKey);
     let createdPageKey: string | undefined;
     if (!parentKey) {
       const page = addPage(schema);
@@ -339,19 +339,21 @@ export function FieldSchemaBuilder({
   };
 
   const duplicateFieldElement = (fieldKey: string) => {
+    if (mode !== 'definition') return;
     const result = duplicateField(definition, fieldKey);
     onChange(result.schema);
     setSelection({ kind: 'field', key: result.fieldKey });
   };
 
   const removeFieldElement = (fieldKey: string) => {
+    if (mode !== 'definition') return;
     onChange(removeSelection(definition, { kind: 'field', key: fieldKey }));
     if (selection?.kind === 'field' && selection.key === fieldKey) setSelection(undefined);
   };
 
   const beginPointerDrag = (fieldKey: string, event: React.PointerEvent<HTMLElement>) => {
     const actionButton = (event.target as HTMLElement).closest<HTMLButtonElement>('button[aria-label]');
-    if (event.button !== 0 || actionButton || (event.target as HTMLElement).closest('input, textarea, select')) return;
+    if (mode !== 'definition' || event.button !== 0 || actionButton || (event.target as HTMLElement).closest('input, textarea, select')) return;
     pointerDrag.current = { fieldKey, startX: event.clientX, startY: event.clientY, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -410,6 +412,7 @@ export function FieldSchemaBuilder({
                   {!showPageNavigation && activePageKey && group.key === activePageKey && <button type="button" className="absolute right-2 top-2 z-20 grid min-h-10 min-w-10 place-items-center border border-[var(--border-strong)] bg-white text-[var(--text-secondary)] shadow-sm hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
                   <PreviewGroup
                     group={group}
+                    structuralEditing={mode === 'definition'}
                     isPage
                     draggedFieldKey={draggedFieldKey}
                     draggedPaletteField={draggedPaletteField}
@@ -608,6 +611,7 @@ function PreviewGroup({
   draggedPaletteField,
   group,
   isPage = false,
+  structuralEditing = true,
   onDragEnd,
   onDragStart,
   onDropField,
@@ -626,6 +630,7 @@ function PreviewGroup({
   draggedPaletteField?: PaletteField;
   group: FieldGroupDefinition;
   isPage?: boolean;
+  structuralEditing?: boolean;
   selection?: FieldSelection;
   onDragEnd: () => void;
   onDragStart: (fieldKey: string) => void;
@@ -667,7 +672,7 @@ function PreviewGroup({
       >
         {group.fields.filter((field) => !field.input.remove_field).map((field, index) => (
           <div
-            draggable
+            draggable={structuralEditing}
             key={field.key}
             data-field-key={field.key}
             className={`group relative col-span-12 min-w-0 border bg-white sm:col-span-[var(--field-span)] ${draggedFieldKey === field.key ? 'opacity-50' : ''} ${selection?.kind === 'field' && selection.key === field.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-transparent hover:border-[#8c8f94]'}`}
@@ -692,13 +697,13 @@ function PreviewGroup({
             }}
           >
             <div className="absolute right-1 top-1 z-20 flex items-center border border-[var(--border-strong)] bg-white text-[11px] text-[var(--text-secondary)] shadow-sm opacity-100 sm:-top-3 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-              <span className="grid h-7 w-7 cursor-grab place-items-center" title="Drag field"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /></span>
+              {structuralEditing && <span className="grid h-7 w-7 cursor-grab place-items-center" title="Drag field"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /></span>}
               <span className="border-l border-[var(--border)] px-1.5">{field.general.width}/12{field.repeat && ' · R'}</span>
-              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} narrower`} title="Narrower" onClick={() => onResizeField(field.key, -1)}><Minus className="h-3.5 w-3.5" /></button>
-              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} wider`} title="Wider" onClick={() => onResizeField(field.key, 1)}><Plus className="h-3.5 w-3.5" /></button>
-              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Duplicate ${field.general.label}`} title="Duplicate" onClick={() => onDuplicateField(field.key)}><Copy className="h-3.5 w-3.5" /></button>
+              {structuralEditing && <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} narrower`} title="Narrower" onClick={() => onResizeField(field.key, -1)}><Minus className="h-3.5 w-3.5" /></button>}
+              {structuralEditing && <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} wider`} title="Wider" onClick={() => onResizeField(field.key, 1)}><Plus className="h-3.5 w-3.5" /></button>}
+              {structuralEditing && <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Duplicate ${field.general.label}`} title="Duplicate" onClick={() => onDuplicateField(field.key)}><Copy className="h-3.5 w-3.5" /></button>}
               <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Settings for ${field.general.label}`} title="Settings" onClick={() => onEdit({ kind: 'field', key: field.key })}><Settings2 className="h-3.5 w-3.5" /></button>
-              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-red-50 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-red-600" aria-label={`Delete ${field.general.label}`} title="Delete" onClick={() => onRemoveField(field.key)}><Trash2 className="h-3.5 w-3.5" /></button>
+              {structuralEditing && <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-red-50 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-red-600" aria-label={`Delete ${field.general.label}`} title="Delete" onClick={() => onRemoveField(field.key)}><Trash2 className="h-3.5 w-3.5" /></button>}
             </div>
             <div className="block w-full p-3 pt-11 text-left sm:pt-3">
               {field.general.label_visibility === 'visible' && <span className="mb-1 block text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-red-700">*</span>}</span>}
@@ -708,7 +713,7 @@ function PreviewGroup({
           </div>
         ))}
       </div>
-      {group.groups.length > 0 && <div className="mx-2 mb-2 border-l-2 border-[var(--border)] pl-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onResizeField={onResizeField} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
+      {group.groups.length > 0 && <div className="mx-2 mb-2 border-l-2 border-[var(--border)] pl-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} structuralEditing={structuralEditing} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onResizeField={onResizeField} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
     </section>
   );
 }
@@ -742,7 +747,7 @@ function GroupInspector({ group, identityLocked, isPage, onChange }: { group: Fi
         </Control>
         <div className="sm:col-span-2"><Control label="Description" htmlFor="group-description"><textarea id="group-description" className={controlClass} rows={2} maxLength={1000} value={group.description} onChange={(event) => onChange({ ...group, description: event.target.value })} /></Control></div>
         <p className="text-xs text-[var(--text-secondary)] sm:col-span-2">{isPage ? 'Pages define navigation steps and cannot repeat.' : 'Containers group related fields and may repeat as one unit.'}</p>
-        {!isPage && <div className="sm:col-span-2"><RepeatSettings label="Repeat this container" repeat={group.repeat} onChange={(repeat) => onChange({ ...group, repeat })} /></div>}
+        {!isPage && <div className="sm:col-span-2"><RepeatSettings label="Repeat this container" disabled={identityLocked} repeat={group.repeat} onChange={(repeat) => onChange({ ...group, repeat })} /></div>}
     </div>
   );
 }
@@ -776,16 +781,16 @@ function GeneralSettings({ field, identityLocked, onChange }: { field: FieldDefi
     </Control>
     <Control label="Presentation" htmlFor="render-type"><select id="render-type" className={controlClass} value={field.general.render_type} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value as FieldDefinition['general']['render_type'] } })}>{renderTypesForFieldType(field.field_type).map((renderType) => <option key={renderType} value={renderType}>{humanize(renderType)}</option>)}</select></Control>
     {supportsPlaceholder && <Control label="Placeholder" htmlFor="field-placeholder"><Input id="field-placeholder" value={field.general.placeholder} maxLength={300} onChange={(event) => onChange({ ...field, general: { ...field.general, placeholder: event.target.value } })} /></Control>}
-    <div className="sm:col-span-2"><RepeatSettings label="Repeat this field" repeat={field.repeat} onChange={(repeat) => onChange({ ...field, repeat })} /></div>
+    <div className="sm:col-span-2"><RepeatSettings label="Repeat this field" disabled={identityLocked} repeat={field.repeat} onChange={(repeat) => onChange({ ...field, repeat })} /></div>
     <div className="sm:col-span-2"><Control label="Description" htmlFor="field-description"><textarea id="field-description" className={controlClass} rows={2} value={field.general.description} maxLength={1000} onChange={(event) => onChange({ ...field, general: { ...field.general, description: event.target.value } })} /></Control></div>
   </div>;
 }
 
-function RepeatSettings({ label, onChange, repeat }: { label: string; repeat: FieldDefinition['repeat']; onChange: (repeat: FieldDefinition['repeat']) => void }) {
+function RepeatSettings({ label, onChange, repeat, disabled = false }: { disabled?: boolean; label: string; repeat: FieldDefinition['repeat']; onChange: (repeat: FieldDefinition['repeat']) => void }) {
   const enabled = repeat !== undefined;
   const value = repeat ?? { minimum_items: 1, initial_items: 1, maximum_items: 10 };
   return (
-    <fieldset className="border-t border-[var(--border)] pt-4">
+    <fieldset disabled={disabled} className="border-t border-[var(--border)] pt-4">
       <legend className="sr-only">Repeater</legend>
       <Check label={label} checked={enabled} onChange={(checked) => onChange(checked ? value : undefined)} />
       {enabled && (
@@ -994,7 +999,7 @@ function InputSettings({ field, onChange }: { field: FieldDefinition; onChange: 
     {supportsMask && <Control label="Input mask" htmlFor="input-mask"><Input id="input-mask" value={field.input.mask} maxLength={160} onChange={(event) => setInput('mask', event.target.value)} /></Control>}
     <Check label="Read only" checked={field.input.read_only} onChange={(value) => setInput('read_only', value)} />
     {supportsMask && <Check label="Password entry" checked={field.input.password} onChange={(value) => setInput('password', value)} />}
-    <Control label="Edit lock" htmlFor="edit-lock"><select id="edit-lock" className={controlClass} value={field.input.edit_lock} onChange={(event) => setInput('edit_lock', event.target.value as FieldDefinition['input']['edit_lock'])}><option value="none">No lock</option><option value="after_first_save">Lock after first save</option><option value="timed">Timed lock</option></select></Control>
+    <Control label="Edit lock" htmlFor="edit-lock"><select id="edit-lock" className={controlClass} value={field.input.edit_lock} onChange={(event) => { const input = { ...field.input, edit_lock: event.target.value as FieldDefinition['input']['edit_lock'] }; if (input.edit_lock === 'timed') input.edit_lock_seconds = input.edit_lock_seconds ?? 3600; else delete input.edit_lock_seconds; onChange({ ...field, input }); }}><option value="none">No lock</option><option value="after_first_save">Lock after first save</option><option value="timed">Timed lock</option></select></Control>
     {field.input.edit_lock === 'timed' && <Control label="Editable for" htmlFor="edit-lock-seconds" hint="Seconds after the first saved value."><Input id="edit-lock-seconds" type="number" min={60} max={31_536_000} value={field.input.edit_lock_seconds ?? 3600} onChange={(event) => setInput('edit_lock_seconds', Number(event.target.value))} /></Control>}
     <Check label="Redact stored value" checked={field.input.redact} onChange={(value) => setInput('redact', value)} />
     <Check label="Require moderation" checked={field.input.moderation} onChange={(value) => setInput('moderation', value)} />

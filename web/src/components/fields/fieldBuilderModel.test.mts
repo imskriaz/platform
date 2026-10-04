@@ -25,6 +25,34 @@ import {
 
 const empty: FieldSchemaDefinition = { context_key: 'profile', schema_key: 'profile', revision: 'revision', groups: [] };
 
+test('duplicates saved identities independently and rebinds self conditions', () => {
+  const schema = addField(addGroup(empty), 'section_1').schema;
+  const source = schema.groups[0]!.fields[0]!;
+  source.id = '123';
+  source.conditions = [{ key: 'condition_1', match: 'all', rules: [{ field_key: 'field_1', operator: 'equals', value: 'yes' }], impacts: [{ setting: 'input.required', value: true }] }];
+  const result = duplicateField(schema, 'field_1');
+  const duplicate = findField(result.schema, result.fieldKey)!;
+  assert.equal(duplicate.id, undefined);
+  assert.equal(duplicate.conditions[0]?.rules[0]?.field_key, result.fieldKey);
+  assert.equal(findField(schema, 'field_1')?.id, '123');
+});
+
+test('insertion stays within the visible page for stale selections', () => {
+  const schema = addPage(addPage(empty).schema).schema;
+  assert.equal(insertionGroupKey(schema, { kind: 'group', key: 'page_1' }, 'page_2'), 'page_2');
+});
+
+test('removing a field clears dependent rules and sources without mutating the original', () => {
+  const schema = addField(addField(addGroup(empty), 'section_1').schema, 'section_1').schema;
+  const dependent = findField(schema, 'field_2')!;
+  dependent.default = { type: 'delegate', delegate_field_key: 'field_1' };
+  dependent.conditions = [{ key: 'condition_1', match: 'all', rules: [{ field_key: 'field_1', operator: 'equals', value: 'yes' }], impacts: [{ setting: 'input.required', value: true }] }];
+  const next = removeSelection(schema, { kind: 'field', key: 'field_1' });
+  assert.equal(findField(next, 'field_2')?.default, undefined);
+  assert.deepEqual(findField(next, 'field_2')?.conditions, []);
+  assert.equal(dependent.conditions.length, 1);
+});
+
 test('adds ordered groups and fields with stable unique keys', () => {
   const withGroups = addGroup(addGroup(empty));
   assert.deepEqual(withGroups.groups.map(({ key, sort_order }) => ({ key, sort_order })), [
