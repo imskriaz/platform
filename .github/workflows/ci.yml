@@ -92,6 +92,7 @@ jobs:
             kill "$launcher_pid" 2>/dev/null || true
           }
           trap cleanup EXIT
+          node tools/wait-for-ready.mjs
           pnpm --filter @platform/api smoke:runtime
 
   codeql:
