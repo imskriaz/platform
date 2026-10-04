@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { loadEnvironment } from '../../tools/load-env.mjs';
 
 import {
   applyDevelopmentMigrations,
@@ -38,20 +39,21 @@ async function main() {
   // Schema changes run with the dedicated migration role. The runtime role is
   // intentionally denied DDL on `public`, so never use DATABASE_URL when the
   // separate migration credential is configured.
-  const connectionString = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
+  const environment = loadEnvironment({ cwd: path.resolve(scriptDirectory, '../..') });
+  const connectionString = environment.MIGRATION_DATABASE_URL || environment.DATABASE_URL;
   if (!connectionString) throw new Error('MIGRATION_DATABASE_URL or DATABASE_URL is required.');
-  const directories = process.env.MIGRATIONS_DIR
-    ? [path.resolve(process.env.MIGRATIONS_DIR)]
+  const directories = environment.MIGRATIONS_DIR
+    ? [path.resolve(environment.MIGRATIONS_DIR)]
     : defaultMigrationsDirectories;
-  const seedPath = path.resolve(process.env.SEED_FILE || defaultSeedPath);
+  const seedPath = path.resolve(environment.SEED_FILE || defaultSeedPath);
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 60_000 });
   await client.connect();
   try {
     if (command === 'up') await applyMigrations(client, directories);
-    else if (command === 'dev-up') await applyDevelopmentMigrations(client, directories, seedPath, process.env);
+    else if (command === 'dev-up') await applyDevelopmentMigrations(client, directories, seedPath, environment);
     else if (command === 'status') await migrationStatus(client, directories);
     else if (command === 'reset') {
-      await resetDatabase(client, directories, seedPath, process.env.DEVELOPMENT_RESET_DATABASE);
+      await resetDatabase(client, directories, seedPath, environment.DEVELOPMENT_RESET_DATABASE);
     } else {
       console.log(await currentMigrationVersion(client));
     }

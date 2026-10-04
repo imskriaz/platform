@@ -13,7 +13,11 @@ pnpm db:migrate
 npm run dev
 ```
 
-PostgreSQL and `.env` roles must already exist. See [operations](docs/10-OPERATIONS.md), [remaining work](docs/09-ROADMAP.md), and [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
+The migration commands load `.env` automatically and use `MIGRATION_DATABASE_URL`
+when it is configured, keeping schema changes on the dedicated migration role.
+PostgreSQL and the roles in `.env` must already exist. See
+[operations](docs/10-OPERATIONS.md), [remaining work](docs/09-ROADMAP.md), and
+[UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
 
 ## UI development and validation
 
