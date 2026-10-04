@@ -3,7 +3,7 @@ import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { InvalidStoredFormError } from './errors.ts';
-import { notificationsInput } from './validation.ts';
+import { confirmationInput, confirmationsInput, notificationsInput } from './validation.ts';
 import type { FormConfirmation, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
 
 export type FormRow = {
@@ -264,28 +264,19 @@ export async function replaceFormMeta(
 }
 
 function parseConfirmation(value: string | null): FormConfirmation | undefined {
-  if (!value) return undefined;
+  if (value === null || value === undefined) return undefined;
   try {
-    const parsed = JSON.parse(value) as Partial<FormConfirmation>;
-    if ((parsed.type === 'message' || parsed.type === 'page' || parsed.type === 'redirect') && typeof parsed.message === 'string') {
-      if (parsed.type === 'page' && typeof parsed.page !== 'string') return undefined;
-      if (parsed.type === 'redirect' && typeof parsed.url !== 'string') return undefined;
-      return { type: parsed.type, message: parsed.message,
-        ...(parsed.type === 'page' ? { page: parsed.page } : {}),
-        ...(parsed.type === 'redirect' ? { url: parsed.url } : {}),
-      };
-    }
-  } catch { /* Invalid optional metadata falls back to the legacy message. */ }
-  return undefined;
+    const { rules: _rules, ...confirmation } = JSON.parse(value);
+    return confirmationInput(confirmation);
+  } catch { throw new InvalidStoredFormError(); }
 }
 
 function parseConfirmations(value: string | null): FormConfirmationRule[] | undefined {
-  if (!value) return undefined;
+  if (value === null || value === undefined) return undefined;
   try {
-    const parsed = JSON.parse(value) as { rules?: unknown };
-    if (!Array.isArray(parsed.rules)) return undefined;
-    return parsed.rules as FormConfirmationRule[];
-  } catch { return undefined; }
+    const parsed = JSON.parse(value);
+    return confirmationsInput(parsed.rules ?? []);
+  } catch { throw new InvalidStoredFormError(); }
 }
 
 function parseNotifications(value: string | null): FormNotification[] | undefined {

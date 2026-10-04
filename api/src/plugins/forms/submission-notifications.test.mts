@@ -10,7 +10,7 @@ const tenant = { network_id: '3', site_id: '31' } as never;
 const client = {} as never;
 const notice = { key: 'owner', enabled: true, to: ['owner@example.test', 'reviewer@example.test'], subject: 'Response', body: 'A response was stored.' };
 const form = { id: '7', schema: { groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: ['amount', 'accepted', 'tags', 'repeat', 'empty'].map((key) => createFieldDefinition({ key, label: key })) })] }, notifications: [notice, { ...notice, key: 'disabled', enabled: false }] } as FormDefinition;
-const receipt = { form_id: '7', submission_key: '550e8400-e29b-41d4-a716-446655440000', submitted_at: '2026-10-04T00:00:00Z', replayed: false } as FormSubmissionReceipt;
+const receipt = { form_id: '7', submission_key: '550e8400-e29b-41d4-a716-446655440000', submitted_at: '2026-10-04T00:00:00Z', replayed: false, confirmation: {type:'message',message:'Received.'} } as FormSubmissionReceipt;
 
 test('renders notification tags from normalized answers before preparing encrypted deliveries', async () => {
   const rendered: Array<{ subject?: string; body: string }> = [];

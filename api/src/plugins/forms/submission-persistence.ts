@@ -2,22 +2,7 @@ import type { PoolClient } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormSubmissionConflictError, InvalidStoredFormError } from './errors.ts';
 import { databaseTimestamp } from './form-records.ts';
-import type { FormSubmissionReceipt, NormalizedFormAnswer } from './types.ts';
-
-type StoredAnswerRow = {
-  field_id: string;
-  field_key: string;
-  occurrence_path: string[];
-  submitted_by_user_id: string | null;
-  value_kind: NormalizedFormAnswer['valueKind'];
-  value_text: string | null;
-  value_integer: string | null;
-  value_decimal: string | null;
-  value_boolean: boolean | null;
-  value_timestamp: Date | null;
-  value_json: unknown | null;
-  submitted_at: Date;
-};
+import type { NormalizedFormAnswer } from './types.ts';
 
 export async function storeSubmission(
   client: PoolClient,
@@ -26,52 +11,17 @@ export async function storeSubmission(
   submissionKey: string,
   submitterId: string,
   answers: readonly NormalizedFormAnswer[],
-  beforeInsert?: () => Promise<void>,
-): Promise<FormSubmissionReceipt> {
+): Promise<string> {
   validateNormalizedAnswers(answers);
-  const existing = await existingSubmission(client, tenant, formId, submissionKey);
-  if (existing.length > 0) {
-    if (!sameSubmission(existing, answers, submitterId)) throw new FormSubmissionConflictError();
-    return receipt(formId, submissionKey, existing[0]!.submitted_at, true);
+  try {
+    return databaseTimestamp(await insertSubmission(client, tenant, formId, submissionKey, submitterId, answers));
+  } catch (error) {
+    // A different owner's historical response can be invisible under RLS.
+    // Its unique key still cannot be reused to manufacture a new receipt.
+    if ((error as { code?: string; constraint?: string }).code === '23505'
+      && (error as { constraint?: string }).constraint === 'form_data_submission_field_unique') throw new FormSubmissionConflictError();
+    throw error;
   }
-  await beforeInsert?.();
-  const submittedAt = await insertSubmission(
-    client,
-    tenant,
-    formId,
-    submissionKey,
-    submitterId,
-    answers,
-  );
-  return receipt(formId, submissionKey, submittedAt, false);
-}
-
-async function existingSubmission(
-  client: PoolClient,
-  tenant: TenantContext,
-  formId: string,
-  submissionKey: string,
-): Promise<StoredAnswerRow[]> {
-  const result = await client.query<StoredAnswerRow>(`
-    SELECT data.field_id::TEXT,
-           field.field_key,
-           data.occurrence_path,
-           data.submitted_by_user_id::TEXT,
-           data.value_kind,
-           data.value_text,
-           data.value_integer::TEXT,
-           data.value_decimal::TEXT,
-           data.value_boolean,
-           data.value_timestamp,
-           data.value_json,
-           data.submitted_at
-    FROM form_data AS data
-    JOIN fields AS field ON field.id = data.field_id
-    WHERE data.network_id = $1::BIGINT AND data.site_id = $2::BIGINT
-      AND data.form_id = $3::BIGINT AND data.submission_key = $4::UUID
-    ORDER BY field.field_key, data.occurrence_path
-  `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
-  return result.rows;
 }
 
 async function insertSubmission(
@@ -145,32 +95,6 @@ function validateNormalizedAnswers(answers: readonly NormalizedFormAnswer[]): vo
   }
 }
 
-function sameSubmission(
-  stored: readonly StoredAnswerRow[],
-  answers: readonly NormalizedFormAnswer[],
-  submitterId: string,
-): boolean {
-  if (stored.length !== answers.length) return false;
-  const expected = new Map(answers.map((answer) => [
-    answerIdentity(answer.fieldKey, answer.occurrencePath),
-    answer,
-  ]));
-  return stored.every((row) => {
-    const answer = expected.get(answerIdentity(row.field_key, row.occurrence_path));
-    return answer !== undefined
-      && row.field_id === answer.fieldId
-      && sameOccurrencePath(row.occurrence_path, answer.occurrencePath)
-      && row.submitted_by_user_id === submitterId
-      && row.value_kind === answer.valueKind
-      && row.value_text === answer.valueText
-      && row.value_integer === answer.valueInteger
-      && normalizedDecimal(row.value_decimal) === normalizedDecimal(answer.valueDecimal)
-      && row.value_boolean === answer.valueBoolean
-      && timestampOrNull(row.value_timestamp) === answer.valueTimestamp
-      && canonicalJson(row.value_json) === canonicalJson(answer.valueJson);
-  });
-}
-
 function validOccurrencePath(path: readonly string[]): boolean {
   return path.length <= 4
     && path.every((part) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(part));
@@ -178,57 +102,4 @@ function validOccurrencePath(path: readonly string[]): boolean {
 
 function postgresqlUuidArray(path: readonly string[]): string {
   return `{${path.join(',')}}`;
-}
-
-function answerIdentity(fieldKey: string, path: readonly string[]): string {
-  return `${fieldKey}\u0000${path.join('/')}`;
-}
-
-function sameOccurrencePath(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((part, index) => part === right[index]);
-}
-
-/**
- * PostgreSQL JSONB has no object-key ordering, while JSON.stringify preserves
- * the insertion order supplied by each request. Canonicalize objects before
- * comparing an idempotent replay so equivalent JSON payloads do not conflict
- * merely because their keys arrived in a different order.
- */
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
-  const entries = Object.entries(value as Record<string, unknown>)
-    // Use code-unit ordering instead of localeCompare so every process and
-    // deployment produces the same canonical bytes regardless of locale.
-    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
-    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`);
-  return `{${entries.join(',')}}`;
-}
-
-function receipt(
-  formId: string,
-  submissionKey: string,
-  submittedAt: Date,
-  replayed: boolean,
-): FormSubmissionReceipt {
-  return {
-    form_id: formId,
-    submission_key: submissionKey,
-    submitted_at: databaseTimestamp(submittedAt),
-    replayed,
-  };
-}
-
-function timestampOrNull(value: Date | null): string | null {
-  return value === null ? null : databaseTimestamp(value);
-}
-
-function normalizedDecimal(value: string | null): string | null {
-  if (value === null) return null;
-  const match = /^(-?)([0-9]+)(?:\.([0-9]+))?$/u.exec(value);
-  if (!match) return value;
-  const integer = (match[2] ?? '').replace(/^0+(?=[0-9])/u, '');
-  const fraction = (match[3] ?? '').replace(/0+$/u, '');
-  const normalized = fraction ? `${integer}.${fraction}` : integer;
-  return match[1] === '-' && normalized !== '0' ? `-${normalized}` : normalized;
 }

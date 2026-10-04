@@ -12,22 +12,29 @@ import { Button, ErrorState, Input, SchemaForm } from "@platform/ui";
 import { CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SiteLink as Link } from "@/components/SitePathProvider";
-import { FormApiError, getFormDraft, saveFormDraft } from "./api";
+import { FormApiError, getFormDraft, getFormReceipt, saveFormDraft } from "./api";
 import { decodeFieldValueKey, encodeFieldValueKey } from '@platform/ui/form-occurrences';
 import { createFormDraftToken, formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import { usePublicForm, useSubmitForm } from "./hooks";
 import { prepareFormResponse } from "./model";
-import type { FormConfirmation, SubmitFormResult } from "./types";
-import { resolveFormConfirmation } from './confirmationModel';
+import type { FormConfirmation, SubmitFormInput, SubmitFormResult } from "./types";
 import { usePublicLocalization } from '@/components/PublicLocalization';
 import type { MessageTranslator } from '@/lib/messageTranslator';
 
 export function EmbeddedForm({ formId }: { formId: string }) {
+  return <RespondentForm key={formId} formId={formId} />;
+}
+
+function RespondentForm({ formId }: { formId: string }) {
   const { translate: __, locale } = usePublicLocalization();
-  const query = usePublicForm(formId);
+  const [receiptPhase, setReceiptPhase] = useState<'initializing' | 'idle' | 'checking' | 'uncertain' | 'submitting'>('initializing');
+  const [receiptMessage, setReceiptMessage] = useState('');
+  const [receiptSignIn, setReceiptSignIn] = useState(false);
+  const [recovered, setRecovered] = useState(false);
   const [values, setValues] = useState<FieldValueMap>({});
   const [loadedRevision, setLoadedRevision] = useState("");
   const [result, setResult] = useState<SubmitFormResult>();
+  const query = usePublicForm(formId, { enabled: receiptPhase === 'idle' && !result });
   const [templateError, setTemplateError] = useState<Error>();
   const [draftPending, setDraftPending] = useState(false);
   const [draftMessage, setDraftMessage] = useState('');
@@ -38,17 +45,54 @@ export function EmbeddedForm({ formId }: { formId: string }) {
   const draftToken = useRef<string | undefined>(undefined);
   const draftVersion = useRef('');
   const draftAbort = useRef<AbortController | undefined>(undefined);
-  const submittedConfirmation = useRef<FormConfirmation | undefined>(undefined);
-  const submit = useSubmitForm(formId, { onSuccess: (receipt) => {
+  const receiptKey = useRef<string | undefined>(undefined);
+  const receiptAbort = useRef<AbortController | undefined>(undefined);
+  const submissionAbort = useRef<AbortController | undefined>(undefined);
+  const submissionBusy = useRef(false);
+  const pendingSubmission = useRef<{ input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string; attempts: number } | undefined>(undefined);
+  const acceptReceipt = useCallback((receipt: SubmitFormResult, fromLookup: boolean) => {
+    if (!mounted.current || receipt.submission_key !== receiptKey.current) return;
+    receiptAbort.current?.abort();
     draftToken.current = undefined;
     draftVersion.current = '';
     setResumeLink('');
     setDraftMessage('');
     setDraftRecovery(false);
     setDraftSignIn(false);
-    updateResumeLocation();
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    fragment.delete(`form-draft-${formId}`);
+    url.hash = fragment.toString();
+    try { window.history.replaceState(window.history.state, '', url); } catch { /* The receipt key is already retained; clearing its draft fragment can wait. */ }
+    setReturnTo(`${url.pathname}${url.search}${url.hash}`);
+    pendingSubmission.current = undefined;
+    setRecovered(fromLookup);
+    setReceiptMessage('');
+    setReceiptSignIn(false);
+    setReceiptPhase('idle');
     setResult(receipt);
-  } });
+  }, [formId]);
+  const submit = useSubmitForm(formId, {
+    onSuccess: (receipt, variables) => {
+      if (variables.idempotencyKey !== receiptKey.current) return;
+      submissionBusy.current = false;
+      acceptReceipt(receipt, false);
+    },
+    onError: (error, variables) => {
+      if (!mounted.current || variables.idempotencyKey !== receiptKey.current) return;
+      submissionBusy.current = false;
+      if (error instanceof FormApiError && [400, 401, 403, 404, 409, 422].includes(error.status) && pendingSubmission.current?.attempts === 1) {
+        receiptKey.current = undefined;
+        pendingSubmission.current = undefined;
+        try { updateReceiptLocation(); } catch { /* A rejected first write has no accepted receipt to recover. */ }
+        setReceiptPhase('idle');
+      } else {
+        setReceiptMessage(__('We could not confirm your response. Check again before starting another response.'));
+        setReceiptSignIn(error instanceof FormApiError && error.status === 401);
+        setReceiptPhase('uncertain');
+      }
+    },
+  });
   const [returnTo, setReturnTo] = useState('/');
   const idempotency = useRef<{ fingerprint: string; key: string } | undefined>(
     undefined,
@@ -57,8 +101,38 @@ export function EmbeddedForm({ formId }: { formId: string }) {
   useEffect(() => {
     mounted.current = true;
     setReturnTo(`${window.location.pathname}${window.location.search}${window.location.hash}`);
-    return () => { mounted.current = false; draftAbort.current?.abort(); };
+    return () => { mounted.current = false; draftAbort.current?.abort(); receiptAbort.current?.abort(); submissionAbort.current?.abort(); };
   }, []);
+
+  const loadReceipt = useCallback((key: string) => {
+    receiptAbort.current?.abort();
+    const controller = new AbortController();
+    receiptAbort.current = controller;
+    setReceiptPhase('checking');
+    setReceiptMessage('');
+    setReceiptSignIn(false);
+    void getFormReceipt(formId, key, controller.signal).then((receipt) => {
+      if (controller.signal.aborted || receiptAbort.current !== controller || receiptKey.current !== key) return;
+      acceptReceipt(receipt, true);
+    }).catch((error) => {
+      if (!mounted.current || receiptAbort.current !== controller || receiptKey.current !== key) return;
+      setReceiptSignIn(error instanceof FormApiError && error.status === 401);
+      setReceiptMessage(error instanceof FormApiError && error.status === 401
+        ? __('Sign in with the same account to recover your response.')
+        : error instanceof FormApiError && error.status === 409
+          ? __('This older response has no saved confirmation. Check your entries before starting another response.')
+          : __('We could not confirm your response. Check again before starting another response.'));
+      setReceiptPhase('uncertain');
+    });
+  }, [formId, __, acceptReceipt]);
+
+  useEffect(() => {
+    if (receiptPhase !== 'initializing') return;
+    const key = new URLSearchParams(window.location.hash.slice(1)).get(`form-receipt-${formId}`)?.toLowerCase();
+    if (!key) { setReceiptPhase('idle'); return; }
+    receiptKey.current = key;
+    loadReceipt(key);
+  }, [formId, receiptPhase, loadReceipt]);
 
   const loadSavedAnswers = useCallback((token: string) => {
     const controller = new AbortController();
@@ -89,7 +163,7 @@ export function EmbeddedForm({ formId }: { formId: string }) {
   }, [formId, __]);
 
   useEffect(() => {
-    if (!query.data || loadedRevision) return;
+    if (!query.data || loadedRevision || receiptPhase !== 'idle' || result) return;
     setValues(
       defaultValues(query.data.schema.groups as FieldGroupDefinition[]),
     );
@@ -104,16 +178,58 @@ export function EmbeddedForm({ formId }: { formId: string }) {
     draftToken.current = token;
     setResumeLink(window.location.href);
     loadSavedAnswers(token);
-  }, [formId, loadedRevision, query.data, __, loadSavedAnswers]);
+  }, [formId, loadedRevision, query.data, __, loadSavedAnswers, receiptPhase, result]);
 
   useEffect(() => {
-    if (!query.data || !loadedRevision || result || submit.isPending || query.data.revision === loadedRevision) return;
+    if (!query.data || !loadedRevision || result || receiptPhase !== 'idle' || submit.isPending || query.data.revision === loadedRevision) return;
     const fields = new Set(flattenFields(query.data.schema.groups).map((field) => field.key));
     setValues((current) => Object.fromEntries(Object.entries(current).filter(([key]) => fields.has(decodeFieldValueKey(key).fieldKey))));
     setLoadedRevision(query.data.revision);
     idempotency.current = undefined;
-    submittedConfirmation.current = undefined;
-  }, [loadedRevision, query.data, result, submit.isPending]);
+  }, [loadedRevision, query.data, result, submit.isPending, receiptPhase]);
+
+  function updateReceiptLocation(key?: string) {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    if (key) fragment.set(`form-receipt-${formId}`, key);
+    else fragment.delete(`form-receipt-${formId}`);
+    url.hash = fragment.toString();
+    window.history.replaceState(window.history.state, '', url);
+    setReturnTo(`${url.pathname}${url.search}${url.hash}`);
+  }
+
+  function sendPendingSubmission() {
+    const pending = pendingSubmission.current;
+    if (!pending || submissionBusy.current) return;
+    receiptAbort.current?.abort();
+    const controller = new AbortController();
+    submissionAbort.current = controller;
+    submissionBusy.current = true;
+    pending.attempts++;
+    setReceiptPhase('submitting');
+    submit.mutate({ ...pending, signal: controller.signal });
+  }
+
+  function startAnotherResponse() {
+    try { updateReceiptLocation(); }
+    catch {
+      setReceiptMessage(__('We could not confirm your response. Check again before starting another response.'));
+      return;
+    }
+    receiptAbort.current?.abort();
+    submissionAbort.current?.abort();
+    receiptKey.current = undefined;
+    pendingSubmission.current = undefined;
+    submissionBusy.current = false;
+    idempotency.current = undefined;
+    setResult(undefined);
+    setTemplateError(undefined);
+    setReceiptMessage('');
+    setReceiptSignIn(false);
+    submit.reset();
+    setReceiptPhase('idle');
+    if (result) { setLoadedRevision(''); setValues({}); }
+  }
 
   function updateResumeLocation(token?: string) {
     const url = new URL(window.location.href);
@@ -127,7 +243,7 @@ export function EmbeddedForm({ formId }: { formId: string }) {
   }
 
   const saveProgress = async () => {
-    if (!query.data?.save_and_continue || draftPending || submit.isPending || draftRecovery) return;
+    if (!query.data?.save_and_continue || draftPending || submit.isPending || draftRecovery || receiptPhase !== 'idle') return;
     if (draftToken.current && formDraftExpiry(draftToken.current) === null) {
       setDraftRecovery(true);
       setDraftMessage(__('This saved response has expired. Start a new saved response to keep your current answers.'));
@@ -160,6 +276,20 @@ export function EmbeddedForm({ formId }: { formId: string }) {
     }
   };
 
+  if (result) return <SubmissionSuccess confirmation={result.confirmation} recovered={recovered} onAnother={startAnotherResponse} />;
+
+  if (receiptPhase === 'initializing' || receiptPhase === 'checking' || receiptPhase === 'uncertain') return <section className="border border-[var(--border)] bg-[var(--surface)] p-5" aria-label={__('Response recovery')}>
+    <p role="status" className="text-sm">{receiptPhase === 'uncertain' ? receiptMessage : __('Checking your response…')}</p>
+    {receiptPhase === 'uncertain' && <p className="mt-2 text-sm text-[var(--text-secondary)]">{__('Your earlier response may have been received. Starting another can create a duplicate.')}</p>}
+    <div className="mt-3 flex flex-wrap gap-2">
+      {receiptPhase === 'checking' && <Button type="button" variant="outline" onClick={() => receiptAbort.current?.abort()}>{__('Cancel')}</Button>}
+      {receiptPhase === 'uncertain' && receiptKey.current && <Button type="button" variant="outline" onClick={() => loadReceipt(receiptKey.current!)}>{__('Check again')}</Button>}
+      {receiptPhase === 'uncertain' && pendingSubmission.current && <Button type="button" variant="outline" onClick={sendPendingSubmission}>{__('Retry the same response')}</Button>}
+      {receiptPhase === 'uncertain' && <Button type="button" variant="outline" onClick={startAnotherResponse}>{__('Review and start another response')}</Button>}
+      {receiptSignIn && <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="inline-flex min-h-11 items-center underline">{__('Sign in again')}</Link>}
+    </div>
+  </section>;
+
   if (query.error instanceof FormApiError && query.error.status === 401) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center">
@@ -184,20 +314,6 @@ export function EmbeddedForm({ formId }: { formId: string }) {
     </div>
   ) : query.error || !query.data ? (
     <ErrorState title={__("Form unavailable")} onRetry={() => query.refetch()} />
-  ) : result ? (
-      <SubmissionSuccess
-      confirmation={submittedConfirmation.current ?? { type: "message", message: query.data.confirmation_message }}
-      onAnother={() => {
-        setResult(undefined);
-        setTemplateError(undefined);
-        submit.reset();
-        idempotency.current = undefined;
-        submittedConfirmation.current = undefined;
-        setValues(
-          defaultValues(query.data!.schema.groups as FieldGroupDefinition[]),
-        );
-      }}
-    />
   ) : (
     <>
       {draftMessage && <p className="mb-3 text-sm" role="status">{draftMessage}</p>}
@@ -236,14 +352,16 @@ export function EmbeddedForm({ formId }: { formId: string }) {
             {submit.isPending
               ? __('Submitting…')
               : query.data.submit_label || __("Submit")}
-          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={submit.isPending || draftPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}</>
+          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={submit.isPending || draftPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}{submit.isPending && <Button type="button" variant="outline" onClick={() => submissionAbort.current?.abort()}>{__('Cancel')}</Button>}</>
         }
         onValuesChange={(nextValues) => {
+          if (submissionBusy.current || receiptPhase !== 'idle') return;
           submit.reset();
           setTemplateError(undefined);
           setValues(nextValues);
         }}
         onSubmit={(nextValues) => {
+          if (submissionBusy.current || receiptPhase !== 'idle' || draftPending) return;
           let prepared: ReturnType<typeof prepareFormResponse>;
           try { prepared = prepareFormResponse(query.data!.schema as FieldSchemaDefinition, nextValues); }
           catch (error) { setTemplateError(error instanceof Error ? error : new Error('Invalid response')); return; }
@@ -252,20 +370,12 @@ export function EmbeddedForm({ formId }: { formId: string }) {
             answers: prepared.answers,
           };
           const fingerprint = JSON.stringify(input);
-          if (
-            !idempotency.current ||
-            idempotency.current.fingerprint !== fingerprint
-          ) {
-            try {
-              submittedConfirmation.current = resolveFormConfirmation(query.data!, prepared.values);
-              setTemplateError(undefined);
-            } catch (error) {
-              setTemplateError(error instanceof Error ? error : new Error('Invalid confirmation template'));
-              return;
-            }
-            idempotency.current = { fingerprint, key: crypto.randomUUID() };
-          }
-          submit.mutate({ input, idempotencyKey: idempotency.current.key, draftToken: draftToken.current, draftVersion: draftVersion.current });
+          if (!idempotency.current || idempotency.current.fingerprint !== fingerprint) idempotency.current = { fingerprint, key: crypto.randomUUID() };
+          try { updateReceiptLocation(idempotency.current.key); }
+          catch (error) { setTemplateError(error instanceof Error ? error : new Error('Response recovery unavailable')); return; }
+          receiptKey.current = idempotency.current.key;
+          pendingSubmission.current = { input, idempotencyKey: idempotency.current.key, draftToken: draftToken.current, draftVersion: draftVersion.current, attempts: 0 };
+          sendPendingSubmission();
         }}
       />
     </>
@@ -278,19 +388,21 @@ export function SubmissionSuccess({
   confirmation,
   onAnother,
   preview = false,
+  recovered = false,
   translate,
 }: {
   confirmation: FormConfirmation;
   onAnother: () => void;
   preview?: boolean;
+  recovered?: boolean;
   translate?: MessageTranslator;
 }) {
   const { translate: publicTranslate } = usePublicLocalization();
   const __ = translate ?? publicTranslate;
   useEffect(() => {
-    if (preview || confirmation.type !== "redirect" || !confirmation.url) return;
+    if (preview || recovered || confirmation.type !== "redirect" || !confirmation.url) return;
     window.location.assign(confirmation.url);
-  }, [confirmation, preview]);
+  }, [confirmation, preview, recovered]);
   return (
     <section
       className="rounded-xl border border-emerald-200 bg-white px-5 py-10 text-center sm:px-8"
@@ -305,15 +417,17 @@ export function SubmissionSuccess({
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">
         {confirmation.message?.trim() || __("Thank you. Your response has been received.")}
       </p>
-      {preview && confirmation.type !== 'message' ? <p className="mt-4 break-all text-sm">{confirmation.type === 'page' ? confirmation.page : confirmation.url}</p> : confirmation.type === "page" && confirmation.page && <Link href={confirmation.page} className="mt-4 inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2">{__('Continue')}</Link>}
+      {preview && confirmation.type !== 'message' && <p className="mt-4 break-all text-sm">{confirmation.type === 'page' ? confirmation.page : confirmation.url}</p>}
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+      {!preview && ((confirmation.type === 'page' && confirmation.page) || (recovered && confirmation.type === 'redirect' && confirmation.url)) && <Link href={confirmation.type === 'page' ? confirmation.page! : confirmation.url!} className="inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2">{__('Continue')}</Link>}
       <Button
         type="button"
         variant="outline"
-        className="mt-6"
         onClick={onAnother}
       >
         {__("Submit another response")}
       </Button>
+      </div>
     </section>
   );
 }

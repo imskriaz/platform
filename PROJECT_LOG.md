@@ -4,7 +4,40 @@ Read the documentation index, then the owning guide. Root owns final acceptance
 and publication. Prior milestone ownership is handed back; active claims below
 own further edits. Completed history remains in Git.
 
-## Active conditional delivery slice
+## Verified authoritative confirmation slice
+
+draft_completion handed back Forms API/repository/persistence/service/types/tests,
+migrations87/88, HTTP routing/contracts/tests, OpenAPI and generated client.
+Root owns reconciliation, Web recovery, catalogs/docs and serialized acceptance.
+balance_audit handed back recovery
+flow audit. Accepted normalized answers select a durable owner-only confirmation;
+POST replay checks original request identity before current-definition changes.
+Receipt lookup restores success without re-submitting, even for unpublished forms.
+The browser stores only a submission key in its fragment before dispatch, fences
+late/cancelled reads, retains uncertain requests and suppresses recovery redirect
+loops. Historical responses lacking snapshots must report unavailability.
+Acceptance includes all/any/repeat, hooks, reload/lost receipt, duplicate/conflict,
+offline/reconnect/retry/timeout/cancel, draft atomicity, RLS and bounded storage.
+No new delivery queue is added; receipt retention follows append-only submissions.
+Migration88 removes inherited bootstrap mutation grants before granting only
+SELECT/INSERT. Submission mutations attempt immediately while offline; reconnect
+does not silently dispatch a paused write. Recovery requires explicit lookup/retry.
+
+Focused57 API,6 Web, migration smoke and3 real PostgreSQL compositions pass.
+Full PostgreSQL1171 has no skips; root68, Web437 and workspace pass (API1135
+executed,32 environment skips). Types/lint/build, client drift, catalogs1100+52,
+OpenAPI217, migration88 smoke and query-plan gates pass. Rendered acceptance
+covers12 form/recovery/success states plus4 final action-spacing views, four
+widths, keyboard, lost/partial receipt, double-submit, archive/edit,401, timeout,
+cancel, offline exact retry, all/any/repeat and fresh/recovered redirect behavior.
+No unexpected browser errors or requests; no external notification is sent.
+Owned accepted-response fixtures59/60/61 are archived, preserving append-only
+data; details remain under ignored output/playwright. No saved browser auth.
+Readiness/info/login return200; performance400 requests pass all latency gates.
+The wider capability inventory stays open; next reconcile zero-visible-answer
+validation/persistence and durable duplication recovery.
+
+## Verified conditional delivery slice
 
 Root owns Core channels types/validation/repository and their tests, Plugin
 host notification preparation validation/tests, migration86 and schema smoke,
@@ -30,8 +63,7 @@ rollback and an in-memory driver; no external notification is sent by acceptance
 Development runtime is refreshed; readiness, API info and login return200.
 Service activation/audience wiring remains covered by its existing contract
 tests; this composed test does not independently re-prove that entire service.
-Next: authoritative confirmation receipts/reload recovery before current-revision
-validation. The current browser snapshot cannot prove server-accepted selection.
+Authoritative confirmation receipts/reload recovery are verified above.
 
 ## Confirmation and preview slice
 

@@ -9,3 +9,4 @@ export class FormDraftNotFoundError extends Error {}
 export class FormDraftExpiredError extends Error {}
 export class FormDraftConflictError extends Error {}
 export class InvalidStoredFormError extends Error {}
+export class FormReceiptUnavailableError extends Error {}

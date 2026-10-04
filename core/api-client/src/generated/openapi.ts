@@ -820,6 +820,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/{formId}/receipts/{submissionKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Recover this member's immutable accepted confirmation without consulting current Form schema. Other owners return 404. Historical responses without a frozen snapshot return 409. */
+        get: operations["getFormReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/forms/{formId}/draft": {
         parameters: {
             query?: never;
@@ -4016,6 +4033,14 @@ export interface components {
             page?: string;
             url?: string;
         };
+        /** @description Immutable selected confirmation with merge tags rendered from accepted server values. The message may be empty; consumers can show their localized thank-you text. */
+        FormConfirmationSnapshot: {
+            /** @enum {string} */
+            type: "message" | "page" | "redirect";
+            message: string;
+            page?: string;
+            url?: string;
+        };
         FormConfirmationRule: {
             key: string;
             name: string;
@@ -4089,6 +4114,7 @@ export interface components {
             /** Format: date-time */
             submitted_at: string;
             replayed: boolean;
+            confirmation: components["schemas"]["FormConfirmationSnapshot"];
         };
         /** @description Exact retries preserve the original 30-day token deadline. */
         FormDraftReceipt: {
@@ -7603,6 +7629,35 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getFormReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+                submissionKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted receipt with replayed true */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionReceipt"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

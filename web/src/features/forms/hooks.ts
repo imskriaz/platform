@@ -100,20 +100,22 @@ export function useFormSubmission(formId: string, submissionKey: string) {
   });
 }
 
-export function usePublicForm(formId: string) {
+export function usePublicForm(formId: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: formQueryKeys.publicDetail(formId),
     queryFn: ({ signal }) => getPublicForm(formId, signal),
-    enabled: formId !== '',
+    enabled: formId !== '' && options.enabled !== false,
   });
 }
 
 export function useSubmitForm(
   formId: string,
-  options: Pick<UseMutationOptions<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string }>, 'onSuccess'> = {},
+  options: Pick<UseMutationOptions<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string; signal?: AbortSignal }>, 'onSuccess' | 'onError'> = {},
 ) {
-  return useMutation<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string }>({
-    mutationFn: ({ input, idempotencyKey, draftToken, draftVersion }) => submitForm(formId, input, idempotencyKey, draftToken, draftVersion),
+  return useMutation<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string; signal?: AbortSignal }>({
+    mutationFn: ({ input, idempotencyKey, draftToken, draftVersion, signal }) => submitForm(formId, input, idempotencyKey, draftToken, draftVersion, signal),
+    networkMode: 'always',
+    retry: false,
     ...options,
   });
 }

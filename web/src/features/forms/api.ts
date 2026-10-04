@@ -68,6 +68,10 @@ export function getPublicForm(formId: string, signal?: AbortSignal): Promise<For
   return request<FormDefinition>(`/api/v1/forms/${encodeURIComponent(formId)}`, { signal });
 }
 
+export async function getFormReceipt(formId: string, submissionKey: string, signal?: AbortSignal): Promise<SubmitFormResult> {
+  return checkedReceipt(await request<SubmitFormResult>(`/api/v1/forms/${encodeURIComponent(formId)}/receipts/${encodeURIComponent(submissionKey)}`, { signal }), formId, submissionKey);
+}
+
 export function saveFormDraft(formId: string, input: SubmitFormInput, token: string, version: string, signal?: AbortSignal): Promise<FormDraftReceipt> {
   return request(`/api/v1/forms/${encodeURIComponent(formId)}/draft`, {
     ...jsonRequest('POST', input), signal,
@@ -81,24 +85,39 @@ export function getFormDraft(formId: string, token: string, signal?: AbortSignal
   });
 }
 
-export function submitForm(
+export async function submitForm(
   formId: string,
   input: SubmitFormInput,
   idempotencyKey: string,
   draftToken?: string,
   draftVersion?: string,
+  signal?: AbortSignal,
 ): Promise<SubmitFormResult> {
-  return request<SubmitFormResult>(
+  return checkedReceipt(await request<SubmitFormResult>(
     `/api/v1/forms/${encodeURIComponent(formId)}/submissions`,
     {
       ...jsonRequest('POST', input),
+      signal,
       headers: {
         'Content-Type': 'application/json',
         'Idempotency-Key': idempotencyKey,
         ...(draftToken ? { 'X-Form-Draft-Token': draftToken, 'X-Form-Draft-Version': draftVersion ?? '' } : {}),
       },
     },
-  );
+  ), formId, idempotencyKey);
+}
+
+function checkedReceipt(receipt: SubmitFormResult, formId: string, key: string): SubmitFormResult {
+  const confirmation = receipt?.confirmation;
+  if (!receipt || receipt.form_id !== formId || typeof receipt.submission_key !== 'string'
+    || receipt.submission_key.toLowerCase() !== key.toLowerCase() || typeof receipt.replayed !== 'boolean'
+    || typeof receipt.submitted_at !== 'string' || !Number.isFinite(Date.parse(receipt.submitted_at))
+    || !confirmation || typeof confirmation.message !== 'string' || !['message', 'page', 'redirect'].includes(confirmation.type)
+    || (confirmation.type === 'page' && (typeof confirmation.page !== 'string' || !confirmation.page.startsWith('/') || confirmation.page.startsWith('//') || confirmation.page.includes('\\') || [...confirmation.page].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)))
+    || (confirmation.type === 'redirect' && (typeof confirmation.url !== 'string' || !URL.canParse(confirmation.url) || !['http:', 'https:'].includes(new URL(confirmation.url).protocol)))) {
+    throw new FormApiError(0, 'invalid_response');
+  }
+  return receipt;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

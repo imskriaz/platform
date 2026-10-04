@@ -1,3 +1,4 @@
+import { FormReceiptUnavailableError, FormSubmissionNotFoundError } from '../plugins/forms/errors.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicPresentationRevision, routePublicOperation, type PublicRouteServices } from './public-routes.ts';
@@ -79,6 +80,7 @@ function services(authenticated = true): PublicRouteServices {
     },
     forms: {
       saveDraft: async () => { throw new Error('Draft service not configured for this fixture.'); },
+      getReceipt: async (_scope,_actor,id,key) => ({form_id:id,submission_key:String(key),submitted_at:'2026-08-22T00:00:00.000Z',replayed:true,confirmation:{type:'message',message:'Frozen receipt'}}),
       getDraft: async () => { throw new Error('Draft service not configured for this fixture.'); },
       getPublished: async () => ({
         id: '11',
@@ -103,7 +105,7 @@ function services(authenticated = true): PublicRouteServices {
         form_id: '11',
         submission_key: String(submissionKey),
         submitted_at: '2026-08-22T00:00:00.000Z',
-        replayed: false,
+        confirmation: { type: 'message', message: 'Received.' }, replayed: false,
       }),
     },
     blocks: {
@@ -574,4 +576,22 @@ test('draft routes require a member and transport token and optimistic version o
   assert.equal((await routePublicOperation('saveFormDraft',request({...payload,draft_key:token}),tenant,draftServices,{formId:'11'})).status,400);
   assert.equal((await routePublicOperation('saveFormDraft',request(payload),tenant,services(false),{formId:'11'})).status,401);
   assert.equal(saved,1);
+});
+
+
+test('owner receipt route requires authentication and returns immutable confirmation with no-store on every outcome', async()=>{
+  const url='http://site.localhost/forms/11/receipts/550e8400-e29b-41d4-a716-446655440000';
+  const path={formId:'11',submissionKey:'550e8400-e29b-41d4-a716-446655440000'};
+  const request=()=>new Request(url);
+  const anonymous=await routePublicOperation('getFormReceipt',request(),tenant,services(false),path);
+  assert.equal(anonymous.status,401); assert.equal(anonymous.headers.get('cache-control'),'no-store');
+  const receipt=await routePublicOperation('getFormReceipt',request(),tenant,services(),path);
+  assert.equal(receipt.status,200); assert.equal(receipt.headers.get('cache-control'),'no-store');
+  assert.deepEqual((await receipt.json()).confirmation,{type:'message',message:'Frozen receipt'});
+  for(const [failure,status]of[[new FormSubmissionNotFoundError(),404],[new FormReceiptUnavailableError(),409]] as const){
+    const scoped=services();scoped.forms.getReceipt=async()=>{throw failure;};
+    const response=await routePublicOperation('getFormReceipt',request(),tenant,scoped,path);
+    assert.equal(response.status,status); assert.equal(response.headers.get('cache-control'),'no-store');
+  }
+  assert.equal((await routePublicOperation('getFormReceipt',new Request(url+'?owner=other'),tenant,services(),path)).status,400);
 });

@@ -116,6 +116,7 @@ export type FormSubmissionReceipt = {
   submission_key: string;
   submitted_at: string;
   replayed: boolean;
+  confirmation: FormConfirmation;
 };
 export type FormDraftReceipt = {
   version: string;
@@ -252,6 +253,7 @@ export interface FormsRepositoryContract {
     formId: string,
     submissionKey: string,
     revision: string,
+    requestFingerprint: string,
     assertActive: (client: PoolClient) => Promise<void>,
     prepare: (
       schema: FieldSchemaDefinition,
@@ -279,6 +281,13 @@ export interface FormsRepositoryContract {
     verify: (schema: FieldSchemaDefinition, answers: FormAnswerInput[], client: PoolClient) => Promise<void>,
     assertActive: (client: PoolClient) => Promise<void>,
   ): Promise<{ version: string; revision: string; answers: FormAnswerInput[]; expiresAt: Date; updatedAt: Date }>;
+  getReceipt(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    submissionKey: string,
+    assertActive: (client: PoolClient) => Promise<void>,
+  ): Promise<FormSubmissionReceipt>;
   listSubmissions(
     tenant: TenantContext,
     context: FormsRequestContext,

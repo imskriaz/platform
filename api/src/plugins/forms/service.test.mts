@@ -1,3 +1,4 @@
+import { submissionRequestFingerprint } from './submission-receipts.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFieldDefinition, type FieldAudienceContext, type FieldSchemaDefinition } from '@platform/field';
@@ -40,8 +41,9 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
     saveDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, expiresAt: new Date('2026-10-31T00:00:00Z'), savedAt: new Date('2026-10-01T00:00:00Z') }),
     getDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, answers: [], expiresAt: new Date('2026-10-31T00:00:00Z'), updatedAt: new Date('2026-10-01T00:00:00Z') }),
     submit: async (_tenant, _context, _formId, key) => ({
-      form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false,
+      form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', confirmation: { type: 'message', message: 'Received.' }, replayed: false,
     }),
+    getReceipt: async (_tenant,_context,_id,key) => ({form_id:'7',submission_key:key,submitted_at:'2026-08-22T00:00:00.000Z',replayed:true,confirmation:{type:'message',message:'Received.'}}),
     listSubmissions: async () => ({ items: [], page: { limit: 20, offset: 0, total: 0 } }),
     getSubmission: async (_tenant, _context, _formId, key) => ({
       form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z',
@@ -59,6 +61,7 @@ function service(
     hook?: () => Promise<void>;
     filter?: (input: import('./types.ts').SubmitFormInput) => import('./types.ts').SubmitFormInput | Promise<import('./types.ts').SubmitFormInput>;
     audience?: { context: FieldAudienceContext; networkMember: boolean };
+    validatedAnswers?: (answers: readonly import('./types.ts').FormAnswerInput[]) => void;
     validate?: (audience: FieldAudienceContext) => Promise<readonly NormalizedFormAnswer[]>;
   } = {},
 ) {
@@ -72,7 +75,7 @@ function service(
     } },
     {
       assertSupported: options.assertSupported ?? (async () => undefined),
-      validate: async (_schema, _answers, audience) => options.validate?.(audience) ?? [normalizedAnswer()],
+      validate: async (_schema, answers, audience) => { options.validatedAnswers?.(answers); return options.validate?.(audience) ?? [normalizedAnswer()]; },
       validateDraft: async (_schema, _answers, audience) => options.validate?.(audience) ?? [],
     },
     {
@@ -199,9 +202,9 @@ test('projects matching hidden fields out of the published schema', async () => 
 test('uses transaction-resolved audience facts and rejects membership loss before validation', async () => {
   let validatedAudience: FieldAudienceContext | undefined;
   const submittingRepository = repository({
-    submit: async (_tenant, _context, _formId, key, _revision, _assertActive, prepare) => {
+    submit: async (_tenant, _context, _formId, key, _revision, _fingerprint, _assertActive, prepare) => {
       await prepare(schema, {} as never);
-      return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false };
+      return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', confirmation: { type: 'message', message: 'Received.' }, replayed: false };
     },
   });
   const active = service(submittingRepository, {
@@ -231,12 +234,12 @@ test('passes the idempotency header separately and emits one post-commit hook', 
   let receivedRevision = '';
   let hookCount = 0;
   const { instance } = service(repository({
-    submit: async (_tenant, _context, _formId, key, revision, assertActive, prepare) => {
+    submit: async (_tenant, _context, _formId, key, revision, _fingerprint, assertActive, prepare) => {
       receivedKey = key;
       receivedRevision = revision;
       await assertActive({} as never);
       assert.equal((await prepare(schema, {} as never)).length, 1);
-      return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false };
+      return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', confirmation: { type: 'message', message: 'Received.' }, replayed: false };
     },
   }), { hook: async () => { hookCount += 1; } });
   await instance.submit(tenant, actor, '7', '550E8400-E29B-41D4-A716-446655440000', {
@@ -325,4 +328,43 @@ test('draft save and resume recheck current membership inside their owning trans
   const instance = service(repo,{audience:{context:{roles:[],member_types:[],user_memberships:[]},networkMember:false}}).instance;
   await assert.rejects(instance.saveDraft(tenant,actor,'7',token,{revision:form.revision,answers:[]},''),FormsForbiddenError);
   await assert.rejects(instance.getDraft(tenant,actor,'7',token),FormsForbiddenError);
+});
+
+
+test('original request fingerprint is frozen before filters while accepted values use filtered answers', async () => {
+  const original = {revision:form.revision,answers:[{field_key:'email',occurrence_path:[],value:'original@example.test'}]};
+  let filters = 0;
+  const instance=service(repository({submit:async(_tenant,_context,_id,key,revision,fingerprint,active,prepare)=>{
+    assert.equal(revision,original.revision);
+    assert.equal(fingerprint,submissionRequestFingerprint(original));
+    await active({} as never);
+    assert.equal((await prepare(schema,{} as never))[0]?.valueText,'accepted@example.test');
+    return {form_id:'7',submission_key:key,submitted_at:'2026-08-22T00:00:00.000Z',replayed:false,confirmation:{type:'message',message:'Server accepted@example.test'}};
+  }}),{filter:(input)=>{filters++;input.answers[0]!.value='accepted@example.test';return input;},validatedAnswers:(answers)=>assert.equal(answers[0]?.value,'accepted@example.test'),validate:async()=>[{...normalizedAnswer(),valueText:'accepted@example.test'}]}).instance;
+  const receipt=await instance.submit(tenant,actor,'7','550e8400-e29b-41d4-a716-446655440000',original);
+  assert.equal(filters,1); assert.equal(original.answers[0]!.value,'original@example.test'); assert.equal(receipt.confirmation.message,'Server accepted@example.test');
+});
+
+test('accepted replay skips filters, current validators and expired draft tokens but rechecks current membership', async () => {
+  let filters=0;
+  const accepted=repository({submit:async(_tenant,_context,_id,key,_revision,_fingerprint,active)=>{
+    await active({} as never);
+    return {form_id:'7',submission_key:key,submitted_at:'2026-08-22T00:00:00.000Z',replayed:true,confirmation:{type:'page',page:'/accepted',message:'Frozen'}};
+  }});
+  const options={filter:()=>{filters++;throw new Error('Current hook must not run on replay');}};
+  const instance=service(accepted,options).instance;
+  const input={revision:form.revision,answers:[{field_key:'email',occurrence_path:[],value:'member@example.test'}]};
+  const expiredToken=`${Date.now()-31*86400000}.550e8400-e29b-41d4-a716-446655440000`;
+  assert.equal((await instance.submit(tenant,actor,'7','550e8400-e29b-41d4-a716-446655440000',input,expiredToken,'')).replayed,true);
+  assert.equal(filters,0);
+  await assert.rejects(service(accepted,{...options,audience:{context:{roles:[],member_types:[],user_memberships:[]},networkMember:false}}).instance.submit(tenant,actor,'7','550e8400-e29b-41d4-a716-446655440000',input),FormsForbiddenError);
+});
+
+test('receipt retrieval uses owner context and current membership without reading public definition', async () => {
+  const instance=service(repository({getPublished:async()=>{throw new Error('Mutable definition must not be consulted');},getReceipt:async(_tenant,request,id,key,active)=>{
+    assert.equal(request.transactionContext.userId,actor.userId); await active({} as never);
+    return {form_id:id,submission_key:key,submitted_at:'2026-08-22T00:00:00.000Z',replayed:true,confirmation:{type:'message',message:''}};
+  }})).instance;
+  assert.equal((await instance.getReceipt(tenant,actor,'7','550e8400-e29b-41d4-a716-446655440000')).confirmation.message,'');
+  await assert.rejects(instance.getReceipt(tenant,{...actor,networkMember:false},'7','550e8400-e29b-41d4-a716-446655440000'),FormsForbiddenError);
 });

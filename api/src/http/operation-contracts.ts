@@ -194,6 +194,7 @@ export const updateNotificationStateOperation = Object.freeze({
 
 export const getPublishedFormOperation = Object.freeze({ operationId: 'getPublishedForm', method: 'GET', path: '/forms/{formId}' } satisfies OperationContract);
 export const submitFormOperation = Object.freeze({ operationId: 'submitForm', method: 'POST', path: '/forms/{formId}/submissions' } satisfies OperationContract);
+export const getFormReceiptOperation = Object.freeze({ operationId: 'getFormReceipt', method: 'GET', path: '/forms/{formId}/receipts/{submissionKey}' } satisfies OperationContract);
 export const saveFormDraftOperation = Object.freeze({ operationId: 'saveFormDraft', method: 'POST', path: '/forms/{formId}/draft' } satisfies OperationContract);
 export const getFormDraftOperation = Object.freeze({ operationId: 'getFormDraft', method: 'GET', path: '/forms/{formId}/draft' } satisfies OperationContract);
 export const listAdminFormsOperation = Object.freeze({ operationId: 'listAdminForms', method: 'GET', path: '/admin/forms' } satisfies OperationContract);
@@ -398,6 +399,7 @@ export const implementedOperationContracts = Object.freeze([
   submitFormOperation,
   saveFormDraftOperation,
   getFormDraftOperation,
+  getFormReceiptOperation,
   listAdminFormsOperation,
   createAdminFormOperation,
   getAdminFormOperation,

@@ -1,3 +1,4 @@
+import { submissionRequestFingerprint } from './submission-receipts.ts';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -107,19 +108,20 @@ test('Forms PostgreSQL submission atomically routes encrypted deliveries, preser
     const answer = (text: string): NormalizedFormAnswer => ({ fieldId: created.schema.groups[0]!.fields[0]!.id!, fieldKey: 'name', occurrencePath: [], valueKind: 'text', valueText: text, valueInteger: null, valueDecimal: null, valueBoolean: null, valueTimestamp: null, valueJson: null });
     const count = async (submission?: string) => transact(deliveryContext, async (transaction) => ({
       answers: (await transaction.query('SELECT id FROM form_data WHERE form_id=$1 AND ($2::UUID IS NULL OR submission_key=$2)', [form, submission ?? null])).rowCount,
+      receipts: (await transaction.query('SELECT submission_key FROM form_submission_receipt WHERE form_id=$1 AND ($2::UUID IS NULL OR submission_key=$2)', [form, submission ?? null])).rowCount,
       notices: (await transaction.query('SELECT id FROM notifications WHERE network_id=$1', [network])).rowCount,
       payloads: (await transaction.query("SELECT notification_id FROM notification_meta WHERE network_id=$1 AND meta_key='delivery_payload'", [network])).rowCount,
     }));
     const definition = await configure(notices);
     const key = randomUUID();
     const answers = [answer('private acceptance answer')];
-    const submit = (candidate: PostgreSQLFormsRepository, submission: string, revision: string, values = answers, hash?: Buffer, version?: string) => candidate.submit(tenant, request, form, submission, revision, async () => undefined, async () => values, hash, version);
+    const submit = (candidate: PostgreSQLFormsRepository, submission: string, revision: string, values = answers, hash?: Buffer, version?: string) => candidate.submit(tenant, request, form, submission, revision, submissionRequestFingerprint({revision,answers:values.map(value=>({field_key:value.fieldKey,occurrence_path:value.occurrencePath,value:value.valueText}))}), async () => undefined, async () => values, hash, version);
     assert.equal((await submit(repo, key, definition.revision)).replayed, false);
-    assert.deepEqual(await count(), { answers: 1, notices: 2, payloads: 2 });
+    assert.deepEqual(await count(), { answers: 1, receipts: 1, notices: 2, payloads: 2 });
     assert.equal(attempts.length, 0, 'Forms reservation never calls the provider');
     assert.equal((await submit(repo, key, definition.revision)).replayed, true);
     await assert.rejects(submit(repo, key, definition.revision, [answer('different')]), FormSubmissionConflictError);
-    assert.deepEqual(await count(), { answers: 1, notices: 2, payloads: 2 });
+    assert.deepEqual(await count(), { answers: 1, receipts: 1, notices: 2, payloads: 2 });
     const stored = await transact(deliveryContext, (transaction) => transaction.query<{ id: string; network_id: string; site_id: string; channel_id: string; request_hash: string; title: string; body: string; recipient_address: string; recipient_user_id: string | null; visibility: string; value_text: string }>("SELECT notification.id::TEXT,notification.network_id::TEXT,notification.site_id::TEXT,notification.channel_id::TEXT,notification.request_hash,notification.title,notification.body,notification.recipient_address,notification.recipient_user_id,notification.visibility,meta.value_text FROM notifications notification JOIN notification_meta meta ON meta.notification_id=notification.id WHERE notification.network_id=$1 AND meta.meta_key='delivery_payload' ORDER BY notification.id", [network]));
     assert.deepEqual(stored.rows.map((row) => row.recipient_address), ['all@example.test', 'any@example.test']);
     const vault = new DeliveryPayloadVault(environment);
@@ -179,13 +181,13 @@ test('Forms PostgreSQL submission atomically routes encrypted deliveries, preser
       const constrained = new NotificationDeliveryService(deliveryRepository({ ...environment, ...capacities }), drivers, environment);
       const failed = await failureCase(repository(constrained), definition.revision, answers, (error) => error instanceof NotificationSendFailedError && error.retryable);
       assert.equal((await submit(repo, failed.submission, definition.revision, answers, failed.hash, failed.version)).replayed, false);
-      assert.deepEqual(await count(failed.submission), { answers: 1, notices: 4, payloads: 4 });
+      assert.deepEqual(await count(failed.submission), { answers: 1, receipts: 1, notices: 4, payloads: 4 });
       await client.query('ROLLBACK TO SAVEPOINT capacity_case');
       await client.query('RELEASE SAVEPOINT capacity_case');
     }
     const dependency = await failureCase(repository(delivery, true), definition.revision, answers, (error) => (error as { code?: string }).code === '22012');
     assert.equal((await submit(repo, dependency.submission, definition.revision, answers, dependency.hash, dependency.version)).replayed, false);
-    assert.deepEqual(await count(dependency.submission), { answers: 1, notices: 4, payloads: 4 });
+    assert.deepEqual(await count(dependency.submission), { answers: 1, receipts: 1, notices: 4, payloads: 4 });
     await assert.rejects(repo.getDraft(tenant, request, form, dependency.hash, async () => undefined, async () => undefined));
     const expansionDefinition = await configure([{ ...notice, subject: 'First bounded subject' }, { ...notice, key: 'oversized', to: ['oversized@example.test'] }]);
     await failureCase(repo, expansionDefinition.revision, [answer('x'.repeat(241))], (error) => error instanceof Error && /too large/u.test(error.message));

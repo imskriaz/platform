@@ -56,7 +56,7 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   };
 }
 
-function confirmationsInput(value: unknown): FormConfirmationRule[] {
+export function confirmationsInput(value: unknown): FormConfirmationRule[] {
   if (!Array.isArray(value) || value.length > 20) invalid();
   const keys = new Set<string>();
   return value.map((raw) => {
@@ -120,11 +120,17 @@ function validateFormText(source: string, fields?: ReadonlySet<string>): void {
   catch { invalid(); }
 }
 
-function confirmationInput(value: unknown): FormConfirmation {
+export function confirmationInput(value: unknown): FormConfirmation {
+  return confirmationValue(value, 1);
+}
+export function confirmationSnapshotInput(value: unknown): FormConfirmation {
+  return confirmationValue(value, 0);
+}
+function confirmationValue(value: unknown, minimumMessageLength: number): FormConfirmation {
   const input = object(value);
   exactKeys(input, ['type', 'message', 'page', 'url']);
   if (!formConfirmationTypes.includes(input.type as never)) invalid();
-  const message = boundedString(input.message, 4_000, 1);
+  const message = boundedString(input.message, 4_000, minimumMessageLength);
   const page = input.page === undefined ? undefined : boundedTrimmedString(input.page, 500);
   const url = input.url === undefined ? undefined : boundedTrimmedString(input.url, 2_000);
   if (input.type === 'page' && (!page || !/^\/(?!\/)[^\s\\]*$/u.test(page))) invalid();

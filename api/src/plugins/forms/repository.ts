@@ -10,6 +10,7 @@ import {
   InvalidFormInputError,
   InvalidStoredFormError,
   FormSubmissionNotFoundError,
+  FormSubmissionConflictError,
   FormDraftNotFoundError,
   FormDraftExpiredError,
   FormDraftConflictError,
@@ -30,6 +31,8 @@ import {
   type FormRow,
 } from './form-records.ts';
 import { storeSubmission } from './submission-persistence.ts';
+import { submissionConfirmation } from './submission-confirmation.ts';
+import { assertNoHistoricalSubmission, reserveReceipt, storedReceipt } from './submission-receipts.ts';
 import { queueFormNotifications } from './submission-notifications.ts';
 import type {
   CreateFormInput,
@@ -217,6 +220,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     formId: string,
     submissionKey: string,
     expectedRevision: string,
+    requestFingerprint: string,
     assertActive: (client: PoolClient) => Promise<void>,
     prepare: (
       schema: FieldSchemaDefinition,
@@ -226,22 +230,28 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     completedDraftVersion?: string,
   ): Promise<FormSubmissionReceipt> {
     return this.#runTransaction({ ...context.transactionContext, notificationDelivery: true }, async (client) => {
+      await assertActive(client);
+      const submitterId = context.actor?.networkMember === true ? context.actor.userId : undefined;
+      if (!submitterId) throw new InvalidStoredFormError();
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `form-submission:${tenant.network_id}:${tenant.site_id}:${formId}:${submissionKey}`,
+      ]);
+      const accepted = await storedReceipt(client, tenant, formId, submissionKey, submitterId);
+      if (accepted) {
+        if (accepted.fingerprint !== requestFingerprint) throw new FormSubmissionConflictError();
+        return accepted.receipt;
+      }
+      await assertNoHistoricalSubmission(client, tenant, formId, submissionKey, submitterId);
       const row = await lockedPublishedFormById(client, tenant, formId);
       if (!row) throw new FormNotFoundError();
-      await assertActive(client);
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
-        `${row.id}:${submissionKey}`,
-      ]);
       await this.#schemas.lockForRead(client, row.field_group_id);
       const schema = await this.#schemas.read(client, row.field_group_id);
       assertStoredFormSchema(schema);
       const current = definition(row, schema);
       if (current.revision !== expectedRevision) throw new FormRevisionConflictError();
-      const submitterId = context.actor?.networkMember === true ? context.actor.userId : undefined;
-      if (!submitterId) throw new InvalidStoredFormError();
       const answers = await prepare(schema, client);
-      const receipt = await storeSubmission(client, tenant, row.id, submissionKey, submitterId, answers, async () => {
-        if (!completedDraftHash) return;
+      const confirmation = submissionConfirmation(current, answers);
+      if (completedDraftHash) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${submitterId}`]);
         const saved = await client.query<{ version: string }>(`
           SELECT version FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
@@ -249,13 +259,33 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
             AND expires_at > clock_timestamp() FOR UPDATE
         `, [tenant.network_id, tenant.site_id, formId, submitterId, completedDraftHash]);
         if (!completedDraftVersion || saved.rows[0]?.version !== completedDraftVersion) throw new FormDraftConflictError();
-      });
-      if (!receipt.replayed) await this.#queueNotifications(client, tenant, current, receipt, answers);
+      }
+      const receipt = await reserveReceipt(client, tenant, formId, submissionKey, submitterId, expectedRevision, requestFingerprint, confirmation);
+      await storeSubmission(client, tenant, row.id, submissionKey, submitterId, answers);
+      await this.#queueNotifications(client, tenant, current, receipt, answers);
       if (completedDraftHash && !receipt.replayed) await client.query(`
         DELETE FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
           AND form_id = $3::BIGINT AND owner_user_id = $4::BIGINT AND draft_key_hash = $5::BYTEA AND version = $6::TEXT
       `, [tenant.network_id, tenant.site_id, formId, submitterId, completedDraftHash, completedDraftVersion]);
       return receipt;
+    });
+  }
+
+  getReceipt(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    submissionKey: string,
+    assertActive: (client: PoolClient) => Promise<void>,
+  ): Promise<FormSubmissionReceipt> {
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      await assertActive(client);
+      const owner = context.actor?.networkMember === true ? context.actor.userId : undefined;
+      if (!owner) throw new InvalidStoredFormError();
+      const accepted = await storedReceipt(client, tenant, formId, submissionKey, owner);
+      if (accepted) return accepted.receipt;
+      await assertNoHistoricalSubmission(client, tenant, formId, submissionKey, owner);
+      throw new FormSubmissionNotFoundError();
     });
   }
 

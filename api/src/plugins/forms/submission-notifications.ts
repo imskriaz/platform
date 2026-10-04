@@ -1,4 +1,4 @@
-import { flattenFields, matchesTextConditionGroup, type FieldValue, type FieldValueMap } from '@platform/field';
+import { flattenFields, matchesTextConditionGroup } from '@platform/field';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { notificationDelivery } from '../../core/channels/service.ts';
@@ -8,6 +8,7 @@ import type { FormDefinition, FormSubmissionReceipt, NormalizedFormAnswer } from
 import { notificationsInput } from './validation.ts';
 import { InvalidStoredFormError } from './errors.ts';
 import { renderFormText } from './text-templates.ts';
+import { submissionValues } from './submission-values.ts';
 
 export async function queueFormNotifications(
   client: PoolClient,
@@ -44,23 +45,4 @@ export async function queueFormNotifications(
       await sender.reservePreparedQueuedInTransaction(client, tenant, prepared);
     }
   }
-}
-
-
-function submissionValues(answers: readonly NormalizedFormAnswer[]): FieldValueMap {
-  const values: Record<string, FieldValue | undefined> = Object.create(null);
-  for (const answer of [...answers].sort((left, right) => left.occurrencePath.join('/').localeCompare(right.occurrencePath.join('/')))) {
-    let value: FieldValue;
-    if (answer.valueKind === 'integer' || answer.valueKind === 'decimal') {
-      const numeric = answer.valueInteger ?? answer.valueDecimal;
-      if (numeric === null || !Number.isFinite(Number(numeric))) throw new InvalidStoredFormError();
-      value = answer.valueKind === 'integer' && !Number.isSafeInteger(Number(numeric)) ? numeric : Number(numeric);
-    } else if (answer.valueKind === 'json') {
-      if (!Array.isArray(answer.valueJson) || answer.valueJson.some((item) => item !== null && !['string', 'number', 'boolean'].includes(typeof item))) throw new InvalidStoredFormError();
-      value = answer.valueJson;
-    } else value = answer.valueKind === 'boolean' ? answer.valueBoolean : answer.valueKind === 'timestamp' ? answer.valueTimestamp : answer.valueText;
-    const existing = values[answer.fieldKey];
-    values[answer.fieldKey] = existing === undefined ? value : [existing, value].flat() as FieldValue;
-  }
-  return values;
 }

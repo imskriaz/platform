@@ -46,6 +46,8 @@ import {
   FormNotFoundError,
   FormRevisionConflictError,
   FormSubmissionConflictError,
+  FormSubmissionNotFoundError,
+  FormReceiptUnavailableError,
   FormDraftExpiredError,
   FormDraftNotFoundError,
   FormDraftConflictError,
@@ -113,7 +115,7 @@ export type PublicRouteServices = {
   languages: Pick<ActiveLanguagesService, 'list'>;
   languageCatalogs: Pick<LanguageCatalogService, 'get'>;
   notifications: NotificationServiceContract;
-  forms: Pick<FormsService, 'getPublished' | 'submit' | 'saveDraft' | 'getDraft'>;
+  forms: Pick<FormsService, 'getPublished' | 'submit' | 'saveDraft' | 'getDraft' | 'getReceipt'>;
   blocks: Pick<BlockService, 'types' | 'getPublic'>;
   settings: Pick<SettingsService, 'getPresentation'>;
   comments: Pick<CommentsService,
@@ -300,6 +302,11 @@ export async function routePublicOperation(
         );
         return jsonResponse(receipt, receipt.replayed ? 200 : 201);
       }
+      case 'getFormReceipt': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        return jsonResponse(await services.forms.getReceipt(tenant, formsActor(principal), pathParameters.formId ?? '', pathParameters.submissionKey));
+      }
       case 'saveFormDraft': {
         assertNoQuery(request);
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
@@ -383,11 +390,14 @@ export async function routePublicOperation(
     if (error instanceof CommentConflictError) {
       return apiError(409, 'comment_changed', 'This comment changed. Refresh and try again.');
     }
-    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError || error instanceof FormDraftNotFoundError || error instanceof FormDraftExpiredError) {
+    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError || error instanceof FormDraftNotFoundError || error instanceof FormDraftExpiredError || error instanceof FormSubmissionNotFoundError) {
       return apiError(404, 'form_not_found', 'This form is not available.');
     }
     if (error instanceof FormsForbiddenError) {
       return apiError(403, 'form_access_required', 'You do not have access to this form.');
+    }
+    if (error instanceof FormReceiptUnavailableError) {
+      return apiError(409, 'form_receipt_unavailable', 'This response has no recoverable confirmation receipt.');
     }
     if (error instanceof FormRevisionConflictError || error instanceof FormSubmissionConflictError || error instanceof FormDraftConflictError) {
       return apiError(409, 'form_changed', 'This form changed. Refresh and try again.');
@@ -714,6 +724,7 @@ function unavailable(operationId: string): Response {
     case 'submitForm':
     case 'saveFormDraft':
     case 'getFormDraft':
+    case 'getFormReceipt':
       return apiError(503, 'forms_unavailable', 'Forms are temporarily unavailable.');
     default:
       return apiError(503, 'service_unavailable', 'The service is temporarily unavailable.');

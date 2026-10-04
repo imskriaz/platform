@@ -494,6 +494,9 @@ msgstr ""
 msgid "Changes could not be saved. Check the values and try again."
 msgstr ""
 
+msgid "Check again"
+msgstr ""
+
 msgid "Check list"
 msgstr ""
 
@@ -510,6 +513,9 @@ msgid "Check your fields and confirmation settings, then try again."
 msgstr ""
 
 msgid "Checking available languages"
+msgstr ""
+
+msgid "Checking your response…"
 msgstr ""
 
 msgid "Choose"
@@ -2641,6 +2647,9 @@ msgstr ""
 msgid "Response received"
 msgstr ""
 
+msgid "Response recovery"
+msgstr ""
+
 msgid "Response unavailable"
 msgstr ""
 
@@ -2671,10 +2680,16 @@ msgstr ""
 msgid "Retry original request"
 msgstr ""
 
+msgid "Retry the same response"
+msgstr ""
+
 msgid "Return to website"
 msgstr ""
 
 msgid "Review and publish"
+msgstr ""
+
+msgid "Review and start another response"
 msgstr ""
 
 msgid "Review and try again"
@@ -3002,6 +3017,9 @@ msgid "Sign in to join the discussion."
 msgstr ""
 
 msgid "Sign in to participate"
+msgstr ""
+
+msgid "Sign in with the same account to recover your response."
 msgstr ""
 
 msgid "Sign out"
@@ -3442,6 +3460,9 @@ msgstr ""
 msgid "This member is no longer active in this Network."
 msgstr ""
 
+msgid "This older response has no saved confirmation. Check your entries before starting another response."
+msgstr ""
+
 msgid "This page cannot be edited here."
 msgstr ""
 
@@ -3766,6 +3787,9 @@ msgstr ""
 msgid "Visible"
 msgstr ""
 
+msgid "We could not confirm your response. Check again before starting another response."
+msgstr ""
+
 msgid "We could not create this Site. Check the details and try again."
 msgstr ""
 
@@ -3839,6 +3863,9 @@ msgid "Your comment is awaiting moderation."
 msgstr ""
 
 msgid "Your comment will be reviewed before it appears publicly."
+msgstr ""
+
+msgid "Your earlier response may have been received. Starting another can create a duplicate."
 msgstr ""
 
 msgid "Your profile could not be saved. Try again."

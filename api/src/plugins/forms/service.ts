@@ -1,3 +1,4 @@
+import { submissionRequestFingerprint } from './submission-receipts.ts';
 import { projectFieldSchemaForAudience } from '@platform/field';
 import { createHash } from 'node:crypto';
 import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
@@ -146,28 +147,48 @@ export class FormsService {
     await this.#activation.assertActive(tenant);
     requireMember(actor);
     const id = formId(rawFormId);
-    const input = await this.#hooks.applyFilters(
-      'forms.submission.beforeValidate',
-      submitFormInput(rawInput),
-      { tenant, actor, formId: id },
-    );
+    const input = submitFormInput(rawInput);
+    const requestFingerprint = submissionRequestFingerprint(input);
     const receipt = await this.#repository.submit(
       tenant,
       publicRequestContext(tenant, actor),
       id,
       submissionKey(rawSubmissionKey),
       input.revision,
-      (client) => this.#activation.assertActive(tenant, client),
+      requestFingerprint,
+      async (client) => {
+        await this.#activation.assertActive(tenant, client);
+        if (!(await this.#audience.resolve(tenant, actor, client)).networkMember) throw new FormsForbiddenError();
+      },
       async (schema, client) => {
         const audience = await this.#audience.resolve(tenant, actor, client);
         if (!audience.networkMember) throw new FormsForbiddenError();
-        return this.#values.validate(schema, input.answers, audience.context);
+        if (rawDraftToken !== undefined) draftToken(rawDraftToken);
+        const filtered = submitFormInput(await this.#hooks.applyFilters('forms.submission.beforeValidate', structuredClone(input), { tenant, actor, formId: id }));
+        if (filtered.revision !== input.revision) throw new InvalidFormInputError();
+        return this.#values.validate(schema, filtered.answers, audience.context);
       },
-      rawDraftToken === undefined ? undefined : draftHash(draftToken(rawDraftToken)),
+      typeof rawDraftToken === 'string' ? draftHash(rawDraftToken) : undefined,
       typeof rawDraftVersion === 'string' ? rawDraftVersion : undefined,
     );
     if (!receipt.replayed) await this.#notifySubmission(tenant, actor, receipt);
     return receipt;
+  }
+
+  async getReceipt(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawSubmissionKey: unknown,
+  ): Promise<FormSubmissionReceipt> {
+    await this.#activation.assertActive(tenant);
+    requireMember(actor);
+    // Recheck current membership/activation without consulting mutable Form
+    // schema or audience-specific answers from the accepted response.
+    return this.#repository.getReceipt(tenant, publicRequestContext(tenant, actor), formId(rawFormId), submissionKey(rawSubmissionKey), async (client) => {
+      await this.#activation.assertActive(tenant, client);
+      if (!(await this.#audience.resolve(tenant, actor, client)).networkMember) throw new FormsForbiddenError();
+    });
   }
 
   async saveDraft(

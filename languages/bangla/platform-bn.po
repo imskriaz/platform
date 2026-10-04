@@ -4097,3 +4097,30 @@ msgstr "প্রাকদর্শন পুনরায় শুরু কর
 
 msgid "Check your fields and confirmation settings, then try again."
 msgstr "ফিল্ড ও নিশ্চিতকরণের সেটিংস যাচাই করে আবার চেষ্টা করুন।"
+
+msgid "We could not confirm your response. Check again before starting another response."
+msgstr "আপনার উত্তর নিশ্চিত করা যায়নি। আরেকটি উত্তর শুরু করার আগে আবার যাচাই করুন।"
+
+msgid "Sign in with the same account to recover your response."
+msgstr "আপনার উত্তর ফিরে পেতে একই অ্যাকাউন্ট দিয়ে সাইন ইন করুন।"
+
+msgid "This older response has no saved confirmation. Check your entries before starting another response."
+msgstr "এই পুরোনো উত্তরের নিশ্চিতকরণ সংরক্ষিত নেই। আরেকটি উত্তর শুরু করার আগে জমা দেওয়া উত্তর যাচাই করুন।"
+
+msgid "Response recovery"
+msgstr "উত্তর পুনরুদ্ধার"
+
+msgid "Checking your response…"
+msgstr "আপনার উত্তর যাচাই করা হচ্ছে…"
+
+msgid "Your earlier response may have been received. Starting another can create a duplicate."
+msgstr "আপনার আগের উত্তর জমা হয়ে থাকতে পারে। আরেকটি শুরু করলে একই উত্তর আবার জমা হতে পারে।"
+
+msgid "Check again"
+msgstr "আবার যাচাই করুন"
+
+msgid "Retry the same response"
+msgstr "একই উত্তর আবার জমা দেওয়ার চেষ্টা করুন"
+
+msgid "Review and start another response"
+msgstr "যাচাই করে আরেকটি উত্তর শুরু করুন"

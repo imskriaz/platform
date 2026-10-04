@@ -18,6 +18,7 @@ test('uses the canonical SchemaForm and retry-safe authenticated submission flow
 
 test('renders quiet success without exposing replay or provider details', () => {
   assert.match(source, /Response received/);
-  assert.doesNotMatch(source, /replayed/);
-  assert.doesNotMatch(source, /submission_key/);
+  assert.doesNotMatch(source, /\{\s*(?:result|receipt)\.(?:replayed|submission_key)\s*\}/);
+  assert.match(source, /confirmation=\{result\.confirmation\}/);
+  assert.doesNotMatch(source, /submittedConfirmation|resolveFormConfirmation/);
 });

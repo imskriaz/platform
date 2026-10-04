@@ -313,6 +313,7 @@ function isPublicOperation(operationId: string): operationId is
   | 'submitForm'
   | 'saveFormDraft'
   | 'getFormDraft'
+  | 'getFormReceipt'
   | 'updateNotificationState'
   | 'markAllNotificationsRead' {
   return [
@@ -345,6 +346,7 @@ function isPublicOperation(operationId: string): operationId is
     'submitForm',
     'saveFormDraft',
     'getFormDraft',
+    'getFormReceipt',
     'updateNotificationState',
     'markAllNotificationsRead',
   ].includes(operationId);

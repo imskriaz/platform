@@ -814,6 +814,32 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /forms/{formId}/receipts/{submissionKey}:
+    get:
+      operationId: getFormReceipt
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      description: Recover this member's immutable accepted confirmation without consulting current Form schema. Other owners return 404. Historical responses without a frozen snapshot return 409.
+      parameters:
+        - name: formId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: submissionKey
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Accepted receipt with replayed true
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormSubmissionReceipt'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /forms/{formId}/draft:
     get:
       operationId: getFormDraft
@@ -5036,6 +5062,16 @@ components:
           description: 'Plain text template with form.name, form.id and field("field-key") expressions. Answer values are literal; missing values render empty.'
         page: {type: string, minLength: 1, maxLength: 500}
         url: {type: string, minLength: 1, maxLength: 2000}
+    FormConfirmationSnapshot:
+      description: Immutable selected confirmation with merge tags rendered from accepted server values. The message may be empty; consumers can show their localized thank-you text.
+      type: object
+      additionalProperties: false
+      required: [type, message]
+      properties:
+        type: {type: string, enum: [message, page, redirect]}
+        message: {type: string, minLength: 0, maxLength: 4000}
+        page: {type: string, minLength: 1, maxLength: 500}
+        url: {type: string, minLength: 1, maxLength: 2000}
     FormConfirmationRule:
       type: object
       additionalProperties: false
@@ -5167,12 +5203,13 @@ components:
     FormSubmissionReceipt:
       type: object
       additionalProperties: false
-      required: [form_id, submission_key, submitted_at, replayed]
+      required: [form_id, submission_key, submitted_at, replayed, confirmation]
       properties:
         form_id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
         submission_key: {type: string, format: uuid}
         submitted_at: {type: string, format: date-time}
         replayed: {type: boolean}
+        confirmation: {$ref: '#/components/schemas/FormConfirmationSnapshot'}
     FormDraftReceipt:
       description: Exact retries preserve the original 30-day token deadline.
       type: object

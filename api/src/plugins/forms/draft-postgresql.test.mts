@@ -1,3 +1,4 @@
+import { submissionRequestFingerprint } from './submission-receipts.ts';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -53,7 +54,7 @@ test('PostgreSQL draft writes survive uncertain replay, reject stale updates and
     await assert.rejects(save(next.version,[changed],hash,new Date(Date.now()-1_000)),FormDraftConflictError);
     await authority(client,{network,site,user:other});
     assert.equal((await client.query('SELECT id FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
-    await assert.rejects(repo.submit(scope,request,form,randomUUID(),definition.revision,async()=>undefined,async()=>[changed],hash,next.version),FormDraftConflictError);
+    await assert.rejects(repo.submit(scope,request,form,randomUUID(),definition.revision,submissionRequestFingerprint({revision:definition.revision,answers:[{field_key:'name',occurrence_path:[],value:changed.valueText}]}),async()=>undefined,async()=>[changed],hash,next.version),FormDraftConflictError);
     assert.equal((await client.query('DELETE FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
     await authority(client,{network,site:userSiteMismatch(site),user:owner});
     assert.equal((await client.query('SELECT id FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
@@ -70,15 +71,15 @@ test('PostgreSQL draft writes survive uncertain replay, reject stale updates and
     assert.equal((await client.query('SELECT id FROM form_draft')).rowCount,99);
     const submittedKey=randomUUID();
     const completion = await save('',[changed]);
-    await assert.rejects(repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,first.version),FormDraftConflictError);
-    await assert.rejects(repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,''),FormDraftConflictError);
+    await assert.rejects(repo.submit(scope,request,form,submittedKey,definition.revision,submissionRequestFingerprint({revision:definition.revision,answers:[{field_key:'name',occurrence_path:[],value:changed.valueText}]}),async()=>undefined,async()=>[changed],hash,first.version),FormDraftConflictError);
+    await assert.rejects(repo.submit(scope,request,form,submittedKey,definition.revision,submissionRequestFingerprint({revision:definition.revision,answers:[{field_key:'name',occurrence_path:[],value:changed.valueText}]}),async()=>undefined,async()=>[changed],hash,''),FormDraftConflictError);
     assert.equal((await client.query('SELECT submission_key FROM form_data WHERE form_id=$1',[form])).rowCount,0);
     assert.equal((await repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined)).version,completion.version);
-    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,completion.version)).replayed,false);
+    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,submissionRequestFingerprint({revision:definition.revision,answers:[{field_key:'name',occurrence_path:[],value:changed.valueText}]}),async()=>undefined,async()=>[changed],hash,completion.version)).replayed,false);
     assert.equal((await client.query('SELECT id FROM form_draft WHERE draft_key_hash=$1',[hash])).rowCount,0);
-    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,completion.version)).replayed,true);
+    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,submissionRequestFingerprint({revision:definition.revision,answers:[{field_key:'name',occurrence_path:[],value:changed.valueText}]}),async()=>undefined,async()=>[changed],hash,completion.version)).replayed,true);
     const later = await save('',[changed]);
-    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,async()=>undefined,async()=>[changed],hash,completion.version)).replayed,true);
+    assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,submissionRequestFingerprint({revision:definition.revision,answers:[{field_key:'name',occurrence_path:[],value:changed.valueText}]}),async()=>undefined,async()=>[changed],hash,completion.version)).replayed,true);
     assert.equal((await repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined)).version,later.version);
     assert.equal((await client.query('SELECT submission_key FROM form_data WHERE form_id=$1',[form])).rowCount,1);
     await client.query('SET LOCAL enable_seqscan = off');

@@ -37,13 +37,19 @@ Current behavior and remaining gaps:
    and ordering is editable. Duplicate keys, removed-field references and
    oversized condition lists are rejected on save/import. Submission retries
    retain their selected confirmation snapshot. Messages support bounded
-   plain-text form/field merge tags; rendered acceptance remains open.
-   Current confirmation selection is browser-owned. Server hooks can change
-   accepted answers, and definition changes/reload can break receipt recovery.
-   The next confirmation slice must atomically persist the rendered selection
-   from accepted answers, replay before current-definition validation, and expose
-   an owner-only receipt lookup. Historical answers cannot prove the originally
-   selected confirmation; they must not be silently rerendered as historical fact.
+   plain-text form/field merge tags. Selection uses accepted
+   server answers and atomically persists an immutable owner-only receipt.
+   Replay compares the original request before mutable form/schema validation;
+   authenticated receipt lookup survives edits and archiving. The browser keeps
+   a submission key before dispatch and treats lost/partial receipts as uncertain,
+   with lookup, identical retry, cancellation and explicit new-response recovery.
+   Recovered redirects offer Continue to avoid reload loops. Historical responses
+   without a snapshot report unavailability instead of inventing old confirmation.
+   Focused, PostgreSQL, rendered and full regression gates pass. Runtime receipt
+   privileges explicitly replace bootstrap defaults with SELECT/INSERT only;
+   offline submission never silently dispatches on reconnect. Browser acceptance
+   includes owner lookup, archive/edit, all/any/repeat, lost/partial receipt,
+   double-submit, retry, cancellation, deadlines and redirect recovery at four widths.
 5. Notifications support bounded recipients and optional all/any routing
    against normalized submission answers. Core outbox reservations share the
    response transaction, and replay does not enqueue again. Private delivery
@@ -64,6 +70,10 @@ Current behavior and remaining gaps:
    including cross-page moves and cycle rejection. Selected fields use direct
    square edge/corner resize handles, keyboard arrows/Home/End and cancellation
    rollback. Redundant step buttons and width badges are removed.
+9. Reconcile zero-visible-field submissions: conditional visibility can produce
+   no accepted answers, while persistence currently requires at least one.
+   The response authority must represent that case consistently and test normal
+   completion, replay, Entries, notifications and confirmation selection.
 
 ## Compact editor target
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient, QueryResult } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
-import { FormRevisionConflictError, FormSubmissionConflictError, FormDraftConflictError, FormDraftNotFoundError, FormDraftExpiredError, FormNotFoundError } from './errors.ts';
+import { FormRevisionConflictError, FormSubmissionConflictError, FormDraftConflictError, FormDraftNotFoundError, FormDraftExpiredError, FormNotFoundError, FormReceiptUnavailableError } from './errors.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import type {
   FormsFieldSchemaStore,
@@ -110,7 +110,7 @@ test('stores one or more answers atomically with Site-bounded queries', async ()
   queries.length = 0;
   const receipt = await repository.submit(
     tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
-    published.revision, async () => undefined, async () => [answer],
+    published.revision, 'f'.repeat(64), async () => undefined, async () => [answer],
   );
   assert.equal(receipt.replayed, false);
   assert.equal(insertCount, 1);
@@ -140,77 +140,12 @@ test('returns an exact replay without inserting or emitting a second durable wri
       return rows([{ submitted_at: timestamp }]);
     }
     throw new Error(`Unexpected SQL: ${sql}`);
-  });
+  }, frozenReceipt());
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
   const published = await repository.getPublished(tenant, context, '7');
   const receipt = await repository.submit(
     tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
-    published.revision, async () => undefined, async () => [answer],
-  );
-  assert.equal(receipt.replayed, true);
-  assert.equal(insertCount, 0);
-});
-
-test('includes the stable occurrence path in idempotent replay identity', async () => {
-  const occurrence = '550e8400-e29b-41d4-a716-446655440010';
-  const repeatedAnswer: NormalizedFormAnswer = {
-    ...answer,
-    occurrencePath: [occurrence],
-  };
-  const stored = storedAnswer('member@example.test', [occurrence]);
-  const client = clientWith(async (sql) => {
-    if (sql.includes('UPDATE form SET view_count')) return rows([]);
-    if (sql.includes('JOIN fields AS field')) return rows([stored]);
-    if (sql.includes('FROM form')) return rows([formRow]);
-    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
-    throw new Error(`Unexpected SQL: ${sql}`);
-  });
-  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
-  const published = await repository.getPublished(tenant, context, '7');
-  const receipt = await repository.submit(
-    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440011',
-    published.revision, async () => undefined, async () => [repeatedAnswer],
-  );
-  assert.equal(receipt.replayed, true);
-
-  await assert.rejects(repository.submit(
-    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440011',
-    published.revision, async () => undefined, async () => [{
-      ...repeatedAnswer,
-      occurrencePath: ['550e8400-e29b-41d4-a716-446655440012'],
-    }],
-  ), FormSubmissionConflictError);
-});
-
-test('treats equivalent JSON object key order as the same idempotent replay', async () => {
-  const stored = {
-    ...storedAnswer('member@example.test'),
-    field_key: 'preferences',
-    field_id: '12',
-    value_kind: 'json' as const,
-    value_text: null,
-    value_json: { locale: 'en', notifications: { email: true, sms: false } },
-  };
-  const answerWithDifferentOrder: NormalizedFormAnswer = {
-    fieldId: '12', fieldKey: 'preferences', occurrencePath: [], valueKind: 'json', valueText: null,
-    valueInteger: null, valueDecimal: null, valueBoolean: null,
-    valueTimestamp: null,
-    valueJson: { notifications: { sms: false, email: true }, locale: 'en' },
-  };
-  let insertCount = 0;
-  const client = clientWith(async (sql) => {
-    if (sql.includes('UPDATE form SET view_count')) return rows([]);
-    if (sql.includes('JOIN fields AS field')) return rows([stored]);
-    if (sql.includes('FROM form')) return rows([formRow]);
-    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
-    if (sql.includes('INSERT INTO form_data')) { insertCount += 1; return rows([{ submitted_at: timestamp }]); }
-    throw new Error(`Unexpected SQL: ${sql}`);
-  });
-  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
-  const published = await repository.getPublished(tenant, context, '7');
-  const receipt = await repository.submit(
-    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440001',
-    published.revision, async () => undefined, async () => [answerWithDifferentOrder],
+    'Z'.repeat(43), 'f'.repeat(64), async () => undefined, async () => { throw new Error('Current values must not be revalidated on replay'); },
   );
   assert.equal(receipt.replayed, true);
   assert.equal(insertCount, 0);
@@ -223,12 +158,12 @@ test('rejects a different payload using the same idempotency key', async () => {
     if (sql.includes('FROM form')) return rows([formRow]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
     throw new Error(`Unexpected SQL: ${sql}`);
-  });
+  }, frozenReceipt('e'.repeat(64)));
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
   const published = await repository.getPublished(tenant, context, '7');
   await assert.rejects(repository.submit(
     tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
-    published.revision, async () => undefined, async () => [answer],
+    published.revision, 'f'.repeat(64), async () => undefined, async () => [answer],
   ), FormSubmissionConflictError);
 });
 
@@ -243,7 +178,7 @@ test('rejects a stale Form revision before validating or inserting answers', asy
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
   await assert.rejects(repository.submit(
     tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
-    'Z'.repeat(43), async () => undefined, async () => { prepared = true; return [answer]; },
+    'Z'.repeat(43), 'f'.repeat(64), async () => undefined, async () => { prepared = true; return [answer]; },
   ), FormRevisionConflictError);
   assert.equal(prepared, false);
 });
@@ -274,8 +209,17 @@ function runner(client: PoolClient, onRun: () => void = () => undefined): FormsT
   };
 }
 
-function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<QueryResult<never>>): PoolClient {
-  return { query: (sql: string, values: readonly unknown[] = []) => sql.includes('SELECT lock_published_form(') ? Promise.resolve(rows([{locked:true}])) : query(sql, values) } as unknown as PoolClient;
+function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<QueryResult<never>>, accepted?: ReturnType<typeof frozenReceipt>, historical = false): PoolClient {
+  return { query: (sql: string, values: readonly unknown[] = []) => {
+    if (sql.includes('SELECT lock_published_form(')) return Promise.resolve(rows([{locked:true}]));
+    if (sql.includes('FROM form_submission_receipt')) return Promise.resolve(rows(accepted ? [accepted] : []));
+    if (sql.includes('INSERT INTO form_submission_receipt')) return Promise.resolve(rows([{submitted_at:timestamp}]));
+    if (sql.includes('SELECT id FROM form_data')) return Promise.resolve(rows(historical ? [{id:'1'}] : []));
+    return query(sql, values);
+  } } as unknown as PoolClient;
+}
+function frozenReceipt(fingerprint = 'f'.repeat(64)) {
+  return {request_fingerprint:fingerprint,confirmation:{type:'message',message:'Frozen accepted confirmation'},submitted_at:timestamp};
 }
 
 function rows<T extends object>(resultRows: T[]): QueryResult<never> {
@@ -294,7 +238,7 @@ test('notification reservation shares submission commit, replay skips it and fai
       if (sql.includes('pg_advisory_xact_lock')) return rows([]);
       if (sql.includes('INSERT INTO form_data')) { inserted++; return rows([{ submitted_at: timestamp }]); }
       throw new Error(`Unexpected SQL: ${sql}`);
-    });
+    }, scenario === 'replay' ? frozenReceipt() : undefined);
     const run: FormsTransactionRunner = async (scope, operation) => { assert.equal(scope.notificationDelivery, true); return operation(client); };
     const repository = new PostgreSQLFormsRepository(schemaStore(), run, async (candidate, scope, current, receipt, snapshot) => {
       assert.equal(candidate, client); assert.equal(scope, tenant); assert.equal(current.id, '7'); assert.equal(receipt.replayed, false); assert.deepEqual(snapshot, [answer]);
@@ -304,7 +248,7 @@ test('notification reservation shares submission commit, replay skips it and fai
     // This helper read uses the ordinary request context, so compute revision
     // with the unmodified repository rather than asserting delivery privileges.
     const published = await new PostgreSQLFormsRepository(schemaStore(), runner(client)).getPublished(tenant, context, '7');
-    const submit = repository.submit(tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000', published.revision, async () => undefined, async () => [answer]);
+    const submit = repository.submit(tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000', published.revision, 'f'.repeat(64), async () => undefined, async () => [answer]);
     if (scenario === 'failure') await assert.rejects(submit, /queue full/);
     else assert.equal((await submit).replayed, scenario === 'replay');
     assert.equal(queued, scenario === 'replay' ? 0 : 1);
@@ -384,10 +328,18 @@ test('new submissions fence and delete their current draft; receipt replay prese
       if (sql.includes('FROM form')) return rows([formRow]);
       if (sql.includes('INSERT INTO form_data')) return rows([{submitted_at:timestamp}]);
       throw new Error('Unexpected SQL');
-    });
+    }, replay ? frozenReceipt() : undefined);
     const repo = new PostgreSQLFormsRepository(schemaStore(),runner(client));
     const published = await repo.getPublished(tenant,context,'7');
-    const receipt = await repo.submit(tenant,context,'7','550e8400-e29b-41d4-a716-446655440000',published.revision,async()=>undefined,async()=>[answer],hash,'A'.repeat(43));
+    const receipt = await repo.submit(tenant,context,'7','550e8400-e29b-41d4-a716-446655440000',published.revision,'f'.repeat(64),async()=>undefined,async()=>[answer],hash,'A'.repeat(43));
     assert.equal(receipt.replayed,replay); assert.equal(deleted,replay ? 0 : 1);
   }
+});
+
+
+test('historical owner response has no invented receipt or confirmation', async () => {
+  const client=clientWith(async(sql)=>{if(sql.includes('pg_advisory_xact_lock'))return rows([]);throw new Error('Current schema must not be read');},undefined,true);
+  const repo=new PostgreSQLFormsRepository(schemaStore(),runner(client));
+  await assert.rejects(repo.submit(tenant,context,'7','550e8400-e29b-41d4-a716-446655440000','A'.repeat(43),'f'.repeat(64),async()=>undefined,async()=>[answer]),FormReceiptUnavailableError);
+  await assert.rejects(repo.getReceipt(tenant,context,'7','550e8400-e29b-41d4-a716-446655440000',async()=>undefined),FormReceiptUnavailableError);
 });
