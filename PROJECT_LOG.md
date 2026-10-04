@@ -277,3 +277,11 @@ merge-tag message saved/reloaded; original message restored through UI.
 Direct API restoration lacked request authorization and returned403; UI recovery
 succeeded. Full regression is running with a durable exit marker. Drag/drop,
 resize, conditional submission/delivery and broader feature gates remain open.
+
+Root claims MergeTagHints accordion composition hunk: use shared Accordion
+primitives after full regression rejected local details/summary markup.
+
+Full regression found one local-accordion violation in merge-tag hints; fixed
+with shared primitives. Focused3, scoped lint and web types passed. Repeated
+24-screen browser pass after fix has no overflow/runtime errors. Full rerun
+is live; durable result is output/forms-fixed-regression.exit when terminal.

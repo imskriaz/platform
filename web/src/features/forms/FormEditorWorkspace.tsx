@@ -9,6 +9,10 @@ import {
   type FieldValueMap,
 } from '@platform/field';
 import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
   Button,
   AdminSchemaForm,
   Dialog,
@@ -291,11 +295,11 @@ function MergeTagHints({ fields }: { fields: Array<{ key: string; label: string 
   const [selected, setSelected] = useState('{{ form.name }}');
   const tags = [{ value: '{{ form.name }}', label: __('Form name') }, { value: '{{ form.id }}', label: __('Form ID') }, ...fields.map((field) => ({ value: `{{ field(${JSON.stringify(field.key)}) }}`, label: field.label }))];
   const value = tags.some((tag) => tag.value === selected) ? selected : tags[0]!.value;
-  return <details className="mt-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
-    <summary className="cursor-pointer text-[13px] font-semibold">{__('Merge tags')}</summary>
+  return <Accordion className="mt-3 border border-[var(--border)]"><AccordionItem>
+    <AccordionTrigger>{__('Merge tags')}</AccordionTrigger><AccordionContent>
     <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Copy a tag into a message, email subject or body. Links and recipients stay unchanged.')}</p>
     <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label={__('Select a merge tag')} className="h-10 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={value} onChange={(event) => setSelected(event.target.value)}>{tags.map((tag) => <option key={tag.value} value={tag.value}>{tag.label}</option>)}</select><Input aria-label={__('Merge tag')} readOnly className="h-10 min-w-0 rounded-[2px]" value={value} onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} /></div>
-  </details>;
+  </AccordionContent></AccordionItem></Accordion>;
 }
 
 function ConditionGroupEditor({ prefix, group, fields, onChange }: { prefix: string; group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }; fields: Array<{ key: string; label: string }>; onChange: (group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }) => void }) {
