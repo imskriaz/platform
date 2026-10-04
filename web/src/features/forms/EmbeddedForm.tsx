@@ -2,6 +2,7 @@
 
 import {
   defaultValueForField,
+  flattenFields,
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
   type FieldValue,
@@ -12,14 +13,14 @@ import { CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SiteLink as Link } from "@/components/SitePathProvider";
 import { FormApiError, getFormDraft, saveFormDraft } from "./api";
-import { encodeFieldValueKey } from '@platform/ui/form-occurrences';
+import { decodeFieldValueKey, encodeFieldValueKey } from '@platform/ui/form-occurrences';
 import { createFormDraftToken, formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import { usePublicForm, useSubmitForm } from "./hooks";
-import { formAnswers } from "./model";
+import { prepareFormResponse } from "./model";
 import type { FormConfirmation, SubmitFormResult } from "./types";
-import { selectConfirmation } from './confirmationModel';
-import { renderFormTextTemplate } from './templateModel';
+import { resolveFormConfirmation } from './confirmationModel';
 import { usePublicLocalization } from '@/components/PublicLocalization';
+import type { MessageTranslator } from '@/lib/messageTranslator';
 
 export function EmbeddedForm({ formId }: { formId: string }) {
   const { translate: __, locale } = usePublicLocalization();
@@ -105,6 +106,15 @@ export function EmbeddedForm({ formId }: { formId: string }) {
     loadSavedAnswers(token);
   }, [formId, loadedRevision, query.data, __, loadSavedAnswers]);
 
+  useEffect(() => {
+    if (!query.data || !loadedRevision || result || submit.isPending || query.data.revision === loadedRevision) return;
+    const fields = new Set(flattenFields(query.data.schema.groups).map((field) => field.key));
+    setValues((current) => Object.fromEntries(Object.entries(current).filter(([key]) => fields.has(decodeFieldValueKey(key).fieldKey))));
+    setLoadedRevision(query.data.revision);
+    idempotency.current = undefined;
+    submittedConfirmation.current = undefined;
+  }, [loadedRevision, query.data, result, submit.isPending]);
+
   function updateResumeLocation(token?: string) {
     const url = new URL(window.location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
@@ -133,7 +143,7 @@ export function EmbeddedForm({ formId }: { formId: string }) {
     try {
       // Retain identity before dispatch so reload after a lost receipt resumes the same write.
       setResumeLink(updateResumeLocation(draftToken.current));
-      const saved = await saveFormDraft(formId, { revision: query.data.revision, answers: formAnswers(values) }, draftToken.current, draftVersion.current, controller.signal);
+      const saved = await saveFormDraft(formId, { revision: query.data.revision, answers: prepareFormResponse(query.data.schema as FieldSchemaDefinition, values, true).answers }, draftToken.current, draftVersion.current, controller.signal);
       if (!mounted.current || draftAbort.current !== controller) return;
       draftVersion.current = saved.version;
       setDraftMessage(__('Your answers are saved until {expires}. Keep this link and sign in with the same account to continue.', { expires: new Date(saved.expires_at).toLocaleDateString(locale) }));
@@ -234,18 +244,20 @@ export function EmbeddedForm({ formId }: { formId: string }) {
           setValues(nextValues);
         }}
         onSubmit={(nextValues) => {
+          let prepared: ReturnType<typeof prepareFormResponse>;
+          try { prepared = prepareFormResponse(query.data!.schema as FieldSchemaDefinition, nextValues); }
+          catch (error) { setTemplateError(error instanceof Error ? error : new Error('Invalid response')); return; }
           const input = {
             revision: query.data!.revision,
-            answers: formAnswers(nextValues),
+            answers: prepared.answers,
           };
           const fingerprint = JSON.stringify(input);
           if (
             !idempotency.current ||
             idempotency.current.fingerprint !== fingerprint
           ) {
-            const selected = selectConfirmation(query.data!.confirmations, nextValues, query.data!.confirmation ?? { type: 'message', message: query.data!.confirmation_message });
             try {
-              submittedConfirmation.current = { ...selected, message: renderFormTextTemplate(selected.message, query.data!, nextValues, 4_000) };
+              submittedConfirmation.current = resolveFormConfirmation(query.data!, prepared.values);
               setTemplateError(undefined);
             } catch (error) {
               setTemplateError(error instanceof Error ? error : new Error('Invalid confirmation template'));
@@ -262,18 +274,23 @@ export function EmbeddedForm({ formId }: { formId: string }) {
   return <section aria-label={query.data?.name ?? __("Form")}>{query.data?.description && <p className="mb-4 text-sm leading-6 text-slate-600">{query.data.description}</p>}{content}</section>;
 }
 
-function SubmissionSuccess({
+export function SubmissionSuccess({
   confirmation,
   onAnother,
+  preview = false,
+  translate,
 }: {
   confirmation: FormConfirmation;
   onAnother: () => void;
+  preview?: boolean;
+  translate?: MessageTranslator;
 }) {
-  const { translate: __ } = usePublicLocalization();
+  const { translate: publicTranslate } = usePublicLocalization();
+  const __ = translate ?? publicTranslate;
   useEffect(() => {
-    if (confirmation.type !== "redirect" || !confirmation.url) return;
+    if (preview || confirmation.type !== "redirect" || !confirmation.url) return;
     window.location.assign(confirmation.url);
-  }, [confirmation]);
+  }, [confirmation, preview]);
   return (
     <section
       className="rounded-xl border border-emerald-200 bg-white px-5 py-10 text-center sm:px-8"
@@ -288,7 +305,7 @@ function SubmissionSuccess({
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">
         {confirmation.message?.trim() || __("Thank you. Your response has been received.")}
       </p>
-      {confirmation.type === "page" && confirmation.page && <Link href={confirmation.page} className="mt-4 inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2">{__('Continue')}</Link>}
+      {preview && confirmation.type !== 'message' ? <p className="mt-4 break-all text-sm">{confirmation.type === 'page' ? confirmation.page : confirmation.url}</p> : confirmation.type === "page" && confirmation.page && <Link href={confirmation.page} className="mt-4 inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2">{__('Continue')}</Link>}
       <Button
         type="button"
         variant="outline"

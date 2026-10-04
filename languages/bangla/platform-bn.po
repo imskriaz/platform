@@ -4085,3 +4085,15 @@ msgstr "এখানে রাখুন"
 
 msgid "Position"
 msgstr "অবস্থান"
+
+msgid "Respondent preview"
+msgstr "উত্তরদাতার প্রাকদর্শন"
+
+msgid "Try your form. Responses are not saved and links stay in preview."
+msgstr "আপনার ফর্ম পরীক্ষা করুন। উত্তর সংরক্ষিত হবে না এবং লিংক প্রাকদর্শনেই থাকবে।"
+
+msgid "Reset preview"
+msgstr "প্রাকদর্শন পুনরায় শুরু করুন"
+
+msgid "Check your fields and confirmation settings, then try again."
+msgstr "ফিল্ড ও নিশ্চিতকরণের সেটিংস যাচাই করে আবার চেষ্টা করুন।"

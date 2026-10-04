@@ -43,8 +43,8 @@ Current behavior and remaining gaps:
    response transaction, and replay does not enqueue again. Private delivery
    configuration is omitted from respondent definitions. Subjects and bodies
    support form/field merge tags from normalized answers. Attachments,
-   partial entries, spam controls, and
-   respondent preview remain open.
+   partial entries and spam controls remain open. Respondent preview now uses
+   the shared renderer and field validation without durable submission/delivery.
 6. Responses now have an authorized detail view, bounded server-side search,
    pagination, and visible CSV export. The editor also supports bounded JSON
    definition export/import while preserving the current form identity and
@@ -255,7 +255,31 @@ immutable expiry, bounded cleanup, offline/cancel/deadline/conflict recovery and
 four-viewport acceptance. One earlier response fixture form16 remains archived
 under append-only integrity rules.
 
-Remaining product gates: conditional delivery and respondent-confirmation
-rendered acceptance; partial entries, spam controls, attachments, retention and
-audit history, templates, preview and Plugin-owned provider/add-on capabilities.
+Respondent preview is URL-addressable at `?section=preview` and uses the current
+unsaved definition. Pages, repeaters, conditional visibility and confirmation
+selection use the respondent renderer and Core validation. Reset clears values,
+occurrences and page state; confirmation destinations are shown without leaving
+preview. Four-viewport browser checks cover repeated all-condition matching,
+numeric normalization, fallback redirect suppression, recipient typing/save and
+deep-link reload. Preview produces no response/draft/delivery writes; its owned
+empty database fixture is removed after verification.
+
+Shared repeat initialization now creates deterministic valid UUIDs, preserving
+SSR/hydration and avoiding restored identities. Response preparation uses Core
+normalization and omits hidden/read-only values. Repeated confirmations aggregate
+occurrences; definition imports share delivery mailbox/text byte constraints
+with the API and reject duplicate destinations and unknown confirmation keys.
+Offline preview and twelve page/success renders across the four widths pass,
+without runtime/console errors or durable writes. Keyboard navigation and submit
+pass. Focused26, root68, web436, PostgreSQL1159, full workspace (API1125 and30
+environment skips), types/lint/build, client drift, catalog1091+52, OpenAPI216,
+migration85 smoke and query-plan gates pass.
+
+Remaining product gates: conditional persisted delivery and respondent-confirmation
+replay acceptance; partial entries, spam controls, attachments, retention and
+audit history, templates and Plugin-owned provider/add-on capabilities.
+Delivery acceptance must first fix plaintext sensitive subject metadata through
+shared Core, preserving actual subject/body only in the encrypted payload, then
+prove the composed Forms/outbox transaction under replay, capacity, failure,
+tenancy and driver retry.
 This interaction milestone does not close the broader Gravity-style goal.

@@ -27,6 +27,15 @@ export function decodeFieldValueKey(valueKey: string): FieldValueIdentity {
   return { fieldKey: valueKey.slice(0, separatorIndex), occurrencePath };
 }
 
+export function valuesForOccurrence(values: FieldValueMap, occurrencePath: readonly string[]): FieldValueMap {
+  const result: Record<string, FieldValue | undefined> = {};
+  for (const [valueKey, value] of Object.entries(values)) {
+    const identity = decodeFieldValueKey(valueKey);
+    if (identity.occurrencePath.every((part, index) => occurrencePath[index] === part)) result[identity.fieldKey] = value;
+  }
+  return result;
+}
+
 export function reconcileFormOccurrences(
   schema: FieldSchemaDefinition,
   previous: FormOccurrenceState,
@@ -35,7 +44,13 @@ export function reconcileFormOccurrences(
   initializeItems = true,
 ): FormOccurrenceState {
   let sequence = 0;
-  const nextId = createId ?? (() => `occurrence-${sequence++}`);
+  const used = new Set([...Object.values(previous).flat(), ...Object.keys(values).flatMap((key) => decodeFieldValueKey(key).occurrencePath)]);
+  const nextId = createId ?? (() => {
+    let id: string;
+    do { id = `00000000-0000-4000-8000-${(++sequence).toString(16).padStart(12, '0')}`; } while (used.has(id));
+    used.add(id);
+    return id;
+  });
   const next: Record<string, readonly string[]> = {};
   for (const group of ordered(schema.groups)) {
     reconcileGroup(group, [group.key], [], previous, values, next, nextId, initializeItems);

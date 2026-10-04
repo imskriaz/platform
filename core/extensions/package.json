@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/manifest.ts",
     "./theme-template-parser": "./src/theme-template-parser.ts",
+    "./notification-validation": "./src/notification-validation.ts",
     "./declarative-theme": "./src/declarative-theme.ts",
     "./live-events": "./src/live-events.ts",
     "./build-plugin-marketplace": "./scripts/build-plugin-marketplace.mjs",

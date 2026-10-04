@@ -1,0 +1,33 @@
+'use client';
+
+import { fieldSubmissionSchemaIssues, flattenFields, type FieldSchemaDefinition, type FieldValueMap } from '@platform/field';
+import { Button, SchemaForm } from '@platform/ui';
+import { useState } from 'react';
+import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
+import { resolveFormConfirmation } from './confirmationModel';
+import { prepareFormResponse } from './model';
+import { SubmissionSuccess } from './EmbeddedForm';
+import type { FormConfirmation, FormDefinition } from './types';
+
+export function FormRespondentPreview({ draft }: { draft: FormDefinition }) {
+  const __ = useAdminTranslations();
+  const [values, setValues] = useState<FieldValueMap>({});
+  const [confirmation, setConfirmation] = useState<FormConfirmation>();
+  const [error, setError] = useState(false);
+  const [generation, setGeneration] = useState(0);
+  const supported = fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition).length === 0 && flattenFields(draft.schema.groups).some((field) => !field.input.remove_field);
+  const reset = () => { setValues({}); setConfirmation(undefined); setError(false); setGeneration((current) => current + 1); };
+  return <section className="border border-[var(--border-strong)] bg-[var(--surface)] p-3 sm:p-5" aria-labelledby="respondent-preview-heading">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div><h2 id="respondent-preview-heading" className="font-semibold">{__('Respondent preview')}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{__('Try your form. Responses are not saved and links stay in preview.')}</p></div>
+      <Button type="button" variant="outline" onClick={reset}>{__('Reset preview')}</Button>
+    </div>
+    <h3 className="mb-2 text-lg font-semibold">{draft.name}</h3>
+    {draft.description && <p className="mb-4 text-sm">{draft.description}</p>}
+    {(error || !supported) && <p role="alert" className="mb-3 text-sm text-[var(--danger)]">{__('Check your fields and confirmation settings, then try again.')}</p>}
+    {confirmation ? <SubmissionSuccess preview translate={__} confirmation={confirmation} onAnother={reset} /> : <SchemaForm key={generation} disabled={!supported} schema={draft.schema as FieldSchemaDefinition} values={values} onValuesChange={(next) => { setValues(next); setError(false); }} actions={<Button type="submit" disabled={!supported}>{draft.submit_label || __('Submit')}</Button>} onSubmit={(next) => {
+      try { setConfirmation(resolveFormConfirmation(draft, prepareFormResponse(draft.schema as FieldSchemaDefinition, next).values)); setError(false); }
+      catch { setError(true); }
+    }} />}
+  </section>;
+}

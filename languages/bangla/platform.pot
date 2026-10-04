@@ -506,6 +506,9 @@ msgstr ""
 msgid "Check the settings and try again."
 msgstr ""
 
+msgid "Check your fields and confirmation settings, then try again."
+msgstr ""
+
 msgid "Checking available languages"
 msgstr ""
 
@@ -2617,6 +2620,9 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
+msgid "Reset preview"
+msgstr ""
+
 msgid "Reset this setting? Its saved translations will also be removed."
 msgstr ""
 
@@ -2624,6 +2630,9 @@ msgid "Reset translation"
 msgstr ""
 
 msgid "Resolve these field issues before publishing."
+msgstr ""
+
+msgid "Respondent preview"
 msgstr ""
 
 msgid "Response details"
@@ -3518,6 +3527,9 @@ msgid "Try a different search."
 msgstr ""
 
 msgid "Try again"
+msgstr ""
+
+msgid "Try your form. Responses are not saved and links stay in preview."
 msgstr ""
 
 msgid "Type"

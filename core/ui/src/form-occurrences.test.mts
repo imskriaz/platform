@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldDefinition, FieldSchemaDefinition } from '@platform/field';
+import { processFieldSubmission, type FieldDefinition, type FieldSchemaDefinition } from '@platform/field';
 import {
   decodeFieldValueKey,
   encodeFieldValueKey,
@@ -32,10 +32,17 @@ test('creates stable bounded occurrences for descendant Containers and fields', 
 
 test('uses deterministic fallback occurrence ids when no generator is supplied', () => {
   const schema = repeatSchema();
+  const first = reconcileFormOccurrences(schema, {}, {});
   assert.deepEqual(
-    reconcileFormOccurrences(schema, {}, {}),
+    first,
     reconcileFormOccurrences(schema, {}, {}),
   );
+  const answers = first[groupOccurrenceScope([pageKey, containerKey], [])]!.map((id) => ({ field_key: jobKey, occurrence_path: [id], value: 'Job' }));
+  assert.equal(processFieldSubmission(schema, answers).length, 2);
+  const restored = { [encodeFieldValueKey(jobKey, ['00000000-0000-4000-8000-000000000001'])]: 'Saved' };
+  const expanded = reconcileFormOccurrences(schema, {}, restored);
+  const ids = Object.values(expanded).flat();
+  assert.equal(new Set(ids).size, ids.length);
 });
 
 test('restores occurrence identity from existing values and removes only the selected branch', () => {

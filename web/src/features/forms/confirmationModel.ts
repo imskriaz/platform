@@ -1,8 +1,16 @@
 import { matchesTextConditionGroup, type FieldValueMap } from '@platform/field';
-import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule } from './types';
+import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition } from './types';
+import { formConditionValues } from './model';
+import { renderFormTextTemplate } from './templateModel';
+
+export function resolveFormConfirmation(form: FormDefinition, values: FieldValueMap): FormConfirmation {
+  const selected = selectConfirmation(form.confirmations, values, form.confirmation ?? { type: 'message', message: form.confirmation_message });
+  return { ...selected, message: renderFormTextTemplate(selected.message, form, values, 4_000) };
+}
 
 export function selectConfirmation(rules: readonly FormConfirmationRule[] | undefined, values: FieldValueMap, fallback: FormConfirmation): FormConfirmation {
-  return rules?.find((rule) => matchesTextConditionGroup(rule.match, rule.conditions, values))?.confirmation ?? fallback;
+  const aggregated = formConditionValues(values);
+  return rules?.find((rule) => matchesTextConditionGroup(rule.match, rule.conditions, aggregated))?.confirmation ?? fallback;
 }
 
 export function changeConfirmationOperator(condition: FormConfirmationCondition, operator: FormConfirmationCondition['operator']): FormConfirmationCondition {

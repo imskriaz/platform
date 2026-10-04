@@ -34,7 +34,7 @@ import {
   type ResolvedFormField,
 } from './form-runtime';
 import {
-  decodeFieldValueKey,
+  valuesForOccurrence,
   encodeFieldValueKey,
   fieldOccurrenceScope,
   groupOccurrenceScope,
@@ -150,7 +150,7 @@ function SchemaFormWithAdapter({
   const instanceId = sanitizeId(React.useId());
   const [currentPageKey, setCurrentPageKey] = React.useState('');
   const [occurrences, setOccurrences] = React.useState<FormOccurrenceState>(() => (
-    reconcileFormOccurrences(schema, {}, values, initialOccurrenceIdFactory(instanceId), mode === 'edit')
+    reconcileFormOccurrences(schema, {}, values, undefined, mode === 'edit')
   ));
   const registry = React.useMemo<FormControlRegistry>(
     () => Object.freeze({ ...coreFormControlRegistry, ...inheritedControls, ...controls }),
@@ -1023,19 +1023,6 @@ function materializeDefaultValues(
   return result;
 }
 
-function valuesForOccurrence(values: FieldValueMap, occurrencePath: readonly string[]): FieldValueMap {
-  const result: Record<string, FieldValue | undefined> = {};
-  for (const [valueKey, value] of Object.entries(values)) {
-    const identity = decodeFieldValueKey(valueKey);
-    if (occurrencePathStartsWith(occurrencePath, identity.occurrencePath)) result[identity.fieldKey] = value;
-  }
-  return result;
-}
-
-function occurrencePathStartsWith(values: readonly string[], prefix: readonly string[]): boolean {
-  return prefix.every((value, index) => values[index] === value);
-}
-
 function validateVisiblePage(instanceId: string, page: FieldGroupDefinition): boolean {
   const heading = document.getElementById(stepHeadingId(instanceId, page));
   const pageElement = heading?.closest<HTMLElement>('[data-form-step]');
@@ -1053,11 +1040,6 @@ function validateVisiblePage(instanceId: string, page: FieldGroupDefinition): bo
 
 function sanitizeId(value: string): string {
   return `form-${value.replace(/[^A-Za-z0-9_-]/gu, '')}`;
-}
-
-function initialOccurrenceIdFactory(instanceId: string): () => string {
-  let sequence = 0;
-  return () => `${instanceId}-initial-occurrence-${sequence++}`;
 }
 
 function stepHeadingId(instanceId: string, group: FieldGroupDefinition): string {

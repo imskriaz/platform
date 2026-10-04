@@ -1,5 +1,5 @@
-import type { FieldValueMap } from '@platform/field';
-import { decodeFieldValueKey } from '@platform/ui/form-occurrences';
+import { flattenFields, processFieldSubmission, resolveEffectiveFieldState, type FieldSchemaDefinition, type FieldValueMap, type FieldValue } from '@platform/field';
+import { decodeFieldValueKey, encodeFieldValueKey, valuesForOccurrence } from '@platform/ui/form-occurrences';
 import { formatMediumDateTime } from '../../lib/dateFormat.ts';
 import type { FormAnswer, FormStatus } from './types';
 
@@ -18,6 +18,35 @@ export function formAnswers(values: FieldValueMap): FormAnswer[] {
         value,
       };
     });
+}
+
+/** Shared with the respondent preview; Core owns normalization and validation. */
+export function prepareFormResponse(schema: FieldSchemaDefinition, values: FieldValueMap, partial = false): { answers: FormAnswer[]; values: FieldValueMap } {
+  const fields = new Map(flattenFields(schema.groups).map((field) => [field.key, field]));
+  const candidates = formAnswers(values).filter((answer) => {
+    const field = fields.get(answer.field_key);
+    if (!field) return true;
+    const state = resolveEffectiveFieldState(field, valuesForOccurrence(values, answer.occurrence_path));
+    return state.visible && state.access === 'editable' && !state.field.input.read_only;
+  });
+  const normalized = processFieldSubmission(schema, candidates, { partial });
+  const normalizedValues: Record<string, FieldValue | undefined> = Object.create(null);
+  for (const answer of normalized) {
+    const numeric = answer.value_kind === 'integer' || answer.value_kind === 'decimal';
+    const value = numeric && (answer.value_kind !== 'integer' || Number.isSafeInteger(Number(answer.value))) ? Number(answer.value) : answer.value;
+    normalizedValues[encodeFieldValueKey(answer.field_key, answer.occurrence_path)] = value;
+  }
+  return { answers: normalized.map(({ field_key, occurrence_path, value }) => ({ field_key, occurrence_path, value })), values: normalizedValues };
+}
+
+export function formConditionValues(values: FieldValueMap): FieldValueMap {
+  const aggregated: Record<string, FieldValue | undefined> = Object.create(null);
+  for (const [key, value] of Object.entries(values).sort(([left], [right]) => left.localeCompare(right))) {
+    const { fieldKey } = decodeFieldValueKey(key);
+    const existing = aggregated[fieldKey];
+    aggregated[fieldKey] = existing === undefined ? value : [existing, value].flat() as FieldValue;
+  }
+  return aggregated;
 }
 
 export function formatSubmissionTime(value: string): string {

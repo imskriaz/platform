@@ -1,6 +1,7 @@
 import { flattenFields, validateFieldSchemaDefinition, type FieldGroupDefinition } from '@platform/field';
 import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification } from './types';
 import { compileFormTextTemplate } from './templateModel';
+import { normalizeMailRecipient, validateNotificationText } from '@platform/extensions/notification-validation';
 
 export const maximumDefinitionFileBytes = 1_000_000;
 
@@ -65,7 +66,7 @@ function confirmationRules(value: unknown): FormConfirmationRule[] {
     const item = record(raw);
     if (typeof item.key !== 'string' || keys.has(item.key) || typeof item.name !== 'string' || Object.keys(item).some((key) => !['key', 'name', 'match', 'conditions', 'confirmation'].includes(key))) throw new Error('Invalid confirmations');
     keys.add(item.key);
-    return { key: string(item.key, 80, 1, true), name: string(item.name, 160, 1), ...conditionGroup({ match: item.match, conditions: item.conditions }), confirmation: confirmationDefinition(item.confirmation) };
+    return { key: string(item.key, 80, 1, true), name: string(item.name, 160, 1, true), ...conditionGroup({ match: item.match, conditions: item.conditions }), confirmation: confirmationDefinition(item.confirmation) };
   });
 }
 
@@ -90,12 +91,18 @@ function notificationDefinitions(value: unknown): FormNotification[] {
     const key = string(item.key, 80, 1, true);
     if (keys.has(key) || typeof item.enabled !== 'boolean' || !Array.isArray(item.to) || item.to.length < 1 || item.to.length > 20 || Object.keys(item).some((name) => !['key', 'enabled', 'to', 'subject', 'body', 'condition'].includes(name))) throw new Error('Invalid notification');
     keys.add(key);
-    return { key, enabled: item.enabled, to: item.to.map((recipient) => string(recipient, 254, 1, true)), subject: string(item.subject, 240, 1), body: string(item.body, 8_000, 1), ...(item.condition === undefined ? {} : { condition: conditionGroup(item.condition) }) };
+    const to = item.to.map((recipient) => normalizeMailRecipient(string(recipient, 254, 1, true)));
+    if (new Set(to).size !== to.length) throw new Error('Invalid notification');
+    const subject = string(item.subject, 240, 1);
+    const body = string(item.body, 8_000, 1);
+    validateNotificationText(subject, body);
+    return { key, enabled: item.enabled, to, subject, body, ...(item.condition === undefined ? {} : { condition: conditionGroup(item.condition) }) };
   });
 }
 
 function confirmationDefinition(value: unknown): FormConfirmation {
   const item = record(value);
+  if (Object.keys(item).some((key) => !['type', 'message', 'page', 'url'].includes(key)) || (item.type !== 'page' && item.page !== undefined) || (item.type !== 'redirect' && item.url !== undefined)) throw new Error('Invalid confirmation');
   const message = string(item.message, 4_000, 1);
   if (item.type === 'message') return { type: 'message', message };
   if (item.type === 'page') {

@@ -39,12 +39,13 @@ import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
 import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, UpdateFormInput } from './types';
 import { PdfExportPreview } from './PdfExportPreview';
+import { FormRespondentPreview } from './FormRespondentPreview';
 import { exportFormDefinition, importFormDefinition, maximumDefinitionFileBytes } from './definitionFile';
 import { changeConfirmationOperator, moveConfirmationRule } from './confirmationModel';
 
 import { FormWorkspaceHeader, FormSwitcher, SettingsMenu, toolbarItemClass, settingsMenuItemClass, type EditorSection } from './FormWorkspaceHeader';
 
-const editorSections = new Set<EditorSection>(['edit', 'settings', 'confirmations', 'notifications', 'pdf']);
+const editorSections = new Set<EditorSection>(['edit', 'settings', 'confirmations', 'notifications', 'pdf', 'preview']);
 
 function editorSectionFromSearch(searchParams: URLSearchParams): EditorSection {
   const value = searchParams.get('section');
@@ -194,7 +195,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
         </TabsContent>
       </Tabs>
 
-      {section !== 'edit' && <SettingsScreen
+      {section === 'preview' && <FormRespondentPreview draft={draft} />}
+      {section !== 'edit' && section !== 'preview' && <SettingsScreen
         section={section}
         draft={draft}
         onSectionChange={setSection}
@@ -209,17 +211,17 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   );
 }
 
-function SettingsScreen({ section, draft, onSectionChange, onChange, onPreviewPdf, onImport }: { section: Exclude<EditorSection, 'edit'>; draft: FormDefinition; onSectionChange: (section: EditorSection) => void; onChange: (draft: FormDefinition) => void; onPreviewPdf: () => void; onImport: (draft: FormDefinition) => void }) {
+function SettingsScreen({ section, draft, onSectionChange, onChange, onPreviewPdf, onImport }: { section: Exclude<EditorSection, 'edit' | 'preview'>; draft: FormDefinition; onSectionChange: (section: EditorSection) => void; onChange: (draft: FormDefinition) => void; onPreviewPdf: () => void; onImport: (draft: FormDefinition) => void }) {
   const __ = useAdminTranslations();
-  const items: Array<{ key: Exclude<EditorSection, 'edit'>; label: string }> = [
+  const items: Array<{ key: Exclude<EditorSection, 'edit' | 'preview'>; label: string }> = [
     { key: 'settings', label: 'General' },
     { key: 'confirmations', label: 'Confirmations' },
     { key: 'notifications', label: 'Notifications' },
     { key: 'pdf', label: 'PDF and export' },
   ];
-  return <section className="mt-2 grid min-h-[calc(100dvh-8rem)] overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] md:grid-cols-[190px_minmax(0,1fr)]" aria-labelledby="form-settings-heading">
+  return <section className="mt-2 grid min-h-[calc(100dvh-8rem)] overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] md:grid-cols-[190px_minmax(0,1fr)]" aria-labelledby="form-settings-sections-heading">
     <nav className="flex gap-1 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-2)] p-2 md:block md:border-b-0 md:border-r" aria-label={__('Form settings sections')}>
-      <h2 id="form-settings-heading" className="sr-only">{__('Form settings')}</h2>
+      <h2 id="form-settings-sections-heading" className="sr-only">{__('Form settings')}</h2>
       {items.map((item) => <button key={item.key} type="button" className={`${settingsMenuItemClass(section === item.key)} md:mb-1 md:min-h-10`} aria-current={section === item.key ? 'page' : undefined} onClick={() => onSectionChange(item.key)}>{__(item.label)}</button>)}
     </nav>
     <div className="min-w-0 overflow-y-auto p-3 sm:p-5">
@@ -266,7 +268,7 @@ function FormNotifications({ draft, onChange }: { draft: FormDefinition; onChang
     <div className="mt-4 grid gap-3">
       {notifications.map((notification, index) => <div key={notification.key} className="border border-[var(--border)] p-3">
         <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.enabled} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} />{__('Enabled')}</label><button type="button" className="text-xs text-[var(--danger)] underline" onClick={() => setNotifications(notifications.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove notification')}</button></div>
-        <label htmlFor={`${notification.key}-recipients`} className="mt-3 block text-[13px] font-semibold">{__('Recipients')}</label><Input id={`${notification.key}-recipients`} className="mt-1 h-10 rounded-[2px]" value={notification.to.join(', ')} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, to: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) } : item))} />
+        <label htmlFor={`${notification.key}-recipients`} className="mt-3 block text-[13px] font-semibold">{__('Recipients')}</label><NotificationRecipientsInput id={`${notification.key}-recipients`} value={notification.to} onChange={(to) => updateNotification(index, { ...notification, to })} />
         <label htmlFor={`${notification.key}-subject`} className="mt-3 block text-[13px] font-semibold">{__('Subject')}</label><Input id={`${notification.key}-subject`} className="mt-1 h-10 rounded-[2px]" value={notification.subject} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, subject: event.target.value } : item))} />
         <label htmlFor={`${notification.key}-body`} className="mt-3 block text-[13px] font-semibold">{__('Body')}</label><textarea id={`${notification.key}-body`} className="mt-1 min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={notification.body} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, body: event.target.value } : item))} />
         <label className="mt-4 flex items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.condition !== undefined} onChange={(event) => {
@@ -278,6 +280,25 @@ function FormNotifications({ draft, onChange }: { draft: FormDefinition; onChang
     </div>
     <Button type="button" size="sm" variant="outline" className="mt-4 rounded-[2px]" disabled={notifications.length >= 20} onClick={() => setNotifications([...notifications, { key: `notification-${crypto.randomUUID()}`, enabled: true, to: [''], subject: '', body: '' }])}>{__('Add notification')}</Button>
   </section>;
+}
+
+function NotificationRecipientsInput({ id, value, onChange }: { id: string; value: string[]; onChange: (value: string[]) => void }) {
+  const [text, setText] = useState(() => value.join(', '));
+  const latestValue = useRef(JSON.stringify(value));
+  useEffect(() => {
+    const incoming = JSON.stringify(value);
+    if (incoming !== latestValue.current) {
+      latestValue.current = incoming;
+      setText(value.join(', '));
+    }
+  }, [value]);
+  return <Input id={id} className="mt-1 h-10 rounded-[2px]" value={text} onChange={(event) => {
+    const nextText = event.target.value;
+    const next = nextText.split(',').map((recipient) => recipient.trim()).filter(Boolean);
+    latestValue.current = JSON.stringify(next);
+    setText(nextText);
+    onChange(next);
+  }} onBlur={() => setText(value.join(', '))} />;
 }
 
 function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
@@ -492,7 +513,7 @@ const formSettingsSchema: FieldSchemaDefinition = {
   revision: '1',
   groups: [{
     key: 'settings',
-    label: 'Form settings',
+    label: '',
     description: '',
     sort_order: 0,
     groups: [],

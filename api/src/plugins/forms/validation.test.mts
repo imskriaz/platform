@@ -66,6 +66,7 @@ test('validates confirmation modes and rejects mode-specific fields', () => {
   assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'page', message: 'Continue' } }), InvalidFormInputError);
   assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'message', message: 'Continue', url: 'https://example.test' } }), InvalidFormInputError);
   assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'page', message: 'Continue', page: 'https://example.test' } }), InvalidFormInputError);
+  assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'page', message: 'Continue', page: '/\\example.test' } }), InvalidFormInputError);
   assert.throws(() => updateFormInput({ ...base, confirmation: { type: 'redirect', message: 'Continue', url: 'javascript:alert(1)' } }), InvalidFormInputError);
 });
 

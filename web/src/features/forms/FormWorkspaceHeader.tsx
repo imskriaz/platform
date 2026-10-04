@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { useAdminForms } from './hooks';
-export type EditorSection = 'edit' | 'settings' | 'confirmations' | 'notifications' | 'pdf';
+export type EditorSection = 'edit' | 'settings' | 'confirmations' | 'notifications' | 'pdf' | 'preview';
 export function FormWorkspaceHeader({ switcher, pages, actions }: { switcher: ReactNode; pages: ReactNode; actions: ReactNode }) {
   return <div className="sticky top-0 z-30 mb-1 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,3fr)] items-start gap-1 border border-[var(--border-strong)] bg-[var(--surface)] p-1 shadow-sm sm:flex sm:flex-nowrap sm:items-center">
     <div className="col-span-2 min-w-0 sm:contents">{switcher}</div>
@@ -62,7 +62,7 @@ export function FormSwitcher({ formId, forms, onSelect }: { formId: string; form
 export function SettingsMenu({ section, onSelect }: { section: EditorSection; onSelect: (section: EditorSection) => void }) {
   const __ = useAdminTranslations();
   const [open, setOpen] = useState(false);
-  const active = section === 'settings' || section === 'confirmations' || section === 'notifications' || section === 'pdf';
+  const active = section === 'settings' || section === 'confirmations' || section === 'notifications' || section === 'pdf' || section === 'preview';
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -73,6 +73,7 @@ export function SettingsMenu({ section, onSelect }: { section: EditorSection; on
         <button type="button" className={settingsMenuItemClass(section === 'confirmations')} onClick={() => { onSelect('confirmations'); setOpen(false); }}>{__('Confirmations')}</button>
         <button type="button" className={settingsMenuItemClass(section === 'notifications')} onClick={() => { onSelect('notifications'); setOpen(false); }}>{__('Notifications')}</button>
         <button type="button" className={settingsMenuItemClass(section === 'pdf')} onClick={() => { onSelect('pdf'); setOpen(false); }}>{__('PDF')}</button>
+        <button type="button" className={settingsMenuItemClass(section === 'preview')} onClick={() => { onSelect('preview'); setOpen(false); }}>{__('Respondent preview')}</button>
       </PopoverContent>
     </Popover>
   );

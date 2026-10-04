@@ -4,7 +4,43 @@ Read the documentation index, then the owning guide. Root owns final acceptance
 and publication; draft_completion and balance_audit have handed back all files.
 No child agent owns further edits. Completed history remains in Git.
 
-## Active builder interaction slice
+## Confirmation and preview slice
+
+Root owns respondent preview, shared confirmation/default-value models,
+EmbeddedForm integration, owning catalogs/docs, and the Forms confirmation
+page-path validation hunk. notification_routing_ui handed back recipient editing hunks,
+definition import validation/tests, and extraction of browser-safe notification
+mail/text validation into Core extensions plus the API channel consumer.
+Outcome: an unsaved draft can be previewed through the respondent renderer,
+page/repeat/conditional behavior and confirmation can be exercised without
+durable responses, draft saves, delivery or automatic navigation. Preview has a
+stable section URL and ordinary definition save/reload. Repeated answers match
+confirmation rules; recipients remain typeable; imports obey delivery bounds.
+Acceptance includes normal/default/all/any/repeat, malformed/private/removed
+fields, byte/expansion bounds, duplicate recipients, cancellation, reload,
+offline operation and all four viewports. Preview owns no queue/storage/reboot
+lifecycle; existing definition concurrency and save recovery remain authoritative.
+Root additionally owns shared occurrence-value extraction in Core UI and Forms
+response preparation/tests, so preview and live submission normalize through
+Core and omit hidden/read-only answers. Core retains final validation authority.
+Root owns Core repeat initialization: deterministic SSR/hydration identities
+must be valid UUIDs accepted by submission and must avoid restored identities.
+Audit and implement this entire slice before tests. Conditional persisted-answer
+delivery parity and broader Forms capabilities remain open until separately proven.
+
+Rendered acceptance passes recipient typing/save, repeated-answer confirmation,
+numeric normalization, fallback suppression, offline preview, deep-link reload
+and twelve page/success renders across four viewports. Preview makes no writes;
+its empty owned fixture is removed and browser authentication is not saved.
+Focused26, root68, web436 and PostgreSQL1159 pass. Full workspace passes
+(API1125 executed,30 environment skips); types/lint/build, client drift,
+catalog1091+52, OpenAPI216, migration85 smoke and query-plan gates pass.
+Keyboard preview navigation/submit passes; no unexpected failed requests occur.
+The next delivery slice must redact sensitive subject metadata
+while preserving the actual subject in encrypted delivery payloads, and prove
+composed Forms reservation rollback, replay, tenancy and retry with PostgreSQL.
+
+## Completed builder interaction slice
 
 Root claims FieldSchemaBuilder.tsx pointer/native lifecycle, resize affordance
 and semantics; FormEditorWorkspace.tsx page-drop identity resolution; owning

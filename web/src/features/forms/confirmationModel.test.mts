@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changeConfirmationOperator, moveConfirmationRule, selectConfirmation } from './confirmationModel';
-import type { FormConfirmation, FormConfirmationRule } from './types';
+import { changeConfirmationOperator, moveConfirmationRule, selectConfirmation, resolveFormConfirmation } from './confirmationModel';
+import type { FormConfirmation, FormConfirmationRule, FormDefinition } from './types';
 
 const fallback: FormConfirmation = { type: 'redirect', message: 'Continue', url: 'https://example.test/thanks' };
 const rule: FormConfirmationRule = { key: 'vip', name: 'VIP', match: 'all', conditions: [{ field_key: 'member', operator: 'equals', value: 'vip' }], confirmation: { type: 'message', message: 'VIP received' } };
+
+test('repeated values participate in routing and bounded confirmation interpolation', () => {
+  const repeatedRule = { ...rule, conditions: [{ field_key: 'member', operator: 'contains' as const, value: 'vip' }], confirmation: { type: 'page' as const, page: '/thanks', message: '{{ field("member") }}' } };
+  const values = { 'member::occurrence::b': 'vip', 'member::occurrence::a': 'guest' };
+  assert.equal(selectConfirmation([repeatedRule], values, fallback), repeatedRule.confirmation);
+  const form = { id: '1', name: 'Preview', confirmation: fallback, confirmations: [repeatedRule] } as FormDefinition;
+  assert.deepEqual(resolveFormConfirmation(form, values), { type: 'page', page: '/thanks', message: 'guest, vip' });
+  assert.throws(() => resolveFormConfirmation(form, { 'member::occurrence::a': 'vip'.repeat(1500) }), /too large/);
+});
 
 test('selects first matching rule and preserves default when no conditions match', () => {
   assert.equal(selectConfirmation([rule], { member: 'vip' }, fallback), rule.confirmation);

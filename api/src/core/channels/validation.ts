@@ -1,8 +1,8 @@
 import { createHash, createHmac } from 'node:crypto';
+import { normalizeMailRecipient, validateNotificationText } from '@platform/extensions/notification-validation';
 import { InvalidNotificationError } from './errors.ts';
 import { BUILTIN_NOTIFICATION_TRANSPORTS, type NormalizedNotification, type SendNotificationInput } from './types.ts';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/u;
 const TYPE_PATTERN = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$/u;
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
@@ -13,14 +13,13 @@ export function normalizeNotification(
   input: SendNotificationInput,
   sensitiveHashKey?: Uint8Array,
 ): NormalizedNotification {
-  const recipient = input.recipient.trim();
+  let recipient = input.recipient.trim();
   if (!validNotificationTransport(input.type)) {
     throw new InvalidNotificationError('The notification transport is invalid.');
   }
   if (input.type === 'mail') {
-    if (Buffer.byteLength(recipient, 'utf8') > 254 || !EMAIL_PATTERN.test(recipient)) {
-      throw new InvalidNotificationError('The mail recipient is invalid.');
-    }
+    try { recipient = normalizeMailRecipient(recipient); }
+    catch { throw new InvalidNotificationError('The mail recipient is invalid.'); }
   } else if ((input.type === 'sms' || input.type === 'whatsapp') && !PHONE_PATTERN.test(recipient)) {
     throw new InvalidNotificationError('The phone recipient must use E.164 format.');
   } else if (
@@ -50,18 +49,11 @@ export function normalizeNotification(
   }
 
   const subject = input.subject?.trim() ?? deliveryTitle(input.type);
-  if (subject.length === 0 || Buffer.byteLength(subject, 'utf8') > 240) {
-    throw new InvalidNotificationError('The notification subject is invalid.');
-  }
   if (input.type === 'mail' && input.subject === undefined) {
     throw new InvalidNotificationError('Mail notifications require a subject.');
   }
-  if (typeof input.body !== 'string' || input.body.trim().length === 0) {
-    throw new InvalidNotificationError('The notification body is required.');
-  }
-  if (Buffer.byteLength(input.body, 'utf8') > 16_384) {
-    throw new InvalidNotificationError('The notification body is too large.');
-  }
+  try { validateNotificationText(subject, input.body); }
+  catch (error) { throw new InvalidNotificationError((error as Error).message); }
 
   const actionPath = input.actionPath === undefined ? undefined : validActionPath(input.actionPath);
   const expiresAt = normalizeExpiry(input.expiresAt);
@@ -72,7 +64,7 @@ export function normalizeNotification(
   const persistentBody = sensitive ? 'Sensitive notification content was redacted.' : input.body;
   const immutableRequest = {
     type: input.type,
-    recipient: input.type === 'mail' ? normalizeMailAddress(recipient) : recipient,
+    recipient,
     ...(recipientUserId === undefined ? {} : { recipientUserId }),
     notificationType: input.notificationType,
     subject,
@@ -152,11 +144,6 @@ function notificationRequestHash(
   return notification.sensitive
     ? createHmac('sha256', sensitiveHashKey!).update(hashInput).digest('hex')
     : createHash('sha256').update(hashInput).digest('hex');
-}
-
-function normalizeMailAddress(value: string): string {
-  const separator = value.lastIndexOf('@');
-  return `${value.slice(0, separator)}@${value.slice(separator + 1).toLowerCase()}`;
 }
 
 function validActionPath(value: string): string {

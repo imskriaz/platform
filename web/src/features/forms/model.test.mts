@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formAnswers, formStatusLabel } from './model.ts';
+import { formAnswers, formStatusLabel, prepareFormResponse } from './model.ts';
+import { createFieldDefinition as field, createFieldGroupDefinition as group } from '@platform/field';
 
 test('serializes only answered field values', () => {
   assert.deepEqual(formAnswers({ name: 'Sam', hidden: undefined, attending: false }), [
@@ -8,6 +9,21 @@ test('serializes only answered field values', () => {
     { field_key: 'attending', occurrence_path: [], value: false },
   ]);
   assert.equal(formStatusLabel('published'), 'Published');
+});
+
+test('normalizes respondent values through Core and omits hidden, removed and read-only answers', () => {
+  const schema = { context_key: 'form', schema_key: 'test', revision: '1', groups: [group({ key: 'page', label: 'Page', fields: [
+    field({ key: 'amount', label: 'Amount', field_type: 'number', value_kind: 'integer' }),
+    field({ key: 'private', label: 'Private', input: { redact: true } }),
+    field({ key: 'removed', label: 'Removed', input: { remove_field: true } }),
+    field({ key: 'fixed', label: 'Fixed', input: { read_only: true } }),
+  ] })] };
+  const prepared = prepareFormResponse(schema, { amount: '005', private: 'secret', removed: 'old', fixed: 'fixed' });
+  assert.deepEqual(prepared.answers, [{ field_key: 'amount', occurrence_path: [], value: '5' }]);
+  assert.deepEqual({ ...prepared.values }, { amount: 5 });
+  assert.equal(prepareFormResponse(schema, { amount: '9007199254740993' }).values.amount, '9007199254740993');
+  assert.throws(() => prepareFormResponse(schema, { amount: 'invalid' }));
+  assert.throws(() => prepareFormResponse(schema, { unknown: 'unknown' }));
 });
 
 test('serializes stable repeat identities without confusing checkbox arrays', () => {

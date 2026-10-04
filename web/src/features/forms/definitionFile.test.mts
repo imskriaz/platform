@@ -104,3 +104,34 @@ test('imports merge tags only in text content and rejects missing field or unkno
     { ...good, notifications: [{ ...notice, body: '{{ field("removed") }}' }] },
   ]) assert.throws(() => importFormDefinition(JSON.stringify(invalid), destination));
 });
+
+test('portable notifications enforce the same normalized mail and text transport bounds as save', () => {
+  const file = JSON.parse(exportFormDefinition(destination));
+  const notice = { key: 'owner', enabled: true, to: ['Owner@EXAMPLE.TEST'], subject: 'Response', body: 'Received.' };
+  const imported = importFormDefinition(JSON.stringify({ ...file, notifications: [notice] }), destination);
+  assert.deepEqual(imported.notifications![0]!.to, ['Owner@example.test']);
+  for (const notification of [
+    { ...notice, to: ['invalid'] }, { ...notice, to: [] },
+    { ...notice, to: ['Owner@example.test', 'Owner@EXAMPLE.TEST'] },
+    { ...notice, to: [' Owner@example.test'] },
+    { ...notice, to: [`${'é'.repeat(124)}@a.test`] },
+    { ...notice, to: Array.from({ length: 21 }, (_, index) => `owner${index}@example.test`) },
+    { ...notice, subject: '  ' }, { ...notice, body: ' \n ' },
+    { ...notice, subject: 'é'.repeat(121) }, { ...notice, body: '€'.repeat(5_462) },
+  ]) assert.throws(() => importFormDefinition(JSON.stringify({ ...file, notifications: [notification] }), destination));
+});
+
+test('portable confirmations reject unknown and mode-inapplicable properties instead of dropping them', () => {
+  const file = JSON.parse(exportFormDefinition(destination));
+  for (const confirmation of [
+    { type: 'message', message: 'Received.', extra: true },
+    { type: 'message', message: 'Received.', page: '/thanks' },
+    { type: 'message', message: 'Received.', url: 'https://example.test' },
+    { type: 'page', message: 'Received.', page: '/thanks', url: 'https://example.test' },
+    { type: 'redirect', message: 'Received.', url: 'https://example.test', page: '/thanks' },
+  ]) {
+    assert.throws(() => importFormDefinition(JSON.stringify({ ...file, confirmation }), destination));
+    assert.throws(() => importFormDefinition(JSON.stringify({ ...file, confirmations: [{ key: 'one', name: 'One', match: 'all', conditions: [], confirmation }] }), destination));
+  }
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...file, confirmations: [{ key: 'one', name: ' One ', match: 'all', conditions: [], confirmation: { type: 'message', message: 'Received.' } }] }), destination));
+});

@@ -127,7 +127,7 @@ function confirmationInput(value: unknown): FormConfirmation {
   const message = boundedString(input.message, 4_000, 1);
   const page = input.page === undefined ? undefined : boundedTrimmedString(input.page, 500);
   const url = input.url === undefined ? undefined : boundedTrimmedString(input.url, 2_000);
-  if (input.type === 'page' && (!page || !/^\/(?!\/)[^\s]*$/u.test(page))) invalid();
+  if (input.type === 'page' && (!page || !/^\/(?!\/)[^\s\\]*$/u.test(page))) invalid();
   if (input.type === 'redirect' && (!url || !safeRedirectUrl(url))) invalid();
   if (input.type !== 'page' && page !== undefined) invalid();
   if (input.type !== 'redirect' && url !== undefined) invalid();
