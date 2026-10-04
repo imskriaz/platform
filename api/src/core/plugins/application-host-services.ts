@@ -116,7 +116,7 @@ export class PluginBoundedHostServices{
     const prepared=await this.notifications.prepareQueuedNotification(context.tenant,{type:'in_app',recipient:`user:${context.actor.userId}`,notificationType:declaration.key,
       subject,body,visibility:'delivery_only',deliveryMode:'queued',idempotencyKey});
     if(prepared.type!=='in_app'||prepared.recipient!==`user:${context.actor.userId}`||prepared.notificationType!==declaration.key
-      ||prepared.subject!==subject||prepared.body!==body||prepared.deliveryBody!==body||prepared.deliveryMode!=='queued'||prepared.idempotencyKey!==idempotencyKey
+      ||prepared.subject!==subject||prepared.deliverySubject!==subject||prepared.body!==body||prepared.deliveryBody!==body||prepared.deliveryMode!=='queued'||prepared.idempotencyKey!==idempotencyKey
       ||prepared.visibility!=='delivery_only'||'expiresAt' in prepared||'recipientUserId' in prepared||'requestHash' in prepared
       ||prepared.actionPath!==undefined||prepared.sensitive!==false||prepared.supersedePending!==false)throw new PluginApplicationUnavailableError();
     const saved=await this.notifications.reservePreparedQueuedInTransaction(client,context.tenant,{...prepared,visibility:'inbox'},context.actor.userId);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { InvalidNotificationError } from './errors.ts';
 import { bindNotificationRecipientUser, normalizeNotification } from './validation.ts';
@@ -11,6 +12,7 @@ test('normalizes mail addresses and hashes the complete immutable request', () =
   });
   assert.equal(result.recipient, 'Member@example.com');
   assert.equal(result.subject, 'Subject');
+  assert.equal(result.deliverySubject, 'Subject');
   assert.match(result.requestHash, /^[0-9a-f]{64}$/u);
 });
 
@@ -44,6 +46,25 @@ test('keeps sensitive delivery content in memory and persists only a fixed redac
     normalizeNotification({ ...sensitiveInput, body: 'Your code is 654321.' }, Buffer.alloc(32, 9)).requestHash,
   );
   assert.throws(() => normalizeNotification(sensitiveInput), /hashing is unavailable/u);
+});
+
+test('redacts sensitive subjects while hashing the actual subject for exact replay', () => {
+  const input = { type: 'mail', recipient: 'owner@example.test', notificationType: 'forms.submission',
+    subject: 'Private answer: Jane', body: 'Private answer: Jane', sensitive: true, idempotencyKey: 'form.7' } as const;
+  const key = Buffer.alloc(32, 9);
+  const result = normalizeNotification(input, key);
+  assert.equal(result.subject, 'Sensitive notification');
+  assert.equal(result.deliverySubject, input.subject);
+  assert.doesNotMatch(JSON.stringify({ ...result, deliverySubject: undefined, deliveryBody: undefined }), /Jane/u);
+  assert.equal(result.requestHash, normalizeNotification(input, key).requestHash);
+  assert.notEqual(result.requestHash, normalizeNotification({ ...input, subject: 'Private answer: John' }, key).requestHash);
+  // The original hash representation remains stable for reservations made before redaction.
+  const originalHash = createHmac('sha256', key).update(JSON.stringify({
+    type: input.type, recipient: input.recipient, notificationType: input.notificationType,
+    subject: input.subject, body: input.body, visibility: 'delivery_only', sensitive: true,
+    deliveryMode: 'sync', supersedePending: false, idempotencyKey: input.idempotencyKey,
+  })).digest('hex');
+  assert.equal(result.requestHash, originalHash);
 });
 
 test('binds a database-authoritative recipient user into the final request hash', () => {

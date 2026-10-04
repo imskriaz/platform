@@ -38,6 +38,12 @@ Current behavior and remaining gaps:
    oversized condition lists are rejected on save/import. Submission retries
    retain their selected confirmation snapshot. Messages support bounded
    plain-text form/field merge tags; rendered acceptance remains open.
+   Current confirmation selection is browser-owned. Server hooks can change
+   accepted answers, and definition changes/reload can break receipt recovery.
+   The next confirmation slice must atomically persist the rendered selection
+   from accepted answers, replay before current-definition validation, and expose
+   an owner-only receipt lookup. Historical answers cannot prove the originally
+   selected confirmation; they must not be silently rerendered as historical fact.
 5. Notifications support bounded recipients and optional all/any routing
    against normalized submission answers. Core outbox reservations share the
    response transaction, and replay does not enqueue again. Private delivery
@@ -282,4 +288,14 @@ Delivery acceptance must first fix plaintext sensitive subject metadata through
 shared Core, preserving actual subject/body only in the encrypted payload, then
 prove the composed Forms/outbox transaction under replay, capacity, failure,
 tenancy and driver retry.
+Migration86 redacts existing sensitive titles and enforces fixed metadata;
+encrypted subjects and original request hashes retain queued delivery identity.
+Composed PostgreSQL acceptance proves routing, encrypted merge tags, unchanged
+receipt replay, active/payload capacity rollback, draft retention and same-key
+retry, later expansion/SQL failures, tenant isolation, migration backfill and
+Core driver retry without external sends. Focused54, PostgreSQL1162 without
+skips, root68, web436, full workspace (API1127 and31 environment skips),
+types/lint/build, client drift, catalog1091+52, OpenAPI216, migration86 smoke
+and query-plan gates pass. Edited-definition confirmation replay/reload remains
+open; physical disk exhaustion was represented by an injected SQL failure.
 This interaction milestone does not close the broader Gravity-style goal.

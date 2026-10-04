@@ -1,8 +1,37 @@
 # Current coordination
 
 Read the documentation index, then the owning guide. Root owns final acceptance
-and publication; draft_completion and balance_audit have handed back all files.
-No child agent owns further edits. Completed history remains in Git.
+and publication. Prior milestone ownership is handed back; active claims below
+own further edits. Completed history remains in Git.
+
+## Active conditional delivery slice
+
+Root owns Core channels types/validation/repository and their tests, Plugin
+host notification preparation validation/tests, migration86 and schema smoke,
+and owning docs. draft_completion handed back the new Forms
+notification-postgresql.test.mts integration acceptance; root owns reconciliation.
+Outcome: sensitive subject/body metadata is redacted, actual delivery remains
+encrypted and request hashes preserve exact replay. Existing sensitive titles
+are redacted during migration; queued payloads and receipts retain their identity.
+Acceptance covers routing/all/any/repeat, encrypted merge tags, replay/conflict,
+atomic response/outbox rollback, draft recovery, capacity/dependency failure,
+tenancy, corrupted binding and driver retry without external messages.
+Existing bounded leases, timeout/cancellation, expiry, cleanup and recovery own
+offline/reconnect/reboot behavior; no new browser surface or queue is introduced.
+Real storage failure is represented by a transaction failure injection, not a
+claim that the host disk was filled. Implementation audit precedes tests; root
+serializes database gates and reconciles the full regression before publication.
+
+Focused54 and composed PostgreSQL routing/backfill/rollback/retry pass. Full
+PostgreSQL1162 has no skips; root68, web436 and full workspace pass (API1127
+executed,31 environment skips). Types/lint/build, client drift, catalog1091+52,
+OpenAPI216, migration86 smoke and query-plan gates pass. Fixtures use outer
+rollback and an in-memory driver; no external notification is sent by acceptance.
+Development runtime is refreshed; readiness, API info and login return200.
+Service activation/audience wiring remains covered by its existing contract
+tests; this composed test does not independently re-prove that entire service.
+Next: authoritative confirmation receipts/reload recovery before current-revision
+validation. The current browser snapshot cannot prove server-accepted selection.
 
 ## Confirmation and preview slice
 
@@ -42,23 +71,9 @@ composed Forms reservation rollback, replay, tenancy and retry with PostgreSQL.
 
 ## Completed builder interaction slice
 
-Root claims FieldSchemaBuilder.tsx pointer/native lifecycle, resize affordance
-and semantics; FormEditorWorkspace.tsx page-drop identity resolution; owning
-docs/catalog hunks and disposable browser fixture. balance_audit reviews the
-shared move model and interaction boundary before implementation. Acceptance:
-field/container/page reorder, cross-page and nested moves, cycle/malformed
-rejection, stable selection, direct edge/corner resize, cancellation, keyboard,
-save/reload and four viewport renders. Read-only authoring must remain inert.
-Offline/conflict/retry/storage failures retain the existing save contract;
-no new queue, database or durable lifecycle is introduced. Full slice audit and
-implementation precede focused and full regression/rendered checks.
-Root also claims useUnsavedChanges.ts optional search-navigation boundary;
-builder sections/pages preserve edits while leaving the form remains guarded.
-Pending saves retain mutation tracking and preserve later edits at the new revision.
-Root claims the Forms workspace keys in AdminEntry.tsx so switching forms resets
-editor/Entries local state instead of retaining the previous form's draft.
-Shared model/header review is handed back. Mobile pages/actions remain reachable;
-Root completed the four-viewport builder/settings/Entries/header acceptance.
+Drag/drop, resize, compact shared header, unsaved-navigation and pending-save
+recovery are verified and pushed. All interaction ownership is handed back;
+current acceptance evidence is below and in the owning Forms plan.
 
 ## Current verified balance
 

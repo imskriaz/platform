@@ -82,7 +82,7 @@ test('queued requester notifications use trusted owner catalog messages and dura
   const owner=manifest();let saved=false,full=false,translationReads=0,reservations=0;
   const client={query:async(sql:string)=>({rows:sql.includes('SELECT id::TEXT,notification_type')&&saved?[{id:'11',notification_type:'text-analysis.complete',recipient_user_id:'3'}]:[]})} as unknown as PoolClient;
   const services=new PluginBoundedHostServices(undefined,undefined,{
-    prepareQueuedNotification:async(_tenant,input)=>{assert.equal(input.type,'in_app');assert.equal(input.recipient,'user:3');assert.equal(input.body,'Translated work');assert.equal(input.deliveryMode,'queued');return {...input,subject:input.subject??'',deliveryBody:input.body,visibility:'delivery_only',sensitive:false,supersedePending:false,deliveryMode:'queued'} as any;},
+    prepareQueuedNotification:async(_tenant,input)=>{assert.equal(input.type,'in_app');assert.equal(input.recipient,'user:3');assert.equal(input.body,'Translated work');assert.equal(input.deliveryMode,'queued');return {...input,subject:input.subject??'',deliverySubject:input.subject??'',deliveryBody:input.body,visibility:'delivery_only',sensitive:false,supersedePending:false,deliveryMode:'queued'} as any;},
     reservePreparedQueuedInTransaction:async(_client,_tenant,input,user)=>{assert.equal(user,'3');assert.equal(input.visibility,'inbox');if(full)throw new Error('outbox full');reservations++;saved=true;return {notificationId:'11',status:'in_progress',deduplicated:false};},
   },async(_client,_owner,_context,message)=>{translationReads++;return message==='Complete'?'Translated complete':'Translated work';});
   const call=(key='text-analysis.complete')=>services.call(client,owner,applicationContext,'9','plugin.notifications.enqueue',{key,deduplicationKey:'one'},'trusted-invocation');
@@ -99,7 +99,7 @@ test('notification preparation rejects every hook mutation outside the signed re
   const client={query:async()=>({rows:[]})} as unknown as PoolClient;
   let mutation:Record<string,unknown>={};
   const services=new PluginBoundedHostServices(undefined,undefined,{
-    prepareQueuedNotification:async(_tenant,input)=>({...input,subject:input.subject!,deliveryBody:input.body,
+    prepareQueuedNotification:async(_tenant,input)=>({...input,subject:input.subject!,deliverySubject:input.subject!,deliveryBody:input.body,
       visibility:'delivery_only',sensitive:false,supersedePending:false,deliveryMode:'queued',...mutation}) as UnboundPreparedQueuedNotification,
     reservePreparedQueuedInTransaction:async(_client,_tenant,input,user)=>{
       assert.equal(input.deliveryBody,'Work complete');assert.equal(input.expiresAt,undefined);
@@ -112,7 +112,7 @@ test('notification preparation rejects every hook mutation outside the signed re
     {key:'text-analysis.complete',deduplicationKey:'mutation-check'},'trusted-invocation');
   for(const changed of [
     {type:'mail'},{recipient:'user:4'},{notificationType:'other.complete'},{subject:'Changed'},
-    {body:'Changed'},{deliveryBody:'Changed'},{deliveryMode:'sync'},{idempotencyKey:'Changed'},
+    {body:'Changed'},{deliverySubject:'Changed'},{deliveryBody:'Changed'},{deliveryMode:'sync'},{idempotencyKey:'Changed'},
     {visibility:'inbox'},{expiresAt:'2099-01-01T00:00:00.000Z'},{expiresAt:undefined},
     {recipientUserId:'3'},{recipientUserId:'4'},{recipientUserId:undefined},
     {requestHash:'injected'},{requestHash:undefined},{actionPath:'/external-target'},

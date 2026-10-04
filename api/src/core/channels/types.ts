@@ -46,6 +46,7 @@ export type NormalizedNotification = {
   recipientUserId?: string;
   notificationType: string;
   subject: string;
+  deliverySubject: string;
   body: string;
   deliveryBody: string;
   actionPath?: string;

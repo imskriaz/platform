@@ -67,7 +67,7 @@ export function normalizeNotification(
     recipient,
     ...(recipientUserId === undefined ? {} : { recipientUserId }),
     notificationType: input.notificationType,
-    subject,
+    subject: sensitive ? 'Sensitive notification' : subject,
     body: persistentBody,
     ...(actionPath === undefined ? {} : { actionPath }),
     visibility,
@@ -79,6 +79,7 @@ export function normalizeNotification(
   };
   const notification = {
     ...immutableRequest,
+    deliverySubject: subject,
     deliveryBody: input.body,
     deliveryMode,
   };
@@ -131,7 +132,7 @@ function notificationRequestHash(
     recipient: notification.recipient,
     ...(notification.recipientUserId === undefined ? {} : { recipientUserId: notification.recipientUserId }),
     notificationType: notification.notificationType,
-    subject: notification.subject,
+    subject: notification.deliverySubject,
     body: notification.deliveryBody,
     ...(notification.actionPath === undefined ? {} : { actionPath: notification.actionPath }),
     visibility: notification.visibility,

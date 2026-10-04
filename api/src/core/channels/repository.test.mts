@@ -130,7 +130,7 @@ test('persists only redacted sensitive content before claiming delivery', async 
     status: 'public',
   }, {
     type: 'sms', recipient: '+8801700000000', recipientUserId: '101',
-    notificationType: 'core.auth.login-otp', subject: 'SMS notification',
+    notificationType: 'core.auth.login-otp', subject: 'Sensitive notification', deliverySubject: 'SMS notification',
     body: 'Sensitive notification content was redacted.', deliveryBody: 'Your code is 123456.',
     visibility: 'delivery_only', sensitive: true, idempotencyKey: 'otp.keyed-hash',
     requestHash: 'a'.repeat(64),
@@ -183,7 +183,7 @@ test('terminalizes only older pending deliveries in the exact supersession key',
     status: 'public',
   }, {
     type: 'sms', recipient: '+8801700000000', recipientUserId: '101',
-    notificationType: 'core.auth.login-otp', subject: 'SMS notification',
+    notificationType: 'core.auth.login-otp', subject: 'Sensitive notification', deliverySubject: 'SMS notification',
     body: 'Sensitive notification content was redacted.', deliveryBody: 'Your code is 654321.',
     visibility: 'delivery_only', sensitive: true, idempotencyKey: 'otp.new',
     requestHash: 'b'.repeat(64), deliveryMode: 'queued', supersedePending: true,
@@ -218,7 +218,7 @@ test('an idempotent replay waiting on supersession does not cancel its matching 
     status: 'public',
   }, {
     type: 'sms', recipient: '+8801700000000', recipientUserId: '101',
-    notificationType: 'core.auth.login-otp', subject: 'SMS notification',
+    notificationType: 'core.auth.login-otp', subject: 'Sensitive notification', deliverySubject: 'SMS notification',
     body: 'Sensitive notification content was redacted.', deliveryBody: 'Your code is 654321.',
     visibility: 'delivery_only', sensitive: true, idempotencyKey: 'otp.same',
     requestHash: 'b'.repeat(64), deliveryMode: 'queued', supersedePending: true,
