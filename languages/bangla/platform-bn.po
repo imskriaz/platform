@@ -3989,3 +3989,12 @@ msgstr "মার্জ ট্যাগ"
 
 msgid "Copy a tag into a message, email subject or body. Links and recipients stay unchanged."
 msgstr "বার্তা, ইমেইলের বিষয় বা মূল লেখায় একটি ট্যাগ কপি করুন। লিংক ও প্রাপক অপরিবর্তিত থাকবে।"
+
+msgid "Export all"
+msgstr "সব রপ্তানি করুন"
+
+msgid "Exporting…"
+msgstr "রপ্তানি হচ্ছে…"
+
+msgid "The response export could not be completed. Try again or narrow the search."
+msgstr "উত্তর রপ্তানি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন অথবা অনুসন্ধান সীমিত করুন।"

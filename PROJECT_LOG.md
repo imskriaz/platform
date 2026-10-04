@@ -315,3 +315,5 @@ A live server cache still showed the old behavior during one reproduction, so
 post-reload browser confirmation remains required after the next dev restart.
 
 Form builder browser clarification: sequential Name insertion followed by Page 2 creation retained the field on Page 1; the active canvas intentionally showed the new empty page. Latest form commits are pushed on feat/node-react-cutover.
+
+Response export milestone completed: the Entries export now uses the authorized paginated response/detail APIs to export all matching answers with bounded cancellation and failure recovery. Focused tests 3/3, full workspace API 1110 passed with 29 database skips, web 423 passed, OpenAPI 214/214, and 24-screen four-viewport Forms browser acceptance passed without overflow/runtime errors.

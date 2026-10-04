@@ -2,7 +2,7 @@
 
 import { Button, ErrorState, Input } from '@platform/ui';
 import { Download } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import {
@@ -16,12 +16,15 @@ import {
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissions } from './hooks';
+import { getFormSubmission, listFormSubmissions } from './api';
 import { formatSubmissionTime } from './model';
 import type { FormDefinition, FormSubmissionDetail, FormSubmissionSummary } from './types';
 
 import { FormWorkspaceHeader, FormSwitcher, SettingsMenu, toolbarItemClass } from './FormWorkspaceHeader';
 
 const pageSize = 20;
+const exportPageSize = 100;
+const maximumExportSubmissions = 5_000;
 
 function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: (key: string) => void): AdminListColumn<FormSubmissionSummary>[] { return [
   {
@@ -57,19 +60,44 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
   const [offset, setOffset] = useState(0);
   const [selectedKey, setSelectedKey] = useState('');
   const [search, setSearch] = useState('');
+  const [exportPending, setExportPending] = useState(false);
+  const [exportError, setExportError] = useState(false);
+  const exportAbort = useRef<AbortController | undefined>(undefined);
   const form = useAdminForm(formId);
   const submissions = useFormSubmissions(formId, { limit: pageSize, offset, search: search.trim() || undefined });
   const detail = useFormSubmission(formId, selectedKey);
   const title = form.data ? __('{name} responses', { name: form.data.name }) : __('Form responses');
-  const exportVisible = () => {
-    if (!submissions.data?.items.length) return;
-    const csv = submissionCsv(submissions.data.items);
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${slugify(form.data?.name ?? 'form')}-responses.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  useEffect(() => () => exportAbort.current?.abort(), []);
+  const exportResponses = async () => {
+    if (!submissions.data?.page.total || exportPending) return;
+    exportAbort.current?.abort();
+    const controller = new AbortController();
+    exportAbort.current = controller;
+    setExportError(false);
+    setExportPending(true);
+    try {
+      const total = submissions.data.page.total;
+      if (total > maximumExportSubmissions) throw new Error('export_limit');
+      const rows: FormSubmissionDetail[] = [];
+      for (let offset = 0; offset < total; offset += exportPageSize) {
+        const page = await listFormSubmissions(formId, { limit: exportPageSize, offset, search: search.trim() || undefined }, controller.signal);
+        for (const item of page.items) rows.push(await getFormSubmission(formId, item.submission_key, controller.signal));
+      }
+      const csv = submissionAnswerCsv(rows);
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${slugify(form.data?.name ?? 'form')}-responses.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setExportError(true);
+    } finally {
+      if (exportAbort.current === controller) {
+        exportAbort.current = undefined;
+        setExportPending(false);
+      }
+    }
   };
 
   return (
@@ -80,8 +108,9 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
       hidePageHeader
       header={<FormEntriesHeader formId={formId} form={form.data} />}
       action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:min-h-8">{__('Edit form')}</Link>}
-      listControls={<div className="flex flex-wrap items-center gap-2"><AdminListToolbar label="Responses" total={submissions.data?.page.total} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__('Search responses')} aria-label={__('Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} /><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.items.length} onClick={exportVisible}><Download size={15} aria-hidden="true" /> {__('Export visible')}</Button></div>}
+      listControls={<div className="flex flex-wrap items-center gap-2"><AdminListToolbar label="Responses" total={submissions.data?.page.total} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__('Search responses')} aria-label={__('Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} /><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.page.total || exportPending} onClick={() => void exportResponses}><Download size={15} aria-hidden="true" /> {__(exportPending ? 'Exporting…' : 'Export all')}</Button>{exportPending && <Button type="button" size="sm" variant="ghost" className="rounded-[2px]" onClick={() => exportAbort.current?.abort()}>{__('Cancel')}</Button>}</div>}
     >
+      {exportError && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__('The response export could not be completed. Try again or narrow the search.')}</p>}
       {form.error ? (
         <ErrorState title={__('Form unavailable')} onRetry={() => form.refetch()} />
       ) : submissions.isLoading || form.isLoading ? (
@@ -153,6 +182,22 @@ export function submissionCsv(items: readonly FormSubmissionSummary[]): string {
     ['Submission key', 'Submitted at', 'Submitted by', 'Answers'],
     ...items.map((item) => [item.submission_key, item.submitted_at, item.submitted_by_user_id ?? '', String(item.answer_count)]),
   ];
+  return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+}
+
+export function submissionAnswerCsv(items: readonly FormSubmissionDetail[]): string {
+  const rows: string[][] = [['Submission key', 'Submitted at', 'Submitted by', 'Field', 'Occurrence', 'Value']];
+  for (const item of items) {
+    if (item.answers.length === 0) rows.push([item.submission_key, item.submitted_at, item.submitted_by_user_id ?? '', '', '', '']);
+    for (const answer of item.answers) rows.push([
+      item.submission_key,
+      item.submitted_at,
+      item.submitted_by_user_id ?? '',
+      answer.field_key,
+      answer.occurrence_path.join('.'),
+      formatAnswer(answer.value),
+    ]);
+  }
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 

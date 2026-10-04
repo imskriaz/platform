@@ -1091,6 +1091,9 @@ msgstr ""
 msgid "Export PDF"
 msgstr ""
 
+msgid "Export all"
+msgstr ""
+
 msgid "Export definition"
 msgstr ""
 
@@ -1101,6 +1104,9 @@ msgid "Export visible"
 msgstr ""
 
 msgid "Export visible rows as CSV"
+msgstr ""
+
+msgid "Exporting…"
 msgstr ""
 
 msgid "Extend"
@@ -3293,6 +3299,9 @@ msgid "The request could not be completed."
 msgstr ""
 
 msgid "The request could not be completed. The original recovery command is retained."
+msgstr ""
+
+msgid "The response export could not be completed. Try again or narrow the search."
 msgstr ""
 
 msgid "The result could not be confirmed. Reload before saving again."

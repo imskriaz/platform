@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { submissionCsv } from './FormSubmissionsWorkspace';
+import { submissionAnswerCsv, submissionCsv } from './FormSubmissionsWorkspace';
 
 test('exports visible response summaries as escaped CSV', () => {
   const csv = submissionCsv([{
@@ -21,4 +21,15 @@ test('quotes response values containing CSV delimiters', () => {
   }]);
   assert.match(csv, /"a,b"/u);
   assert.match(csv, /member/u);
+});
+
+test('exports every answer with its occurrence path', () => {
+  const csv = submissionAnswerCsv([{
+    submission_key: 'abc',
+    submitted_by_user_id: 'member-1',
+    submitted_at: '2026-10-04T09:00:00.000Z',
+    answer_count: 1,
+    answers: [{ field_key: 'name', occurrence_path: ['0'], value_kind: 'text', value: 'Ada, Lovelace' }],
+  }]);
+  assert.equal(csv, 'Submission key,Submitted at,Submitted by,Field,Occurrence,Value\r\nabc,2026-10-04T09:00:00.000Z,member-1,name,0,"Ada, Lovelace"\r\n');
 });
