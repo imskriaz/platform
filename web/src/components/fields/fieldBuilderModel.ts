@@ -294,12 +294,20 @@ export function groupParentKey(schema: FieldSchemaDefinition, groupKey: string):
   return flattenGroups(schema.groups).find((group) => group.groups.some((child) => child.key === groupKey))?.key;
 }
 
+export const fieldWidths: FieldDefinition['general']['width'][] = [3, 4, 6, 8, 9, 12];
+
+export function fieldWidthAfterDrag(start: FieldDefinition['general']['width'], delta: number, gridWidth: number): FieldDefinition['general']['width'] {
+  if (!Number.isFinite(delta) || !Number.isFinite(gridWidth) || gridWidth <= 0) return start;
+  const target = start + delta * 12 / gridWidth;
+  return fieldWidths.reduce((nearest, width) => Math.abs(width - target) < Math.abs(nearest - target) ? width : nearest, start);
+}
+
 export function resizeField(
   schema: FieldSchemaDefinition,
   fieldKey: string,
   direction: -1 | 1,
 ): FieldSchemaDefinition {
-  const widths: FieldDefinition['general']['width'][] = [3, 4, 6, 8, 9, 12];
+  const widths = fieldWidths;
   return updateField(schema, fieldKey, (field) => {
     const index = widths.indexOf(field.general.width);
     const width = widths[Math.max(0, Math.min(widths.length - 1, index + direction))] ?? field.general.width;

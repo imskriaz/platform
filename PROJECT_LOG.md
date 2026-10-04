@@ -285,3 +285,9 @@ Full regression found one local-accordion violation in merge-tag hints; fixed
 with shared primitives. Focused3, scoped lint and web types passed. Repeated
 24-screen browser pass after fix has no overflow/runtime errors. Full rerun
 is live; durable result is output/forms-fixed-regression.exit when terminal.
+
+Root claims fieldBuilderModel width snapping helper/test and FieldResizeHandle
+pointer state/cancel/ARIA hunks. Acceptance: proportional 12-column pointer
+resize, bounded nearest allowed width, cancellation restores initial width,
+keyboard retains existing discrete widths. No persistence/lifecycle authority
+changes; existing form save/revision handles retry and reload.

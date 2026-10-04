@@ -87,6 +87,8 @@ import {
   moveGroupToParent,
   removeSelection,
   resizeField,
+  fieldWidths,
+  fieldWidthAfterDrag,
   type FieldPreset,
   type FieldSelection,
   updateField,
@@ -793,8 +795,8 @@ function PreviewGroup({
 }
 
 function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChange: (width: FieldDefinition['general']['width']) => void }) {
-  const widths: FieldDefinition['general']['width'][] = [3, 4, 6, 8, 9, 12];
-  const drag = useRef<{ startX: number; startIndex: number; columnWidth: number; pointerId: number } | null>(null);
+  const widths = fieldWidths;
+  const drag = useRef<{ startX: number; startWidth: FieldDefinition['general']['width']; gridWidth: number; pointerId: number } | null>(null);
   const currentIndex = Math.max(0, widths.indexOf(field.general.width));
   const begin = (event: React.PointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -802,21 +804,28 @@ function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChan
     const fieldElement = event.currentTarget.parentElement;
     const gridElement = fieldElement?.parentElement;
     const gridWidth = gridElement?.getBoundingClientRect().width ?? fieldElement?.getBoundingClientRect().width ?? 1;
-    drag.current = { startX: event.clientX, startIndex: currentIndex, columnWidth: Math.max(1, gridWidth / 12), pointerId: event.pointerId };
+    drag.current = { startX: event.clientX, startWidth: field.general.width, gridWidth, pointerId: event.pointerId };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const move = (event: React.PointerEvent<HTMLButtonElement>) => {
     const state = drag.current;
-    if (!state) return;
+    if (!state || state.pointerId !== event.pointerId) return;
     event.preventDefault();
     event.stopPropagation();
-    const nextIndex = Math.max(0, Math.min(widths.length - 1, state.startIndex + Math.round((event.clientX - state.startX) / state.columnWidth)));
-    if (nextIndex !== currentIndex) onChange(widths[nextIndex]);
+    const width = fieldWidthAfterDrag(state.startWidth, event.clientX - state.startX, state.gridWidth);
+    if (width !== field.general.width) onChange(width);
   };
   const end = (event: React.PointerEvent<HTMLButtonElement>) => {
     event.stopPropagation();
+    if (drag.current?.pointerId !== event.pointerId) return;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     drag.current = null;
+  };
+  const cancel = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const state = drag.current;
+    if (state?.pointerId !== event.pointerId) return;
+    onChange(state.startWidth);
+    end(event);
   };
   const keyboard = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     const direction = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : event.key === 'Home' ? -currentIndex : event.key === 'End' ? widths.length - 1 - currentIndex : 0;
@@ -824,7 +833,7 @@ function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChan
     event.preventDefault();
     onChange(widths[Math.max(0, Math.min(widths.length - 1, currentIndex + direction))]);
   };
-  const props = { onPointerDown: begin, onPointerMove: move, onPointerUp: end, onPointerCancel: end, onKeyDown: keyboard, role: 'slider' as const, tabIndex: 0, 'aria-valuemin': widths[0], 'aria-valuemax': widths[widths.length - 1], 'aria-valuenow': field.general.width, 'aria-label': `Resize ${field.general.label}`, title: `Resize ${field.general.label}` };
+  const props = { onPointerDown: begin, onPointerMove: move, onPointerUp: end, onPointerCancel: cancel, onKeyDown: keyboard, role: 'slider' as const, tabIndex: 0, 'aria-valuemin': widths[0], 'aria-valuemax': widths[widths.length - 1], 'aria-valuenow': field.general.width, 'aria-label': `Resize ${field.general.label}`, title: `Resize ${field.general.label}`, style: { touchAction: 'none' } };
   return <>
     <button type="button" {...props} className="absolute right-[-5px] top-1/2 z-30 flex h-10 w-3 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-sm border border-[#2271b1] bg-white/95 p-0 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]" aria-orientation="vertical"><span className="h-6 w-1 rounded-full bg-[#2271b1]" aria-hidden="true" /></button>
     <button type="button" {...props} className="absolute bottom-[-5px] right-[-5px] z-30 h-4 w-4 cursor-se-resize rounded-sm border-b-2 border-r-2 border-[#2271b1] bg-white/95 p-0 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]"><span className="sr-only">Drag to resize</span></button>

@@ -21,11 +21,23 @@ import {
   groupParentKey,
   removeSelection,
   resizeField,
+  fieldWidthAfterDrag,
   moveSelection,
   storageKindForFieldType,
 } from './fieldBuilderModel.ts';
 
 const empty: FieldSchemaDefinition = { context_key: 'profile', schema_key: 'profile', revision: 'revision', groups: [] };
+
+test('pointer resize snaps actual canvas columns and bounds malformed or extreme movement', () => {
+  assert.equal(fieldWidthAfterDrag(12, -100, 1200), 12);
+  assert.equal(fieldWidthAfterDrag(12, -300, 1200), 9);
+  assert.equal(fieldWidthAfterDrag(12, -600, 1200), 6);
+  assert.equal(fieldWidthAfterDrag(3, 300, 1200), 6);
+  assert.equal(fieldWidthAfterDrag(6, -10000, 1200), 3);
+  assert.equal(fieldWidthAfterDrag(6, 10000, 1200), 12);
+  assert.equal(fieldWidthAfterDrag(6, Number.NaN, 1200), 6);
+  assert.equal(fieldWidthAfterDrag(6, 100, 0), 6);
+});
 
 test('duplicates saved identities independently and rebinds self conditions', () => {
   const schema = addField(addGroup(empty), 'section_1').schema;
