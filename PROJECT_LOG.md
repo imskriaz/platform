@@ -291,3 +291,11 @@ pointer state/cancel/ARIA hunks. Acceptance: proportional 12-column pointer
 resize, bounded nearest allowed width, cancellation restores initial width,
 keyboard retains existing discrete widths. No persistence/lifecycle authority
 changes; existing form save/revision handles retry and reload.
+
+Full post-fix workspace regression completed: API 1110 passed with 29
+DATABASE_URL environment skips, web 421 passed, zero failures; root and all
+other workspace projects passed. OpenAPI/gettext/types/lint gates pass.
+The four-viewport Forms render pass remains 24 screens, no overflow/runtime
+errors. The focused resize model suite is 22/22; keyboard browser resize
+interaction was attempted but produced no durable output, so pointer/keyboard
+rendered resize acceptance remains open.

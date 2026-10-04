@@ -223,3 +223,8 @@ Merge-tag panels were opened; mobile and desktop snapshots inspected. A
 confirmation template survived UI save/reload and the original was restored.
 This does not close drag/drop, resize, conditional delivery, failure-state or
 full regression acceptance. Evidence stays under ignored output/playwright.
+
+Full post-fix workspace regression: API 1110 passed with 29 database
+environment skips, web 421 passed, zero failures. Core/API/Web types and
+contract/catalog checks passed. Resize model tests are 22/22; the rendered
+resize gesture still needs a durable browser assertion.
