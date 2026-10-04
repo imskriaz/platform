@@ -317,3 +317,22 @@ post-reload browser confirmation remains required after the next dev restart.
 Form builder browser clarification: sequential Name insertion followed by Page 2 creation retained the field on Page 1; the active canvas intentionally showed the new empty page. Latest form commits are pushed on feat/node-react-cutover.
 
 Response export milestone completed: the Entries export now uses the authorized paginated response/detail APIs to export all matching answers with bounded cancellation and failure recovery. Focused tests 3/3, full workspace API 1110 passed with 29 database skips, web 423 passed, OpenAPI 214/214, and 24-screen four-viewport Forms browser acceptance passed without overflow/runtime errors.
+
+Root claims Save and Continue migration 00084, Core partial-validation options and Forms draft service/repository/contracts/UI hunks. Slice is in progress: client-owned resume identity, member/tenant authorization, locked schema validation, bounded retention/capacity and reload recovery. No completion claim until expiry/concurrency/cleanup, UI configuration, database and browser gates pass. Root also claims Entries export invocation/cancellation/formula-escaping corrections; previous rendered screen evidence did not validate downloads.
+
+Save and Continue current state: migration 00084 and generated draft operations, client-owned token/header transport, locked-schema partial validation, bounded member draft admission, fragment-based resume UI and immutable database expiry are implemented but not accepted. API/web typechecks pass. Open gates: configuration/translations, optimistic concurrent draft revision, scheduled expiry cleanup and completed-submission cleanup, immutable token expiry after cleanup, database/RLS/query-plan acceptance, runtime/browser save/resume/retry and full regression. No draft milestone has been pushed. Entries export correction focused tests pass 4/4; browser download acceptance remains open.
+
+Root additionally claims notification worker import/task-registration/schedule hunks for Forms-owned bounded draft expiry maintenance. Reuse the shared task queue and taskWorker RLS; no second timer/queue authority.
+
+Root owns Entries export follow-up only while draft completion is delegated. Export audit covers bounded 5,000 responses/16MiB/120s, changed pagination and duplicate detection, single in-flight operation, cancellation/unmount/form navigation, retry without partial download, formula-safe CSV and object URL cleanup. No server writes, queue, retention or reboot lifecycle is added; existing scoped read APIs own authorization/tenancy. Browser download, focused and full regression gates remain open.
+
+Export follow-up and missing committed-script dependencies are verified in an
+isolated HEAD checkout: root65, API1093 passed/29 database environment skips,
+web424, full workspace/types/lint/build and OpenAPI214/214 pass. Six focused
+workspace/configuration checks pass; AdminEnvironment's existing multisite
+contract now has its producer and typed test fixture. Browser uses one reused
+authenticated context: live authorized empty response read200, controlled105
+responses downloaded through two pages at all four viewports with keyboard,
+no overflow/runtime errors. Failure/retry/cancel/deadline/duplicate/partial/
+changing-page/size limits pass; evidence under output/playwright. This closes
+the export invocation fix, not draft saving or remaining runtime balance work.

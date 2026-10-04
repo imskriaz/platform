@@ -25,6 +25,7 @@ import { FormWorkspaceHeader, FormSwitcher, SettingsMenu, toolbarItemClass } fro
 const pageSize = 20;
 const exportPageSize = 100;
 const maximumExportSubmissions = 5_000;
+const maximumExportBytes = 16 * 1024 * 1024;
 
 function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: (key: string) => void): AdminListColumn<FormSubmissionSummary>[] { return [
   {
@@ -67,11 +68,12 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
   const submissions = useFormSubmissions(formId, { limit: pageSize, offset, search: search.trim() || undefined });
   const detail = useFormSubmission(formId, selectedKey);
   const title = form.data ? __('{name} responses', { name: form.data.name }) : __('Form responses');
-  useEffect(() => () => exportAbort.current?.abort(), []);
+  useEffect(() => () => exportAbort.current?.abort(), [formId]);
   const exportResponses = async () => {
-    if (!submissions.data?.page.total || exportPending) return;
-    exportAbort.current?.abort();
+    if (!submissions.data?.page.total || exportAbort.current) return;
     const controller = new AbortController();
+    let timedOut = false;
+    const deadline = window.setTimeout(() => { timedOut = true; controller.abort(); }, 120_000);
     exportAbort.current = controller;
     setExportError(false);
     setExportPending(true);
@@ -79,9 +81,22 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
       const total = submissions.data.page.total;
       if (total > maximumExportSubmissions) throw new Error('export_limit');
       const rows: FormSubmissionDetail[] = [];
+      const keys = new Set<string>();
+      let bytes = 0;
       for (let offset = 0; offset < total; offset += exportPageSize) {
         const page = await listFormSubmissions(formId, { limit: exportPageSize, offset, search: search.trim() || undefined }, controller.signal);
-        for (const item of page.items) rows.push(await getFormSubmission(formId, item.submission_key, controller.signal));
+        controller.signal.throwIfAborted();
+        if (page.page.total !== total || page.items.length !== Math.min(exportPageSize, total - offset)) throw new Error('export_changed');
+        for (const item of page.items) {
+          if (keys.has(item.submission_key)) throw new Error('export_changed');
+          keys.add(item.submission_key);
+          const detail = await getFormSubmission(formId, item.submission_key, controller.signal);
+          controller.signal.throwIfAborted();
+          if (detail.submission_key !== item.submission_key || detail.answers.length !== detail.answer_count) throw new Error('export_changed');
+          bytes += new TextEncoder().encode(JSON.stringify(detail)).byteLength;
+          if (bytes > maximumExportBytes) throw new Error('export_limit');
+          rows.push(detail);
+        }
       }
       const csv = submissionAnswerCsv(rows);
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -90,9 +105,10 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
       link.download = `${slugify(form.data?.name ?? 'form')}-responses.csv`;
       link.click();
       URL.revokeObjectURL(url);
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setExportError(true);
+    } catch {
+      if (!controller.signal.aborted || timedOut) setExportError(true);
     } finally {
+      window.clearTimeout(deadline);
       if (exportAbort.current === controller) {
         exportAbort.current = undefined;
         setExportPending(false);
@@ -108,7 +124,7 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
       hidePageHeader
       header={<FormEntriesHeader formId={formId} form={form.data} />}
       action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:min-h-8">{__('Edit form')}</Link>}
-      listControls={<div className="flex flex-wrap items-center gap-2"><AdminListToolbar label="Responses" total={submissions.data?.page.total} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__('Search responses')} aria-label={__('Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} /><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.page.total || exportPending} onClick={() => void exportResponses}><Download size={15} aria-hidden="true" /> {__(exportPending ? 'Exporting…' : 'Export all')}</Button>{exportPending && <Button type="button" size="sm" variant="ghost" className="rounded-[2px]" onClick={() => exportAbort.current?.abort()}>{__('Cancel')}</Button>}</div>}
+      listControls={<div className="flex flex-wrap items-center gap-2"><AdminListToolbar label="Responses" total={submissions.data?.page.total} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__('Search responses')} aria-label={__('Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} /><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.page.total || exportPending} onClick={() => void exportResponses()}><Download size={15} aria-hidden="true" /> {__(exportPending ? 'Exporting…' : 'Export all')}</Button>{exportPending && <Button type="button" size="sm" variant="ghost" className="rounded-[2px]" onClick={() => exportAbort.current?.abort()}>{__('Cancel')}</Button>}</div>}
     >
       {exportError && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__('The response export could not be completed. Try again or narrow the search.')}</p>}
       {form.error ? (
@@ -202,6 +218,7 @@ export function submissionAnswerCsv(items: readonly FormSubmissionDetail[]): str
 }
 
 function csvCell(value: string): string {
+  if (/^\s*[=+\-@]|^[\t\r\n]/u.test(value)) value = `'${value}`;
   return /[",\r\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 

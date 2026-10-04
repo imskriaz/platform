@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict'; import test from 'node:test'; import { tenancyConfiguration } from './configuration.ts';
+test('tenancy mode is explicit and schema-free', () => { assert.deepEqual(tenancyConfiguration({}), { multisite: false }); assert.deepEqual(tenancyConfiguration({ MULTISITE: 'true' }), { multisite: true }); assert.deepEqual(tenancyConfiguration({ MULTISITE: 'false' }), { multisite: false }); assert.throws(() => tenancyConfiguration({ MULTISITE: 'maybe' }), /MULTISITE/u); });

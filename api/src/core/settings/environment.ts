@@ -1,5 +1,6 @@
 import type { AdminEnvironment, AuthUser } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
+import { tenancyConfiguration } from '../tenancy/configuration.ts';
 
 export type AdminEnvironmentInput = {
   tenant: TenantContext;
@@ -23,6 +24,8 @@ export function adminEnvironment(input: AdminEnvironmentInput): AdminEnvironment
     platform_admin: user.platform_admin,
     network_admin: networkAdmin,
     site_admin: input.siteAdmin,
-    platform_site: input.platformUrl !== null && tenant.url === input.platformUrl,
+    platform_site: input.platformUrl !== null
+      && (tenant.origin === input.platformUrl || tenant.url === input.platformUrl),
+    multisite: tenancyConfiguration().multisite,
   };
 }

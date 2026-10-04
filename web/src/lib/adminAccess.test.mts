@@ -66,6 +66,7 @@ function environment(overrides: Partial<AdminEnvironment> = {}): AdminEnvironmen
     network_admin: false,
 		site_admin: false,
     platform_site: false,
+    multisite: true,
     ...overrides,
   };
 }

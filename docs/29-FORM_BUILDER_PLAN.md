@@ -242,3 +242,14 @@ preventing unsaved fields from disappearing. Focused builder/editor tests pass
 Latest browser clarification: after a fresh dev restart, the authenticated check confirmed Page 1 retains the inserted field when Page 2 is added. The canvas switches to the new empty page by design; the earlier zero-field observation counted only the active page and was not data loss. The latest form commits are pushed on feat/node-react-cutover.
 
 Response export milestone: Entries now exports all authorized matching submissions, paginating up to a bounded 5,000-response cap and fetching answer details through existing scoped APIs. CSV output includes submission identity, timestamp, submitter, field key, occurrence path, and escaped answer value. Cancel/unmount aborts transport, over-capacity and dependency failures show retryable UI errors, and empty responses remain disabled. Focused export tests pass 3/3; full workspace regression passes API 1110/1139 with 29 database skips, web 423/423, OpenAPI 214/214, and four-viewport Forms render acceptance passes 24 screens with no overflow or runtime errors.
+
+Save and Continue implementation is in progress in the worktree. Draft migration/API/client/resume UI compile, but this slice remains open until configuration, concurrent revisions, scheduled retention cleanup, completion cleanup, immutable resume expiry after pruning, translations and database/browser/regression acceptance pass. The preceding export milestone also needs browser download acceptance after correcting its click invocation and CSV formula escaping.
+
+Export correction acceptance: the click now invokes the operation; CSV cells
+neutralize spreadsheet formulas, and limits reject changed/duplicate/partial
+results without partial downloads. Isolated regression passes root65, API1093
+with29 database environment skips and web424; types/lint/build/OpenAPI pass.
+Four-viewport keyboard browser acceptance downloaded105 controlled responses
+through two pages and covered retry/cancel/deadline/capacity failures without
+overflow/runtime errors. Live authorized response read200 was empty; fixture
+downloads establish client behavior, not new production submissions.
