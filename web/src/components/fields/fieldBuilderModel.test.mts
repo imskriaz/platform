@@ -183,6 +183,71 @@ test('moves pages and containers without allowing cycles', () => {
   assert.equal(moveGroupToParent(nested.schema, container.groupKey, nested.groupKey, 0), nested.schema);
 });
 
+test('field moves use original raw insertion boundaries, including hidden fields and no-op drops', () => {
+  const group = { ...createGroup('contact'), fields: ['name', 'hidden', 'email', 'phone'].map((key, index) => ({
+    ...createField(key, key), sort_order: index,
+  })) };
+  group.fields[1]!.input.remove_field = true;
+  const schema = { ...empty, groups: [group] };
+  const forward = moveFieldToGroup(schema, 'name', 'contact', 2);
+  assert.deepEqual(forward.groups[0]!.fields.map((field) => field.key), ['hidden', 'name', 'email', 'phone']);
+  const end = moveFieldToGroup(schema, 'name', 'contact', 4);
+  assert.deepEqual(end.groups[0]!.fields.map((field) => field.key), ['hidden', 'email', 'phone', 'name']);
+  const backward = moveFieldToGroup(schema, 'phone', 'contact', 0);
+  assert.deepEqual(backward.groups[0]!.fields.map((field) => field.key), ['phone', 'name', 'hidden', 'email']);
+  assert.deepEqual(end.groups[0]!.fields.map((field) => field.sort_order), [0, 1, 2, 3]);
+  assert.equal(moveFieldToGroup(schema, 'name', 'contact', 0), schema);
+  assert.equal(moveFieldToGroup(schema, 'name', 'contact', 1), schema);
+  assert.deepEqual(schema.groups[0]!.fields.map((field) => field.key), ['name', 'hidden', 'email', 'phone']);
+});
+
+test('group moves normalize both source and destination siblings and preserve nested contents', () => {
+  const first = { ...createGroup('first'), groups: ['a', 'b', 'c'].map((key, index) => ({ ...createGroup(key), sort_order: index })) };
+  first.groups[0]!.fields.push(createField('customer.email', 'Email'));
+  const second = createGroup('second');
+  const schema = { ...empty, groups: [first, second] };
+  const moved = moveGroupToParent(schema, 'a', 'second', 0);
+  assert.deepEqual(findGroup(moved, 'first')!.groups.map((group) => [group.key, group.sort_order]), [['b', 0], ['c', 1]]);
+  assert.deepEqual(findGroup(moved, 'second')!.groups.map((group) => [group.key, group.sort_order]), [['a', 0]]);
+  assert.equal(findGroup(moved, 'a')!.fields[0]!.key, 'customer.email');
+  const reordered = moveGroupToParent(schema, 'a', 'first', 2);
+  assert.deepEqual(findGroup(reordered, 'first')!.groups.map((group) => group.key), ['b', 'a', 'c']);
+  assert.equal(moveGroupToParent(schema, 'a', 'first', 1), schema);
+  assert.deepEqual(first.groups.map((group) => group.key), ['a', 'b', 'c']);
+});
+
+test('missing identities and malformed insertion indexes cannot mutate a schema', () => {
+  const group = { ...createGroup('contact'), fields: [createField('email', 'Email')] };
+  const schema = { ...empty, groups: [group, createGroup('other')] };
+  for (const index of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(moveFieldToGroup(schema, 'email', 'other', index), schema);
+    assert.equal(moveGroupToParent(schema, 'contact', null, index), schema);
+  }
+  assert.equal(moveFieldToGroup(schema, 'missing', 'other', 0), schema);
+  assert.equal(moveFieldToGroup(schema, 'email', 'missing', 0), schema);
+  assert.equal(moveGroupToParent(schema, 'missing', null, 0), schema);
+  assert.equal(moveGroupToParent(schema, 'contact', 'missing', 0), schema);
+  assert.equal(moveGroupToParent(schema, 'contact', 'contact', 0), schema);
+  assert.equal(moveFieldToGroup(schema, 'email', 'other', -100).groups[1]!.fields[0]!.key, 'email');
+});
+
+test('group movement preserves Core repeat and nesting boundaries without forbidding valid stepped containers', () => {
+  const repeating = { ...createGroup('repeating'), repeat: { minimum_items: 0, initial_items: 1, maximum_items: 2 } };
+  const stepped = { ...createGroup('stepped'), step: { key: 'step', label: 'Step', sort_order: 0 } };
+  const deep = { ...createGroup('level-one'), groups: [{ ...createGroup('level-two'), groups: [createGroup('level-three')] }] };
+  const source = { ...createGroup('source'), groups: [createGroup('child')] };
+  const schema = { ...empty, groups: [{ ...createGroup('page'), groups: [repeating, stepped, deep] }, source] };
+  assert.equal(moveGroupToParent(schema, 'repeating', null, 1), schema);
+  assert.equal(moveGroupToParent(schema, 'source', 'level-three', 0), schema);
+  assert.equal(moveGroupToParent(schema, 'level-one', 'level-three', 0), schema);
+  const valid = moveGroupToParent(schema, 'stepped', 'level-two', 0);
+  assert.equal(groupParentKey(valid, 'stepped'), 'level-two');
+  assert.deepEqual(findGroup(valid, 'stepped')!.step, stepped.step);
+  const validRepeat = moveGroupToParent(schema, 'repeating', 'level-two', 0);
+  assert.equal(groupParentKey(validRepeat, 'repeating'), 'level-two');
+  assert.deepEqual(findGroup(validRepeat, 'repeating')!.repeat, repeating.repeat);
+});
+
 test('duplicates a field beside its source with a unique stable key', () => {
   const page = addPage(empty);
   const added = addField(page.schema, page.groupKey, 'email', 'Work email');

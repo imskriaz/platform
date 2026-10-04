@@ -43,7 +43,7 @@ Current behavior and remaining gaps:
    response transaction, and replay does not enqueue again. Private delivery
    configuration is omitted from respondent definitions. Subjects and bodies
    support form/field merge tags from normalized answers. Attachments,
-   save-and-continue, partial entries, spam controls, and
+   partial entries, spam controls, and
    respondent preview remain open.
 6. Responses now have an authorized detail view, bounded server-side search,
    pagination, and visible CSV export. The editor also supports bounded JSON
@@ -55,9 +55,9 @@ Current behavior and remaining gaps:
    filtering only its first 100 loaded forms. Save conflicts now expose a
    reload-server-version action; a side-by-side compare remains future work.
 8. Field, container, and page drag/drop now share bounded move operations,
-   including cross-page moves and cycle rejection. Resize controls remain visible
-   for the selected field, with step buttons plus direct right-edge and
-   bottom-right pointer handles.
+   including cross-page moves and cycle rejection. Selected fields use direct
+   square edge/corner resize handles, keyboard arrows/Home/End and cancellation
+   rollback. Redundant step buttons and width badges are removed.
 
 ## Compact editor target
 
@@ -85,7 +85,7 @@ Settings and Entries are full screens with the shared builder header and
 URL-addressable sections. The shared header owns layout, searchable form
 switching and settings navigation. Entries links to actual schema pages using
 `?page=<key>`; its save control is disabled because responses are read-only.
-Rendered four-viewport acceptance remains open.
+Builder, settings and Entries share four-viewport rendered acceptance.
 
 
 - General: name, description, status, submit button.
@@ -217,53 +217,45 @@ Respondent form definitions omit administrator notification recipients,
 message configuration and routing. Administrator definition reads retain
 them; respondent projection keeps the authoritative revision for submission.
 
-Current rendered evidence: builder, General, Confirmations, Notifications, PDF
-and Entries passed four-viewport page overflow/runtime-error checks (24 screens).
-Merge-tag panels were opened; mobile and desktop snapshots inspected. A
-confirmation template survived UI save/reload and the original was restored.
-This does not close drag/drop, resize, conditional delivery, failure-state or
-full regression acceptance. Evidence stays under ignored output/playwright.
+## Current acceptance
 
-Full post-fix workspace regression: API 1110 passed with 29 database
-environment skips, web 421 passed, zero failures. Core/API/Web types and
-contract/catalog checks passed. Resize model tests are 22/22; the rendered
-resize gesture still needs a durable browser assertion.
+The canvas has no duplicate instruction/Add field row or reserved field-picker
+column. Mouse and touch gestures cover field/container reorder, nesting and
+cross-page moves; page reorder retains the selected page and URL. Separate drag
+kinds preserve imported keys even when field and container identities overlap.
+Raw insertion boundaries include hidden fields. Shared moves reject malformed
+indexes, cycles, repeat/step conflicts and Core nesting-limit violations.
+Keyboard placement is available through inspector parent/position controls.
 
-Authenticated UI persistence evidence: the field picker added a Name field,
-the inspector Apply action closed the settings surface, Save form persisted the
-field, an API read confirmed it, and the original definition was restored with
-HTTP 200. Resize pointer gesture evidence remains open; model tests pass.
+Resize uses direct square edge/corner handles and bounded grid widths; pointer,
+Home/End/arrows, Escape rollback and save/reload pass rendered assertions.
+Palette-to-page drops persist. Edits made during an in-flight save survive its
+response at the new revision; duplicate saves remain disabled, leaving the form
+is guarded, and page/settings navigation preserves the draft. Initial deep links
+survive loading; switching form identity resets editor and Entries local state.
 
-Stale draft fix: sequential field insertion followed by page creation now
-uses latest schema refs in both shared builder and workspace toolbar callbacks,
-preventing unsaved fields from disappearing. Focused builder/editor tests pass
-24/24; browser confirmation after a fresh dev module reload remains open.
+Playwright uses one authenticated context, the committed browser configuration,
+owned disposable fixtures and all four required viewports. Builder, General,
+Confirmations, Notifications, PDF and Entries pass overflow and runtime checks
+(24 screens plus 12 inspector/picker dialogs); evidence remains ignored under
+output/playwright. Form switching resets drafts correctly. Pending-save
+navigation rejection, later-edit recovery, mouse/touch drag and resize have
+explicit gesture assertions. No new persistent queue/storage lifecycle is added;
+offline/conflict/timeout/dependency failures retain unsaved changes and ordinary
+save retry. Reboot/unload uses the existing unsaved-change warning; cancelled
+pointer work restores its start state. Server authorization, tenancy, payload
+bounds and revision validation remain authoritative.
 
-Latest browser clarification: after a fresh dev restart, the authenticated check confirmed Page 1 retains the inserted field when Page 2 is added. The canvas switches to the new empty page by design; the earlier zero-field observation counted only the active page and was not data loss. The latest form commits are pushed on feat/node-react-cutover.
+Final builder acceptance passes focused30, root68, full workspace API1125 with30
+environment skips, web432, PostgreSQL API1159 without skips, types/lint/build,
+OpenAPI216, generated-client
+checks, migration85 smoke and query-plan gates. Save and Continue passes opt-in
+persistence, member-owned forced-RLS drafts, version fencing, exact replay,
+immutable expiry, bounded cleanup, offline/cancel/deadline/conflict recovery and
+four-viewport acceptance. One earlier response fixture form16 remains archived
+under append-only integrity rules.
 
-Response export milestone: Entries now exports all authorized matching submissions, paginating up to a bounded 5,000-response cap and fetching answer details through existing scoped APIs. CSV output includes submission identity, timestamp, submitter, field key, occurrence path, and escaped answer value. Cancel/unmount aborts transport, over-capacity and dependency failures show retryable UI errors, and empty responses remain disabled. Focused export tests pass 3/3; full workspace regression passes API 1110/1139 with 29 database skips, web 423/423, OpenAPI 214/214, and four-viewport Forms render acceptance passes 24 screens with no overflow or runtime errors.
-
-Save and Continue is opt-in and implemented through metadata, import/export,
-settings, public API, resume UI and translations. Member-owned drafts use
-forced RLS, immutable 30-day expiry, bounded payload/counts, version-fenced
-saves and final submission, exact replay, and scheduled bounded cleanup.
-Partial validation preserves field type/audience constraints; current schema
-and access are rechecked on every operation. Cancel, timeout and uncertain
-save recovery preserve answers without local answer storage. Configuration,
-rollback PostgreSQL and four-viewport browser gates pass, including stale
-final submission409, newer-answer recovery, offline retry and save/reload.
-Full workspace regression passes (API1125 with30 environment skips,
-web428); PostgreSQL-enabled API1159/1159 has no skips. Types/lint/build,
-OpenAPI216/216, generated-client drift, migration85 smoke and query-plan gates
-pass. One exact browser fixture
-form16 was archived with its append-only acceptance response; integrity
-protections were retained. Evidence is under ignored output/playwright.
-
-Export correction acceptance: the click now invokes the operation; CSV cells
-neutralize spreadsheet formulas, and limits reject changed/duplicate/partial
-results without partial downloads. Isolated regression passes root65, API1093
-with29 database environment skips and web424; types/lint/build/OpenAPI pass.
-Four-viewport keyboard browser acceptance downloaded105 controlled responses
-through two pages and covered retry/cancel/deadline/capacity failures without
-overflow/runtime errors. Live authorized response read200 was empty; fixture
-downloads establish client behavior, not new production submissions.
+Remaining product gates: conditional delivery and respondent-confirmation
+rendered acceptance; partial entries, spam controls, attachments, retention and
+audit history, templates, preview and Plugin-owned provider/add-on capabilities.
+This interaction milestone does not close the broader Gravity-style goal.

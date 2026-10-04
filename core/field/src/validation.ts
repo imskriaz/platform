@@ -37,6 +37,8 @@ const limits = Object.freeze({
   visibility: 50,
 });
 
+export const fieldSchemaLimits = limits;
+
 const keyPattern = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 const revisionPattern = /^[A-Za-z0-9_-]{43}$/u;
 

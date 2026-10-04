@@ -257,8 +257,8 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
   if (destination === 'forms') {
     if (!formId) return <FormsWorkspace />;
     return formsSection === 'submissions'
-      ? <FormSubmissionsWorkspace formId={formId} />
-      : <FormEditorWorkspace formId={formId} />;
+      ? <FormSubmissionsWorkspace key={formId} formId={formId} />
+      : <FormEditorWorkspace key={formId} formId={formId} />;
   }
   if (destination === 'plugins') return <PluginsWorkspace scopeType="site" />;
   if (destination === 'themes') return <ThemesWorkspace scopeType="site" />;

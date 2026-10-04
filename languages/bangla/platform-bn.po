@@ -4079,3 +4079,9 @@ msgstr "জমা দিন"
 
 msgid "Load saved answers"
 msgstr "সংরক্ষিত উত্তর লোড করুন"
+
+msgid "Place in"
+msgstr "এখানে রাখুন"
+
+msgid "Position"
+msgstr "অবস্থান"

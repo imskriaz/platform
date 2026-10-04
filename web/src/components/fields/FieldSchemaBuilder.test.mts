@@ -62,8 +62,8 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /elementFromPoint\(event\.clientX, event\.clientY\)/);
   assert.match(source, /data-layout-grid/);
   assert.match(source, /data-field-key=\{field\.key\}/);
-  assert.match(source, /Make \$\{field\.general\.label\} narrower/);
-  assert.match(source, /Make \$\{field\.general\.label\} wider/);
+  assert.doesNotMatch(source, /Make \$\{field\.general\.label\} (narrower|wider)/);
+  assert.match(source, /selection\.key === field\.key && <FieldResizeHandle/);
   assert.match(source, /Duplicate \$\{field\.general\.label\}/);
   assert.match(source, /Settings for \$\{field\.general\.label\}/);
   assert.match(source, /Delete \$\{field\.general\.label\}/);
@@ -83,7 +83,8 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /Add audience rule/);
   assert.match(source, /Add action/);
   assert.match(source, /cursor-ew-resize/);
-  assert.match(source, /cursor-se-resize/);
+  assert.match(source, /onLostPointerCapture: cancel/);
+  assert.match(source, /aria-orientation="horizontal"/);
   assert.match(source, /setPointerCapture\(event\.pointerId\)/);
   assert.match(source, /aria-valuenow/);
   assert.doesNotMatch(source, /type="range"/);

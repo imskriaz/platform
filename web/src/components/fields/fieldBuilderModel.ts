@@ -10,6 +10,7 @@ import {
   createFieldGroupDefinition,
   defaultRenderTypeForFieldType,
   defaultValueKindForFieldType,
+  fieldSchemaLimits,
 } from '@platform/field';
 
 export type FieldSelection =
@@ -228,15 +229,21 @@ export function moveSelection(
   };
 }
 
+/** targetIndex is an insertion boundary in the destination's original raw field list. */
 export function moveFieldToGroup(
   schema: FieldSchemaDefinition,
   fieldKey: string,
   targetGroupKey: string,
   targetIndex: number,
 ): FieldSchemaDefinition {
+  if (!Number.isSafeInteger(targetIndex)) return schema;
   const field = findField(schema, fieldKey);
   const target = findGroup(schema, targetGroupKey);
   if (!field || !target) return schema;
+  const sourceIndex = target.fields.findIndex((candidate) => candidate.key === fieldKey);
+  const boundary = Math.max(0, Math.min(targetIndex, target.fields.length));
+  const insertionIndex = boundary - (sourceIndex >= 0 && sourceIndex < boundary ? 1 : 0);
+  if (sourceIndex === insertionIndex) return schema;
   const withoutField = mapGroups(schema.groups, (group) => ({
     ...group,
     fields: group.fields.filter((candidate) => candidate.key !== fieldKey),
@@ -246,45 +253,55 @@ export function moveFieldToGroup(
     groups: mapGroups(withoutField, (group) => {
       if (group.key !== targetGroupKey) return { ...group, fields: reindex(group.fields) };
       const fields = [...group.fields];
-      fields.splice(Math.max(0, Math.min(targetIndex, fields.length)), 0, field);
+      fields.splice(insertionIndex, 0, field);
       return { ...group, fields: reindex(fields) };
     }),
   };
 }
 
-/** Moves a page/container to a new parent. A null parent means the page root. */
+/** Moves a group before an original raw sibling boundary; null parent means the page root. */
 export function moveGroupToParent(
   schema: FieldSchemaDefinition,
   groupKey: string,
   targetParentKey: string | null,
   targetIndex: number,
 ): FieldSchemaDefinition {
+  if (!Number.isSafeInteger(targetIndex)) return schema;
   const source = findGroup(schema, groupKey);
   if (!source || groupKey === targetParentKey) return schema;
   if (targetParentKey && flattenGroups(source.groups).some((group) => group.key === targetParentKey)) return schema;
   const target = targetParentKey ? findGroup(schema, targetParentKey) : undefined;
   if (targetParentKey && !target) return schema;
-
-  let removed: FieldGroupDefinition | undefined;
-  const withoutSource = mapGroups(schema.groups, (group) => {
-    if (group.key !== groupKey) return group;
-    removed = group;
-    return group;
-  });
-  const roots = withoutSource.filter((group) => group.key !== groupKey);
+  // Core prohibits root repeaters and bounds nesting for every schema consumer.
+  if ((!targetParentKey || source.step) && source.repeat) return schema;
+  const depthOf = (groups: readonly FieldGroupDefinition[], key: string, depth = 1): number => {
+    for (const group of groups) {
+      if (group.key === key) return depth;
+      const found = depthOf(group.groups, key, depth + 1);
+      if (found) return found;
+    }
+    return 0;
+  };
+  const subtreeDepth = (group: FieldGroupDefinition): number => 1 + Math.max(0, ...group.groups.map(subtreeDepth));
+  const parentDepth = targetParentKey ? depthOf(schema.groups, targetParentKey) : 0;
+  if (parentDepth + subtreeDepth(source) > fieldSchemaLimits.depth) return schema;
+  const siblings = target?.groups ?? schema.groups;
+  const sourceIndex = siblings.findIndex((group) => group.key === groupKey);
+  const boundary = Math.max(0, Math.min(targetIndex, siblings.length));
+  const insertionIndex = boundary - (sourceIndex >= 0 && sourceIndex < boundary ? 1 : 0);
+  if (sourceIndex === insertionIndex) return schema;
   const removeNested = (groups: readonly FieldGroupDefinition[]): FieldGroupDefinition[] => groups
     .filter((group) => group.key !== groupKey)
-    .map((group) => ({ ...group, groups: removeNested(group.groups) }));
-  const cleanedRoots = removeNested(roots);
-  if (!removed) return schema;
+    .map((group, index) => ({ ...group, sort_order: index, groups: removeNested(group.groups) }));
+  const cleanedRoots = removeNested(schema.groups);
   const insert = (groups: readonly FieldGroupDefinition[], item: FieldGroupDefinition, index: number): FieldGroupDefinition[] => {
     const next = [...groups];
     next.splice(Math.max(0, Math.min(index, next.length)), 0, item);
     return reindex(next);
   };
-  if (!targetParentKey) return { ...schema, groups: reindexRootGroups(cleanedRoots.length === 0 ? [removed] : insert(cleanedRoots, removed, targetIndex)) };
+  if (!targetParentKey) return { ...schema, groups: reindexRootGroups(insert(cleanedRoots, source, insertionIndex)) };
   const next = mapGroups(cleanedRoots, (group) => group.key === targetParentKey
-    ? { ...group, groups: insert(group.groups, removed!, targetIndex) }
+    ? { ...group, groups: insert(group.groups, source, insertionIndex) }
     : group);
   return { ...schema, groups: reindexRootGroups(next) };
 }

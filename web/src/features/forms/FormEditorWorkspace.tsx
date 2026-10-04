@@ -33,8 +33,8 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
-import { addPage, moveFieldToGroup, moveGroupToParent } from '@/components/fields/fieldBuilderModel';
+import { FIELD_CARD_DRAG_TYPE, FIELD_GROUP_DRAG_TYPE, FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder, readFieldPaletteDrag } from '@/components/fields/FieldSchemaBuilder';
+import { addFieldPreset, addPage, findField, findGroup, moveFieldToGroup, moveGroupToParent } from '@/components/fields/fieldBuilderModel';
 import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
 import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, UpdateFormInput } from './types';
@@ -58,7 +58,12 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = useAdminForm(formId);
   const formsQuery = useAdminForms({ limit: 100, offset: 0 });
-  const update = useUpdateForm({ onSuccess: (saved) => { setDraft(saved); setReviewOpen(false); } });
+  const update = useUpdateForm({ onSuccess: (saved, submitted) => {
+    setDraft((current) => current && JSON.stringify(updateInput(current)) !== JSON.stringify(submitted.input)
+      ? { ...current, revision: saved.revision, schema: { ...current.schema, revision: saved.schema.revision } }
+      : saved);
+    setReviewOpen(false);
+  } });
   const [draft, setDraft] = useState<FormDefinition>();
   const [section, setSectionState] = useState<EditorSection>(() => editorSectionFromSearch(searchParams));
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -66,7 +71,9 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const requestedPageKey = searchParams.get('page') ?? undefined;
   const [activePageKey, setActivePageKey] = useState<string | undefined>(requestedPageKey);
   const latestDraft = useRef(draft);
+  const saveInFlight = useRef(false);
   latestDraft.current = draft;
+  const resetUpdate = () => { if (!saveInFlight.current) update.reset(); };
 
   useEffect(() => {
     setActivePageKey(requestedPageKey);
@@ -95,7 +102,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   }, [draft, query.data]);
 
   useEffect(() => {
-    if (!draft?.schema.groups.length) {
+    if (!draft) return;
+    if (!draft.schema.groups.length) {
       setActivePageKey(undefined);
       return;
     }
@@ -108,11 +116,12 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const publishing = draft?.status === 'published' && query.data?.status !== 'published';
   const publishIssues = draft ? fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition) : [];
   const publishReady = Boolean(draft && flattenFields(draft.schema.groups as FieldGroupDefinition[]).length > 0 && publishIssues.length === 0);
-  useUnsavedChanges(dirty && !update.isPending, __('Discard your unsaved form changes?'));
+  useUnsavedChanges(dirty, __('Discard your unsaved form changes?'), false);
 
   const save = () => {
-    if (!draft) return;
-    update.mutate({ formId, input: updateInput(draft) });
+    if (!draft || saveInFlight.current) return;
+    saveInFlight.current = true;
+    update.mutate({ formId, input: updateInput(draft) }, { onSettled: () => { saveInFlight.current = false; } });
   };
 
   const switchForm = (nextFormId: string) => {
@@ -124,7 +133,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     const current = latestDraft.current;
     if (!current) return;
     const result = addPage(current.schema as FieldSchemaDefinition);
-    update.reset();
+    resetUpdate();
     setDraft((current) => current ? { ...current, schema: result.schema as FormDefinition['schema'] } : current);
     setActivePageKey(result.groupKey);
     setSection('edit', result.groupKey);
@@ -153,20 +162,22 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
             groups={draft.schema.groups as FieldGroupDefinition[]}
             onAdd={addFormPage}
             onSelect={(pageKey) => { setActivePageKey(pageKey); setSection('edit', pageKey); }}
-            onReorder={(groupKey, index) => { update.reset(); setDraft((current) => current ? { ...current, schema: moveGroupToParent(current.schema as FieldSchemaDefinition, groupKey, null, index) as FormDefinition['schema'] } : current); }}
-            onMoveToPage={(elementKey, pageKey) => { update.reset(); setDraft((current) => {
+            onInsertField={(field, pageKey) => { resetUpdate(); setDraft((current) => current ? { ...current, schema: addFieldPreset(current.schema as FieldSchemaDefinition, pageKey, field.type, field.label, field.preset).schema as FormDefinition['schema'] } : current); setActivePageKey(pageKey); }}
+            onReorder={(groupKey, index) => { resetUpdate(); setDraft((current) => current ? { ...current, schema: moveGroupToParent(current.schema as FieldSchemaDefinition, groupKey, null, index) as FormDefinition['schema'] } : current); setActivePageKey(groupKey); setSection('edit', groupKey); }}
+            onMoveToPage={(elementKey, pageKey, kind) => { resetUpdate(); setDraft((current) => {
               if (!current) return current;
               const schema = current.schema as FieldSchemaDefinition;
-              if (elementKey.startsWith('field_')) return { ...current, schema: moveFieldToGroup(schema, elementKey, pageKey, schema.groups.find((group) => group.key === pageKey)?.fields.length ?? 0) as FormDefinition['schema'] };
+              if (kind === 'field') return findField(schema, elementKey) ? { ...current, schema: moveFieldToGroup(schema, elementKey, pageKey, schema.groups.find((group) => group.key === pageKey)?.fields.length ?? 0) as FormDefinition['schema'] } : current;
               if (schema.groups.some((group) => group.key === elementKey)) return current;
+              if (!findGroup(schema, elementKey)) return current;
               return { ...current, schema: moveGroupToParent(schema, elementKey, pageKey, schema.groups.find((group) => group.key === pageKey)?.groups.length ?? 0) as FormDefinition['schema'] };
             }); setActivePageKey(pageKey); }}
           />}
           actions={<>
             <SettingsMenu section={section} onSelect={setSection} />
             <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>{__('Entries')}</Link>
-            <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
-            <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} hasPublishIssues={publishIssues.length > 0} onReload={() => { if (query.data) setDraft(query.data); update.reset(); }} />
+            <div className="inline-flex shrink-0 items-center gap-1"><Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
+            <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} hasPublishIssues={publishIssues.length > 0} onReload={() => { if (query.data) setDraft(query.data); resetUpdate(); }} /></div>
           </>}
         />
 
@@ -177,8 +188,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
             mode="definition"
             schemaLabel={__('Form')}
             showPageNavigation={false}
-            onActivePageChange={setActivePageKey}
-            onChange={(schema) => { update.reset(); setDraft((current) => current ? { ...current, schema: schema as FormDefinition['schema'] } : current); }}
+            onActivePageChange={(pageKey) => { setActivePageKey(pageKey); if (pageKey) setSection('edit', pageKey); }}
+            onChange={(schema) => { resetUpdate(); setDraft((current) => current ? { ...current, schema: schema as FormDefinition['schema'] } : current); }}
           />
         </TabsContent>
       </Tabs>
@@ -187,9 +198,9 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
         section={section}
         draft={draft}
         onSectionChange={setSection}
-        onChange={(next) => { update.reset(); setDraft(next); }}
+        onChange={(next) => { resetUpdate(); setDraft(next); }}
         onPreviewPdf={() => setPdfPreviewOpen(true)}
-        onImport={(next) => { update.reset(); setDraft(next); setSection('edit'); }}
+        onImport={(next) => { resetUpdate(); setDraft(next); setSection('edit'); }}
       />}
       <PublishDialog open={reviewOpen} pending={update.isPending} draft={draft} issues={publishIssues} onOpenChange={setReviewOpen} onConfirm={save} />
     </main>
@@ -220,13 +231,18 @@ function SettingsScreen({ section, draft, onSectionChange, onChange, onPreviewPd
   </section>;
 }
 
-function PageToolbar({ activePageKey, active, groups, onAdd, onSelect, onReorder, onMoveToPage }: { activePageKey?: string; active: boolean; groups: FieldGroupDefinition[]; onAdd: () => void; onSelect: (pageKey: string) => void; onReorder: (groupKey: string, index: number) => void; onMoveToPage: (elementKey: string, pageKey: string) => void }) {
+function PageToolbar({ activePageKey, active, groups, onAdd, onSelect, onReorder, onMoveToPage, onInsertField }: { activePageKey?: string; active: boolean; groups: FieldGroupDefinition[]; onAdd: () => void; onSelect: (pageKey: string) => void; onReorder: (groupKey: string, index: number) => void; onMoveToPage: (elementKey: string, pageKey: string, kind: 'field' | 'group') => void; onInsertField: (field: NonNullable<ReturnType<typeof readFieldPaletteDrag>>, pageKey: string) => void }) {
   const __ = useAdminTranslations();
   const [draggedPageKey, setDraggedPageKey] = useState<string>();
+  const pageStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const selected = pageStrip.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    selected?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active, activePageKey, groups]);
   return (
-    <div className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label={__('Form pages')}>
+    <div ref={pageStrip} className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label={__('Form pages')}>
       {groups.map((group) => (
-        <button key={group.key} type="button" draggable className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', group.key); setDraggedPageKey(group.key); }} onDragEnd={() => setDraggedPageKey(undefined)} onDragEnter={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) onSelect(group.key); }} onDragOver={(event) => { if (draggedPageKey && draggedPageKey !== group.key) event.preventDefault(); if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE) || event.dataTransfer.types.includes('text/plain')) { event.preventDefault(); onSelect(group.key); } }} onDrop={(event) => { event.preventDefault(); const elementKey = event.dataTransfer.getData('text/plain'); if (draggedPageKey && draggedPageKey !== group.key) onReorder(draggedPageKey, group.sort_order); else if (elementKey && elementKey !== group.key && (elementKey.startsWith('field_') || elementKey.startsWith('group_'))) onMoveToPage(elementKey, group.key); setDraggedPageKey(undefined); }} onClick={() => onSelect(group.key)}>
+        <button key={group.key} data-page-key={group.key} type="button" draggable className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); setDraggedPageKey(group.key); }} onDragEnd={() => setDraggedPageKey(undefined)} onDragEnter={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) onSelect(group.key); }} onDragOver={(event) => { if (draggedPageKey && draggedPageKey !== group.key) event.preventDefault(); if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE) || (event.dataTransfer.types.includes(FIELD_CARD_DRAG_TYPE) || event.dataTransfer.types.includes(FIELD_GROUP_DRAG_TYPE))) { event.preventDefault(); onSelect(group.key); } }} onDrop={(event) => { event.preventDefault(); const palette = readFieldPaletteDrag(event.dataTransfer); if (palette) { onInsertField(palette, group.key); return; } const kind = event.dataTransfer.types.includes(FIELD_CARD_DRAG_TYPE) ? 'field' : 'group'; const elementKey = event.dataTransfer.getData(kind === 'field' ? FIELD_CARD_DRAG_TYPE : FIELD_GROUP_DRAG_TYPE); if (draggedPageKey && draggedPageKey !== group.key) onReorder(draggedPageKey, groups.findIndex((page) => page.key === group.key) + (event.clientX >= event.currentTarget.getBoundingClientRect().x + event.currentTarget.getBoundingClientRect().width / 2 ? 1 : 0)); else if (elementKey && (kind === 'field' || elementKey !== group.key)) onMoveToPage(elementKey, group.key, kind); setDraggedPageKey(undefined); }} onClick={() => onSelect(group.key)}>
           {group.label || __('Page {number}', { number: group.sort_order + 1 })}
         </button>
       ))}

@@ -5,10 +5,10 @@ import { useBlocker } from 'react-router';
 
 const DEFAULT_MESSAGE = 'Discard your unsaved changes?';
 
-export function useUnsavedChanges(enabled: boolean | (() => boolean), message = DEFAULT_MESSAGE): void {
+export function useUnsavedChanges(enabled: boolean | (() => boolean), message = DEFAULT_MESSAGE, includeSearchChanges = true): void {
   const active = useCallback(() => typeof enabled === 'function' ? enabled() : enabled, [enabled]);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => active() && (
-    currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search
+    currentLocation.pathname !== nextLocation.pathname || (includeSearchChanges && currentLocation.search !== nextLocation.search)
   ));
   useEffect(() => {
     if (blocker.state !== 'blocked') return;

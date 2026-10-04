@@ -2266,6 +2266,9 @@ msgstr ""
 msgid "Phone"
 msgstr ""
 
+msgid "Place in"
+msgstr ""
+
 msgid "Placement"
 msgstr ""
 
@@ -2327,6 +2330,9 @@ msgid "Plugins and activation state for {scope}"
 msgstr ""
 
 msgid "Plugins unavailable"
+msgstr ""
+
+msgid "Position"
 msgstr ""
 
 msgid "Post"
