@@ -233,3 +233,8 @@ Authenticated UI persistence evidence: the field picker added a Name field,
 the inspector Apply action closed the settings surface, Save form persisted the
 field, an API read confirmed it, and the original definition was restored with
 HTTP 200. Resize pointer gesture evidence remains open; model tests pass.
+
+Stale draft fix: sequential field insertion followed by page creation now
+uses latest schema refs in both shared builder and workspace toolbar callbacks,
+preventing unsaved fields from disappearing. Focused builder/editor tests pass
+24/24; browser confirmation after a fresh dev module reload remains open.

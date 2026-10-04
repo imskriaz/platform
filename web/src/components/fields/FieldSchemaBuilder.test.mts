@@ -50,6 +50,8 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /label="Grid width"/);
   assert.match(source, />Custom widths</);
   assert.match(source, /<Dialog open=\{Boolean\(settingsDraft\)\}/);
+  assert.match(source, /latestDefinition\.current = definition/);
+  assert.match(source, /addPage\(latestDefinition\.current\)/);
   assert.match(source, />Cancel</);
   assert.match(source, />Apply</);
   assert.match(source, /draggable/);

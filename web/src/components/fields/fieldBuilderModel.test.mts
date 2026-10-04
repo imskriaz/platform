@@ -39,6 +39,14 @@ test('pointer resize snaps actual canvas columns and bounds malformed or extreme
   assert.equal(fieldWidthAfterDrag(6, 100, 0), 6);
 });
 
+test('sequential canvas edits preserve the prior field when adding a page', () => {
+  const page = addPage(empty);
+  const withField = addField(page.schema, page.groupKey, 'text', 'Name').schema;
+  const withSecondPage = addPage(withField).schema;
+  assert.equal(findGroup(withSecondPage, page.groupKey)?.fields.length, 1);
+  assert.equal(withSecondPage.groups.length, 2);
+});
+
 test('duplicates saved identities independently and rebinds self conditions', () => {
   const schema = addField(addGroup(empty), 'section_1').schema;
   const source = schema.groups[0]!.fields[0]!;

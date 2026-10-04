@@ -214,6 +214,8 @@ export function FieldSchemaBuilder({
   const [draggedGroupKey, setDraggedGroupKey] = useState<string>();
   const [draggedPaletteField, setDraggedPaletteField] = useState<PaletteField>();
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
+  const latestDefinition = useRef(definition);
+  latestDefinition.current = definition;
   const pointerDrag = useRef<{ fieldKey: string; startX: number; startY: number; moved: boolean } | undefined>(undefined);
   const [internalActivePageKey, setInternalActivePageKey] = useState<string | undefined>(definition.groups[0]?.key);
   const activePageKey = controlledActivePageKey ?? internalActivePageKey;
@@ -252,7 +254,7 @@ export function FieldSchemaBuilder({
   };
 
   const createBasicElement = (fieldType: FieldType, label: string, preset: FieldPreset = 'default') => {
-    let schema = definition;
+    let schema = latestDefinition.current;
     let groupKey = insertionGroupKey(schema, selection, activePageKey);
     let createdPageKey: string | undefined;
     if (!groupKey) {
@@ -266,7 +268,7 @@ export function FieldSchemaBuilder({
     setSelection({ kind: 'field', key: result.fieldKey });
     setSettingsDraft({ kind: 'field', value: structuredClone(findField(result.schema, result.fieldKey)!) });
     setFieldTargetGroupKey(groupKey);
-    setCreatedBaseline(definition);
+    setCreatedBaseline(schema);
     setMobileLibraryOpen(false);
     if (createdPageKey) setActivePageKey(createdPageKey);
   };
@@ -278,7 +280,7 @@ export function FieldSchemaBuilder({
   };
 
   const createBasicElementAt = (field: PaletteField, groupKey: string, index: number) => {
-    const result = addFieldPreset(definition, groupKey, field.type, field.label, field.preset);
+    const result = addFieldPreset(latestDefinition.current, groupKey, field.type, field.label, field.preset);
     const schema = moveFieldToGroup(result.schema, result.fieldKey, groupKey, index);
     onChange(schema);
     setSelection({ kind: 'field', key: result.fieldKey });
@@ -287,7 +289,7 @@ export function FieldSchemaBuilder({
   };
 
   const createPageElement = () => {
-    const result = addPage(definition);
+    const result = addPage(latestDefinition.current);
     onChange(result.schema);
     setActivePageKey(result.groupKey);
     setSelection({ kind: 'group', key: result.groupKey });
@@ -297,7 +299,7 @@ export function FieldSchemaBuilder({
   };
 
   const createContainerElement = () => {
-    let schema = definition;
+    let schema = latestDefinition.current;
     let parentKey = insertionGroupKey(schema, selection, activePageKey);
     let createdPageKey: string | undefined;
     if (!parentKey) {

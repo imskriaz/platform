@@ -65,6 +65,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const requestedPageKey = searchParams.get('page') ?? undefined;
   const [activePageKey, setActivePageKey] = useState<string | undefined>(requestedPageKey);
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
 
   useEffect(() => {
     setActivePageKey(requestedPageKey);
@@ -119,7 +121,9 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   };
 
   const addFormPage = () => {
-    const result = addPage(draft!.schema as FieldSchemaDefinition);
+    const current = latestDraft.current;
+    if (!current) return;
+    const result = addPage(current.schema as FieldSchemaDefinition);
     update.reset();
     setDraft((current) => current ? { ...current, schema: result.schema as FormDefinition['schema'] } : current);
     setActivePageKey(result.groupKey);

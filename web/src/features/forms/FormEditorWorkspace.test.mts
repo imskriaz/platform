@@ -26,6 +26,8 @@ test('uses the compact Gutenberg-style form work surface with connected views', 
   assert.match(source, /__\('Entries'\)/);
   assert.match(source, /'Save form'/);
   assert.match(source, /<FieldSchemaBuilder/);
+  assert.match(source, /latestDraft\.current = draft/);
+  assert.match(source, /addPage\(current\.schema/);
   assert.match(source, /fieldSubmissionSchemaIssues/);
   assert.match(source, /Resolve these field issues before publishing/);
   assert.match(source, /form-confirmation-message/);

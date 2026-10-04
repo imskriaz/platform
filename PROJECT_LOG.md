@@ -305,3 +305,11 @@ UI picker added Name, inspector Apply closed the modal, Save form persisted one
 field, API read confirmed it, and an authorized UI-compatible restore returned
 200 with the original empty schema. Resize gesture script was inconclusive
 while the server was settling; model and keyboard focused tests remain green.
+
+Root claims stale-draft page insertion fix in FieldSchemaBuilder and
+FormEditorWorkspace. Browser reproduction: after adding Name and applying its
+inspector, the page toolbar dropped the unsaved field; latestDefinition and
+latestDraft refs now ensure sequential picker/page actions compose over the
+latest schema. Focused web builder/editor tests:24/24; web types/lint pass.
+A live server cache still showed the old behavior during one reproduction, so
+post-reload browser confirmation remains required after the next dev restart.
