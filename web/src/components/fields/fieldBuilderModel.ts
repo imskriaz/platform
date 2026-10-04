@@ -252,6 +252,48 @@ export function moveFieldToGroup(
   };
 }
 
+/** Moves a page/container to a new parent. A null parent means the page root. */
+export function moveGroupToParent(
+  schema: FieldSchemaDefinition,
+  groupKey: string,
+  targetParentKey: string | null,
+  targetIndex: number,
+): FieldSchemaDefinition {
+  const source = findGroup(schema, groupKey);
+  if (!source || groupKey === targetParentKey) return schema;
+  if (targetParentKey && flattenGroups(source.groups).some((group) => group.key === targetParentKey)) return schema;
+  const target = targetParentKey ? findGroup(schema, targetParentKey) : undefined;
+  if (targetParentKey && !target) return schema;
+
+  let removed: FieldGroupDefinition | undefined;
+  const withoutSource = mapGroups(schema.groups, (group) => {
+    if (group.key !== groupKey) return group;
+    removed = group;
+    return group;
+  });
+  const roots = withoutSource.filter((group) => group.key !== groupKey);
+  const removeNested = (groups: readonly FieldGroupDefinition[]): FieldGroupDefinition[] => groups
+    .filter((group) => group.key !== groupKey)
+    .map((group) => ({ ...group, groups: removeNested(group.groups) }));
+  const cleanedRoots = removeNested(roots);
+  if (!removed) return schema;
+  const insert = (groups: readonly FieldGroupDefinition[], item: FieldGroupDefinition, index: number): FieldGroupDefinition[] => {
+    const next = [...groups];
+    next.splice(Math.max(0, Math.min(index, next.length)), 0, item);
+    return reindex(next);
+  };
+  if (!targetParentKey) return { ...schema, groups: reindexRootGroups(cleanedRoots.length === 0 ? [removed] : insert(cleanedRoots, removed, targetIndex)) };
+  const next = mapGroups(cleanedRoots, (group) => group.key === targetParentKey
+    ? { ...group, groups: insert(group.groups, removed!, targetIndex) }
+    : group);
+  return { ...schema, groups: reindexRootGroups(next) };
+}
+
+export function groupParentKey(schema: FieldSchemaDefinition, groupKey: string): string | null | undefined {
+  if (schema.groups.some((group) => group.key === groupKey)) return null;
+  return flattenGroups(schema.groups).find((group) => group.groups.some((child) => child.key === groupKey))?.key;
+}
+
 export function resizeField(
   schema: FieldSchemaDefinition,
   fieldKey: string,

@@ -95,9 +95,13 @@ export function normalizeNotification(
 
 export function bindNotificationRecipientUser(
   notification: Omit<NormalizedNotification, 'recipientUserId' | 'requestHash'>,
-  recipientUserId: string,
+  recipientUserId: string | undefined,
   sensitiveHashKey?: Uint8Array,
 ): NormalizedNotification {
+  if (recipientUserId === undefined) {
+    if (notification.visibility !== 'delivery_only') throw new InvalidNotificationError('The notification user is required for inbox visibility.');
+    return { ...notification, requestHash: notificationRequestHash(notification, sensitiveHashKey) };
+  }
   const normalizedUserId = recipientUserId.trim();
   if (!POSITIVE_ID_PATTERN.test(normalizedUserId)) {
     throw new InvalidNotificationError('The notification user is invalid.');

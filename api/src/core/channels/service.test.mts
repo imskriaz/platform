@@ -675,3 +675,19 @@ function stubRepository(overrides: Partial<NotificationDeliveryRepositoryContrac
     ...overrides,
   };
 }
+
+
+test('reserves external prepared delivery without inventing a recipient user', async () => {
+  const client = {} as never;
+  const repository = stubRepository({ reserveInTransaction: async (candidate, _tenant, message, immediate) => {
+    assert.equal(candidate, client);
+    assert.equal(message.recipientUserId, undefined);
+    assert.equal(message.visibility, 'delivery_only');
+    assert.equal(immediate, false);
+    return { id: '44', requestHash: message.requestHash, status: 'pending', claimed: false, created: true };
+  } });
+  const service = serviceWith(repository, { key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async () => { throw new Error('must queue'); } });
+  const { recipientUserId: _user, ...unbound } = input;
+  const prepared = await service.prepareQueuedNotification(tenant, { ...unbound, visibility: 'delivery_only', deliveryMode: 'queued' });
+  assert.equal((await service.reservePreparedQueuedInTransaction(client, tenant, prepared)).status, 'in_progress');
+});

@@ -194,6 +194,14 @@ export function processFieldSubmission(
 export function assertFieldSubmissionSchemaSupported(
   schema: FieldSchemaDefinition,
 ): void {
+  const issues = fieldSubmissionSchemaIssues(schema);
+  if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
+}
+
+/** Returns the same publish/runtime issues without throwing, for editor review. */
+export function fieldSubmissionSchemaIssues(
+  schema: FieldSchemaDefinition,
+): readonly FieldSubmissionIssue[] {
   const submissionFields = collectSubmissionFields(schema.groups);
   const fields = submissionFields.map(({ field }) => field);
   const issues: FieldSubmissionIssue[] = [];
@@ -213,7 +221,7 @@ export function assertFieldSubmissionSchemaSupported(
   }
   validateRepeatDefinitions(schema.groups, issues);
   if (fields.length === 0) issues.push({ code: 'unsupported_field' });
-  if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
+  return Object.freeze(issues.map((issue) => Object.freeze({ ...issue })));
 }
 
 function readAnswers(value: unknown): Array<FieldSubmissionAnswer | undefined> {

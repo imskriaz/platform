@@ -62,3 +62,12 @@ test('binds a database-authoritative recipient user into the final request hash'
   assert.notEqual(first.requestHash, second.requestHash);
   assert.throws(() => bindNotificationRecipientUser(prepared, '../7', hashKey), InvalidNotificationError);
 });
+
+
+test('transactional external recipients have no inbox user and retain canonical hashes', () => {
+  const normalized = normalizeNotification({ type: 'mail', recipient: 'owner@example.test', subject: 'Response', body: 'Stored', notificationType: 'forms.submission', idempotencyKey: 'form.1', deliveryMode: 'queued' });
+  const { requestHash, ...prepared } = normalized;
+  assert.deepEqual(bindNotificationRecipientUser(prepared, undefined), normalized);
+  assert.equal(bindNotificationRecipientUser(prepared, undefined).recipientUserId, undefined);
+  assert.throws(() => bindNotificationRecipientUser({ ...prepared, visibility: 'inbox' }, undefined), InvalidNotificationError);
+});

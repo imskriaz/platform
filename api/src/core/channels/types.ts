@@ -147,7 +147,7 @@ export interface NotificationDeliveryContract {
     client: PoolClient,
     tenant: TenantContext,
     notification: UnboundPreparedQueuedNotification,
-    recipientUserId: string,
+    recipientUserId?: string,
   ): Promise<SendNotificationResult>;
   available(tenant: TenantContext, type: NotificationTransport, sensitive?: boolean): Promise<boolean>;
   processOutboxBatch(limit: number, signal?: AbortSignal): Promise<OutboxBatchResult>;

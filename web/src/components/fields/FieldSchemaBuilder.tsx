@@ -81,8 +81,10 @@ import {
   fieldWithType,
   flattenFields,
   flattenGroups,
+  groupParentKey,
   insertionGroupKey,
   moveFieldToGroup,
+  moveGroupToParent,
   removeSelection,
   resizeField,
   type FieldPreset,
@@ -207,6 +209,7 @@ export function FieldSchemaBuilder({
   const [createdBaseline, setCreatedBaseline] = useState<FieldSchemaDefinition>();
   const [fieldTargetGroupKey, setFieldTargetGroupKey] = useState<string>();
   const [draggedFieldKey, setDraggedFieldKey] = useState<string>();
+  const [draggedGroupKey, setDraggedGroupKey] = useState<string>();
   const [draggedPaletteField, setDraggedPaletteField] = useState<PaletteField>();
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
   const pointerDrag = useRef<{ fieldKey: string; startX: number; startY: number; moved: boolean } | undefined>(undefined);
@@ -264,6 +267,12 @@ export function FieldSchemaBuilder({
     setCreatedBaseline(definition);
     setMobileLibraryOpen(false);
     if (createdPageKey) setActivePageKey(createdPageKey);
+  };
+
+  const openPaletteAt = (groupKey: string) => {
+    setSelection({ kind: 'group', key: groupKey });
+    setActivePageKey(definition.groups.some((group) => group.key === groupKey) ? groupKey : activePageKey);
+    setMobileLibraryOpen(true);
   };
 
   const createBasicElementAt = (field: PaletteField, groupKey: string, index: number) => {
@@ -351,6 +360,16 @@ export function FieldSchemaBuilder({
     if (selection?.kind === 'field' && selection.key === fieldKey) setSelection(undefined);
   };
 
+  const moveDraggedGroup = (groupKey: string, targetParentKey: string | null, targetIndex: number) => {
+    if (mode !== 'definition' || groupKey === targetParentKey) return;
+    const next = moveGroupToParent(definition, groupKey, targetParentKey, targetIndex);
+    if (next === definition) return;
+    onChange(next);
+    setSelection({ kind: 'group', key: groupKey });
+    if (targetParentKey && definition.groups.some((group) => group.key === targetParentKey)) setActivePageKey(targetParentKey);
+    setDraggedGroupKey(undefined);
+  };
+
   const beginPointerDrag = (fieldKey: string, event: React.PointerEvent<HTMLElement>) => {
     const actionButton = (event.target as HTMLElement).closest<HTMLButtonElement>('button[aria-label]');
     if (mode !== 'definition' || event.button !== 0 || actionButton || (event.target as HTMLElement).closest('input, textarea, select')) return;
@@ -390,25 +409,20 @@ export function FieldSchemaBuilder({
 
   return (
     <>
-      <section className="min-w-0 bg-white" aria-label={`${schemaLabel} builder`}>
-        <div className="grid min-w-0 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_310px]">
-          <div className="min-w-0">
-            {mode === 'definition' && (
-              <Button type="button" size="sm" className="mb-1 w-full rounded-[2px] lg:hidden" onClick={() => setMobileLibraryOpen(true)}>
-                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Add field or container
-              </Button>
-            )}
+      <section className="w-full min-w-0 bg-white" aria-label={`${schemaLabel} builder`}>
+        <div className="grid w-full min-w-0 items-start gap-2">
+          <div className="w-full min-w-0">
             {definition.groups.length > 0 && (
             <Tabs value={activePageKey ?? ''} onValueChange={(pageKey) => { setActivePageKey(pageKey); setSelection({ kind: 'group', key: pageKey }); }}>
               {showPageNavigation && <div className="flex min-w-0 items-end border border-[var(--border-strong)] bg-[#dcdcde] pl-1 pt-1" aria-label="Page tabs">
                 <TabsList aria-label={`${schemaLabel} pages`} className="min-w-0 flex-1 overflow-x-auto border-0 bg-transparent">
-                  {definition.groups.map((group) => <TabsTrigger key={group.key} value={group.key} className="min-h-10 shrink-0 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-[#2271b1] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
+                  {definition.groups.map((group, index) => <TabsTrigger key={group.key} value={group.key} draggable={mode === 'definition'} onDragStart={(event) => { if (mode !== 'definition') return; event.dataTransfer.effectAllowed = 'move'; setDraggedGroupKey(group.key); }} onDragOver={(event) => { if (draggedGroupKey && draggedGroupKey !== group.key) event.preventDefault(); }} onDrop={(event) => { if (!draggedGroupKey || draggedGroupKey === group.key) return; event.preventDefault(); moveDraggedGroup(draggedGroupKey, null, index); }} onDragEnd={() => setDraggedGroupKey(undefined)} className="min-h-10 shrink-0 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-[#2271b1] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
                   {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[#2271b1] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
                 </TabsList>
                 {activePageKey && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-white hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
               </div>}
               {definition.groups.map((group) => (
-                <TabsContent key={group.key} value={group.key} className={`relative min-h-[calc(100dvh-7rem)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 ${showPageNavigation ? 'border-t-0' : ''}`}>
+                  <TabsContent key={group.key} value={group.key} className={`relative w-full min-h-32 border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 sm:min-h-48 ${showPageNavigation ? 'border-t-0' : ''}`}>
                   {!showPageNavigation && activePageKey && group.key === activePageKey && <button type="button" className="absolute right-2 top-2 z-20 grid min-h-10 min-w-10 place-items-center border border-[var(--border-strong)] bg-white text-[var(--text-secondary)] shadow-sm hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
                   <PreviewGroup
                     group={group}
@@ -416,6 +430,7 @@ export function FieldSchemaBuilder({
                     isPage
                     draggedFieldKey={draggedFieldKey}
                     draggedPaletteField={draggedPaletteField}
+                    draggedGroupKey={draggedGroupKey}
                     selection={selection}
                     onDragEnd={() => setDraggedFieldKey(undefined)}
                     onDragStart={setDraggedFieldKey}
@@ -424,10 +439,26 @@ export function FieldSchemaBuilder({
                       setDraggedFieldKey(undefined);
                     }}
                     onDropPalette={createBasicElementAt}
+                    onAddPaletteField={openPaletteAt}
+                    onSelect={setSelection}
+                    onGroupDragStart={setDraggedGroupKey}
+                    onGroupDragEnd={() => setDraggedGroupKey(undefined)}
+                    onGroupDrop={(groupKey, targetGroupKey, targetIsPage, inside) => {
+                      if (inside) {
+                        moveDraggedGroup(groupKey, targetGroupKey, findGroup(definition, targetGroupKey)?.groups.length ?? 0);
+                        return;
+                      }
+                      if (targetIsPage) return;
+                      const parentKey = groupParentKey(definition, targetGroupKey);
+                      const siblings = parentKey ? findGroup(definition, parentKey)?.groups ?? [] : definition.groups;
+                      const targetIndex = siblings.findIndex((group) => group.key === targetGroupKey);
+                      moveDraggedGroup(groupKey, parentKey ?? null, Math.max(0, targetIndex));
+                    }}
                     onEdit={edit}
                     onDuplicateField={duplicateFieldElement}
                     onRemoveField={removeFieldElement}
                     onResizeField={(fieldKey, direction) => onChange(resizeField(definition, fieldKey, direction))}
+                    onSetFieldWidth={(fieldKey, width) => onChange(updateField(definition, fieldKey, (field) => ({ ...field, general: { ...field.general, width } })))}
                     onPointerStart={beginPointerDrag}
                     onPointerMove={updatePointerDrag}
                     onPointerEnd={finishPointerDrag}
@@ -447,7 +478,6 @@ export function FieldSchemaBuilder({
             </div>
             )}
           </div>
-          {mode === 'definition' && <div className="hidden lg:block"><ElementPickerPanel onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={setDraggedPaletteField} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} /></div>}
         </div>
       </section>
 
@@ -609,6 +639,7 @@ function PaletteButton({ label, icon: Icon, onClick, onDragStart, onDragEnd }: {
 function PreviewGroup({
   draggedFieldKey,
   draggedPaletteField,
+  draggedGroupKey,
   group,
   isPage = false,
   structuralEditing = true,
@@ -616,10 +647,16 @@ function PreviewGroup({
   onDragStart,
   onDropField,
   onDropPalette,
+  onAddPaletteField,
+  onGroupDragStart,
+  onGroupDragEnd,
+  onGroupDrop,
+  onSelect,
   onDuplicateField,
   onEdit,
   onRemoveField,
   onResizeField,
+  onSetFieldWidth,
   onPointerStart,
   onPointerMove,
   onPointerEnd,
@@ -628,6 +665,7 @@ function PreviewGroup({
 }: {
   draggedFieldKey?: string;
   draggedPaletteField?: PaletteField;
+  draggedGroupKey?: string;
   group: FieldGroupDefinition;
   isPage?: boolean;
   structuralEditing?: boolean;
@@ -636,22 +674,37 @@ function PreviewGroup({
   onDragStart: (fieldKey: string) => void;
   onDropField: (fieldKey: string, groupKey: string, index: number) => void;
   onDropPalette: (field: PaletteField, groupKey: string, index: number) => void;
+  onAddPaletteField: (groupKey: string) => void;
+  onGroupDragStart: (groupKey: string) => void;
+  onGroupDragEnd: () => void;
+  onGroupDrop: (groupKey: string, targetGroupKey: string, targetIsPage: boolean, inside: boolean) => void;
+  onSelect: (selection: FieldSelection) => void;
   onDuplicateField: (fieldKey: string) => void;
   onEdit: (selection: FieldSelection) => void;
   onRemoveField: (fieldKey: string) => void;
   onResizeField: (fieldKey: string, direction: -1 | 1) => void;
+  onSetFieldWidth: (fieldKey: string, width: FieldDefinition['general']['width']) => void;
   onPointerStart: (fieldKey: string, event: React.PointerEvent<HTMLElement>) => void;
   onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerEnd: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerCancel: () => void;
 }) {
   const groupSelected = selection?.kind === 'group' && selection.key === group.key;
-  const activeDrag = Boolean(draggedFieldKey || draggedPaletteField);
+  const activeDrag = Boolean(draggedFieldKey || draggedPaletteField || draggedGroupKey);
   const collapsedPageDrop = isPage && group.fields.length === 0 && group.groups.length > 0 && !activeDrag;
   return (
-    <section className={isPage ? 'bg-white' : `mb-3 border border-dashed bg-white ${groupSelected ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[#8c8f94]'}`}>
+    <section
+      className={isPage ? 'bg-white' : `mb-3 border border-dashed bg-white ${groupSelected ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[#8c8f94]'}`}
+      onDragOver={(event) => { if (draggedGroupKey && draggedGroupKey !== group.key) event.preventDefault(); }}
+      onDrop={(event) => {
+        if (!draggedGroupKey || draggedGroupKey === group.key) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onGroupDrop(draggedGroupKey, group.key, isPage, false);
+      }}
+    >
       {!isPage && (
-        <button type="button" className="flex min-h-8 w-full items-center gap-1.5 border-b border-dashed border-[var(--border)] bg-[#f6f7f7] px-2 text-left text-[11px] text-[var(--text-secondary)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'group', key: group.key })}>
+        <button type="button" draggable={structuralEditing} className="flex min-h-8 w-full items-center gap-1.5 border-b border-dashed border-[var(--border)] bg-[#f6f7f7] px-2 text-left text-[11px] text-[var(--text-secondary)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'group', key: group.key })} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', group.key); onGroupDragStart(group.key); }} onDragEnd={onGroupDragEnd}>
           <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="truncate font-semibold">{group.label || 'Untitled container'}</span>
           {group.repeat && <span className="shrink-0 text-[#2271b1]">Repeater</span>}
@@ -660,10 +713,16 @@ function PreviewGroup({
       )}
       {isPage && group.description && <p className="border-b border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]">{group.description}</p>}
       <div
-        className={`${isPage ? (collapsedPageDrop ? 'mx-2 grid h-2 min-h-0 overflow-hidden p-0 transition-[height] hover:h-24 hover:p-2 focus-within:h-24 focus-within:p-2' : 'grid min-h-[calc(100dvh-10rem)] p-2') : 'm-2 grid min-h-16 p-2'} grid-cols-12 gap-3 border border-dashed ${activeDrag ? 'border-[var(--teal-600)] bg-[var(--surface-2)]' : 'border-transparent'}`}
+        className={`${isPage ? (collapsedPageDrop ? 'mx-2 grid h-2 min-h-0 overflow-hidden p-0 transition-[height] hover:h-24 hover:p-2 focus-within:h-24 focus-within:p-2' : 'grid min-h-32 p-2 sm:min-h-48') : 'm-2 grid min-h-16 p-2'} grid-cols-12 gap-3 border border-dashed ${activeDrag ? 'border-[var(--teal-600)] bg-[var(--surface-2)]' : 'border-transparent'}`}
         data-layout-grid={group.key}
         onDragOver={(event) => { if (activeDrag) event.preventDefault(); }}
         onDrop={(event) => {
+          if (draggedGroupKey && draggedGroupKey !== group.key) {
+            event.preventDefault();
+            event.stopPropagation();
+            onGroupDrop(draggedGroupKey, group.key, isPage, true);
+            return;
+          }
           if (!activeDrag) return;
           event.preventDefault();
           if (draggedPaletteField) onDropPalette(draggedPaletteField, group.key, group.fields.length);
@@ -688,6 +747,10 @@ function PreviewGroup({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerEnd}
             onPointerCancel={onPointerCancel}
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest('button, input, textarea, select')) return;
+              onSelect({ kind: 'field', key: field.key });
+            }}
             onDrop={(event) => {
               if (!activeDrag) return;
               event.preventDefault();
@@ -696,7 +759,7 @@ function PreviewGroup({
               else if (draggedFieldKey) onDropField(draggedFieldKey, group.key, index);
             }}
           >
-            <div className="absolute right-1 top-1 z-20 flex items-center border border-[var(--border-strong)] bg-white text-[11px] text-[var(--text-secondary)] shadow-sm opacity-100 sm:-top-3 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+            <div className={`absolute right-1 top-1 z-20 flex items-center border border-[var(--border-strong)] bg-white text-[11px] text-[var(--text-secondary)] shadow-sm sm:-top-3 sm:transition-opacity ${selection?.kind === 'field' && selection.key === field.key ? 'opacity-100' : 'opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'}`}>
               {structuralEditing && <span className="grid h-7 w-7 cursor-grab place-items-center" title="Drag field"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /></span>}
               <span className="border-l border-[var(--border)] px-1.5">{field.general.width}/12{field.repeat && ' · R'}</span>
               {structuralEditing && <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} narrower`} title="Narrower" onClick={() => onResizeField(field.key, -1)}><Minus className="h-3.5 w-3.5" /></button>}
@@ -710,12 +773,62 @@ function PreviewGroup({
               <FieldPreviewControl field={field} />
               {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
             </div>
+            {structuralEditing && <FieldResizeHandle field={field} onChange={(width) => onSetFieldWidth(field.key, width)} />}
           </div>
         ))}
+        {structuralEditing && (
+          <button
+            type="button"
+            className="col-span-12 flex min-h-12 items-center justify-center gap-2 border border-dashed border-[var(--border-strong)] bg-white/70 text-xs font-semibold text-[#2271b1] transition-colors hover:border-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1]"
+            aria-label="Add field to this page"
+            onClick={() => onAddPaletteField(group.key)}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" /> Add field here
+          </button>
+        )}
       </div>
-      {group.groups.length > 0 && <div className="mx-2 mb-2 border-l-2 border-[var(--border)] pl-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} structuralEditing={structuralEditing} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onResizeField={onResizeField} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
+      {group.groups.length > 0 && <div className="mx-2 mb-2 border-l-2 border-[var(--border)] pl-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} structuralEditing={structuralEditing} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} draggedGroupKey={draggedGroupKey} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onAddPaletteField={onAddPaletteField} onGroupDragStart={onGroupDragStart} onGroupDragEnd={onGroupDragEnd} onGroupDrop={onGroupDrop} onSelect={onSelect} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onResizeField={onResizeField} onSetFieldWidth={onSetFieldWidth} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
     </section>
   );
+}
+
+function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChange: (width: FieldDefinition['general']['width']) => void }) {
+  const widths: FieldDefinition['general']['width'][] = [3, 4, 6, 8, 9, 12];
+  const drag = useRef<{ startX: number; startIndex: number; columnWidth: number; pointerId: number } | null>(null);
+  const currentIndex = Math.max(0, widths.indexOf(field.general.width));
+  const begin = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const fieldElement = event.currentTarget.parentElement;
+    const gridElement = fieldElement?.parentElement;
+    const gridWidth = gridElement?.getBoundingClientRect().width ?? fieldElement?.getBoundingClientRect().width ?? 1;
+    drag.current = { startX: event.clientX, startIndex: currentIndex, columnWidth: Math.max(1, gridWidth / 12), pointerId: event.pointerId };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const move = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const state = drag.current;
+    if (!state) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const nextIndex = Math.max(0, Math.min(widths.length - 1, state.startIndex + Math.round((event.clientX - state.startX) / state.columnWidth)));
+    if (nextIndex !== currentIndex) onChange(widths[nextIndex]);
+  };
+  const end = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    drag.current = null;
+  };
+  const keyboard = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const direction = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : event.key === 'Home' ? -currentIndex : event.key === 'End' ? widths.length - 1 - currentIndex : 0;
+    if (!direction) return;
+    event.preventDefault();
+    onChange(widths[Math.max(0, Math.min(widths.length - 1, currentIndex + direction))]);
+  };
+  const props = { onPointerDown: begin, onPointerMove: move, onPointerUp: end, onPointerCancel: end, onKeyDown: keyboard, role: 'slider' as const, tabIndex: 0, 'aria-valuemin': widths[0], 'aria-valuemax': widths[widths.length - 1], 'aria-valuenow': field.general.width, 'aria-label': `Resize ${field.general.label}`, title: `Resize ${field.general.label}` };
+  return <>
+    <button type="button" {...props} className="absolute right-[-5px] top-1/2 z-30 flex h-10 w-3 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-sm border border-[#2271b1] bg-white/95 p-0 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]" aria-orientation="vertical"><span className="h-6 w-1 rounded-full bg-[#2271b1]" aria-hidden="true" /></button>
+    <button type="button" {...props} className="absolute bottom-[-5px] right-[-5px] z-30 h-4 w-4 cursor-se-resize rounded-sm border-b-2 border-r-2 border-[#2271b1] bg-white/95 p-0 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#2271b1]"><span className="sr-only">Drag to resize</span></button>
+  </>;
 }
 
 function FieldPreviewControl({ field }: { field: FieldDefinition }) {

@@ -199,6 +199,7 @@ export const createAdminFormOperation = Object.freeze({ operationId: 'createAdmi
 export const getAdminFormOperation = Object.freeze({ operationId: 'getAdminForm', method: 'GET', path: '/admin/forms/{formId}' } satisfies OperationContract);
 export const updateAdminFormOperation = Object.freeze({ operationId: 'updateAdminForm', method: 'PUT', path: '/admin/forms/{formId}' } satisfies OperationContract);
 export const listAdminFormSubmissionsOperation = Object.freeze({ operationId: 'listAdminFormSubmissions', method: 'GET', path: '/admin/forms/{formId}/submissions' } satisfies OperationContract);
+export const getAdminFormSubmissionOperation = Object.freeze({ operationId: 'getAdminFormSubmission', method: 'GET', path: '/admin/forms/{formId}/submissions/{submissionKey}' } satisfies OperationContract);
 
 export const getAdminEnvironmentOperation = Object.freeze({ operationId: 'getAdminEnvironment', method: 'GET', path: '/admin/environment' } satisfies OperationContract);
 export const getSiteSettingsOperation = Object.freeze({ operationId: 'getSiteSettings', method: 'GET', path: '/admin/site/settings' } satisfies OperationContract);
@@ -398,6 +399,7 @@ export const implementedOperationContracts = Object.freeze([
   getAdminFormOperation,
   updateAdminFormOperation,
   listAdminFormSubmissionsOperation,
+  getAdminFormSubmissionOperation,
   getAdminEnvironmentOperation,
   getSiteSettingsOperation,
   updateSiteSettingsOperation,

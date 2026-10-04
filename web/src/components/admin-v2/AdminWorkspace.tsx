@@ -14,6 +14,8 @@ export function AdminWorkspace({
   filterControls,
   listControls,
   action,
+  header,
+  hidePageHeader = false,
   children,
 }: {
   title: string;
@@ -24,6 +26,8 @@ export function AdminWorkspace({
   filterControls?: React.ReactNode;
   listControls?: React.ReactNode;
   action?: React.ReactNode;
+  header?: React.ReactNode;
+  hidePageHeader?: boolean;
   children: React.ReactNode;
 }) {
   const __ = useAdminTranslations();
@@ -40,10 +44,8 @@ export function AdminWorkspace({
             </div>
           ) : undefined}
         />
-        <AdminPageHeader
-          title={title}
-          action={action}
-        />
+        {header}
+        {!hidePageHeader && <AdminPageHeader title={title} action={action} />}
         {(filterControls || searchControls) && (
           <div className="mb-1.5 flex flex-col gap-2 lg:min-h-8 lg:flex-row lg:items-center lg:justify-between">
             {filterControls && <div className="min-w-0">{filterControls}</div>}

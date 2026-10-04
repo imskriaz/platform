@@ -17,6 +17,8 @@ import {
   fieldWithType,
   insertionGroupKey,
   moveFieldToGroup,
+  moveGroupToParent,
+  groupParentKey,
   removeSelection,
   resizeField,
   moveSelection,
@@ -146,6 +148,19 @@ test('moves fields between 12-column layout containers and resizes on bounded gr
   let bounded = smaller;
   for (let index = 0; index < 10; index += 1) bounded = resizeField(bounded, added.fieldKey, -1);
   assert.equal(findField(bounded, added.fieldKey)?.general.width, 3);
+});
+
+test('moves pages and containers without allowing cycles', () => {
+  const firstPage = addPage(empty);
+  const secondPage = addPage(firstPage.schema);
+  const container = addContainer(firstPage.schema, firstPage.groupKey);
+  const nested = addContainer(container.schema, container.groupKey);
+  const movedPage = moveGroupToParent(secondPage.schema, secondPage.groupKey, null, 0);
+  assert.deepEqual(movedPage.groups.map((group) => group.key), [secondPage.groupKey, firstPage.groupKey]);
+  const movedContainer = moveGroupToParent(nested.schema, nested.groupKey, firstPage.groupKey, 0);
+  assert.equal(groupParentKey(movedContainer, nested.groupKey), firstPage.groupKey);
+  assert.equal(findGroup(movedContainer, container.groupKey)?.groups.some((group) => group.key === nested.groupKey), false);
+  assert.equal(moveGroupToParent(nested.schema, container.groupKey, nested.groupKey, 0), nested.schema);
 });
 
 test('duplicates a field beside its source with a unique stable key', () => {

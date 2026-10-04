@@ -156,7 +156,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     client: PoolClient,
     tenant: TenantContext,
     notification: UnboundPreparedQueuedNotification,
-    recipientUserId: string,
+    recipientUserId?: string,
   ): Promise<SendNotificationResult> {
     if (this.fatal) throw this.fatal;
     const boundNotification = bindNotificationRecipientUser(notification, recipientUserId, this.requestHashKey);

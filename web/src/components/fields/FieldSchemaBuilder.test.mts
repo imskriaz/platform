@@ -80,6 +80,11 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /Auto-fill mapped fields/);
   assert.match(source, /Add audience rule/);
   assert.match(source, /Add action/);
+  assert.match(source, /cursor-ew-resize/);
+  assert.match(source, /cursor-se-resize/);
+  assert.match(source, /setPointerCapture\(event\.pointerId\)/);
+  assert.match(source, /aria-valuenow/);
+  assert.doesNotMatch(source, /type="range"/);
 });
 
 test('keeps every audience rule removable and independently labelled', () => {

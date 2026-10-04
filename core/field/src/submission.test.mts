@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { FieldDefinition, FieldSchemaDefinition } from './types.ts';
 import {
   assertFieldSubmissionSchemaSupported,
+  fieldSubmissionSchemaIssues,
   InvalidFieldSubmissionError,
   processFieldSubmission,
 } from './submission.ts';
@@ -104,6 +105,18 @@ test('normalizes supported scalar, option, checkbox, and timestamp values in sch
     { field_key: 'active', occurrence_path: [], value_kind: 'boolean', value: false },
     { field_key: 'day', occurrence_path: [], value_kind: 'text', value: '2026-08-22' },
   ]);
+});
+
+test('returns publish issues without changing the throwing runtime contract', () => {
+  const unsupported = schema([field('upload', {
+    field_type: 'file',
+    value_kind: 'json',
+    general: { ...field('upload').general, render_type: 'file_upload' },
+  })]);
+  assert.deepEqual(fieldSubmissionSchemaIssues(unsupported), [
+    { code: 'unsupported_field', field_key: 'upload' },
+  ]);
+  assert.throws(() => assertFieldSubmissionSchemaSupported(unsupported), InvalidFieldSubmissionError);
 });
 
 test('rejects malformed, duplicate, unknown, missing required, and invalid option answers', () => {

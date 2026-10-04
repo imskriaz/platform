@@ -132,7 +132,7 @@ type AdminOperation =
   | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
-  | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions'
+  | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'getAdminFormSubmission'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
@@ -439,7 +439,7 @@ export async function routeAdminOperation(
           tenant,
           formsActor(principal),
           pathParameters.formId ?? '',
-          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'confirmation_message', 'schema'], 1_000_000),
+          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'], 1_000_000),
         ));
       case 'listAdminFormSubmissions':
         return jsonResponse(await runtime.forms.listSubmissions(
@@ -447,6 +447,14 @@ export async function routeAdminOperation(
           formsActor(principal),
           pathParameters.formId ?? '',
           formsPageQuery(request),
+        ));
+      case 'getAdminFormSubmission':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.getSubmission(
+          tenant,
+          formsActor(principal),
+          pathParameters.formId ?? '',
+          pathParameters.submissionKey ?? '',
         ));
       case 'listAdminComments':
         return jsonResponse(await runtime.comments.adminList(
@@ -1146,10 +1154,11 @@ function formsListQuery(request: Request) {
 }
 
 function formsPageQuery(request: Request) {
-  const query = readKnownQuery(request, ['limit', 'offset']);
+  const query = readKnownQuery(request, ['limit', 'offset', 'search']);
   return {
     limit: integerQuery(query, 'limit', 20, 1, 100),
     offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
+    ...(query.has('search') ? { search: boundedSearch(query) } : {}),
   };
 }
 
