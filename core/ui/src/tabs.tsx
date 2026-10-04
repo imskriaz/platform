@@ -27,7 +27,7 @@ export function Tabs({
     () => ({ baseId, value, onValueChange }),
     [baseId, onValueChange, value],
   );
-  return <TabsContext.Provider value={context}><div className={className}>{children}</div></TabsContext.Provider>;
+  return <TabsContext.Provider value={context}><div className={cn('min-w-0 max-w-full', className)}>{children}</div></TabsContext.Provider>;
 }
 
 export const TabsList = React.forwardRef<
@@ -38,7 +38,7 @@ export const TabsList = React.forwardRef<
     {...properties}
     ref={reference}
     className={cn(
-      'flex min-w-0 gap-px overflow-x-auto border-b border-[var(--border,#dcdcde)] bg-[var(--surface-2,#f6f7f7)]',
+      'flex min-w-0 max-w-full gap-px overflow-x-auto overflow-y-hidden border-b border-[var(--border,#dcdcde)] bg-[var(--surface-2,#f6f7f7)]',
       className,
     )}
     role="tablist"
@@ -76,9 +76,9 @@ export const TabsTrigger = React.forwardRef<
       aria-controls={tabPanelId(tabs.baseId, value)}
       aria-selected={active}
       className={cn(
-        'min-h-11 shrink-0 border border-b-0 px-4 text-sm font-medium transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] sm:min-h-9',
+        'min-h-11 shrink-0 border border-b-0 px-4 text-sm font-medium transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus,#2271b1)] sm:min-h-9',
         active
-          ? '-mb-px border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] text-[var(--accent,#2271b1)]'
+          ? 'border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] text-[var(--accent,#2271b1)]'
           : 'border-transparent text-[var(--text-secondary,#646970)] hover:bg-[var(--surface,#fff)] hover:text-[var(--accent,#2271b1)]',
         className,
       )}
@@ -110,7 +110,7 @@ export const TabsContent = React.forwardRef<
       {...properties}
       ref={reference}
       aria-labelledby={tabTriggerId(tabs.baseId, value)}
-      className={cn('focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)]', className)}
+      className={cn('min-w-0 max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)]', className)}
       hidden={!active}
       id={tabPanelId(tabs.baseId, value)}
       role="tabpanel"

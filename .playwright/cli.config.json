@@ -4,7 +4,9 @@
     "launchOptions": {
       "channel": "chrome",
       "headless": false,
-      "args": ["--start-maximized"]
+      "args": [
+        "--start-maximized"
+      ]
     },
     "contextOptions": {
       "viewport": {
@@ -13,5 +15,6 @@
       },
       "deviceScaleFactor": 1
     }
-  }
+  },
+  "outputDir": "output/playwright"
 }

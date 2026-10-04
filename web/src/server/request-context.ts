@@ -61,6 +61,8 @@ function validSite(value: unknown): value is ApiInfo {
   return typeof site.network_id === 'string' && typeof site.site_id === 'string'
     && typeof site.site_name === 'string' && typeof site.network_name === 'string'
     && typeof site.url === 'string' && Boolean(parseCanonicalSiteURL(site.url))
+    && typeof site.route_url === 'string' && Boolean(parseCanonicalSiteURL(site.route_url))
+    && ['primary', 'alias', 'redirect'].includes(String(site.address_type))
     && (site.status === 'public' || site.status === 'private')
     && typeof site.theme_key === 'string' && typeof site.primary_locale === 'string'
     && typeof site.search_engine_visibility === 'boolean';
@@ -73,11 +75,16 @@ export async function resolveWebContext(request: Request, dispatch: ApiDispatch,
     if (!response.ok) return new Response('This domain is invalid or inactive.', { status: response.status, headers: { 'Cache-Control': 'no-store' } });
     const site = await boundedJson(response, maxContextBytes, request.signal);
     if (!validSite(site)) return unavailable();
-    const siteBasePath = parseCanonicalSiteURL(site.url)!.pathname.replace(/\/$/u, '') || '/';
+    const siteBasePath = parseCanonicalSiteURL(site.route_url)!.pathname.replace(/\/$/u, '') || '/';
     if (siteBasePath !== '/' && url.pathname !== siteBasePath && !url.pathname.startsWith(`${siteBasePath}/`)) {
       return new Response('The requested resource was not found.', { status: 404 });
     }
     const applicationPath = siteBasePath === '/' ? url.pathname : url.pathname.slice(siteBasePath.length) || '/';
+    if (site.address_type === 'redirect') {
+      const destination = new URL(siteApplicationURL(site.url, applicationPath));
+      destination.search = url.search;
+      return new Response(null, { status: 307, headers: { Location: destination.href, 'Cache-Control': 'no-store' } });
+    }
     const bootstrap: WebBootstrap = { siteBasePath, initialSite: site, initialLocale: site.primary_locale };
     if (applicationPath === '/login') {
       const handoff = await browserHandoff(request, dispatch, site, maxContextBytes);

@@ -7,6 +7,13 @@ const codeInputURL = new URL('./OtpCodeInput.tsx', import.meta.url);
 const themeURL = new URL('../../../../themes/community/src/theme.tsx', import.meta.url);
 const globalStylesURL = new URL('../../app/globals.css', import.meta.url);
 
+test('sign-in submit fills preserve strong-color contrast in every appearance mode', async () => {
+  const source = await readFile(experienceURL, 'utf8');
+  assert.match(source, /bg-\[var\(--accent-strong\)\]/u);
+  assert.match(source, /hover:bg-\[var\(--accent-strong\)\]/u);
+  assert.doesNotMatch(source, /bg-\[var\(--accent\)\]/u);
+});
+
 test('offers only sign-in methods reported as available and falls back safely', async () => {
   const source = await readFile(experienceURL, 'utf8');
 

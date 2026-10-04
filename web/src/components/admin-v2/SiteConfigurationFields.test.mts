@@ -11,7 +11,7 @@ test('derives the Site form from the generated configuration type', async () => 
 
   assert.match(source, /type SiteConfigurationInput/);
   for (const field of [
-    'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'status',
+    'name', 'url', 'url_aliases', 'url_redirects', 'tagline', 'administration_email', 'phone', 'status',
     'locale', 'timezone', 'date_format', 'icon_asset_id',
   ]) {
     assert.match(source, new RegExp(field));
@@ -43,8 +43,8 @@ test('orders the compact identity fields and leaves presentation to themes', asy
   assert.ok(phone < language);
   assert.ok(language < timezone);
   assert.ok(timezone < aliases);
-  assert.ok(aliases < status);
   assert.ok(status < dateFormat);
+  assert.ok(dateFormat < aliases);
   assert.match(source, /<AdminFormControl/);
   assert.match(source, /siteConfigurationFields/);
   assert.doesNotMatch(source, /label="Site experience"/);
@@ -67,20 +67,31 @@ test('uses one unified half-width Site status control', async () => {
   assert.match(source, /publicStatusOptions/);
   assert.match(source, /siteStatusOptions/);
   assert.match(source, /<AdminFormControl/);
-  assert.match(source, /permanent root Site must remain public or private/);
+  assert.match(source, /<TabsTrigger value="address">/);
 });
 
-test('can hide the canonical URL without changing the configuration value', async () => {
+test('passes canonical edit authority to the unified Address editor', async () => {
   const source = await readFile(fieldsURL, 'utf8');
 
   assert.match(source, /showCanonicalURL = true/);
-  assert.match(source, /\{showCanonicalURL && \(/);
-  assert.match(source, /siteConfigurationFields\.url/);
+  assert.match(source, /primaryEditable=\{showCanonicalURL\}/);
+  assert.match(source, /protectedURL=\{protectedURL\}/);
 });
 
 test('bounds URL aliases to the API limit', async () => {
   const source = await readFile(aliasesURL, 'utf8');
 
   assert.match(source, /MAX_URL_ALIASES = 20/);
-  assert.match(source, /aliases\.length >= MAX_URL_ALIASES/);
+  assert.match(source, /alternateCount >= MAX_URL_ALIASES/);
+});
+
+
+test('retains inactive required inputs and reveals invalid fields while persisting tab navigation', async () => {
+  const source = await readFile(fieldsURL, 'utf8');
+  assert.equal((source.match(/<TabsContent forceMount/g) ?? []).length, 2);
+  assert.match(source, /onInvalidCapture/);
+  assert.match(source, /flushSync/);
+  assert.match(source, /control\.focus\(\)/);
+  assert.match(source, /site-section/);
+  assert.match(source, /useSearchParams/);
 });

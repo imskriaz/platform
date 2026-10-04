@@ -9,12 +9,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-[var(--accent,#2271b1)] text-[var(--on-accent,#fff)] hover:bg-[var(--accent-hover,#135e96)] shadow',
-        destructive: 'bg-[var(--danger,#b32d2e)] text-[var(--on-danger,#fff)] hover:bg-[var(--danger-hover,#8a2424)] shadow-sm',
+        default: 'bg-[var(--accent-strong,#2271b1)] text-[var(--on-accent,#fff)] hover:bg-[var(--accent-strong,#2271b1)] shadow hover:shadow-md',
+        destructive: 'bg-[var(--danger-strong,#b32d2e)] text-[var(--on-danger,#fff)] hover:bg-[var(--danger-strong,#b32d2e)] shadow-sm hover:shadow-md',
         outline: 'border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)]',
         secondary: 'bg-[var(--surface-2,#f0f0f1)] text-[var(--text-primary,#1d2327)] hover:bg-[var(--border,#dcdcde)]',
         ghost: 'hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)]',
-        link: 'text-[var(--accent,#2271b1)] underline-offset-4 hover:underline',
+        link: 'text-[var(--link,#2271b1)] underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-11 px-4 py-2 sm:h-10',
@@ -104,7 +104,7 @@ CardContent.displayName = 'CardContent';
 
 // --- Input Component ---
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
-const textControlClass = 'flex w-full rounded-md border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] px-3 py-2 text-sm text-[var(--text-primary,#1d2327)] ring-offset-[var(--surface,#fff)] placeholder:text-[var(--text-muted,#8c8f94)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50';
+const textControlClass = 'flex min-w-0 w-full rounded-md border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] px-3 py-2 text-sm text-[var(--text-primary,#1d2327)] ring-offset-[var(--surface,#fff)] placeholder:text-[var(--text-muted,#8c8f94)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {
@@ -158,9 +158,9 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-[var(--accent,#2271b1)] text-[var(--on-accent,#fff)] hover:bg-[var(--accent-hover,#135e96)]',
+        default: 'border-transparent bg-[var(--accent-strong,#2271b1)] text-[var(--on-accent,#fff)]',
         secondary: 'border-transparent bg-[var(--surface-2,#f0f0f1)] text-[var(--text-primary,#1d2327)] hover:bg-[var(--border,#dcdcde)]',
-        destructive: 'border-transparent bg-[var(--danger,#b32d2e)] text-[var(--on-danger,#fff)] hover:bg-[var(--danger-hover,#8a2424)]',
+        destructive: 'border-transparent bg-[var(--danger-strong,#b32d2e)] text-[var(--on-danger,#fff)]',
         outline: 'border-[var(--border-strong,#c3c4c7)] text-[var(--text-primary,#1d2327)]',
       },
     },

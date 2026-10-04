@@ -132,12 +132,13 @@ body {
   max-width: none;
 }
 
-/* Keep navigation hover states visible against both the dark navigation rail
-   and light/dark admin theme panels. */
+/* Navigation states pair their own surface with inverse text, independently
+   of the content panel palette. */
 .admin-shell .admin-navigation-item:not([aria-current='page']):hover,
-.admin-shell .admin-submenu-item:hover,
-.admin-shell [role='menuitem']:hover {
-  background-color: var(--admin-theme-surface-hover);
+.admin-shell .admin-submenu-item:is(:hover, :focus-visible),
+.admin-shell #admin-toolbar [role='menuitem']:is(:hover, :focus-visible) {
+  background-color: var(--admin-theme-navigation-hover);
+  color: var(--admin-theme-text-inverse);
 }
 
 .admin-page-header-action > :is(a, button) {
@@ -146,7 +147,7 @@ body {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--teal-700);
+  color: var(--link);
   font-size: 13px;
   font-weight: 500;
   padding: 0 10px;
@@ -221,7 +222,7 @@ body {
 }
 
 .admin-list-sort-button:hover {
-  color: var(--teal-700);
+  color: var(--link);
 }
 
 .admin-list-sort-button:focus-visible {
@@ -324,11 +325,16 @@ body {
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  color: var(--teal-700);
+  color: var(--link);
   font-weight: 600;
   line-height: 20px;
   overflow-wrap: anywhere;
   text-align: left;
+}
+
+.admin-list-primary-action > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .admin-list-primary-content {
@@ -620,7 +626,7 @@ body {
 }
 
 .admin-rich-editor-content a {
-  color: var(--teal-700);
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -687,7 +693,7 @@ body {
     background: var(--surface);
   }
 
-  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr > :is(td, th) {
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr > :is(td, th):not(.hidden) {
     display: block !important;
     width: auto;
     height: auto;

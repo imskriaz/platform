@@ -4168,7 +4168,7 @@ components:
         effective_at: {type: string, format: date-time}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key, primary_locale, browser_locale_fallback, search_engine_visibility, design_system]
+      required: [network_id, network_name, site_id, site_name, site_icon_url, url, route_url, address_type, scope, status, theme_key, primary_locale, browser_locale_fallback, search_engine_visibility, design_system]
       properties:
         network_id: {type: string}
         network_name: {type: string}
@@ -4177,6 +4177,8 @@ components:
         site_icon_url: {type: [string, 'null']}
         user_id: {type: string}
         url: {type: string, format: uri, maxLength: 2300}
+        route_url: {type: string, format: uri, maxLength: 2300, description: Address that resolved this request.}
+        address_type: {type: string, enum: [primary, alias, redirect]}
         scope: {type: string}
         status: {type: string, enum: [public, private]}
         theme_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}
@@ -6915,7 +6917,7 @@ components:
         updated_at: {type: string, format: date-time}
     PlatformSite:
       type: object
-      required: [id, network_id, network_name, name, url, url_aliases, primary, status, tagline, administration_email, phone, locale, timezone, date_format, icon_asset_id, icon_url, created_at, updated_at]
+      required: [id, network_id, network_name, name, url, url_aliases, url_redirects, primary, status, tagline, administration_email, phone, locale, timezone, date_format, icon_asset_id, icon_url, created_at, updated_at]
       properties:
         id: {type: string}
         network_id: {type: string}
@@ -6926,6 +6928,12 @@ components:
           type: array
           maxItems: 20
           uniqueItems: true
+          items: {type: string, format: uri, maxLength: 2300}
+        url_redirects:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          description: Addresses that redirect to the primary URL. Aliases and redirects share a combined limit of 20.
           items: {type: string, format: uri, maxLength: 2300}
         primary: {type: boolean}
         status: {type: string, enum: [public, private, inactive, archived]}
@@ -6953,7 +6961,7 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     SiteConfiguration:
       type: object
-      required: [name, url, url_aliases, tagline, administration_email, phone, status, locale, timezone, date_format, icon_asset_id]
+      required: [name, url, url_aliases, url_redirects, tagline, administration_email, phone, status, locale, timezone, date_format, icon_asset_id]
       properties:
         name: {type: string, minLength: 1, maxLength: 160}
         url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
@@ -6962,6 +6970,12 @@ components:
           maxItems: 20
           uniqueItems: true
           items: {type: string, maxLength: 2300, description: Full canonical URL alias; scheme-less input is normalized by the API.}
+        url_redirects:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          description: Addresses that redirect to the primary URL. Aliases and redirects share a combined limit of 20.
+          items: {type: string, maxLength: 2300}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}

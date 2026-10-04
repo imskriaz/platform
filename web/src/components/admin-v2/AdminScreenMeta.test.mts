@@ -18,7 +18,7 @@ test('keeps shared Screen Options and Help compact and accessible', async () => 
 test('folds an expanded panel into the page like a familiar CMS', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
-  assert.match(source, /border-b border-\[var\(--border-strong\)\] bg-white/);
+  assert.match(source, /border-b border-\[var\(--border-strong\)\] bg-\[var\(--surface\)\]/);
   assert.match(source, /px-4 py-4[\s\S]*sm:px-5/);
   assert.match(source, /admin-help-panel/);
   assert.match(source, /role="tab" aria-selected="true"/);

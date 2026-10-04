@@ -121,7 +121,7 @@ export function AssetPickerDialog({
           </DialogHeader>
           <TabsList
             aria-label={`${__('Choose')} ${__(kind === 'media' ? 'media' : kind)} ${__('source')}`}
-            className="shrink-0 border-y border-slate-200 border-b-slate-200 bg-slate-50 px-5"
+            className="shrink-0 border-y border-[var(--border)] border-b-[var(--border)] bg-[var(--surface-2)] px-5"
           >
             {ASSET_PICKER_TABS.map((item) => <TabsTrigger key={item.id} disabled={pending} value={item.id}>{__(item.label)}</TabsTrigger>)}
           </TabsList>
@@ -153,7 +153,7 @@ export function AssetPickerDialog({
         </Tabs>
 
         <DialogFooter className="items-center gap-3 sm:justify-between">
-          <p className="min-w-0 truncate text-xs text-slate-600" aria-live="polite">
+          <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]" aria-live="polite">
             {chosen ? `${__('Selected')}: ${chosen.file_name}` : `${__('Select or upload one')} ${__(kind === 'media' ? 'image or video' : kind)}.`}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -296,7 +296,7 @@ function AssetUpload({
   const imageFile = kind === 'image' || (kind === 'media' && file?.type?.startsWith('image/'));
 
   return (
-    <div className="asset-picker-upload flex h-full min-h-[320px] flex-col bg-white">
+    <div className="asset-picker-upload flex h-full min-h-[320px] flex-col bg-[var(--surface)]">
       <div className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
         <div className={`w-full transition-[max-width] ${file ? 'max-w-3xl' : 'max-w-xl'}`}>
           <DashboardComponent
@@ -313,16 +313,16 @@ function AssetUpload({
             theme="light"
           />
           {!file && kind === 'image' && (
-            <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+            <p className="mt-3 text-center text-xs leading-5 text-[var(--text-secondary)]">
               {__('For a sharp Site Icon, use a square image at least 512 × 512 pixels.')}
             </p>
           )}
         </div>
       </div>
       {file && (
-        <div className="grid gap-3 border-t border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:px-6">
-          {imageFile && <label className="grid gap-1 text-sm font-medium text-slate-700">
-            {__('Alternative text')} <span className="font-normal text-slate-500">({__('optional')})</span>
+        <div className="grid gap-3 border-t border-[var(--border)] bg-[var(--surface)] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:px-6">
+          {imageFile && <label className="grid gap-1 text-sm font-medium text-[var(--text-primary)]">
+            {__('Alternative text')} <span className="font-normal text-[var(--text-secondary)]">({__('optional')})</span>
             <Input
               value={altText}
               maxLength={500}
@@ -339,7 +339,7 @@ function AssetUpload({
             {uploadedID ? __('Uploaded') : upload.isPending ? __('Uploading…') : editing ? __('Finish editing first') : `${__('Upload')} ${__(kind === 'media' ? 'media' : kind)}`}
           </Button>
           {upload.error && (
-            <p className="border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900 sm:col-span-2" role="alert">
+            <p className="border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)] sm:col-span-2" role="alert">
               {__(assetPickerErrorMessage(upload.error, 'upload', kind))}
             </p>
           )}
@@ -372,7 +372,7 @@ function AssetImageLibrary({
   return (
     <div className="flex h-full min-h-[320px] flex-col">
       <form
-        className="flex gap-2 border-b border-slate-200 bg-slate-50 p-3"
+        className="flex gap-2 border-b border-[var(--border)] bg-[var(--surface-2)] p-3"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
@@ -386,7 +386,7 @@ function AssetImageLibrary({
         {mediaKind && onMediaKindChange && (
           <select
             id="asset-picker-media-kind"
-            className="h-10 border border-[var(--border-strong)] bg-white px-2 text-sm"
+            className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm"
             value={mediaKind}
             onChange={(event) => onMediaKindChange(event.target.value as 'image' | 'video')}
           >
@@ -396,7 +396,7 @@ function AssetImageLibrary({
         )}
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">{__('Search Media Library')}</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
           <Input
             type="search"
             className="pl-9"
@@ -414,7 +414,7 @@ function AssetImageLibrary({
         {query.error && (
           <div className="grid min-h-48 place-items-center text-center">
             <div>
-              <p className="text-sm text-red-800" role="alert">{__(assetPickerErrorMessage(query.error, 'library', kind))}</p>
+              <p className="text-sm text-[var(--danger)]" role="alert">{__(assetPickerErrorMessage(query.error, 'library', kind))}</p>
               <Button type="button" variant="outline" className="mt-3" onClick={() => query.refetch()}>{__('Try again')}</Button>
             </div>
           </div>
@@ -431,16 +431,16 @@ function AssetImageLibrary({
                   key={asset.id}
                   type="button"
                   aria-pressed={active}
-                  className={`group relative aspect-square overflow-hidden border-2 bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] focus-visible:ring-offset-2 ${
-                    active ? 'border-[var(--teal-600)]' : 'border-transparent hover:border-slate-400'
+                  className={`group relative aspect-square overflow-hidden border-2 bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] focus-visible:ring-offset-2 ${
+                    active ? 'border-[var(--teal-600)]' : 'border-transparent hover:border-[var(--border)]'
                   }`}
                   onClick={() => onSelect(asset)}
                 >
                   {asset.kind === 'video'
-                    ? <span className="grid size-full place-items-center bg-slate-900 text-white"><Video className="size-9" aria-hidden="true" /></span>
+                    ? <span className="grid size-full place-items-center bg-[var(--admin-theme-surface-navigation)] text-[var(--admin-theme-text-inverse)]"><Video className="size-9" aria-hidden="true" /></span>
                     : <img src={asset.content_url} alt={asset.alt_text || ''} sizes="(max-width: 640px) 45vw, 140px" className="absolute inset-0 size-full object-cover" />}
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-slate-950/75 px-2 py-1 text-left text-[11px] text-white">{asset.file_name}</span>
-                  {active && <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--teal-600)] text-white"><Check size={15} aria-hidden="true" /></span>}
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-[color-mix(in_srgb,var(--admin-theme-surface-topbar)_75%,transparent)] px-2 py-1 text-left text-[11px] text-[var(--admin-theme-text-inverse)]">{asset.file_name}</span>
+                  {active && <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--accent-strong)] text-[var(--on-accent)]"><Check size={15} aria-hidden="true" /></span>}
                 </button>
               );
             })}
@@ -449,7 +449,7 @@ function AssetImageLibrary({
       </div>
 
       {query.data && query.data.page.total > 0 && (
-        <div className="flex min-h-12 items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 text-xs text-slate-600">
+        <div className="flex min-h-12 items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-4 text-xs text-[var(--text-secondary)]">
           <span>{page.first}–{page.last} {__('of')} {query.data.page.total}</span>
           <div className="flex gap-1">
             <Button type="button" size="icon" variant="outline" aria-label={__('Previous media')} disabled={page.previousOffset === null} onClick={() => page.previousOffset !== null && setOffset(page.previousOffset)}><ChevronLeft size={17} /></Button>
@@ -463,9 +463,9 @@ function AssetImageLibrary({
 
 function LibraryMessage({ message }: { message: string }) {
   return (
-    <div className="grid min-h-48 place-items-center text-center text-sm text-slate-600">
+    <div className="grid min-h-48 place-items-center text-center text-sm text-[var(--text-secondary)]">
       <div>
-        <ImageIcon className="mx-auto mb-3 size-9 text-slate-400" aria-hidden="true" />
+        <ImageIcon className="mx-auto mb-3 size-9 text-[var(--text-secondary)]" aria-hidden="true" />
         <p>{message}</p>
       </div>
     </div>

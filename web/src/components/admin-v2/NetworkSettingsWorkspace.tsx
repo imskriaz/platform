@@ -47,7 +47,7 @@ export function NetworkSettingsWorkspace() {
         <p className="py-6 text-[13px] text-[var(--text-secondary)]" aria-live="polite">{__('Loading Network Settings…')}</p>
       ) : (
         <form
-          className="grid max-w-[900px] grid-cols-12 gap-3 text-[13px] text-[var(--text-primary)]"
+          className="grid min-w-0 grid-cols-12 gap-3 text-[13px] text-[var(--text-primary)]"
           aria-busy={update.isPending}
           onSubmit={(event) => {
             event.preventDefault();
@@ -64,7 +64,7 @@ export function NetworkSettingsWorkspace() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="ml-3 rounded-[2px] bg-white"
+                  className="ml-3 rounded-[2px] bg-[var(--surface)]"
                   disabled={settings.isFetching}
                   onClick={async () => {
                     const latest = await settings.refetch();
@@ -127,5 +127,5 @@ export function NetworkSettingsWorkspace() {
 }
 
 function Notice({ tone, children }: { tone: 'success' | 'error'; children: React.ReactNode }) {
-  return <div role={tone === 'error' ? 'alert' : 'status'} className={`mb-4 border-l-4 px-3 py-2 ${tone === 'error' ? 'border-red-600 bg-red-50 text-red-900' : 'border-emerald-600 bg-emerald-50 text-emerald-900'}`}>{children}</div>;
+  return <div role={tone === 'error' ? 'alert' : 'status'} className={`mb-4 border-l-4 px-3 py-2 ${tone === 'error' ? 'border-[var(--danger-border)] bg-[var(--danger-surface)] text-[var(--danger)]' : 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]'}`}>{children}</div>;
 }

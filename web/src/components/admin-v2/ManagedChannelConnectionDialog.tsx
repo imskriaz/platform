@@ -227,8 +227,8 @@ export function ManagedChannelConnectionDialog({
               {recoverError && <Notice tone="error">{managedConnectionMutationError(recoverError, 'recover')}</Notice>}
               {loading && !connection ? (
                 <div className="space-y-3" aria-label="Loading provider connection" aria-busy="true">
-                  <div className="h-5 w-36 animate-pulse rounded bg-slate-200" />
-                  <div className="h-24 animate-pulse rounded bg-slate-100" />
+                  <div className="h-5 w-36 animate-pulse rounded bg-[var(--surface-2)]" />
+                  <div className="h-24 animate-pulse rounded bg-[var(--surface-2)]" />
                 </div>
               ) : queryError && !connection ? (
                 <ErrorState title={isConnectionError(queryError) ? 'Connection unavailable' : 'Provider connection unavailable'} onRetry={onRetry} />
@@ -347,17 +347,17 @@ function PairingChoice({ method, phone, provider, disabled, onMethodChange, onPh
   return (
     <div className="space-y-4">
       {provider.community && (
-        <div className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
+        <div className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs leading-5 text-[var(--warning)]">
           {provider.admin_notice ?? 'This independently published community provider is not endorsed by Platform. Review its publisher and terms before connecting it.'}
         </div>
       )}
       {createsNetworkOverride && (
-        <div className="border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-950">
+        <div className="border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-xs leading-5 text-[var(--text-primary)]">
           Linking creates a {channelLabel(channel)} override for this Network. Its inherited connection remains unchanged for other Networks.
         </div>
       )}
       {replacingProvider && (
-        <div className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
+        <div className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs leading-5 text-[var(--warning)]">
           Linking an account replaces the current {channelLabel(channel)} provider settings at this {area === 'platform' ? 'Platform' : 'Network'} scope. The old endpoint and credential will be removed.
         </div>
       )}
@@ -388,7 +388,7 @@ function PairingChoice({ method, phone, provider, disabled, onMethodChange, onPh
 
 function ProviderUnavailable({ provider, pluginsHref }: { provider: ManagedChannelConnectionProvider; pluginsHref: string }) {
   return (
-    <div className="border-l-4 border-amber-500 bg-amber-50 px-3 py-3 text-sm leading-6 text-amber-950">
+    <div className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-3 text-sm leading-6 text-[var(--warning)]">
       <p>{provider.name} is not ready. Confirm the Plugin is active, then ask the service operator to finish secure connection storage setup.</p>
       <Button asChild className="mt-3 min-h-11">
         <a href={pluginsHref}>Open Plugins</a>
@@ -410,7 +410,7 @@ function PairingProgress({ title, description }: { title: string; description: s
 function QrPairing({ providerName, qr, expiresAt }: { providerName: string; qr: string; expiresAt?: string }) {
   return (
     <div className="text-center">
-      <div className="mx-auto grid w-fit max-w-full place-items-center border border-[var(--border-strong)] bg-white p-3" role="img" aria-label={`${providerName} linking QR code`}>
+      <div className="mx-auto grid w-fit max-w-full place-items-center border border-[var(--border-strong)] bg-[var(--surface)] p-3" role="img" aria-label={`${providerName} linking QR code`}>
         <QRCodeSVG value={qr} size={216} level="M" marginSize={1} className="h-auto max-w-full" />
       </div>
       <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[var(--text-primary)]">Open the linked-device or connection screen in {providerName}, then scan this code.</p>
@@ -438,14 +438,14 @@ function ExpiryHint({ expiresAt }: { expiresAt?: string }) {
 }
 
 function PairingRecovery({ message }: { message: string }) {
-  return <div className="border-l-4 border-amber-500 bg-amber-50 px-3 py-3 text-sm leading-6 text-amber-950" role="status">{message}</div>;
+  return <div className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-3 text-sm leading-6 text-[var(--warning)]" role="status">{message}</div>;
 }
 
 function ConnectedProvider({ provider, channel, inherited = false }: { provider: ManagedChannelConnectionProvider; channel: ChannelConfiguration; inherited?: boolean }) {
   return (
-    <div className="border border-emerald-200 bg-emerald-50 p-4">
-      <p className="text-sm font-semibold text-emerald-950">{provider.name} is connected</p>
-      <p className="mt-2 text-xs leading-5 text-emerald-900">
+    <div className="border border-[var(--success-border)] bg-[var(--success-surface)] p-4">
+      <p className="text-sm font-semibold text-[var(--success)]">{provider.name} is connected</p>
+      <p className="mt-2 text-xs leading-5 text-[var(--success)]">
         {inherited
           ? 'This Network uses its parent connection. Linking a Network account creates an exact override.'
           : `New ${channelLabel(channel)} notifications can use this linked device while the channel is enabled.`}
@@ -518,7 +518,7 @@ function isConnectionError(error: Error): boolean {
 
 function Notice({ tone, children }: { tone: 'warning' | 'error'; children: React.ReactNode }) {
   const classes = tone === 'warning'
-    ? 'border-amber-500 bg-amber-50 text-amber-950'
-    : 'border-red-600 bg-red-50 text-red-900';
+    ? 'border-[var(--warning-border)] bg-[var(--warning-surface)] text-[var(--warning)]'
+    : 'border-[var(--danger-border)] bg-[var(--danger-surface)] text-[var(--danger)]';
   return <div className={`mb-4 border-l-4 px-3 py-2 text-[13px] leading-5 ${classes}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div>;
 }

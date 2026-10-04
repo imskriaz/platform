@@ -3788,3 +3788,39 @@ msgstr "এই নেটওয়ার্কে সম্পাদনার অ
 
 msgid "Your profile could not be saved. Try again."
 msgstr "আপনার প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "Add a Site and its addresses."
+msgstr "একটি সাইট ও তার ঠিকানাগুলো যোগ করুন।"
+
+msgid "Add address"
+msgstr "ঠিকানা যোগ করুন"
+
+msgid "Address"
+msgstr "ঠিকানা"
+
+msgid "Address {number}"
+msgstr "ঠিকানা {number}"
+
+msgid "Alias"
+msgstr "বিকল্প নাম"
+
+msgid "Create a Network and its first Site."
+msgstr "একটি নেটওয়ার্ক ও তার প্রথম সাইট তৈরি করুন।"
+
+msgid "Primary"
+msgstr "প্রধান"
+
+msgid "Primary address"
+msgstr "প্রধান ঠিকানা"
+
+msgid "Redirect"
+msgstr "রিডাইরেক্ট"
+
+msgid "Remove address {number}"
+msgstr "ঠিকানা {number} সরান"
+
+msgid "Update this Site’s details and addresses."
+msgstr "এই সাইটের বিবরণ ও ঠিকানাগুলো হালনাগাদ করুন।"
+
+msgid "We could not delete this Site. Try again."
+msgstr "এই সাইটটি মুছে ফেলা যায়নি। আবার চেষ্টা করুন।"

@@ -5,7 +5,7 @@ import { useAdminTranslations } from './adminLocalization';
 
 function LoadingRichContentEditor() {
   const __ = useAdminTranslations();
-  return <div className="min-h-[458px] border border-[var(--border-strong)] bg-white" aria-label={__('Loading rich content editor')} />;
+  return <div className="min-h-[458px] border border-[var(--border-strong)] bg-[var(--surface)]" aria-label={__('Loading rich content editor')} />;
 }
 
 const RichContentEditorClient = lazy(() => import('./RichContentEditorClient').then((loaded) => ({ default: loaded.RichContentEditorClient })));

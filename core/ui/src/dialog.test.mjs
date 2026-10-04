@@ -7,4 +7,5 @@ test('dialog content keeps header, body, and footer in a bounded scrollable colu
   assert.match(source, /max-h-\[calc\(100dvh-2rem\)\][^\n]+flex-col/u);
   assert.match(source, /min-h-0 flex-1 overflow-y-auto/u);
   assert.match(source, /max-h-\[calc\(100dvh-2rem\)\]/u);
+  assert.match(source, /min-w-0 max-w-full min-h-0 flex-1 overflow-y-auto/u);
 });

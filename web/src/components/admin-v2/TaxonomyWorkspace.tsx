@@ -155,7 +155,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       <label className="sr-only" htmlFor={`${taxonomy}-bulk-action`}>{__('Bulk actions')}</label>
       <select
         id={`${taxonomy}-bulk-action`}
-        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-8"
+        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8"
         value={bulkAction}
         disabled={pending || !localeAvailable}
         onChange={(event) => setBulkAction(event.target.value)}
@@ -188,7 +188,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
             ) : (
               <>
                 <button type="button" onClick={() => editTerm(term)}>{__(term.translation_missing ? 'Translate' : 'Edit')}</button>
-                {!term.translation_missing && <button type="button" className="text-red-700" disabled={pending} onClick={() => deleteTerm(term)}>{__('Delete')}</button>}
+                {!term.translation_missing && <button type="button" className="text-[var(--danger)]" disabled={pending} onClick={() => deleteTerm(term)}>{__('Delete')}</button>}
               </>
             )}
           </AdminListRowActions>
@@ -206,9 +206,9 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       description={`Manage the ${label.toLowerCase()} available to posts in this Network.`}
       help={`${label} are shared by Sites in the current Network. ${taxonomy === 'category' ? 'Categories may have a parent.' : 'Tags are flat and have no parent.'}`}
       screenOptions={(
-        <label className="grid gap-1 text-xs font-semibold text-slate-700">
+        <label className="grid gap-1 text-xs font-semibold text-[var(--text-primary)]">
           {__('Items per page')}
-          <select className="h-11 border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-8" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
+          <select className="h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
             <option value={25}>25</option>
             <option value={50}>50</option>
           </select>
@@ -216,9 +216,9 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       )}
       searchControls={<AdminListSearch label={label} value={searchInput} onChange={setSearchInput} onSearch={() => { setSearch(searchInput.trim()); setOffset(0); setSelected([]); }} />}
     >
-      {notice && <p className="mb-3 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
-      {error && <p className="mb-3 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(taxonomyError(error))}</p>}
-      {languagesLoading && <p className="border border-[var(--border-strong)] bg-white py-8 text-center text-sm text-[var(--text-secondary)]">{__('Checking available languages')}…</p>}
+      {notice && <p className="mb-3 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-sm" role="status">{notice}</p>}
+      {error && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(taxonomyError(error))}</p>}
+      {languagesLoading && <p className="border border-[var(--border-strong)] bg-[var(--surface)] py-8 text-center text-sm text-[var(--text-secondary)]">{__('Checking available languages')}…</p>}
       {!languagesLoading && activeLanguages.error && <ErrorState title={__('Languages unavailable')} onRetry={() => activeLanguages.refetch()} />}
       {!languagesLoading && !activeLanguages.error && !localeAvailable && <AdminListEmpty title={__('No active language')} description={__('Enable a Site language before adding categories or tags.')} />}
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(18rem,30rem)_minmax(0,1fr)] xl:items-start">
@@ -235,7 +235,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
         />
         <section className="min-w-0" aria-label={`${label} list`}>
           <AdminListToolbar actions={bulkControls} label={label} total={list.data?.page.total} />
-          {localeAvailable && list.isLoading && <p className="border border-[var(--border-strong)] bg-white py-8 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</p>}
+          {localeAvailable && list.isLoading && <p className="border border-[var(--border-strong)] bg-[var(--surface)] py-8 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</p>}
           {list.error && <ErrorState title={`${__(label)} ${__('unavailable')}`} onRetry={() => list.refetch()} />}
           {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={`Add the first ${singular.toLowerCase()} or change the current search.`} />}
           {list.data && list.data.items.length > 0 && (
@@ -281,18 +281,18 @@ function TermForm({
       <div className="space-y-4">
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-name">
           {__('Name')}
-          <Input id="term-name" className="h-10 rounded-none bg-white font-normal" maxLength={160} required disabled={disabled} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
+          <Input id="term-name" className="h-10 rounded-none bg-[var(--surface)] font-normal" maxLength={160} required disabled={disabled} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The name is how it appears on your Site.')}</span>
         </label>
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-slug">
           {__('Slug')}
-          <Input id="term-slug" className="h-10 rounded-none bg-white font-mono font-normal" maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" disabled={disabled} value={draft.slug} onChange={(event) => onChange({ ...draft, slug: contentSlug(event.target.value) })} />
+          <Input id="term-slug" className="h-10 rounded-none bg-[var(--surface)] font-mono font-normal" maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" disabled={disabled} value={draft.slug} onChange={(event) => onChange({ ...draft, slug: contentSlug(event.target.value) })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The slug is the URL-friendly version of the name.')}</span>
         </label>
         {taxonomy === 'category' && (
           <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-parent">
             {__('Parent Category')}
-            <select id="term-parent" className="h-10 max-w-56 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal" disabled={disabled} value={draft.parentTermID} onChange={(event) => onChange({ ...draft, parentTermID: event.target.value })}>
+            <select id="term-parent" className="h-10 max-w-56 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" disabled={disabled} value={draft.parentTermID} onChange={(event) => onChange({ ...draft, parentTermID: event.target.value })}>
               <option value="">{__('None')}</option>
               {parents.filter((term) => term.id !== editing?.id).map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
             </select>
@@ -301,7 +301,7 @@ function TermForm({
         )}
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-description">
           {__('Description')}
-          <textarea id="term-description" className="min-h-28 resize-y rounded-none border border-[var(--border-strong)] bg-white p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" disabled={disabled} maxLength={2000} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+          <textarea id="term-description" className="min-h-28 resize-y rounded-none border border-[var(--border-strong)] bg-[var(--surface)] p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" disabled={disabled} maxLength={2000} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The description is optional and may be shown by the active theme.')}</span>
         </label>
         <div className="flex items-center gap-2">

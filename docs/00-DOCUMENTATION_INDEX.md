@@ -18,6 +18,7 @@ This index is the short entry point for humans and coding agents. Read this file
 | Theme authoring | [`20-THEME_DEVELOPMENT.md`](20-THEME_DEVELOPMENT.md) | Declarative templates, slots, tokens, and release checks |
 | Language authoring | [`21-LANGUAGE_DEVELOPMENT.md`](21-LANGUAGE_DEVELOPMENT.md) | Catalogs, fallback, translation identity, and release checks |
 | UI acceptance | [`15-UI_EXPERIENCE_RULESET.md`](15-UI_EXPERIENCE_RULESET.md) | Shared primitives, responsive behavior, accessibility, and visual rules |
+| Admin UI acceptance | [`31-ADMIN_UI_ACCEPTANCE.md`](31-ADMIN_UI_ACCEPTANCE.md) | Site addresses, responsive admin audit scope, recovery and verification evidence |
 | Block/editor contract | [`17-BLOCK_EDITOR_PROJECT.md`](17-BLOCK_EDITOR_PROJECT.md) | Block tree, editor boundary, and Theme integration |
 | Extension audit evidence | [`22-EXTENSION_COMPLIANCE_AUDIT.md`](22-EXTENSION_COMPLIANCE_AUDIT.md) | Current compliance findings and remediation |
 | Community ownership | [`23-COMMUNITY_PLATFORM.md`](23-COMMUNITY_PLATFORM.md) | Plugin ownership boundaries for community features |

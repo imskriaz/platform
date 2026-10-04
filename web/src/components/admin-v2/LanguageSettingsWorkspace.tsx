@@ -64,7 +64,7 @@ export function LanguageGeneralDialog({ open, onClose }: { open: boolean; onClos
             />
           )}
         </DialogBody>
-        {update.error && <p className="px-5 pb-2 text-sm text-red-700" role="alert">{__(languageSettingsError(update.error))}</p>}
+        {update.error && <p className="px-5 pb-2 text-sm text-[var(--danger)]" role="alert">{__(languageSettingsError(update.error))}</p>}
       </DialogContent>
     </Dialog>
   );
@@ -198,7 +198,7 @@ function LanguageEditorPanel({ language, siteID }: { language: AdminLanguage; si
     </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{coverage.map((item) => <article key={item.key} className="border border-[var(--border)] bg-[var(--surface)] p-4">
       <h3 className="text-sm font-semibold">{item.label}</h3>
-      <a className="mt-3 inline-flex min-h-9 items-center text-sm font-semibold text-[var(--teal-700)] hover:underline" href={item.href} onClick={() => selectEditorLanguage(siteID, language.locale)}>{__('Open')}</a>
+      <a className="mt-3 inline-flex min-h-9 items-center text-sm font-semibold text-[var(--link)] hover:underline" href={item.href} onClick={() => selectEditorLanguage(siteID, language.locale)}>{__('Open')}</a>
     </article>)}</div>
     <p className="border-l-4 border-[var(--teal-600)] bg-[var(--accent-subtle)] px-3 py-2 text-sm leading-5 text-[var(--text-primary)]">{__('Primary-language fallback; save to create this translation')}</p>
   </div>;
@@ -289,8 +289,8 @@ function GeneralLanguageSettings({ draft, languages, activeLanguages, pending, d
 }) {
   const __ = useAdminTranslations();
   return (
-    <form className="grid max-w-[900px] grid-cols-12 gap-3 text-[13px]" onSubmit={(event) => { event.preventDefault(); if (dirty) onSave(); }}>
-      <div className="col-span-12 border border-[var(--border)] bg-white p-4">
+    <form className="grid min-w-0 grid-cols-12 gap-3 text-[13px]" onSubmit={(event) => { event.preventDefault(); if (dirty) onSave(); }}>
+      <div className="col-span-12 border border-[var(--border)] bg-[var(--surface)] p-4">
         <h2 className="text-sm font-semibold">{__('Language level')}</h2>
         <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('Choose the primary language and the public address directory for each additional language.')}</p>
         <AdminFormControl
@@ -325,7 +325,7 @@ function GeneralLanguageSettings({ draft, languages, activeLanguages, pending, d
         <fieldset className="mt-4 border-t border-[var(--border)] pt-4">
           <legend className="text-sm font-semibold">{__('Language addresses')}</legend>
           <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('The primary language uses the Site address without a language directory. Choose one unique directory for every other active language.')}</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid min-w-0 grid-cols-12 gap-3">
             {activeLanguages.map((language) => {
               const primary = language.locale === draft.primary_locale;
               const path = draft.language_paths.find((item) => item.locale === language.locale)?.path_segment ?? language.path_segment;
@@ -336,7 +336,7 @@ function GeneralLanguageSettings({ draft, languages, activeLanguages, pending, d
       </div>
       <div className="col-span-12 flex items-center gap-3 border-t border-[var(--border)] pt-3">
         <Button type="submit" size="sm" className="h-10 rounded-[2px]" disabled={!dirty || pending}>{__(pending ? 'Saving…' : 'Save Changes')}</Button>
-        {dirty && !pending && <button type="button" className="min-h-9 px-2 text-[var(--teal-700)] hover:underline" onClick={onDiscard}>{__('Discard changes')}</button>}
+        {dirty && !pending && <button type="button" className="min-h-9 px-2 text-[var(--link)] hover:underline" onClick={onDiscard}>{__('Discard changes')}</button>}
       </div>
     </form>
   );
@@ -344,9 +344,9 @@ function GeneralLanguageSettings({ draft, languages, activeLanguages, pending, d
 
 function LanguageList({ languages, primaryLocale, onSelect }: { languages: readonly ActiveLanguage[]; primaryLocale: string; onSelect: (language: ActiveLanguage) => void }) {
   const __ = useAdminTranslations();
-  if (languages.length === 0) return <p className="border border-dashed border-[var(--border-strong)] bg-white p-8 text-center text-sm text-[var(--text-secondary)]">{__('No active languages. Add a Language to get started.')}</p>;
-  return <div className="grid max-w-4xl gap-2">{languages.map((language) => (
-    <button key={language.language_key} type="button" className="flex items-center justify-between gap-4 border border-[var(--border-strong)] bg-white px-4 py-3 text-left hover:border-[var(--teal-600)]" onClick={() => onSelect(language)}>
+  if (languages.length === 0) return <p className="border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-secondary)]">{__('No active languages. Add a Language to get started.')}</p>;
+  return <div className="grid min-w-0 gap-2">{languages.map((language) => (
+    <button key={language.language_key} type="button" className="flex items-center justify-between gap-4 border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3 text-left hover:border-[var(--teal-600)]" onClick={() => onSelect(language)}>
       <span className="flex min-w-0 items-center gap-3"><span className="text-xl" aria-hidden="true">{language.flag_emoji}</span><span className="min-w-0"><strong className="block truncate text-sm">{__(language.name)}</strong><span className="block text-xs text-[var(--text-secondary)]">{language.locale}</span></span></span>
       <span className="shrink-0 text-xs text-[var(--text-secondary)]">{language.locale === primaryLocale ? __('Primary language') : __('Configure')}</span>
     </button>
@@ -407,8 +407,8 @@ function LanguageShell({ children }: { children: React.ReactNode }) {
   return <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5"><AdminScreenMeta help="Choose the primary language and the public address directory for each additional language." /><AdminPageHeader title="Settings" /><SiteSettingsTabs value="language" />{children}</main>;
 }
 
-function Tab({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) { return <button type="button" role="tab" aria-selected={active} className={`border-b-2 px-3 py-2 text-[13px] ${active ? 'border-[var(--teal-600)] font-semibold text-[var(--teal-700)]' : 'border-transparent text-[var(--text-secondary)]'}`} onClick={onClick}>{children}</button>; }
-function Notice({ children, tone }: { children: React.ReactNode; tone: 'success' | 'error' }) { return <p className={`mb-3 border-l-4 px-3 py-2 text-[13px] ${tone === 'success' ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-red-600 bg-red-50 text-red-900'}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</p>; }
+function Tab({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) { return <button type="button" role="tab" aria-selected={active} className={`border-b-2 px-3 py-2 text-[13px] ${active ? 'border-[var(--teal-600)] font-semibold text-[var(--link)]' : 'border-transparent text-[var(--text-secondary)]'}`} onClick={onClick}>{children}</button>; }
+function Notice({ children, tone }: { children: React.ReactNode; tone: 'success' | 'error' }) { return <p className={`mb-3 border-l-4 px-3 py-2 text-[13px] ${tone === 'success' ? 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]' : 'border-[var(--danger-border)] bg-[var(--danger-surface)] text-[var(--danger)]'}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</p>; }
 function ErrorOrLoading({ error, onRetry }: { error: Error | null; onRetry: () => void }) { const __ = useAdminTranslations(); return error ? <ErrorState title={__('Language Settings unavailable')} onRetry={onRetry} /> : <p className="py-6 text-sm text-[var(--text-secondary)]">{__('Loading Language Settings…')}</p>; }
 
 function languagePathField(language: ActiveLanguage, primary: boolean, translate: (message: string) => string) { return createFieldDefinition({ key: `language_path_${language.locale}`, label: translate(language.name), field_type: 'text', general: { width: 6, description: primary ? translate('The primary language uses the Site root.') : translate('Enter the directory without slashes.'), placeholder: '' }, input: { required: !primary } }); }

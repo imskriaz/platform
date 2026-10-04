@@ -74,7 +74,7 @@ export function FormsWorkspace() {
               key={item}
               type="button"
               aria-current={status === item ? 'page' : undefined}
-              className={status === item ? 'font-semibold text-[var(--teal-700)]' : 'text-[var(--text-secondary)] hover:text-[var(--teal-700)]'}
+              className={status === item ? 'font-semibold text-[var(--link)]' : 'text-[var(--text-secondary)] hover:text-[var(--link)]'}
               onClick={() => { setOffset(0); setSelectedIds([]); setBulkAction(''); setStatus(item); }}
             >
               {__(item === 'all' ? 'All' : formStatusLabel(item))}
@@ -85,7 +85,7 @@ export function FormsWorkspace() {
       listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds, __), query.isLoading, __)} />}
     >
       {query.isLoading ? (
-        <p className="border border-[var(--border-strong)] bg-white py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading forms…')}</p>
+        <p className="border border-[var(--border-strong)] bg-[var(--surface)] py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading forms…')}</p>
       ) : query.error ? (
         <ErrorState title={__('Forms unavailable')} onRetry={() => query.refetch()} />
       ) : query.data?.items.length === 0 ? (
@@ -132,8 +132,8 @@ function FormsTable({ items, selectedIds, onSelectedIdsChange }: { items: FormSu
               </AdminListPrimaryAction>
             </AdminListPrimaryLine>
             <AdminListRowActions>
-              <Link href={`/admin/forms/${form.id}`} className="text-[var(--teal-700)]">{__('Edit')}</Link>
-              <Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--teal-700)]">{__('View responses')}</Link>
+              <Link href={`/admin/forms/${form.id}`} className="text-[var(--link)]">{__('Edit')}</Link>
+              <Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--link)]">{__('View responses')}</Link>
             </AdminListRowActions>
           </div>
         </div>
@@ -193,7 +193,7 @@ function formsBulkControls(id: string, selectedIds: string[], action: string, on
   return (
     <div className="flex min-w-0 items-center gap-2">
       <label className="sr-only" htmlFor={id}>{__('Bulk actions')}</label>
-      <select id={id} className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9" value={action} disabled={pending} onChange={(event) => onActionChange(event.target.value)}>
+      <select id={id} className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9" value={action} disabled={pending} onChange={(event) => onActionChange(event.target.value)}>
         <option value="">{__('Bulk actions')}</option>
         <option value="export">{__('Export selected')}</option>
       </select>
@@ -232,7 +232,7 @@ function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; on
       <DialogContent closeDisabled={create.isPending}>
         <DialogHeader><DialogTitle>{__('Create form')}</DialogTitle><DialogDescription>{__('Name the form now. Fields and settings come next.')}</DialogDescription></DialogHeader>
         <DialogBody>
-          {create.error && <p className="mb-4 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(createError(create.error))}</p>}
+          {create.error && <p className="mb-4 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(createError(create.error))}</p>}
           <form onSubmit={(event) => {
             event.preventDefault();
             const normalizedName = name.trim();

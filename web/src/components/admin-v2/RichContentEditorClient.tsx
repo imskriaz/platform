@@ -55,7 +55,7 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
         <button
           ref={mediaButtonRef}
           type="button"
-          className="inline-flex min-h-11 items-center gap-2 border border-[var(--teal-600)] bg-white px-3 text-[13px] font-medium text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] sm:min-h-9"
+          className="inline-flex min-h-11 items-center gap-2 border border-[var(--teal-600)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:min-h-9"
           onClick={() => setMediaOpen(true)}
         >
           <ImageIcon size={16} aria-hidden="true" />
@@ -139,7 +139,7 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
           }),
         ]}
       />
-      {parseError && <p className="mt-1 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert">{parseError}</p>}
+      {parseError && <p className="mt-1 border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs text-[var(--warning)]" role="alert">{parseError}</p>}
       <AssetPickerDialog
         open={mediaOpen}
         triggerRef={mediaButtonRef}

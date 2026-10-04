@@ -53,6 +53,7 @@ import {
   SiteConfigurationFields,
 } from './SiteConfigurationFields';
 import { networkConfigurationFields } from './settingsFieldDefinitions';
+import { useAdminTranslations } from './adminLocalization';
 
 const initialNetworkInput: CreateNetworkInput = {
   name: '',
@@ -127,6 +128,7 @@ function downloadNetworkCSV(networks: PlatformNetwork[]): void {
 }
 
 export function PlatformNetworksWorkspace() {
+  const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [searchInput, setSearchInput] = useState('');
@@ -257,10 +259,10 @@ export function PlatformNetworksWorkspace() {
       headerClassName: 'hidden w-[34%] px-2 py-1.5 md:table-cell',
       className: 'hidden break-all px-2 py-2 align-middle md:table-cell',
       render: (network) => network.primary_url ? (
-        <a href={network.primary_url} className="font-mono text-xs text-[var(--teal-700)] hover:underline">
+        <a href={network.primary_url} className="font-mono text-xs text-[var(--link)] hover:underline">
           {network.primary_url}
         </a>
-      ) : <span className="text-red-700">Root Site unavailable</span>,
+      ) : <span className="text-[var(--danger)]">Root Site unavailable</span>,
     },
     {
       key: 'sites',
@@ -282,7 +284,6 @@ export function PlatformNetworksWorkspace() {
     <AdminWorkspace
       title="Networks"
       description="Manage network records and their primary sites."
-      help="Networks isolate users, Sites, content, and configuration. Each Network is created with one permanent primary root Site used by the toolbar Network switcher."
       screenOptions={
         <PageSizeOption
           label="Networks per page"
@@ -323,7 +324,7 @@ export function PlatformNetworksWorkspace() {
       action={
         <Button
           ref={dialogTriggerRef}
-          className="h-11 rounded-none border-[var(--teal-600)] text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] hover:text-[var(--teal-700)] sm:h-8"
+          className="h-11 rounded-none border-[var(--teal-600)] text-[var(--link)] hover:bg-[var(--accent-subtle)] hover:text-[var(--link)] sm:h-8"
           size="sm"
           variant="outline"
           onClick={() => {
@@ -371,7 +372,7 @@ export function PlatformNetworksWorkspace() {
             <DialogHeader>
               <DialogTitle>Create network</DialogTitle>
               <DialogDescription>
-                Configure the Network and its required root Site. Both are created together.
+                {__('Create a Network and its first Site.')}
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid grid-cols-12 gap-3.5">
@@ -426,11 +427,7 @@ export function PlatformNetworksWorkspace() {
                 }
               />
               <div className="col-span-12 border-t border-[var(--border)] pt-4">
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Root Site</h3>
-                <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
-                  This active Site is the Network’s permanent root. It cannot be deleted. Its
-                  Site Icon represents the Network and is also the Site favicon.
-                </p>
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">{__('Site')}</h3>
               </div>
               <SiteConfigurationFields
                 disabled={createNetwork.isPending}
@@ -451,7 +448,7 @@ export function PlatformNetworksWorkspace() {
               />
               {createNetwork.error && (
                 <p
-                  className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                  className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                   role="alert"
                 >
                   We could not create this Network. Check the details and try again.
@@ -567,7 +564,7 @@ export function PlatformNetworksWorkspace() {
                   }}
                 />
                 {editInput.parent_network_id !== editingNetwork.parent_network_id && (
-                  <div className="col-span-12 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                  <div className="col-span-12 rounded-md border border-[var(--warning-border)] bg-[var(--warning-surface)] p-3 text-sm text-[var(--warning)]">
                     <p className="font-semibold">Hierarchy change</p>
                     <p className="mt-1">
                       {editingNetwork.parent_network_name ?? 'Top-level'} → {editParentName || 'Top-level'}
@@ -579,7 +576,7 @@ export function PlatformNetworksWorkspace() {
                 )}
                 {updateNetwork.error && (
                   <p
-                    className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                    className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                     role="alert"
                   >
                     {networkUpdateErrorMessage(updateNetwork.error)}
@@ -675,6 +672,7 @@ export function PlatformNetworksWorkspace() {
 }
 
 export function PlatformSitesWorkspace() {
+  const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [searchInput, setSearchInput] = useState('');
@@ -773,7 +771,7 @@ export function PlatformSitesWorkspace() {
       header: 'Address',
       headerClassName: 'px-3 py-2',
       className: 'break-all px-4 py-3 font-mono text-xs',
-      render: (site) => <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>,
+      render: (site) => <a className="text-[var(--link)] hover:underline" href={site.url}>{site.url}</a>,
     },
     {
       key: 'status',
@@ -788,7 +786,6 @@ export function PlatformSitesWorkspace() {
     <AdminWorkspace
       title="Sites"
       description="Manage Site URLs and Network ownership."
-      help="A Site uses one canonical URL. Each Network keeps one permanent root Site, which must remain public or private."
       screenOptions={
         <PageSizeOption
           label="Sites per page"
@@ -888,7 +885,7 @@ export function PlatformSitesWorkspace() {
               />
               {createSite.error && (
                 <p
-                  className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                  className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                   role="alert"
                 >
                   We could not create this Site. Check the details and try again.
@@ -955,7 +952,7 @@ export function PlatformSitesWorkspace() {
               <DialogHeader>
                 <DialogTitle>Edit site</DialogTitle>
                 <DialogDescription>
-                  Update {editingSite.name}&apos;s Site details and URL aliases.
+                  {__('Update this Site’s details and addresses.')}
                 </DialogDescription>
               </DialogHeader>
               <DialogBody className="grid grid-cols-12 gap-3.5">
@@ -965,7 +962,7 @@ export function PlatformSitesWorkspace() {
                   iconURL={editingSite.icon_url}
                   iconEditable={editingSite.id === environment.data?.site_id}
                   rootSite={editingSite.primary}
-                  showCanonicalURL={false}
+                  showCanonicalURL={Boolean(environment.data && editingSite.url !== environment.data.platform_url)}
                   status={editInput.status}
                   value={editInput}
                   onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
@@ -974,15 +971,10 @@ export function PlatformSitesWorkspace() {
                     status: status as UpdateSiteInput['status'],
                   })}
                 />
-                <div className="col-span-12 border-t border-[var(--border)] pt-4">
-                  {editingSite.primary ? (
-                    <p className="text-sm leading-5 text-[var(--text-secondary)]">
-                      <strong className="text-[var(--text-primary)]">Root Site protected.</strong>{' '}
-                      Every Network must retain its root Site, so this Site cannot be deleted.
-                    </p>
-                  ) : (
+                {!editingSite.primary && (
+                  <div className="col-span-12 border-t border-[var(--border)] pt-4">
                     <Button
-                      className="h-11 text-red-700 sm:h-10"
+                      className="h-11 text-[var(--danger)] sm:h-10"
                       disabled={updateSite.isPending}
                       type="button"
                       variant="outline"
@@ -993,11 +985,11 @@ export function PlatformSitesWorkspace() {
                     >
                       Delete Site…
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
                 {updateSite.error && (
                   <p
-                    className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                    className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                     role="alert"
                   >
                     We could not update this Site. Check the details and try again.
@@ -1038,8 +1030,8 @@ export function PlatformSitesWorkspace() {
             </DialogHeader>
             {deleteSite.error && (
               <DialogBody>
-                <p className="border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
-                  We could not delete this Site. Confirm it is not the Network root Site and try again.
+                <p className="border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]" role="alert">
+                  {__('We could not delete this Site. Try again.')}
                 </p>
               </DialogBody>
             )}
@@ -1136,7 +1128,7 @@ function ParentNetworkPicker({
   const selectedIsMissing = value !== null && !choices.some((network) => network.id === value);
 
   return (
-    <div className="col-span-12 grid gap-2 text-sm font-semibold text-slate-700">
+    <div className="col-span-12 grid gap-2 text-sm font-semibold text-[var(--text-primary)]">
       <div className="flex gap-2" role="search">
         <label className="sr-only" htmlFor={searchId}>
           Search for a parent Network
@@ -1190,7 +1182,7 @@ function ParentNetworkPicker({
         </span>
       )}
       {networks.error && (
-        <span className="text-xs font-normal text-red-700" role="alert">
+        <span className="text-xs font-normal text-[var(--danger)]" role="alert">
           Networks unavailable.{' '}
           <button type="button" className="underline" onClick={() => networks.refetch()}>
             Try again
@@ -1229,7 +1221,7 @@ function NetworkPicker({
     value !== '' && !networks.data?.items.some((network) => network.id === value);
 
   return (
-    <div className="col-span-12 grid gap-2 text-sm font-semibold text-slate-700">
+    <div className="col-span-12 grid gap-2 text-sm font-semibold text-[var(--text-primary)]">
       <div className="flex gap-2" role="search">
         <label className="sr-only" htmlFor="site-network-search">
           Search Networks
@@ -1283,7 +1275,7 @@ function NetworkPicker({
         </span>
       )}
       {networks.error && (
-        <span className="text-xs font-normal text-red-700" role="alert">
+        <span className="text-xs font-normal text-[var(--danger)]" role="alert">
           Networks unavailable.{' '}
           <button type="button" className="underline" onClick={() => networks.refetch()}>
             Try again
@@ -1317,7 +1309,7 @@ function PageSizeOption({
     <label className="flex items-center gap-3 text-sm">
       {label}
       <select
-        className="min-h-9 border border-[var(--border-strong)] bg-white px-2"
+        className="min-h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2"
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
       >
@@ -1334,7 +1326,7 @@ function PageSizeOption({
 function LoadingState({ message }: { message: string }) {
   return (
     <p
-      className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500"
+      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--text-secondary)]"
       role="status"
       aria-live="polite"
     >
@@ -1346,7 +1338,7 @@ function LoadingState({ message }: { message: string }) {
 function AdminNotice({ message, onDismiss }: { message: string; onDismiss: () => void }) {
   return (
     <div
-      className="mb-4 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-emerald-600 bg-white px-3 py-2 text-sm text-[var(--text-primary)] shadow-sm"
+      className="mb-4 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-[var(--success)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] shadow-sm"
       role="status"
       aria-live="polite"
     >
@@ -1382,7 +1374,7 @@ function NetworkBulkActions({
       </label>
       <select
         id={selectId}
-        className="h-11 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-8 sm:w-32"
+        className="h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:h-8 sm:w-32"
         value={action}
         onChange={(event) => onActionChange(event.target.value)}
       >
@@ -1417,6 +1409,7 @@ function startEditingSite(
     name: site.name,
     url: site.url,
     url_aliases: site.url_aliases,
+    url_redirects: site.url_redirects,
     status: site.status,
     tagline: site.tagline,
     administration_email: site.administration_email,

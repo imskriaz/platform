@@ -166,7 +166,7 @@ export function CommentsWorkspace() {
       <label className="sr-only" htmlFor={id}>{__('Bulk actions')}</label>
       <select
         id={id}
-        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9"
+        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
         value={bulkAction}
         disabled={pending}
         onChange={(event) => setBulkAction(event.target.value as BulkAction)}
@@ -199,7 +199,7 @@ export function CommentsWorkspace() {
         <AdminListStatus tone={commentStatusTone(comment.status)}>{__(commentStatusLabel(comment.status))}</AdminListStatus>
         {comment.reply_count > 0 && <span className="text-xs text-[var(--text-secondary)]">{comment.reply_count} {__(comment.reply_count === 1 ? 'reply' : 'replies')}</span>}
         {comment.attachment_content_url && (
-          <Link className="text-xs text-[var(--teal-700)] hover:underline" href={comment.attachment_content_url} target="_blank" rel="noreferrer">
+          <Link className="text-xs text-[var(--link)] hover:underline" href={comment.attachment_content_url} target="_blank" rel="noreferrer">
             {__('View attachment')}
           </Link>
         )}
@@ -209,11 +209,11 @@ export function CommentsWorkspace() {
         {comment.status !== 'approved' && comment.status !== 'trash' && <button type="button" disabled={pending} onClick={() => moderateComment(comment, 'approved', 'Comment approved.')}>{__('Approve')}</button>}
         {comment.status === 'approved' && <button type="button" disabled={pending} onClick={() => moderateComment(comment, 'pending', 'Comment moved to pending review.')}>{__('Unapprove')}</button>}
         {comment.status !== 'spam' && comment.status !== 'trash' && <button type="button" disabled={pending} onClick={() => moderateComment(comment, 'spam', 'Comment marked as spam.')}>{__('Spam')}</button>}
-        {comment.status !== 'trash' && <button type="button" disabled={pending} className="text-red-700" onClick={() => moderateComment(comment, 'trash', 'Comment moved to Trash.')}>{__('Trash')}</button>}
+        {comment.status !== 'trash' && <button type="button" disabled={pending} className="text-[var(--danger)]" onClick={() => moderateComment(comment, 'trash', 'Comment moved to Trash.')}>{__('Trash')}</button>}
         {comment.status === 'trash' && (
           <>
             <button type="button" disabled={pending} onClick={() => moderateComment(comment, comment.status_before_trash ?? 'pending', 'Comment restored.')}>{__('Restore')}</button>
-            <button type="button" disabled={pending} className="text-red-700" onClick={() => { remove.reset(); setDeleteSelection([comment]); }}>{__('Delete permanently')}</button>
+            <button type="button" disabled={pending} className="text-[var(--danger)]" onClick={() => { remove.reset(); setDeleteSelection([comment]); }}>{__('Delete permanently')}</button>
           </>
         )}
       </AdminListRowActions>
@@ -228,7 +228,7 @@ export function CommentsWorkspace() {
       headerClassName: 'w-56',
       render: (comment) => (
         <div className="flex min-w-0 gap-2.5">
-          <AdminListImage alt="" shape="circle" size="sm" fallback={<UserRound aria-hidden="true" className="size-4 text-slate-400" />} />
+          <AdminListImage alt="" shape="circle" size="sm" fallback={<UserRound aria-hidden="true" className="size-4 text-[var(--text-secondary)]" />} />
           <div className="min-w-0">
             <AdminListPrimaryLine>{comment.author_display_name}</AdminListPrimaryLine>
           </div>
@@ -249,7 +249,7 @@ export function CommentsWorkspace() {
       headerClassName: 'w-44',
       render: (comment) => (
         <>
-          <Link className="font-medium text-[var(--teal-700)] hover:underline" href={commentAdminPostPath(comment)}>
+          <Link className="font-medium text-[var(--link)] hover:underline" href={commentAdminPostPath(comment)}>
             {__('View content')}
           </Link>
           {comment.parent_comment_id && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{__('Reply')}</span>}
@@ -287,7 +287,7 @@ export function CommentsWorkspace() {
               key={label}
               type="button"
               aria-current={status === value ? 'page' : undefined}
-              className={status === value ? 'font-semibold text-[var(--text-primary)]' : value === 'trash' ? 'text-red-700 hover:underline' : 'text-[var(--teal-700)] hover:underline'}
+              className={status === value ? 'font-semibold text-[var(--text-primary)]' : value === 'trash' ? 'text-[var(--danger)] hover:underline' : 'text-[var(--link)] hover:underline'}
               onClick={() => changeStatus(value)}
             >
               {__(label)}{statusCounts[value] === undefined ? '' : ` (${statusCounts[value]})`}
@@ -297,8 +297,8 @@ export function CommentsWorkspace() {
       }
       listControls={<AdminListToolbar actions={bulkControls('comment-bulk-action')} label="Comments" total={list.data?.page.total} />}
     >
-      {notice && <p className="mb-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status">{notice}</p>}
-      {mutationError && <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__('The comment changed or the action could not be completed. Refresh the list and try again.')}</p>}
+      {notice && <p className="mb-2 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-sm text-[var(--success)]" role="status">{notice}</p>}
+      {mutationError && <p className="mb-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__('The comment changed or the action could not be completed. Refresh the list and try again.')}</p>}
       {permissionDenied && <PermissionState className="my-0" title={__('Comments are not available to your role')} description={__('Ask a Site administrator for comment moderation access.')} />}
       {!permissionDenied && list.error && <ErrorState title={__('Comments unavailable')} onRetry={() => list.refetch()} />}
       {!list.error && list.data?.items.length === 0 && (
@@ -318,7 +318,7 @@ export function CommentsWorkspace() {
             columns={columns}
             selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (comment) => `${__('Comment by')} ${comment.author_display_name}` }}
             loading={list.isLoading}
-            rowClassName={(comment) => comment.status === 'pending' ? 'border-l-4 border-l-amber-400 bg-amber-50/30' : comment.status === 'spam' ? 'border-l-4 border-l-red-400 bg-red-50/30' : undefined}
+            rowClassName={(comment) => comment.status === 'pending' ? 'border-l-4 border-l-amber-400 bg-[color-mix(in_srgb,var(--warning-surface)_30%,transparent)]' : comment.status === 'spam' ? 'border-l-4 border-l-red-400 bg-[color-mix(in_srgb,var(--danger-surface)_30%,transparent)]' : undefined}
             className="min-w-[900px]"
           />
           {list.data && (
@@ -348,7 +348,7 @@ export function CommentsWorkspace() {
             <Button type="button" variant="outline" disabled={remove.isPending} onClick={() => { remove.reset(); setDeleteSelection([]); }}>{__('Cancel')}</Button>
             <Button type="button" variant="destructive" disabled={remove.isPending} onClick={permanentlyDelete}>{__(remove.isPending ? 'Deleting…' : 'Delete permanently')}</Button>
           </DialogFooter>
-          {remove.error && <p className="px-6 pb-5 text-sm text-red-700" role="alert">{__('These comments could not all be deleted. A comment with replies must be kept or restored.')}</p>}
+          {remove.error && <p className="px-6 pb-5 text-sm text-[var(--danger)]" role="alert">{__('These comments could not all be deleted. A comment with replies must be kept or restored.')}</p>}
         </DialogContent>
       </Dialog>
     </AdminWorkspace>
@@ -391,10 +391,10 @@ function EditCommentDialog({ comment, onClose }: { comment: AdminComment | null;
           <DialogDescription>{comment ? `${__('Comment by')} ${comment.author_display_name}` : ''}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <label className="grid gap-2 text-sm font-semibold text-slate-900">
+          <label className="grid gap-2 text-sm font-semibold text-[var(--text-primary)]">
             {__('Comment')}
             <textarea
-              className="min-h-40 w-full resize-y rounded-md border border-slate-300 px-3 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              className="min-h-40 w-full resize-y rounded-md border border-[var(--border)] px-3 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
               maxLength={32_768}
               value={value}
               onChange={(event) => {
@@ -403,7 +403,7 @@ function EditCommentDialog({ comment, onClose }: { comment: AdminComment | null;
               }}
             />
           </label>
-          {edit.error && <p className="mt-2 text-sm text-red-700" role="alert">{__('This comment changed elsewhere or could not be saved. Copy your draft, refresh, and try again.')}</p>}
+          {edit.error && <p className="mt-2 text-sm text-[var(--danger)]" role="alert">{__('This comment changed elsewhere or could not be saved. Copy your draft, refresh, and try again.')}</p>}
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={edit.isPending} onClick={() => { setDraft(null); edit.reset(); onClose(); }}>{__('Cancel')}</Button>

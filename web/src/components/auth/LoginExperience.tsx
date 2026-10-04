@@ -266,7 +266,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
           <MethodSwitch disabled={busy} onClick={() => selectMode('otp')}>Use a one-time code instead</MethodSwitch>
         )}
 
-        <Button className="mt-2 !h-11 w-full rounded-md bg-[var(--accent)] text-[15px] font-semibold shadow-none hover:bg-[var(--accent-hover)]" disabled={busy || !canSubmit} type="submit">
+        <Button className="mt-2 !h-11 w-full rounded-md bg-[var(--accent-strong)] text-[15px] font-semibold shadow-none hover:bg-[var(--accent-strong)]" disabled={busy || !canSubmit} type="submit">
           {busy ? (
             <><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />Please wait…</>
           ) : mode === 'otp' ? (identityType === 'phone' ? 'Text me a code' : 'Email me a code') : 'Sign in'}
@@ -341,7 +341,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
               </div>
 
               <Button
-                className="mt-3 h-11 w-full rounded-md bg-[var(--accent)] font-semibold shadow-none hover:bg-[var(--accent-hover)]"
+                className="mt-3 h-11 w-full rounded-md bg-[var(--accent-strong)] font-semibold shadow-none hover:bg-[var(--accent-strong)]"
                 disabled={code.length !== 6 || busy || secondsRemaining === 0}
                 type="submit"
               >

@@ -27,6 +27,21 @@ Durable user direction that materially changes future UI or UX work belongs in t
 
 ## Implementation and review loop
 
+Every editable control must reach its owning API/storage contract, survive save
+and reload, and produce the advertised behavior. Do not ship an enabled selector
+whose value exists only in component state unless a prototype was explicitly
+requested. Authorization and protection rules must be enforced by the owning
+service as well as reflected in the UI.
+
+After moving content into a tab, dialog, or panel, reassess its layout in that
+surface: inherited column spans must not leave accidental empty columns, labels
+and controls must align, and long values must remain usable. Verify each affected
+surface with the required Playwright viewports and save/reload interactions.
+Keep regression assertions meaningful; update them for changed requirements,
+never relax a shared guard merely to permit a shortcut. New copy must remain in
+the translation authority. An all-admin audit requires a route/state inventory
+and evidence for its coverage; report uninspected routes as open work.
+
 Appearance fixes belong in the shared semantic resolver or reusable primitive, never in route-, screen-, tenant-, Site-, Network-, user-, customer-, or component-specific exceptions. Light, dark, and system modes must derive from the same customer-configurable Site Design System values. A feature may consume semantic roles, but it may not create a second palette or bypass the Customiser authority.
 
 Reuse semantic CSS, shared UI primitives, and accessible HTML compositions wherever the same visual or interaction contract recurs. Pages should supply content, state, and authorized actions to shared cards, lists, forms, navigation, dialogs, notices, and layout compositions instead of copying their markup or presentation classes.

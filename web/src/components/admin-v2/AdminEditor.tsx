@@ -133,7 +133,7 @@ export function AdminEditor({
           <article
             key={panel.id}
             className={cn(
-              'border border-[var(--border-strong)] bg-white transition-[box-shadow,opacity] duration-150',
+              'border border-[var(--border-strong)] bg-[var(--surface)] transition-[box-shadow,opacity] duration-150',
               draggingID === panel.id
                 && 'relative z-10 opacity-80 shadow-[0_12px_28px_rgba(15,23,42,0.24)]',
               dragOverID === panel.id && draggingID !== panel.id
@@ -163,14 +163,14 @@ export function AdminEditor({
               setDragOverID(null);
             }}
           >
-            <header className="flex min-h-10 items-center border-b border-[var(--border)] bg-white">
+            <header className="flex min-h-10 items-center border-b border-[var(--border)] bg-[var(--surface)]">
               <button
                 type="button"
                 draggable={!panel.immovable}
                 aria-label={`${panel.title} ${__('panel header.')}${panel.immovable ? '' : ` ${__('Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns.')}`}`}
                 aria-expanded={!collapsed[panel.id]}
                 className={cn(
-                  'flex min-h-10 min-w-0 flex-1 items-center px-3 text-left text-[13px] font-semibold hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]',
+                  'flex min-h-10 min-w-0 flex-1 items-center px-3 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]',
                   !panel.immovable && 'cursor-grab active:cursor-grabbing',
                 )}
                 onClick={() => setCollapsed((current) => ({ ...current, [panel.id]: !current[panel.id] }))}
@@ -211,7 +211,7 @@ export function AdminEditor({
                     type="button"
                     aria-label={`${__('Move')} ${__(panel.title)} ${__('panel up')}`}
                     disabled={panelIndex === 0}
-                    className="grid min-h-10 w-8 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
+                    className="grid min-h-11 w-11 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                     onClick={() => moveBy(panel.id, -1)}
                   >
                     <ChevronUp size={15} aria-hidden="true" />
@@ -220,7 +220,7 @@ export function AdminEditor({
                     type="button"
                     aria-label={`${__('Move')} ${__(panel.title)} ${__('panel down')}`}
                     disabled={panelIndex === regionPanels.length - 1}
-                    className="grid min-h-10 w-8 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
+                    className="grid min-h-11 w-11 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                     onClick={() => moveBy(panel.id, 1)}
                   >
                     <ChevronDown size={15} aria-hidden="true" />
@@ -231,7 +231,7 @@ export function AdminEditor({
                 type="button"
                 aria-label={`${__(collapsed[panel.id] ? 'Expand' : 'Collapse')} ${panel.title} ${__('panel')}`}
                 aria-expanded={!collapsed[panel.id]}
-                className="grid min-h-10 w-8 shrink-0 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
+                className="grid min-h-11 w-11 shrink-0 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                 onClick={() => setCollapsed((current) => ({ ...current, [panel.id]: !current[panel.id] }))}
               >
                 {collapsed[panel.id]
@@ -263,7 +263,7 @@ export function AdminEditor({
   return (
     <div className="min-w-0" aria-label={ariaLabel}>
       {heading && <div className="min-w-0">{heading}</div>}
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_var(--site-navigation-width)]">
         {renderRegion('content')}
         {renderRegion('sidebar')}
       </div>

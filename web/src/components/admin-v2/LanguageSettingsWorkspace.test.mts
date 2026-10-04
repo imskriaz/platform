@@ -14,6 +14,7 @@ test('provides tabbed language settings and active-language configuration', asyn
   assert.match(source, /language\.flag_emoji/);
   assert.match(source, /language\.locale === draft\.primary_locale/);
   assert.match(source, /languagePathField/);
+  assert.match(source, /mt-3 grid min-w-0 grid-cols-12 gap-3/);
   assert.match(source, /replaceLanguagePath/);
   assert.match(source, /required: !primary/);
   assert.match(source, /LanguageConfigDialog/);

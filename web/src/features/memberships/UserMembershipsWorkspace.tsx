@@ -163,7 +163,7 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
           <span className="mt-0.5 block break-all text-xs text-[var(--text-secondary)]">{item.email}</span>
           {access.canManage && (
             <AdminListRowActions>
-              <button type="button" className="text-[var(--teal-700)]" onClick={() => editMembership(item)}>Manage</button>
+              <button type="button" className="text-[var(--link)]" onClick={() => editMembership(item)}>Manage</button>
             </AdminListRowActions>
           )}
         </>
@@ -212,7 +212,7 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
       filterControls={access.canView ? (
         <AdminListFilters label="User Membership status">
           {(['all', 'pending', 'active', 'expired', 'cancelled'] as const).map((next) => (
-            <button key={next} type="button" aria-pressed={filter === next} className={filter === next ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'} onClick={() => {
+            <button key={next} type="button" aria-pressed={filter === next} className={filter === next ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--link)] hover:underline'} onClick={() => {
               setFilter(next);
               setOffset(0);
             }}>{next === 'all' ? 'All' : statusLabel(next)}</button>
@@ -272,7 +272,7 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
             {draft && (
               <div className="space-y-4">
                 {draft.membershipId ? (
-                  <div className="border border-[var(--border)] bg-slate-50 px-3 py-2 text-sm"><span className="block text-xs font-semibold text-[var(--text-secondary)]">Network user</span>{selectedUserLabel}</div>
+                  <div className="border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm"><span className="block text-xs font-semibold text-[var(--text-secondary)]">Network user</span>{selectedUserLabel}</div>
                 ) : (
                   <div>
                     <label className="grid gap-1 text-[13px] font-semibold" htmlFor="membership-user-search">
@@ -285,18 +285,18 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
                     </label>
                     {userSearch.trim().length > 0 && userSearch.trim().length < 2 && <p className="mt-1 text-xs text-[var(--text-secondary)]">Enter at least two characters.</p>}
                     {userResults.loading && userQuery.length >= 2 && <p className="mt-2 text-xs text-[var(--text-secondary)]" aria-live="polite">Searching Network users…</p>}
-                    {userResults.error && <p className="mt-2 text-xs text-red-800" role="alert">Users could not be loaded. Try the search again.</p>}
+                    {userResults.error && <p className="mt-2 text-xs text-[var(--danger)]" role="alert">Users could not be loaded. Try the search again.</p>}
                     {userResults.data && userQuery.length >= 2 && (
-                      <div className="mt-2 max-h-48 overflow-y-auto border border-[var(--border-strong)] bg-white" role="listbox" aria-label="Network users">
+                      <div className="mt-2 max-h-48 overflow-y-auto border border-[var(--border-strong)] bg-[var(--surface)]" role="listbox" aria-label="Network users">
                         {userResults.data.length === 0 ? <p className="p-3 text-xs text-[var(--text-secondary)]">No Network users match this search.</p> : userResults.data.map((user) => (
-                          <button key={user.id} type="button" role="option" aria-selected={draft.userId === user.id} className={`block min-h-11 w-full border-t border-[var(--border)] px-3 py-2 text-left first:border-t-0 ${draft.userId === user.id ? 'bg-[var(--accent-subtle)]' : 'hover:bg-slate-50'}`} onClick={() => {
+                          <button key={user.id} type="button" role="option" aria-selected={draft.userId === user.id} className={`block min-h-11 w-full border-t border-[var(--border)] px-3 py-2 text-left first:border-t-0 ${draft.userId === user.id ? 'bg-[var(--accent-subtle)]' : 'hover:bg-[var(--surface-2)]'}`} onClick={() => {
                             changeDraft({ userId: user.id });
                             setSelectedUserLabel(`${user.name} · ${user.email}`);
                           }}><strong className="block text-sm">{user.name}</strong><span className="block text-xs text-[var(--text-secondary)]">{user.email}</span></button>
                         ))}
                       </div>
                     )}
-                    {selectedUserLabel && <p className="mt-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-xs" role="status">Selected {selectedUserLabel}</p>}
+                    {selectedUserLabel && <p className="mt-2 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-xs" role="status">Selected {selectedUserLabel}</p>}
                   </div>
                 )}
                 <label className="grid gap-1 text-[13px] font-semibold" htmlFor="user-membership-plan">
@@ -312,7 +312,7 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
                   )}
                   <select
                     id="user-membership-plan"
-                    className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
+                    className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9"
                     disabled={Boolean(draft.membershipId && (draft.status !== 'active' || source?.status !== 'active'))}
                     value={draft.planKey}
                     onChange={(event) => changeDraft({ planKey: event.target.value })}
@@ -327,7 +327,7 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
                   Status
                   <select
                     id="user-membership-status"
-                    className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
+                    className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9"
                     disabled={source?.status === 'pending' || Boolean(source && draft.planKey !== source.planKey)}
                     value={draft.status}
                     onChange={(event) => changeDraft({ status: event.target.value as UserMembershipStatus })}
@@ -337,8 +337,8 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
                     {draft.membershipId && <option value="expired">Expired</option>}
                     {draft.membershipId && <option value="cancelled">Cancelled</option>}
                   </select>
-                  {source?.status === 'pending' && <span className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs font-normal text-amber-950">This pending record belongs to its issuing workflow and cannot be changed here.</span>}
-                  {(draft.status === 'expired' || draft.status === 'cancelled') && <span className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs font-normal text-amber-950">Ending this membership removes its entitlements and applies the plan's declared exit role.</span>}
+                  {source?.status === 'pending' && <span className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs font-normal text-[var(--warning)]">This pending record belongs to its issuing workflow and cannot be changed here.</span>}
+                  {(draft.status === 'expired' || draft.status === 'cancelled') && <span className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs font-normal text-[var(--warning)]">Ending this membership removes its entitlements and applies the plan's declared exit role.</span>}
                 </label>
               </div>
             )}

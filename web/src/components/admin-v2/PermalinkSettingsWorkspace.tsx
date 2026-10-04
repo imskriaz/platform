@@ -71,14 +71,14 @@ export function PermalinkSettingsWorkspace() {
   return (
     <PermalinkMain>
       {update.isSuccess && !dirty && (
-        <p className="mb-4 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900" role="status">{__('Permalink settings saved.')}</p>
+        <p className="mb-4 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-[13px] text-[var(--success)]" role="status">{__('Permalink settings saved.')}</p>
       )}
       {update.error && (
-        <p className="mb-4 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-[13px] text-red-900" role="alert">{__(permalinkSettingsError(update.error))}</p>
+        <p className="mb-4 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-[13px] text-[var(--danger)]" role="alert">{__(permalinkSettingsError(update.error))}</p>
       )}
 
       <form
-        className="grid max-w-[960px] grid-cols-12 gap-3 text-[13px] text-[var(--text-primary)]"
+        className="grid min-w-0 grid-cols-12 gap-3 text-[13px] text-[var(--text-primary)]"
         aria-busy={update.isPending}
         onSubmit={(event) => {
           event.preventDefault();
@@ -96,13 +96,13 @@ export function PermalinkSettingsWorkspace() {
           value={draft.structure}
           onChange={(structure) => change({ structure: text(structure) })}
         />
-        <div className="col-span-12 grid gap-2 border border-[var(--border)] bg-white p-3">
+        <div className="col-span-12 grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-3">
           <div className="flex flex-wrap gap-1.5" aria-label={__('Common permalink structures')}>
             {presets.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
-                className="min-h-10 border border-[var(--border-strong)] bg-white px-3 text-[12px] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[var(--teal-600)]"
+                className="min-h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] hover:bg-[var(--surface-2)] focus:outline-none focus:ring-2 focus:ring-[var(--teal-600)]"
                 title={__(preset.description)}
                 onClick={() => change({ structure: preset.structure })}
               >
@@ -112,10 +112,10 @@ export function PermalinkSettingsWorkspace() {
           </div>
           <div className="flex flex-wrap gap-1.5" aria-label={__('Available permalink tokens')}>
             {structureTokens.map((token) => (
-              <button key={token} type="button" className="min-h-10 border border-[var(--border-strong)] bg-white px-2 font-mono text-[12px] text-[var(--teal-700)] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[var(--teal-600)]" onClick={() => insertToken(token)}>{token}</button>
+              <button key={token} type="button" className="min-h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-mono text-[12px] text-[var(--link)] hover:bg-[var(--surface-2)] focus:outline-none focus:ring-2 focus:ring-[var(--teal-600)]" onClick={() => insertToken(token)}>{token}</button>
             ))}
           </div>
-          <p className="break-all text-[12px] text-[var(--text-secondary)]">{__('Example:')} <code className="text-[var(--teal-700)]">{permalinkExample(siteURL, draft.structure)}</code></p>
+          <p className="break-all text-[12px] text-[var(--text-secondary)]">{__('Example:')} <code className="text-[var(--link)]">{permalinkExample(siteURL, draft.structure)}</code></p>
         </div>
         <AdminFormControl
           field={localizeAdminField(permalinkSettingsFields.category_base, __)}
@@ -127,13 +127,13 @@ export function PermalinkSettingsWorkspace() {
           value={draft.tag_base}
           onChange={(tagBase) => change({ tag_base: slugBase(text(tagBase)) })}
         />
-        <p className="col-span-12 break-all text-[12px] text-[var(--text-secondary)] sm:col-span-6">{__('Category example:')} <code className="text-[var(--teal-700)]">{`${siteURL}/${draft.category_base || 'category'}/news/`}</code></p>
-        <p className="col-span-12 break-all text-[12px] text-[var(--text-secondary)] sm:col-span-6">{__('Tag example:')} <code className="text-[var(--teal-700)]">{`${siteURL}/${draft.tag_base || 'tag'}/featured/`}</code></p>
+        <p className="col-span-12 break-all text-[12px] text-[var(--text-secondary)] sm:col-span-6">{__('Category example:')} <code className="text-[var(--link)]">{`${siteURL}/${draft.category_base || 'category'}/news/`}</code></p>
+        <p className="col-span-12 break-all text-[12px] text-[var(--text-secondary)] sm:col-span-6">{__('Tag example:')} <code className="text-[var(--link)]">{`${siteURL}/${draft.tag_base || 'tag'}/featured/`}</code></p>
 
         <div className="col-span-12 mt-2 flex items-center gap-3 border-t border-[var(--border)] pt-4">
           <Button type="submit" size="sm" className="h-11 rounded-[2px] sm:h-10" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
           {dirty && !update.isPending && (
-            <button type="button" className="min-h-9 px-2 text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(settings.data); update.reset(); }}>{__('Discard changes')}</button>
+            <button type="button" className="min-h-9 px-2 text-[var(--link)] hover:underline" onClick={() => { setDraft(settings.data); update.reset(); }}>{__('Discard changes')}</button>
           )}
         </div>
       </form>

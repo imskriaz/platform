@@ -47,6 +47,7 @@ export function adminThemeStyle(tokens: AdminThemeDefinition['tokens']): AdminTh
     '--admin-theme-surface-topbar': tokens['surface.topbar'],
     '--admin-theme-surface-muted': tokens['surface.muted'],
     '--admin-theme-surface-hover': 'color-mix(in srgb, var(--admin-theme-surface-panel) 82%, var(--admin-theme-text-primary) 18%)',
+    '--admin-theme-navigation-hover': 'color-mix(in srgb, var(--admin-theme-surface-navigation) 82%, var(--admin-theme-text-inverse) 18%)',
     '--admin-theme-text-primary': tokens['text.primary'],
     '--admin-theme-text-muted': tokens['text.muted'],
     '--admin-theme-text-inverse': tokens['text.inverse'],
@@ -67,7 +68,11 @@ export function adminThemeStyle(tokens: AdminThemeDefinition['tokens']): AdminTh
     '--text-secondary': tokens['text.muted'],
     '--border': tokens['border.default'],
     '--accent': tokens['accent.primary'],
+    '--accent-strong': tokens['accent.strong'],
     '--accent-hover': tokens['accent.strong'],
+    '--link': tokens['accent.primary'],
+    '--on-accent': tokens['text.inverse'],
+    '--on-danger': tokens['text.inverse'],
     '--focus': tokens['focus.ring'],
     '--admin-navigation-width': tokens['layout.navigation'],
     '--admin-content-padding': tokens['layout.content-padding'],
@@ -184,6 +189,24 @@ export type AdminThemeProviderProps = Readonly<{
 /** Provide one resolved Admin Theme to the shell and all admin screens. */
 export function AdminThemeProvider({ registry, themeKey, onSelectTheme, children }: AdminThemeProviderProps) {
   const resolution = resolveAdminTheme(registry, themeKey);
+  useEffect(() => {
+    // Portals mount outside the shell, so share its resolved tokens at their
+    // document ancestor and restore the public appearance when leaving admin.
+    const style = document.documentElement.style;
+    const previous = Object.entries(adminThemeStyle(resolution.theme.tokens)).map(([property, value]) => ({
+      property,
+      value,
+      previousValue: style.getPropertyValue(property),
+      priority: style.getPropertyPriority(property),
+    }));
+    for (const { property, value } of previous) style.setProperty(property, value);
+    return () => {
+      for (const { property, previousValue, priority } of previous) {
+        if (previousValue) style.setProperty(property, previousValue, priority);
+        else style.removeProperty(property);
+      }
+    };
+  }, [resolution.theme.tokens]);
   const selectTheme = useCallback((key: string) => onSelectTheme?.(key) ?? false, [onSelectTheme]);
   const value = useMemo<AdminThemeContextValue>(() => ({
     registry,

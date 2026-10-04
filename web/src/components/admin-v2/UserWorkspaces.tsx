@@ -319,7 +319,7 @@ function UserTable({
       header: __('Email'),
       className: 'hidden truncate px-2 py-1.5 align-middle md:table-cell',
       headerClassName: 'hidden w-[27%] px-2 py-1.5 md:table-cell',
-      render: (row) => <a className="text-[var(--teal-700)] hover:underline" href={`mailto:${row.email}`}>{row.email}</a>,
+      render: (row) => <a className="text-[var(--link)] hover:underline" href={`mailto:${row.email}`}>{row.email}</a>,
     },
     {
       key: 'role',
@@ -379,7 +379,7 @@ function UserBulkActions({
       <label className="sr-only" htmlFor={id}>{__('Bulk action')}</label>
       <select
         id={id}
-        className="h-11 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-44"
+        className="h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-44"
         value={action}
         onChange={(event) => onActionChange(event.target.value)}
       >
@@ -417,10 +417,10 @@ function StatusBadge({ value }: { value: string }) {
   return (
     <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${
       active
-        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+        ? 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]'
         : value === 'blocked'
-          ? 'border-red-300 bg-red-50 text-red-800'
-          : 'border-slate-300 bg-slate-50 text-slate-700'
+          ? 'border-[var(--danger-border)] bg-[var(--danger-surface)] text-[var(--danger)]'
+          : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)]'
     }`}>
       {__(capitalize(value))}
     </span>
@@ -428,7 +428,7 @@ function StatusBadge({ value }: { value: string }) {
 }
 
 function LoadingState({ message }: { message: string }) {
-  return <p className="border border-[var(--border)] bg-white p-4 text-sm text-[var(--text-secondary)]" role="status">{message}</p>;
+  return <p className="border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--text-secondary)]" role="status">{message}</p>;
 }
 
 function EmptyUsers({ search, onClear }: { search: string; onClear: () => void }) {
@@ -447,7 +447,7 @@ function AdminNotice({ notice, onDismiss }: { notice: Notice; onDismiss: () => v
   const error = notice.tone === 'error';
   return (
     <div
-      className={`mb-2 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 bg-white px-3 py-2 text-sm shadow-sm ${error ? 'border-l-red-600 text-red-900' : 'border-l-emerald-600'}`}
+      className={`mb-2 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 bg-[var(--surface)] px-3 py-2 text-sm shadow-sm ${error ? 'border-l-[var(--danger)] text-[var(--danger)]' : 'border-l-[var(--success)]'}`}
       role={error ? 'alert' : 'status'}
     >
       <p>{__(notice.message)}</p>

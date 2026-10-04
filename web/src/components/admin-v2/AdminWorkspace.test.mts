@@ -12,4 +12,5 @@ test('keeps status filters and search in one shared compact list row', async () 
   assert.match(source, /\{filterControls &&/);
   assert.match(source, /\{searchControls &&/);
   assert.doesNotMatch(source, /controls=\{searchControls\}/);
+  assert.match(source, /className="relative min-w-0 max-w-full p-4 sm:p-5"/);
 });

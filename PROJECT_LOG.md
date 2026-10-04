@@ -1,5 +1,18 @@
 # Current coordination
 
+- Admin UI acceptance (2026-10-04): full-width General/Address tabs persist
+  Primary/Alias/Redirect types through migration 00083, contracts and routing.
+  Current-session addresses have no delete action and are protected server-side;
+  technical root-protection copy is removed. Shared layout, responsive lists,
+  dialogs/portals and semantic theme contrast fixes cover the admin route inventory.
+  Root 67/67; workspace 1,801 passed, zero failed, 29 environment skips;
+  PostgreSQL API 1,139/1,139 without skips; final web 416/416. Types, lint,
+  migration smoke, OpenAPI/gettext and query-plan gates pass. Playwright covered
+  55 routes at four viewports in both modes (440 captures), plus address
+  save/reload/routing/failure/keyboard flows and existing editor states. Acceptance
+  boundary/evidence: docs/31-ADMIN_UI_ACCEPTANCE.md. Other product work remains
+  separately owned; only this coherent admin milestone is included in its commit.
+
 - UI reconciliation (2026-10-04): shared appearance now resolves the saved/system
   mode before hydration, remaps common light utility surfaces for dark mode, and
   admin navigation/menu hover states use a semantic theme hover surface. Web

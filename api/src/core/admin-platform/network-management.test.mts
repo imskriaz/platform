@@ -7,6 +7,7 @@ const site = {
   name: 'Community',
   url: 'community.localhost:3000',
   url_aliases: ['www.community.localhost:3000'],
+  url_redirects: [],
   tagline: 'A community',
   administration_email: 'admin@example.com',
   phone: '+8801712345678',

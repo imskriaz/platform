@@ -13,6 +13,9 @@ test('shared Tabs owns the complete accessible tab contract', () => {
   assert.match(tabs, /ArrowRight/);
   assert.match(tabs, /ArrowLeft/);
   assert.match(tabs, /aria-controls/);
+  assert.match(tabs, /overflow-x-auto overflow-y-hidden/);
+  assert.match(tabs, /focus-visible:ring-2 focus-visible:ring-inset/);
+  assert.doesNotMatch(tabs, /-mb-px/);
 });
 
 test('shared Accordion owns the disclosure affordance and keyboard target', () => {
@@ -20,4 +23,14 @@ test('shared Accordion owns the disclosure affordance and keyboard target', () =
   assert.match(accordion, /<details/);
   assert.match(accordion, /<summary/);
   assert.match(accordion, /group-open:rotate-180/);
+});
+
+test('filled Button and Badge variants keep strong surfaces separate from readable text accents', async () => {
+  const primitives = await readFile(new URL('./primitives.tsx', import.meta.url), 'utf8');
+  assert.match(primitives, /bg-\[var\(--accent-strong,[^)]+\)\] text-\[var\(--on-accent/u);
+  assert.match(primitives, /bg-\[var\(--danger-strong,[^)]+\)\] text-\[var\(--on-danger/u);
+  assert.match(primitives, /hover:bg-\[var\(--accent-strong/u);
+  assert.match(primitives, /hover:bg-\[var\(--danger-strong/u);
+  assert.doesNotMatch(primitives, /bg-\[var\(--(?:accent|danger),/u);
+  assert.match(primitives, /link: 'text-\[var\(--link/u);
 });

@@ -75,7 +75,7 @@ export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string;
   }, [postId]);
 
   if (resolvedPostId && query.isLoading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading featured media…')}</p>;
-  if (query.error) return <p className="p-3 text-sm text-red-800" role="alert">{__('Featured media could not be loaded.')}</p>;
+  if (query.error) return <p className="p-3 text-sm text-[var(--danger)]" role="alert">{__('Featured media could not be loaded.')}</p>;
 
   const pending = creatingDraft || replace.isPending || remove.isPending;
   const presentationMode: FeaturedMedia['presentation_mode'] = items.length > 1 ? 'slideshow' : 'single';
@@ -140,8 +140,8 @@ export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string;
       {items.length > 0 && (
         <ol className="space-y-2">
           {items.map((item, index) => (
-            <li key={item.asset_id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 border border-[var(--border)] bg-slate-50 p-2">
-              <div className="relative grid aspect-square place-items-center overflow-hidden bg-slate-900 text-white">
+            <li key={item.asset_id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 border border-[var(--border)] bg-[var(--surface-2)] p-2">
+              <div className="relative grid aspect-square place-items-center overflow-hidden bg-[var(--admin-theme-surface-navigation)] text-[var(--admin-theme-text-inverse)]">
                 {item.asset.kind === 'image'
                   ? <img sizes="64px" className="absolute inset-0 size-full object-cover" src={item.asset.content_url} alt={item.asset.alt_text || ''} />
                   : <Video className="size-7" aria-hidden="true" />}
@@ -163,7 +163,7 @@ export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string;
                   )}
                   {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label={__('Move media up')} disabled={pending || index === 0} onClick={() => move(index, -1)}><ChevronUp size={16} /></Button>}
                   {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label={__('Move media down')} disabled={pending || index === items.length - 1} onClick={() => move(index, 1)}><ChevronDown size={16} /></Button>}
-                  <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => setItems((current) => current.filter((_, candidateIndex) => candidateIndex !== index))}>{__('Remove')}</Button>
+                  <Button type="button" size="sm" variant="ghost" className="text-[var(--danger)]" disabled={pending} onClick={() => setItems((current) => current.filter((_, candidateIndex) => candidateIndex !== index))}>{__('Remove')}</Button>
                 </div>
               </div>
             </li>
@@ -183,10 +183,10 @@ export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string;
         {__(creatingDraft ? 'Saving draft…' : items.length > 0 ? 'Add media' : 'Choose featured media')}
       </Button>
 
-      {(createError || replace.error || remove.error) && <p className="text-sm text-red-800" role="alert">{__('Featured media could not be saved. Refresh and try again.')}</p>}
+      {(createError || replace.error || remove.error) && <p className="text-sm text-[var(--danger)]" role="alert">{__('Featured media could not be saved. Refresh and try again.')}</p>}
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-3">
-        {query.data && resolvedPostId && <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => remove.mutate({ postId: resolvedPostId, revision: query.data!.revision })}>{__('Remove featured media')}</Button>}
+        {query.data && resolvedPostId && <Button type="button" size="sm" variant="ghost" className="text-[var(--danger)]" disabled={pending} onClick={() => remove.mutate({ postId: resolvedPostId, revision: query.data!.revision })}>{__('Remove featured media')}</Button>}
         <Button
           type="button"
           size="sm"

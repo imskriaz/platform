@@ -3429,6 +3429,13 @@ export interface components {
             user_id?: string;
             /** Format: uri */
             url: string;
+            /**
+             * Format: uri
+             * @description Address that resolved this request.
+             */
+            route_url: string;
+            /** @enum {string} */
+            address_type: "primary" | "alias" | "redirect";
             scope: string;
             /** @enum {string} */
             status: "public" | "private";
@@ -5436,6 +5443,8 @@ export interface components {
             /** Format: uri */
             url: string;
             url_aliases: string[];
+            /** @description Addresses that redirect to the primary URL. Aliases and redirects share a combined limit of 20. */
+            url_redirects: string[];
             primary: boolean;
             /** @enum {string} */
             status: "public" | "private" | "inactive" | "archived";
@@ -5465,6 +5474,8 @@ export interface components {
             /** @description Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API. */
             url: string;
             url_aliases: string[];
+            /** @description Addresses that redirect to the primary URL. Aliases and redirects share a combined limit of 20. */
+            url_redirects: string[];
             tagline: string;
             administration_email: string;
             phone: string;

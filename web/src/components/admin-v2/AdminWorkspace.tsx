@@ -30,7 +30,7 @@ export function AdminWorkspace({
   const helpContent = help ?? description;
   return (
     <AdminListViewProvider enabled={Boolean(listControls || screenOptions)}>
-      <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
+      <main id="admin-main" tabIndex={-1} className="relative min-w-0 max-w-full p-4 sm:p-5">
         <AdminScreenMeta
           help={typeof helpContent === 'string' ? __(helpContent) : helpContent}
           options={listControls || screenOptions ? (

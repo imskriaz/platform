@@ -150,12 +150,12 @@ export function MemberTypesWorkspace({ scope, access, service }: MemberTypesWork
           </div>
           {access.canManage && (
             <AdminListRowActions>
-              <button type="button" className="text-[var(--teal-700)]" onClick={() => {
+              <button type="button" className="text-[var(--link)]" onClick={() => {
                 setMutationError(null);
                 setDraft(memberTypeDraft(item));
               }}>{scope === 'network' && item.source === 'platform' ? 'Override' : 'Edit'}</button>
               {item.source === scope && !item.isDefault && (
-                <button type="button" className="text-red-700" onClick={() => {
+                <button type="button" className="text-[var(--danger)]" onClick={() => {
                   setMutationError(null);
                   setRemoving(item);
                 }}>Remove</button>
@@ -232,7 +232,7 @@ export function MemberTypesWorkspace({ scope, access, service }: MemberTypesWork
               key={status}
               type="button"
               aria-pressed={filter === status}
-              className={filter === status ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'}
+              className={filter === status ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--link)] hover:underline'}
               onClick={() => {
                 setFilter(status);
                 setOffset(0);
@@ -365,11 +365,11 @@ function MemberTypeDialog({ draft, scope, pending, error, onChange, onCancel, on
               </label>
               <label className="grid gap-1 text-[13px] font-semibold" htmlFor="member-type-description">
                 Description
-                <textarea id="member-type-description" className="min-h-24 rounded-none border border-[var(--border-strong)] bg-white p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={500} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+                <textarea id="member-type-description" className="min-h-24 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={500} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
               </label>
               <label className="grid gap-1 text-[13px] font-semibold" htmlFor="member-type-status">
                 Status
-                <select id="member-type-status" className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" value={draft.status} onChange={(event) => {
+                <select id="member-type-status" className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" value={draft.status} onChange={(event) => {
                   const status = event.target.value as MemberTypeStatus;
                   onChange({
                     ...draft,

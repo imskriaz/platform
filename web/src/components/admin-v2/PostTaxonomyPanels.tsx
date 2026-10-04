@@ -53,7 +53,7 @@ export function PostCategoriesPanel({ locale, value, onChange }: { locale: strin
           <TabsTrigger value="all">{__('All Categories')}</TabsTrigger>
           <TabsTrigger value="used">{__('Most Used')}</TabsTrigger>
         </TabsList>
-        <TabsContent value={tab} className="max-h-44 overflow-y-auto border border-t-0 border-[var(--border)] bg-white p-2">
+        <TabsContent value={tab} className="max-h-44 overflow-y-auto border border-t-0 border-[var(--border)] bg-[var(--surface)] p-2">
         {(activeLanguages.isLoading || terms.isLoading) && <p className="py-2 text-xs text-[var(--text-secondary)]">{__('Loading categories…')}</p>}
         {visible.map(({ term, depth }) => (
           <label key={term.id} className="flex min-h-7 items-center gap-2 text-[13px]" style={{ paddingLeft: `${depth * 14}px` }}>
@@ -65,22 +65,22 @@ export function PostCategoriesPanel({ locale, value, onChange }: { locale: strin
         {!activeLanguages.isLoading && !terms.isLoading && localeAvailable && visible.length === 0 && <p className="py-2 text-xs text-[var(--text-secondary)]">{__('No categories yet.')}</p>}
         </TabsContent>
       </Tabs>
-      <button type="button" className="mt-2 text-xs text-[var(--teal-700)] underline disabled:cursor-not-allowed disabled:opacity-60" disabled={!localeAvailable} onClick={() => setAdding((current) => !current)}>+ {__('Add Category')}</button>
+      <button type="button" className="mt-2 text-xs text-[var(--link)] underline disabled:cursor-not-allowed disabled:opacity-60" disabled={!localeAvailable} onClick={() => setAdding((current) => !current)}>+ {__('Add Category')}</button>
       {adding && (
         <div className="mt-2 space-y-2 border-l-2 border-[var(--teal-600)] pl-2">
           <label className="sr-only" htmlFor="new-post-category">{__('New category name')}</label>
           <Input id="new-post-category" className="h-9 rounded-none text-xs" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
           <label className="sr-only" htmlFor="new-post-category-parent">{__('Parent category')}</label>
-          <select id="new-post-category-parent" className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 text-xs" value={parentTermID} onChange={(event) => setParentTermID(event.target.value)}>
+          <select id="new-post-category-parent" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs" value={parentTermID} onChange={(event) => setParentTermID(event.target.value)}>
             <option value="">{__('Parent Category')}</option>
             {ordered.map(({ term, depth }) => <option key={term.id} value={term.id}>{'— '.repeat(depth)}{term.name}</option>)}
           </select>
           <Button type="button" size="sm" variant="outline" className="h-9 rounded-none" disabled={!name.trim() || create.isPending} onClick={addCategory}>{__('Add New Category')}</Button>
         </div>
       )}
-      {terms.error && <p className="mt-2 text-xs text-red-700" role="alert">{__('Categories could not be loaded.')}</p>}
-      {create.error && <p className="mt-2 text-xs text-red-700" role="alert">{__(termMutationError(create.error))}</p>}
-      <Link className="mt-3 block text-xs text-[var(--teal-700)] underline" href="/admin/posts/categories">{__('Manage Categories')}</Link>
+      {terms.error && <p className="mt-2 text-xs text-[var(--danger)]" role="alert">{__('Categories could not be loaded.')}</p>}
+      {create.error && <p className="mt-2 text-xs text-[var(--danger)]" role="alert">{__(termMutationError(create.error))}</p>}
+      <Link className="mt-3 block text-xs text-[var(--link)] underline" href="/admin/posts/categories">{__('Manage Categories')}</Link>
     </div>
   );
 }
@@ -132,20 +132,20 @@ export function PostTagsPanel({ locale, value, onChange }: { locale: string; val
       <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Separate tags with commas.')}</p>
       {selected.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1" aria-label={__('Selected tags')}>
-          {selected.map((term) => <button key={term.id} type="button" className="border border-[var(--border)] bg-slate-50 px-2 py-1 text-xs hover:border-red-400" aria-label={`${__('Remove')} ${term.name}`} onClick={() => onChange(value.filter((id) => id !== term.id))}>{term.name} ×</button>)}
+          {selected.map((term) => <button key={term.id} type="button" className="border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs hover:border-[var(--danger-border)]" aria-label={`${__('Remove')} ${term.name}`} onClick={() => onChange(value.filter((id) => id !== term.id))}>{term.name} ×</button>)}
         </div>
       )}
-      <button type="button" className="mt-3 text-xs text-[var(--teal-700)] underline" onClick={() => setShowPopular((current) => !current)}>{__('Choose from the most used tags')}</button>
+      <button type="button" className="mt-3 text-xs text-[var(--link)] underline" onClick={() => setShowPopular((current) => !current)}>{__('Choose from the most used tags')}</button>
       {showPopular && (
         <div className="mt-2 flex flex-wrap gap-1">
-          {popular.map((term) => <button key={term.id} type="button" className="px-1 py-0.5 text-xs text-[var(--teal-700)] underline disabled:text-[var(--text-secondary)]" disabled={value.includes(term.id)} onClick={() => onChange([...new Set([...value, term.id])])}>{term.name}</button>)}
+          {popular.map((term) => <button key={term.id} type="button" className="px-1 py-0.5 text-xs text-[var(--link)] underline disabled:text-[var(--text-secondary)]" disabled={value.includes(term.id)} onClick={() => onChange([...new Set([...value, term.id])])}>{term.name}</button>)}
           {popular.length === 0 && <span className="text-xs text-[var(--text-secondary)]">{__('No tags yet.')}</span>}
         </div>
       )}
       {!activeLanguages.isLoading && !localeAvailable && <p className="mt-2 text-xs text-[var(--text-secondary)]" role="status">{__('Enable a Site language before adding tags.')}</p>}
-      {terms.error && <p className="mt-2 text-xs text-red-700" role="alert">{__('Tags could not be loaded.')}</p>}
-      {create.error && <p className="mt-2 text-xs text-red-700" role="alert">{__(termMutationError(create.error))}</p>}
-      <Link className="mt-3 block text-xs text-[var(--teal-700)] underline" href="/admin/posts/tags">{__('Manage Tags')}</Link>
+      {terms.error && <p className="mt-2 text-xs text-[var(--danger)]" role="alert">{__('Tags could not be loaded.')}</p>}
+      {create.error && <p className="mt-2 text-xs text-[var(--danger)]" role="alert">{__(termMutationError(create.error))}</p>}
+      <Link className="mt-3 block text-xs text-[var(--link)] underline" href="/admin/posts/tags">{__('Manage Tags')}</Link>
     </div>
   );
 }

@@ -37,7 +37,7 @@ export function SiteIconControl({
           width={96}
         />
       ) : (
-        <ImageIcon aria-hidden="true" className="size-6 text-slate-400" />
+        <ImageIcon aria-hidden="true" className="size-6 text-[var(--text-muted)]" />
       )}
     </span>
   );
@@ -50,13 +50,13 @@ export function SiteIconControl({
           <button
             ref={triggerRef}
             aria-label={__(iconAssetID ? 'Change Site Icon' : 'Choose Site Icon')}
-            className="group relative aspect-square w-full max-w-24 overflow-hidden border border-[var(--border-strong)] bg-white text-left transition-colors hover:border-[var(--teal-600)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group relative aspect-square w-full max-w-24 overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={() => setPickerOpen(true)}
           >
             {preview}
-            <span className="absolute inset-x-0 bottom-0 bg-slate-950/75 px-1.5 py-1 text-center text-[11px] font-medium leading-4 text-white">
+            <span className="absolute inset-x-0 bottom-0 bg-[var(--admin-theme-surface-navigation)] px-1.5 py-1 text-center text-[11px] font-medium leading-4 text-[var(--admin-theme-text-inverse)]">
               {__(iconAssetID ? 'Change' : 'Choose')}
             </span>
           </button>
@@ -64,16 +64,16 @@ export function SiteIconControl({
           settingsURL ? (
             <a
               aria-label={__('Settings')}
-              className="block aspect-square w-full max-w-24 border border-[var(--border-strong)] bg-white transition-colors hover:border-[var(--teal-600)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] focus-visible:ring-offset-2"
+              className="block aspect-square w-full max-w-24 border border-[var(--border-strong)] bg-[var(--surface)] transition-colors hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
               href={settingsURL}
             >
               {preview}
             </a>
-          ) : <span className="aspect-square w-full max-w-24 border border-[var(--border-strong)] bg-white">{preview}</span>
+          ) : <span className="aspect-square w-full max-w-24 border border-[var(--border-strong)] bg-[var(--surface)]">{preview}</span>
         )}
         {editable && iconAssetID && (
           <button
-            className="min-h-9 w-fit text-xs text-red-700 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-9 w-fit text-xs text-[var(--danger)] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={() => {

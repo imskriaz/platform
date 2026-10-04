@@ -66,8 +66,8 @@ function WorkspaceLoading() {
   const __ = useAdminTranslations();
   return (
     <div className="space-y-3" aria-busy="true" aria-label={__('Loading workspace')}>
-      <div className="h-7 w-48 animate-pulse rounded bg-slate-200" />
-      <div className="h-24 animate-pulse rounded border border-slate-200 bg-white" />
+      <div className="h-7 w-48 animate-pulse rounded bg-[var(--surface-2)]" />
+      <div className="h-24 animate-pulse rounded border border-[var(--border)] bg-[var(--surface)]" />
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function AdminEntry({
 
   if (environment.isLoading) {
     return (
-      <div className="grid min-h-screen place-items-center text-sm text-slate-500">
+      <div className="grid min-h-screen place-items-center text-sm text-[var(--text-secondary)]">
         Loading administration…
       </div>
     );

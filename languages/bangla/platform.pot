@@ -125,10 +125,16 @@ msgstr ""
 msgid "Add Widget"
 msgstr ""
 
+msgid "Add a Site and its addresses."
+msgstr ""
+
 msgid "Add a block"
 msgstr ""
 
 msgid "Add a condition to limit who can take this membership."
+msgstr ""
+
+msgid "Add address"
 msgstr ""
 
 msgid "Add another condition"
@@ -185,7 +191,13 @@ msgstr ""
 msgid "Adding…"
 msgstr ""
 
+msgid "Address"
+msgstr ""
+
 msgid "Address slug"
+msgstr ""
+
+msgid "Address {number}"
 msgstr ""
 
 msgid "Administration"
@@ -201,6 +213,9 @@ msgid "Administration unavailable"
 msgstr ""
 
 msgid "Administrator"
+msgstr ""
+
+msgid "Alias"
 msgstr ""
 
 msgid "All"
@@ -687,6 +702,9 @@ msgid "Count"
 msgstr ""
 
 msgid "Cover image"
+msgstr ""
+
+msgid "Create a Network and its first Site."
 msgstr ""
 
 msgid "Create a local override in the primary language before translating this setting."
@@ -2254,7 +2272,13 @@ msgstr ""
 msgid "Previous operation"
 msgstr ""
 
+msgid "Primary"
+msgstr ""
+
 msgid "Primary Language"
+msgstr ""
+
+msgid "Primary address"
 msgstr ""
 
 msgid "Primary fallback"
@@ -2368,6 +2392,9 @@ msgstr ""
 msgid "Reconnect, then try loading this workspace again."
 msgstr ""
 
+msgid "Redirect"
+msgstr ""
+
 msgid "Redo"
 msgstr ""
 
@@ -2405,6 +2432,9 @@ msgid "Remove Widget"
 msgstr ""
 
 msgid "Remove a Widget before adding another."
+msgstr ""
+
+msgid "Remove address {number}"
 msgstr ""
 
 msgid "Remove cover image"
@@ -3322,6 +3352,9 @@ msgstr ""
 msgid "Update this Site’s details and URL aliases."
 msgstr ""
 
+msgid "Update this Site’s details and addresses."
+msgstr ""
+
 msgid "Update {item}"
 msgstr ""
 
@@ -3488,6 +3521,9 @@ msgid "We could not create this Site. Check the details and try again."
 msgstr ""
 
 msgid "We could not delete this Site. Confirm it is not the Network root Site and try again."
+msgstr ""
+
+msgid "We could not delete this Site. Try again."
 msgstr ""
 
 msgid "We could not update this Site. Check the details and try again."

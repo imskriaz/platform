@@ -47,8 +47,8 @@ export type AdminThemeTokenOverrides = Readonly<Partial<Record<AdminThemeTokenNa
 export const ADMIN_THEME_DEFAULT_TOKENS: AdminThemeTokens = Object.freeze({
   'surface.canvas': 'color-mix(in srgb, var(--site-background) 72%, var(--site-surface) 28%)',
   'surface.panel': 'var(--site-surface)',
-  'surface.navigation': 'color-mix(in srgb, var(--site-text) 88%, var(--site-background) 12%)',
-  'surface.topbar': 'color-mix(in srgb, var(--site-text) 92%, var(--site-background) 8%)',
+  'surface.navigation': 'color-mix(in srgb, var(--appearance-text) 88%, var(--appearance-background) 12%)',
+  'surface.topbar': 'color-mix(in srgb, var(--appearance-text) 92%, var(--appearance-background) 8%)',
   'surface.muted': 'color-mix(in srgb, var(--site-background) 82%, var(--site-surface) 18%)',
   'text.primary': 'var(--site-text)',
   'text.muted': 'var(--site-muted-text)',

@@ -218,6 +218,8 @@ export const userEditorFields = Object.freeze({
   membership_status: selectField('membership_status', 'Status', half),
 });
 
+export const addressTypeField = selectField('address_type', 'Type', full);
+
 export const urlAliasField = field(
   'url_alias',
   'URL alias',

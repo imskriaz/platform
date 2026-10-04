@@ -132,7 +132,7 @@ function NetworkProfileFields() {
       action={<Button size="sm" className="rounded-[2px]" disabled={!dirty || update.isPending} onClick={() => setReviewOpen(true)}>{update.isPending ? 'Publishing…' : 'Review changes'}</Button>}
     >
       {overrideDraft && ownedDraft && source && <>
-        <div className="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-2 border-l-4 border-[#72aee6] bg-[#f0f6fc] px-3 py-2 text-[13px]">
+        <div className="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-[13px]">
           <span>{inherited ? 'Inherited fields currently use their parent settings.' : 'This Network has local overrides for inherited Profile fields.'}</span>
           <Button type="button" size="sm" variant="ghost" className="h-9 rounded-[2px]" disabled={inherited && !dirty} onClick={() => {
             update.reset();
@@ -169,17 +169,17 @@ function ProfileWorkspaceFrame({ title, description, queryError, loading, onRetr
   return <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
     <AdminScreenMeta help={`${description} Field identity and stored value types remain Platform-owned so one user value is safe to reuse across Networks.`} />
     <AdminPageHeader title={title} action={action} />
-    {queryError ? <ErrorState title="Fields unavailable" onRetry={onRetry} /> : loading ? <div className="grid min-h-64 place-items-center border border-[var(--border)] bg-white text-[13px] text-[var(--text-secondary)]" aria-live="polite">Loading fields…</div> : children}
+    {queryError ? <ErrorState title="Fields unavailable" onRetry={onRetry} /> : loading ? <div className="grid min-h-64 place-items-center border border-[var(--border)] bg-[var(--surface)] text-[13px] text-[var(--text-secondary)]" aria-live="polite">Loading fields…</div> : children}
   </main>;
 }
 
 function StatusNotice({ mutation, dirty }: { mutation: { error: Error | null; isSuccess: boolean }; dirty: boolean }) {
   if (mutation.error) {
     const conflict = mutation.error instanceof ApiError && mutation.error.status === 409;
-    return <p role="alert" className="mb-2 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-[13px] text-red-900">{conflict ? 'These fields changed elsewhere. Your draft is preserved; reload and compare before publishing again.' : 'Profile field changes could not be published. Check the fields and try again.'}</p>;
+    return <p role="alert" className="mb-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-[13px] text-[var(--danger)]">{conflict ? 'These fields changed elsewhere. Your draft is preserved; reload and compare before publishing again.' : 'Profile field changes could not be published. Check the fields and try again.'}</p>;
   }
-  if (mutation.isSuccess && !dirty) return <p role="status" className="mb-2 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900">Fields published.</p>;
-  if (dirty) return <p role="status" className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950">Unsaved field changes.</p>;
+  if (mutation.isSuccess && !dirty) return <p role="status" className="mb-2 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-[13px] text-[var(--success)]">Fields published.</p>;
+  if (dirty) return <p role="status" className="mb-2 border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-[13px] text-[var(--warning)]">Unsaved field changes.</p>;
   return null;
 }
 
@@ -192,11 +192,11 @@ function ReviewDialog({ open, onOpenChange, definition, pending, onPublish, netw
       conditions: fields.reduce((total, field) => total + field.conditions.length, 0),
     };
   }, [definition]);
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent closeDisabled={pending}><DialogHeader><DialogTitle>Review field changes</DialogTitle><DialogDescription>{network ? 'These overrides affect the current Network. Global field identity and existing user values stay unchanged.' : 'Publishing changes the Profile form shared by every Network.'}</DialogDescription></DialogHeader><DialogBody><dl className="grid grid-cols-3 gap-3 text-center"><Summary label="Sections" value={summary.groups} /><Summary label="Fields" value={summary.fields} /><Summary label="Conditions" value={summary.conditions} /></dl><p className="mt-4 text-sm leading-6 text-slate-700">Required, visibility, read-only, redaction, moderation, and conditional changes are enforced by the shared field processor after publication.</p></DialogBody><DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>Keep editing</Button><Button type="button" disabled={pending} onClick={onPublish}>{pending ? 'Publishing…' : 'Publish changes'}</Button></DialogFooter></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent closeDisabled={pending}><DialogHeader><DialogTitle>Review field changes</DialogTitle><DialogDescription>{network ? 'These overrides affect the current Network. Global field identity and existing user values stay unchanged.' : 'Publishing changes the Profile form shared by every Network.'}</DialogDescription></DialogHeader><DialogBody><dl className="grid grid-cols-3 gap-3 text-center"><Summary label="Sections" value={summary.groups} /><Summary label="Fields" value={summary.fields} /><Summary label="Conditions" value={summary.conditions} /></dl><p className="mt-4 text-sm leading-6 text-[var(--text-primary)]">Required, visibility, read-only, redaction, moderation, and conditional changes are enforced by the shared field processor after publication.</p></DialogBody><DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>Keep editing</Button><Button type="button" disabled={pending} onClick={onPublish}>{pending ? 'Publishing…' : 'Publish changes'}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 function Summary({ label, value }: { label: string; value: number }) {
-  return <div className="border border-slate-200 bg-slate-50 p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 text-xl font-semibold text-slate-950">{value}</dd></div>;
+  return <div className="border border-[var(--border)] bg-[var(--surface-2)] p-3"><dt className="text-xs text-[var(--text-secondary)]">{label}</dt><dd className="mt-1 text-xl font-semibold text-[var(--text-primary)]">{value}</dd></div>;
 }
 
 function sameSchema(left: ProfileFieldSchema, right: ProfileFieldSchema): boolean {

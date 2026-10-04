@@ -64,7 +64,7 @@ export function SiteBehaviorSettingsWorkspace({ section }: { section: BehaviorSe
               <SettingSelect label={__('Default Post Format')} value={draft.default_post_format} onChange={(value) => setDraft({ ...draft, default_post_format: value as SiteBehaviorSettings['default_post_format'] })}>
                 {POST_FORMATS.map((format) => <option key={format} value={format}>{__(titleCase(format))}</option>)}
               </SettingSelect>
-              {categories.error && <p className="text-xs text-red-700" role="alert">{__('Categories could not be loaded.')}</p>}
+              {categories.error && <p className="text-xs text-[var(--danger)]" role="alert">{__('Categories could not be loaded.')}</p>}
             </CardContent>
           </Card>
         )}
@@ -91,7 +91,7 @@ export function SiteBehaviorSettingsWorkspace({ section }: { section: BehaviorSe
         )}
         <div className="flex items-center gap-3 border-t border-[var(--border)] pt-4">
           <Button type="submit" size="sm" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
-          {dirty && !update.isPending && <button type="button" className="min-h-9 px-2 text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(settings.data?.behavior); update.reset(); }}>{__('Discard changes')}</button>}
+          {dirty && !update.isPending && <button type="button" className="min-h-9 px-2 text-[var(--link)] hover:underline" onClick={() => { setDraft(settings.data?.behavior); update.reset(); }}>{__('Discard changes')}</button>}
         </div>
       </form>
     </SettingsShell>
@@ -133,7 +133,7 @@ function SettingCheckbox({ label, checked, onChange }: { label: string; checked:
 }
 
 function Notice({ kind, children }: { kind: 'success' | 'error'; children: React.ReactNode }) {
-  return <p className={`mb-4 border-l-4 px-3 py-2 text-[13px] ${kind === 'success' ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-red-600 bg-red-50 text-red-900'}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</p>;
+  return <p className={`mb-4 border-l-4 px-3 py-2 text-[13px] ${kind === 'success' ? 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]' : 'border-[var(--danger-border)] bg-[var(--danger-surface)] text-[var(--danger)]'}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</p>;
 }
 
 function toUpdateInput(settings: SiteSettings, behavior: SiteBehaviorSettings) {

@@ -14,6 +14,7 @@ test('provides accessible desktop, tablet, and mobile preview controls', async (
   assert.match(source, /aria-pressed=\{active\}/);
   assert.match(source, /max-w-\[768px\]/);
   assert.match(source, /max-w-\[390px\]/);
+  assert.match(source, /lg:grid-cols-\[var\(--site-navigation-width\)_minmax\(0,1fr\)\]/);
 });
 
 test('preserves settings that the Customiser does not edit', async () => {

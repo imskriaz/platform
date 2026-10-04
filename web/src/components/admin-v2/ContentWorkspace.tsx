@@ -219,7 +219,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       <label className="sr-only" htmlFor={`${contentType}-bulk-action`}>{__('Bulk actions')}</label>
       <select
         id={`${contentType}-bulk-action`}
-        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9"
+        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
         value={bulkAction}
         disabled={pending}
         onChange={(event) => setBulkAction(event.target.value)}
@@ -261,14 +261,14 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
               </Link>
             </AdminListPrimaryAction>
             {item.status !== 'published' && <span className="text-xs font-normal text-[var(--text-secondary)]">— {__(contentStatusLabel(item.status))}</span>}
-            {item.translation_missing && <span className="border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">{__('Primary fallback')}</span>}
-            {item.inherited && <span className="border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">{__('Inherited')}</span>}
+            {item.translation_missing && <span className="border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{__('Primary fallback')}</span>}
+            {item.inherited && <span className="border border-[var(--accent)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-primary)]">{__('Inherited')}</span>}
           </div>
           <AdminListRowActions>
             <Link href={`${listPath}/${item.id}${listQuery}`}>{__(item.translation_missing ? 'Translate' : 'Edit')}</Link>
             {!item.translation_missing && item.status !== 'archived' && (
               <button
-                className="text-red-700"
+                className="text-[var(--danger)]"
                 type="button"
                 onClick={() => update.mutate({
                   postId: item.id,
@@ -329,11 +329,11 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       title={label}
       description={definition?.description || __(`Create and manage ${label.toLowerCase()}.`)}
       help={__(`Use filters and search to find ${label.toLowerCase()}. Trash is reversible until an item is permanently deleted.`)}
-      action={<Button asChild size="sm" variant="outline" className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)]"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>}
+      action={<Button asChild size="sm" variant="outline" className="rounded-none border-[var(--teal-600)] text-[var(--link)]"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>}
       screenOptions={
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <fieldset>
-            <legend className="mb-1 text-xs font-semibold text-slate-700">{__('Columns')}</legend>
+            <legend className="mb-1 text-xs font-semibold text-[var(--text-primary)]">{__('Columns')}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {screenColumns.map((column) => (
                 <label key={column.key} className="flex min-h-9 items-center gap-2 text-sm">
@@ -348,9 +348,9 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
               ))}
             </div>
           </fieldset>
-          <label className="grid gap-1 text-xs font-semibold text-slate-700">
+          <label className="grid gap-1 text-xs font-semibold text-[var(--text-primary)]">
             {__('Items per page')}
-            <select className="h-11 border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
+            <select className="h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
               <option value={25}>25</option><option value={50}>50</option><option value={100}>100</option><option value={200}>200</option>
             </select>
           </label>
@@ -360,7 +360,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       filterControls={
         <AdminListFilters label={`${label} status`}>
           {([['', 'All'], ['published', 'Published'], ['draft', 'Drafts'], ['archived', 'Trash']] as const).map(([value, text]) => (
-            <button key={text} type="button" className={status === value ? 'font-semibold text-[var(--text-primary)]' : value === 'archived' ? 'text-red-700 hover:underline' : 'text-[var(--teal-700)] hover:underline'} onClick={() => { setStatus(value); setOffset(0); setSelected([]); }}>
+            <button key={text} type="button" className={status === value ? 'font-semibold text-[var(--text-primary)]' : value === 'archived' ? 'text-[var(--danger)] hover:underline' : 'text-[var(--link)] hover:underline'} onClick={() => { setStatus(value); setOffset(0); setSelected([]); }}>
               {__(text)}
             </button>
           ))}
@@ -368,8 +368,8 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       }
       listControls={<AdminListToolbar actions={actions} label={label} total={list.data?.page.total} />}
     >
-      {notice && <p className="mb-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
-      {(update.error || remove.error) && <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(update.error ?? remove.error))}</p>}
+      {notice && <p className="mb-2 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-sm" role="status">{notice}</p>}
+      {(update.error || remove.error) && <p className="mb-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(contentError(update.error ?? remove.error))}</p>}
       {(list.isLoading || postTypes.isLoading) && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {typeText(label)}…</p>}
       {(list.error || postTypes.error) && <ErrorState title={`${typeText(label)} ${__('unavailable')}`} onRetry={() => { void list.refetch(); void postTypes.refetch(); }} />}
       {postTypes.data && !definition && <ErrorState title={__('Content type unavailable')} onRetry={() => postTypes.refetch()} />}
@@ -881,7 +881,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               <label className="sr-only" htmlFor="content-title">{__('Title')}</label>
               <Input
                 id="content-title"
-                className="h-11 rounded-none border-[var(--border-strong)] bg-white px-3 text-xl"
+                className="h-11 rounded-none border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xl"
                 placeholder={__('Add title')}
                 maxLength={300}
                 value={draft.title}
@@ -921,14 +921,14 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               />
             )}
             {creatingTranslation && <p role="status">{__('Saving creates this {locale} translation. Leaving without saving creates nothing.', { locale: draft.locale })}</p>}
-            {item?.inherited && <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">{__('Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.')}</p>}
+            {item?.inherited && <p className="mt-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text-primary)]">{__('Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.')}</p>}
             {notice && <p className="mt-2" role="status">{__(notice)}</p>}
             {creationRecoveryBlocked && <div className="flex flex-wrap items-center gap-2">
               <Link href={`${listPath}${listQuery}`}>{__('Review drafts')}</Link>
               <Button variant="secondary" disabled={pending} onClick={() => setNewCreationOpen(true)}>{__('Start another draft')}</Button>
             </div>}
-            {autosaveQuery.data && !creatingTranslation && !dirty && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
-            {error && <p className="mt-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(error))}</p>}
+            {autosaveQuery.data && !creatingTranslation && !dirty && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
+            {error && <p className="mt-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(contentError(error))}</p>}
           </>
         )}
         panels={panels}
@@ -1011,7 +1011,7 @@ function PublishLanguage({
           <span className="font-semibold">{__(languageName)}</span>{' '}
           <button
             type="button"
-            className="text-[var(--teal-700)] underline"
+            className="text-[var(--link)] underline"
             aria-expanded={editing}
             aria-controls="publish-language-settings"
             onClick={() => setEditing((current) => !current)}
@@ -1022,12 +1022,12 @@ function PublishLanguage({
       </div>
 
       {editing && (
-        <div id="publish-language-settings" className="space-y-3 border-t border-[var(--border)] bg-slate-50 px-3 py-3">
+        <div id="publish-language-settings" className="space-y-3 border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-3">
           <label className="grid gap-1 font-semibold" htmlFor="post-language">
             {__('Language')}
             <select
               id="post-language"
-              className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
+              className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
               value={draft.locale}
             onChange={(event) => onChange('locale', event.target.value)}
             >
@@ -1040,7 +1040,7 @@ function PublishLanguage({
             {__('Link to another language')}
             <select
               id="post-translation"
-              className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
+              className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
               value={draft.translation_post_id ?? ''}
               onChange={(event) => onChange('translation_post_id', event.target.value || null)}
             >
@@ -1071,7 +1071,7 @@ function DistributionSitesPanel({
   return (
     <fieldset className="p-3 text-[13px]">
       <legend className="sr-only">{__('Share to Sites in')} {options.network_name}</legend>
-      <div className="max-h-40 space-y-1 overflow-y-auto border border-[var(--border)] bg-white p-2">
+      <div className="max-h-40 space-y-1 overflow-y-auto border border-[var(--border)] bg-[var(--surface)] p-2">
         {options.distribution_sites.map((site) => (
           <label key={site.id} className="flex min-h-8 items-center gap-2">
             <input
@@ -1118,13 +1118,13 @@ function ContentParentPanel({
   const rows = arrangeContentHierarchy(candidates, true);
   return (
     <div className="p-3 text-[13px]">
-      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option></select></label>}
+      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option></select></label>}
       {showFormat && <ContentFormatPanel value={postFormat} onChange={onFormatChange} />}
       <label className="grid gap-1 font-semibold" htmlFor="content-parent">
         {__('Parent')}
         <select
           id="content-parent"
-          className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
+          className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
           value={parentPostId ?? ''}
           onChange={(event) => onChange(event.target.value || null)}
         >
@@ -1158,14 +1158,14 @@ function ContentParentPanel({
 
 function ContentFormatPanel({ value, onChange }: { value: Post['post_format']; onChange: (value: Post['post_format']) => void }) {
   const __ = useAdminTranslations();
-  return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
+  return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
 }
 
 function ContentRevisionsPanel({ revisions, loading, onLoad }: { revisions: PostRevision[]; loading: boolean; onLoad: (snapshot: UpdatePostInput) => void }) {
   const __ = useAdminTranslations();
   if (loading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading')}…</p>;
   if (revisions.length === 0) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('No revisions yet.')}</p>;
-  return <ul className="divide-y divide-[var(--border)] text-[13px]">{revisions.map((revision) => <li key={revision.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><span className="block font-semibold">{formatMediumDateTime(revision.created_at)}</span><span className="text-xs text-[var(--text-secondary)]">{revision.author_display_name || __('Unknown author')}</span></span><button type="button" className="shrink-0 text-[var(--teal-700)] hover:underline" onClick={() => onLoad(revision.snapshot)}>{__('Load')}</button></li>)}</ul>;
+  return <ul className="divide-y divide-[var(--border)] text-[13px]">{revisions.map((revision) => <li key={revision.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><span className="block font-semibold">{formatMediumDateTime(revision.created_at)}</span><span className="text-xs text-[var(--text-secondary)]">{revision.author_display_name || __('Unknown author')}</span></span><button type="button" className="shrink-0 text-[var(--link)] hover:underline" onClick={() => onLoad(revision.snapshot)}>{__('Load')}</button></li>)}</ul>;
 }
 
 function ContentPermalinkEditor({
@@ -1220,11 +1220,11 @@ function ContentPermalinkEditor({
             }}
           />
           <Button type="button" size="sm" variant="outline" className="h-7 rounded-none px-2" onClick={onSave}>{__('Save')}</Button>
-          <button type="button" className="px-1 text-[var(--teal-700)] hover:underline" onClick={onCancel}>{__('Cancel')}</button>
+          <button type="button" className="px-1 text-[var(--link)] hover:underline" onClick={onCancel}>{__('Cancel')}</button>
         </>
       ) : (
         <>
-          <span className="break-all text-[var(--teal-700)]">{slug}/</span>
+          <span className="break-all text-[var(--link)]">{slug}/</span>
           <Button type="button" size="sm" variant="outline" className="h-7 rounded-none px-2" onClick={onEdit}>{__('Edit')}</Button>
         </>
       )}

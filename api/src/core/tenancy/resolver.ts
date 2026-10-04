@@ -19,6 +19,7 @@ export type TenantContext = {
   site_name: string;
   site_icon_url: string | null;
   url: string;
+  address_type?: 'primary' | 'alias' | 'redirect';
   scope: 'site';
   status: 'public' | 'private';
   theme_key?: string;
@@ -33,6 +34,7 @@ export type TenantContext = {
 type ResolutionRow = {
   url: string;
   canonical_url: string;
+  address_type: 'primary' | 'alias' | 'redirect';
   origin: string;
   path_prefix: string;
   network_id: string;
@@ -90,6 +92,7 @@ export class TenantResolver {
       const result = await this.pool.query<ResolutionRow>(`
         SELECT url,
                canonical_url,
+               address_type,
                origin,
                path_prefix,
                network_id,
@@ -168,6 +171,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     || row.origin !== requestOrigin
     || routePath !== row.path_prefix
     || !['public', 'private'].includes(row.status)
+    || !['primary', 'alias', 'redirect'].includes(row.address_type)
   ) {
     throw new TenantRegistryUnavailableError('Stored Site routing data is inconsistent.');
   }
@@ -178,6 +182,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     site_name: row.site_name,
     site_icon_url: row.icon_url || null,
     url: row.canonical_url,
+    address_type: row.address_type,
     scope: 'site',
     status: row.status as TenantContext['status'],
     theme_key: row.theme_key || builtInThemeRegistry().defaultTheme().key,

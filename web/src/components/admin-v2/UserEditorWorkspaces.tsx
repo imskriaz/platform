@@ -285,11 +285,11 @@ function EditorShell({ title, back, notice, panels }: { title: string; back: str
       title={title}
       description="Review and update this user at the current administration level."
       help="Panels can be reordered and moved between columns. Higher authority remains hidden outside its owning level."
-      action={<Link className="inline-flex min-h-9 items-center border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--teal-700)] hover:bg-slate-50" href={back}>Users</Link>}
+      action={<Link className="inline-flex min-h-9 items-center border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--link)] hover:bg-[var(--surface-2)]" href={back}>Users</Link>}
     >
       {notice && (
         <p
-          className={`mb-3 border border-[var(--border)] border-l-4 bg-white px-3 py-2 text-sm ${noticeError ? 'border-l-red-600 text-red-900' : 'border-l-emerald-600'}`}
+          className={`mb-3 border border-[var(--border)] border-l-4 bg-[var(--surface)] px-3 py-2 text-sm ${noticeError ? 'border-l-[var(--danger)] text-[var(--danger)]' : 'border-l-[var(--success)]'}`}
           role={noticeError ? 'alert' : 'status'}
         >
           {notice.message}
@@ -316,10 +316,10 @@ function IdentityForm({ value, onChange }: { value: IdentityFormValue; onChange:
 
 function MembershipRow({ membership, roles, busy, onStatus, onRole, onRegenerate }: { membership: PlatformUserMembership; roles: AssignableRole[]; busy: boolean; onStatus: (value: string) => Promise<void>; onRole: (value: string) => Promise<void>; onRegenerate: () => Promise<void> }) {
   return (
-    <section className="grid gap-3 p-3 lg:grid-cols-[minmax(12rem,1fr)_12rem_12rem_auto] lg:items-end">
+    <section className="grid gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
       <div><h3 className="font-semibold">{membership.network_name}</h3><p className="font-mono text-xs text-[var(--text-secondary)]">{membership.member_slug}</p></div>
-      <AdminFormControl field={userEditorFields.role} options={roleOptions(roles, membership.role)} value={membership.role} disabled={!membership.role_editable || membership.status !== 'active' || busy} onChange={(value) => void onRole(text(value))} />
-      <AdminFormControl field={userEditorFields.membership_status} options={statusOptions} value={membership.status} disabled={!membership.role_editable || busy} onChange={(value) => void onStatus(text(value))} />
+      <div className="min-w-0"><AdminFormControl field={userEditorFields.role} options={roleOptions(roles, membership.role)} value={membership.role} disabled={!membership.role_editable || membership.status !== 'active' || busy} onChange={(value) => void onRole(text(value))} /></div>
+      <div className="min-w-0"><AdminFormControl field={userEditorFields.membership_status} options={statusOptions} value={membership.status} disabled={!membership.role_editable || busy} onChange={(value) => void onStatus(text(value))} /></div>
       <ConfirmRegenerateButton disabled={!membership.role_editable || busy} compact onConfirm={onRegenerate} />
     </section>
   );
@@ -354,7 +354,7 @@ function SiteAccessTable({
           <span className="block font-semibold text-[var(--text-primary)]">{site.site_name}</span>
           <a
             href={site.site_url}
-            className="mt-0.5 block break-all text-xs leading-4 text-[var(--teal-700)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-600)]"
+            className="mt-0.5 block break-all text-xs leading-4 text-[var(--link)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-600)]"
           >
             {site.site_url}
           </a>
@@ -368,15 +368,15 @@ function SiteAccessTable({
       className: 'px-2 py-1.5',
       render: (site) => (
         <div className="grid min-w-0 gap-1 sm:grid-cols-[minmax(10rem,22rem)_auto] sm:items-center sm:gap-2">
-          <AdminFormControl
+          <div className="min-w-0"><AdminFormControl
             field={roleField}
             options={roleOptions(roles, site.role ?? networkRole)}
             value={site.role ?? networkRole}
             disabled={!editable || busy}
             onChange={(value) => void onRole(site.site_id, text(value))}
-          />
+          /></div>
           {site.role === null && (
-            <span className="w-fit whitespace-nowrap border border-[var(--border)] bg-[#f6f7f7] px-1.5 py-0.5 text-[11px] font-medium leading-4 text-[var(--text-secondary)]">
+            <span className="w-fit whitespace-nowrap border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[11px] font-medium leading-4 text-[var(--text-secondary)]">
               From Network
             </span>
           )}

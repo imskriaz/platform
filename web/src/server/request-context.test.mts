@@ -3,9 +3,23 @@ import test from 'node:test';
 import { boundedJson, resolveWebContext, internalApiRequest } from './request-context.ts';
 
 const site = { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site',
-  url: 'https://example.test/community', status: 'public', theme_key: 'community', primary_locale: 'bn', search_engine_visibility: false };
+  url: 'https://example.test/community', route_url: 'https://example.test/community', address_type: 'primary', status: 'public', theme_key: 'community', primary_locale: 'bn', search_engine_visibility: false };
 const request = (path: string) => new Request(`https://example.test/community${path}`, { headers: { host: 'example.test', cookie: 'platform_session=opaque' } });
 const json = (value: unknown, status = 200) => Response.json(value, { status });
+
+test('redirect addresses preserve the application path and query while targeting the primary URL', async () => {
+  const result = await resolveWebContext(new Request('https://old.example.test/old/admin?section=address', { headers: { host: 'old.example.test' } }), async () => json({ ...site, route_url: 'https://old.example.test/old', address_type: 'redirect' }), 65536);
+  assert.ok(result instanceof Response);
+  assert.equal(result.status, 307);
+  assert.equal(result.headers.get('location'), 'https://example.test/community/admin?section=address');
+});
+
+test('alias addresses render in their own path prefix rather than the primary URL prefix', async () => {
+  const result = await resolveWebContext(new Request('https://old.example.test/old/members', { headers: { host: 'old.example.test' } }), async () => json({ ...site, route_url: 'https://old.example.test/old', address_type: 'alias' }), 65536);
+  assert.ok(!(result instanceof Response));
+  assert.equal(result.applicationPath, '/members');
+  assert.equal(result.bootstrap.siteBasePath, '/old');
+});
 
 test('cancelled context reads release stalled streams without awaiting their cancel handler', { timeout: 2000 }, async () => {
   let cancelled = false;

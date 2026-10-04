@@ -31,6 +31,14 @@ test('keeps the requested toolbar order without a separate My Sites item', async
   assert.doesNotMatch(toolbar, />My Sites</);
 });
 
+test('places the compact appearance toggle immediately after notifications', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+  const notifications = source.indexOf('<NotificationCenter');
+  const appearance = source.indexOf('<AppearanceModeControl');
+  const account = source.indexOf("aria-label={__('Account')}");
+  assert.ok(notifications >= 0 && appearance > notifications && appearance < account);
+});
+
 test('shows the content language switcher only when multiple Languages are active', async () => {
   const source = await readFile(sourceURL, 'utf8');
 

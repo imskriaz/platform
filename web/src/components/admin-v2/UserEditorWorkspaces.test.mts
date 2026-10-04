@@ -34,4 +34,6 @@ test('keeps Site access compact and uses the user-level save action', () => {
   assert.match(editor, />Edit User<\/Button>/);
   assert.doesNotMatch(editor, /header: 'Address'/);
   assert.doesNotMatch(editor, />Update Membership<\/Button>/);
+  assert.match(editor, /<div className="min-w-0"><AdminFormControl field=\{userEditorFields\.role\}/);
+  assert.match(editor, /<div className="min-w-0"><AdminFormControl field=\{userEditorFields\.membership_status\}/);
 });

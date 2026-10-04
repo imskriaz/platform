@@ -38,6 +38,6 @@ test('structured settings fields use the shared admin field renderer', async () 
   const sources = await Promise.all(settingsFields.map((url) => readFile(url, 'utf8')));
   for (const source of sources) {
     assert.match(source, /AdminFormControl/u);
-    assert.doesNotMatch(source, /<(?:input|select|textarea)\b/u);
+    assert.doesNotMatch(source, /<(?:input|textarea|select)\b/u);
   }
 });

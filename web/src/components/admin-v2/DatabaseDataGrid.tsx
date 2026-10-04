@@ -129,13 +129,13 @@ export function DatabaseDataGrid({
       key: "actions",
       kind: "actions" as const,
       header: "Actions",
-      headerClassName: "border-b border-r border-slate-200 bg-slate-50 px-2 py-2 text-center",
-      className: "border-b border-r border-slate-100 px-1",
+      headerClassName: "border-b border-r border-[var(--border)] bg-[var(--surface-2)] px-2 py-2 text-center",
+      className: "border-b border-r border-[var(--border)] px-1",
       render: (item: DatabaseGridRow) => (
         <div className="flex items-center justify-center gap-0.5">
           {onEditRow && <button type="button" onClick={() => onEditRow(item.row)} className={rowActionClass} aria-label={__('Edit row {number}', { number: item.index + 1 })}><Pencil size={12} /></button>}
           {onDuplicateRow && <button type="button" onClick={() => onDuplicateRow(item.row)} className={rowActionClass} aria-label={__('Duplicate row {number}', { number: item.index + 1 })}><Copy size={12} /></button>}
-          {onDeleteRows && <button type="button" onClick={() => onDeleteRows([item.row])} className={cn(rowActionClass, "hover:text-red-700")} aria-label={__('Delete row {number}', { number: item.index + 1 })}><Trash2 size={12} /></button>}
+          {onDeleteRows && <button type="button" onClick={() => onDeleteRows([item.row])} className={cn(rowActionClass, "hover:text-[var(--danger)]")} aria-label={__('Delete row {number}', { number: item.index + 1 })}><Trash2 size={12} /></button>}
         </div>
       ),
     }] : []),
@@ -144,8 +144,8 @@ export function DatabaseDataGrid({
       primary: index === 0,
       sortable: true,
       sortLabel: column,
-      headerClassName: "min-w-32 border-b border-r border-slate-200 bg-slate-50 px-3 py-0",
-      className: "max-w-80 border-b border-r border-slate-100 px-3 py-2 font-mono text-slate-600",
+      headerClassName: "min-w-32 border-b border-r border-[var(--border)] bg-[var(--surface-2)] px-3 py-0",
+      className: "max-w-80 border-b border-r border-[var(--border)] px-3 py-2 font-mono text-[var(--text-secondary)]",
       header: column,
       headerAddon: filtersOpen ? (
         <input
@@ -153,20 +153,20 @@ export function DatabaseDataGrid({
           onChange={(event) => setColumnFilters((current) => ({ ...current, [column]: event.target.value }))}
           placeholder={__('Filter…')}
           aria-label={__('Filter {column}', { column })}
-          className="mb-1.5 h-11 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500 sm:h-9"
+          className="mb-1.5 h-11 w-full min-w-28 rounded border border-[var(--border)] bg-[var(--surface)] px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-[var(--text-primary)] outline-none focus:border-[var(--accent)] sm:h-9"
         />
       ) : undefined,
       render: (item) => item.row[column] === null || item.row[column] === undefined
-        ? <span className="italic text-slate-300">NULL</span>
+        ? <span className="italic text-[var(--text-muted)]">NULL</span>
         : <span className="block max-w-80 truncate" title={formatDatabaseValue(item.row[column])}>{formatDatabaseValue(item.row[column])}</span>,
     })),
   ];
 
   return (
-    <div className="flex h-full min-h-[280px] min-w-0 flex-col overflow-hidden rounded-md border border-slate-200">
+    <div className="flex h-full min-h-[280px] min-w-0 flex-col overflow-hidden rounded-md border border-[var(--border)]">
       {selectedRows.length > 0 ? (
-        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-teal-200 bg-teal-50 px-2 py-1">
-          <span className="mr-2 text-[11px] font-semibold text-teal-900">
+        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-[var(--accent)] bg-[var(--accent-subtle)] px-2 py-1">
+          <span className="mr-2 text-[11px] font-semibold text-[var(--link)]">
             {__('{count} selected', { count: selectedRows.length })}
           </span>
           {onBulkUpdate && (
@@ -193,7 +193,7 @@ export function DatabaseDataGrid({
               onClick={() => onDeleteRows(selectedRows)}
               className={cn(
                 selectionButtonClass,
-                "text-red-700 hover:bg-red-50",
+                "text-[var(--danger)] hover:bg-[var(--danger-surface)]",
               )}
             >
               <Trash2 size={12} />
@@ -203,31 +203,31 @@ export function DatabaseDataGrid({
           <button
             type="button"
             onClick={() => setSelectedKeys([])}
-            className="ml-auto grid h-11 w-11 place-items-center rounded text-slate-500 hover:bg-white sm:h-9 sm:w-9"
+            className="ml-auto grid h-11 w-11 place-items-center rounded text-[var(--text-secondary)] hover:bg-[var(--surface)] sm:h-9 sm:w-9"
             aria-label={__('Clear row selection')}
           >
             <X size={13} />
           </button>
         </div>
       ) : (
-        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1">
+        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-[var(--border)] bg-[var(--surface-2)] px-2 py-1">
           <div className="relative min-w-44 flex-1 sm:max-w-72">
             <Search
               size={13}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
             />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={__('Search loaded rows…')}
               aria-label={__('Search loaded rows')}
-              className="h-11 w-full rounded border border-slate-200 bg-white pl-8 pr-11 text-[11px] outline-none focus:border-teal-500 sm:h-9"
+              className="h-11 w-full rounded border border-[var(--border)] bg-[var(--surface)] pl-8 pr-11 text-[11px] outline-none focus:border-[var(--accent)] sm:h-9"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-slate-400 hover:text-slate-700 sm:h-9 sm:w-9"
+                className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
                 aria-label={__('Clear row search')}
               >
                 <X size={11} />
@@ -243,7 +243,7 @@ export function DatabaseDataGrid({
             <Filter size={12} />
             {__('Filters')}
             {activeFilterCount > 0 && (
-              <span className="rounded-full bg-teal-100 px-1.5 text-[9px] text-teal-800">
+              <span className="rounded-full bg-[var(--accent-subtle)] px-1.5 text-[9px] text-[var(--link)]">
                 {activeFilterCount}
               </span>
             )}
@@ -260,7 +260,7 @@ export function DatabaseDataGrid({
               <ChevronDown size={10} />
             </button>
             {columnsOpen && (
-              <div className="absolute right-0 top-11 z-30 max-h-72 w-52 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl sm:top-9">
+              <div className="absolute right-0 top-11 z-30 max-h-72 w-52 overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--surface)] p-1 shadow-xl sm:top-9">
                 {columns.map((column) => {
                   const visible = !hiddenColumns.includes(column);
                   return (
@@ -276,9 +276,9 @@ export function DatabaseDataGrid({
                         );
                       }}
                       disabled={visible && visibleColumns.length === 1}
-                      className="flex h-11 w-full items-center gap-2 rounded px-2 text-left font-mono text-[10px] text-slate-700 hover:bg-slate-50 disabled:opacity-40 sm:h-9"
+                      className="flex h-11 w-full items-center gap-2 rounded px-2 text-left font-mono text-[10px] text-[var(--text-primary)] hover:bg-[var(--surface-2)] disabled:opacity-40 sm:h-9"
                     >
-                      <span className="grid h-4 w-4 place-items-center rounded border border-slate-300">
+                      <span className="grid h-4 w-4 place-items-center rounded border border-[var(--border)]">
                         {visible && <Check size={10} />}
                       </span>
                       <span className="truncate">{column}</span>
@@ -302,19 +302,19 @@ export function DatabaseDataGrid({
             <button
               type="button"
               onClick={clearFilters}
-              className="h-11 px-2 text-[10px] font-medium text-slate-500 hover:text-slate-900 sm:h-9"
+              className="h-11 px-2 text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9"
             >
               {__('Reset')}
             </button>
           )}
-          <span className="ml-auto whitespace-nowrap text-[10px] tabular-nums text-slate-400">
+          <span className="ml-auto whitespace-nowrap text-[10px] tabular-nums text-[var(--text-secondary)]">
             {__('{visible}/{total} loaded', { visible: processedRows.length, total: rows.length })}
           </span>
         </div>
       )}
 
       {columns.length === 0 || rows.length === 0 ? (
-        <div className="grid min-h-48 flex-1 place-items-center p-8 text-center text-xs text-slate-500">
+        <div className="grid min-h-48 flex-1 place-items-center p-8 text-center text-xs text-[var(--text-secondary)]">
           {empty}
         </div>
       ) : (
@@ -333,9 +333,9 @@ export function DatabaseDataGrid({
               onSelectionChange: (keys) => setSelectedKeys(keys.map(String)),
               getLabel: (item) => __('row {number}', { number: item.index + 1 }),
             }}
-            rowClassName={(item) => cn("group hover:bg-teal-50/40", selectedKeys.includes(item.key) && "bg-teal-50/70")}
+            rowClassName={(item) => cn("group hover:bg-[color-mix(in_srgb,var(--accent-subtle)_40%,transparent)]", selectedKeys.includes(item.key) && "bg-[color-mix(in_srgb,var(--accent-subtle)_70%,transparent)]")}
             className="w-full min-w-max border-separate border-spacing-0 text-left text-[11px]"
-            empty={<div className="p-10 text-center text-xs text-slate-500">{__('No loaded rows match these filters.')}</div>}
+            empty={<div className="p-10 text-center text-xs text-[var(--text-secondary)]">{__('No loaded rows match these filters.')}</div>}
           />
         </div>
       )}
@@ -380,8 +380,8 @@ function csvValue(value: unknown) {
 }
 
 const toolbarButtonClass =
-  "flex h-11 items-center gap-1.5 rounded border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 disabled:opacity-40 sm:h-9";
+  "flex h-11 items-center gap-1.5 rounded border border-[var(--border)] bg-[var(--surface)] px-2 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--border)] hover:text-[var(--text-primary)] disabled:opacity-40 sm:h-9";
 const selectionButtonClass =
-  "flex h-11 items-center gap-1.5 rounded border border-teal-200 bg-white px-2 text-[10px] font-semibold text-teal-800 hover:bg-teal-100 sm:h-9";
+  "flex h-11 items-center gap-1.5 rounded border border-[var(--accent)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:h-9";
 const rowActionClass =
-  "grid h-11 w-11 place-items-center rounded text-slate-400 opacity-70 hover:bg-slate-100 hover:text-teal-700 group-hover:opacity-100 sm:h-9 sm:w-9";
+  "grid h-11 w-11 place-items-center rounded text-[var(--text-secondary)] opacity-70 hover:bg-[var(--surface-2)] hover:text-[var(--link)] group-hover:opacity-100 sm:h-9 sm:w-9";

@@ -4,7 +4,7 @@ import { createApplication } from './application.ts';
 import { liveConfiguration, trustedProxyMatcher, webConfiguration } from './configuration.ts';
 import { serializedBootstrap } from './document.ts';
 
-const site = { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', url: 'http://example.test', status: 'public', theme_key: 'community', primary_locale: 'en', search_engine_visibility: true };
+const site = { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', url: 'http://example.test', route_url: 'http://example.test', address_type: 'primary', status: 'public', theme_key: 'community', primary_locale: 'en', search_engine_visibility: true };
 
 test('one listener serves health, readiness, API bytes/cookies, SSR and HEAD', async (t) => {
   const app = await createApplication({ ready: async () => false, dispatch: async (request) => {

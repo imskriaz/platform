@@ -39,11 +39,11 @@ export function AdminDashboard() {
         title="Dashboard"
       />
       {dashboard.isLoading ? (
-        <p className="border-l-4 border-[var(--teal-600)] bg-white p-3 text-sm text-[var(--text-secondary)]" aria-live="polite">
+        <p className="border-l-4 border-[var(--teal-600)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)]" aria-live="polite">
           {__('Loading dashboard…')}
         </p>
       ) : (
-        <section className="max-w-4xl border border-[var(--border-strong)] bg-white shadow-sm" aria-labelledby="at-a-glance-title">
+        <section className="min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] shadow-sm" aria-labelledby="at-a-glance-title">
           <h2 id="at-a-glance-title" className="border-b border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--text-primary)]">
             {__('At a glance')}
           </h2>

@@ -125,7 +125,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{renewalLabel(item, __, locale)}</p>
           {access.canManage && (
             <AdminListRowActions>
-              <button type="button" className="text-[var(--teal-700)]" onClick={() => edit(item)}>{__('Manage')}</button>
+              <button type="button" className="text-[var(--link)]" onClick={() => edit(item)}>{__('Manage')}</button>
             </AdminListRowActions>
           )}
         </>
@@ -177,7 +177,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
               key={next}
               type="button"
               aria-pressed={filter === next}
-              className={filter === next ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'}
+              className={filter === next ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--link)] hover:underline'}
               onClick={() => {
                 setFilter(next);
                 setOffset(0);
@@ -241,7 +241,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
                   {__('Plan')}
                   <select
                     id="network-subscription-plan"
-                    className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
+                    className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9"
                     disabled={statusChanged || Boolean(editing && editing.status !== 'active')}
                     value={planKey}
                     onChange={(event) => {
@@ -261,7 +261,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
                   {__('Access state')}
                   <select
                     id="network-subscription-status"
-                    className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
+                    className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9"
                     disabled={planChanged}
                     value={status}
                     onChange={(event) => {
@@ -277,7 +277,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
                     <option value="expired">{__('Expired')}</option>
                   </select>
                   {(status === 'suspended' || status === 'cancelled') && (
-                    <span className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs font-normal text-amber-950">{__('People may lose access to Network features when this change takes effect.')}</span>
+                    <span className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs font-normal text-[var(--warning)]">{__('People may lose access to Network features when this change takes effect.')}</span>
                   )}
                 </label>
               </div>

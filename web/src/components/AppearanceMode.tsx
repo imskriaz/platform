@@ -64,28 +64,16 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
   return (
     <AppearanceContext.Provider value={{ mode, setMode }}>
       {children}
-      <AppearanceModeControl mode={mode} onChange={setMode} />
     </AppearanceContext.Provider>
   );
 }
 
-function AppearanceModeControl({ mode, onChange }: { mode: AppearanceMode; onChange: (mode: AppearanceMode) => void }) {
+export function AppearanceModeControl({ mode, onChange }: { mode: AppearanceMode; onChange: (mode: AppearanceMode) => void }) {
   const Icon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor;
+  const nextMode = mode === 'system' ? 'light' : mode === 'light' ? 'dark' : 'system';
   return (
-    <details className="fixed bottom-4 end-4 z-[60] text-[var(--text-primary)]">
-      <summary aria-label="Choose appearance mode" className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold shadow-sm hover:border-[var(--border-strong)]">
-        <Icon size={15} aria-hidden="true" />
-        <span className="hidden sm:inline">{labels[mode]}</span>
-        <span className="sr-only"> appearance</span>
-      </summary>
-      <div className="absolute bottom-12 end-0 w-36 rounded-[var(--site-card-radius,0.75rem)] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg">
-        {(Object.keys(labels) as AppearanceMode[]).map((option) => (
-          <label key={option} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-[var(--site-control-radius,0.5rem)] px-2 text-xs hover:bg-[var(--surface-2)]">
-            <input type="radio" name="appearance-mode" checked={mode === option} onChange={() => onChange(option)} />
-            {labels[option]}
-          </label>
-        ))}
-      </div>
-    </details>
+    <button type="button" aria-label={`Appearance: ${labels[mode]}. Switch to ${labels[nextMode]}`} title={`Appearance: ${labels[mode]}`} onClick={() => onChange(nextMode)} className="grid h-11 w-11 place-items-center text-[var(--admin-theme-text-inverse,var(--text-primary))] hover:bg-[var(--admin-theme-navigation-hover,var(--surface-2))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring,var(--focus))] sm:h-8 sm:w-8">
+      <Icon size={16} aria-hidden="true" />
+    </button>
   );
 }

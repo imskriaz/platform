@@ -5,7 +5,7 @@ import type { MembershipServiceError } from './types';
 export function MembershipPermissionState({ scope }: { scope: 'Platform' | 'Network' }) {
   const __ = useAdminTranslations();
   return (
-    <div className="grid min-h-72 place-items-center border border-[var(--border-strong)] bg-white p-6 text-center">
+    <div className="grid min-h-72 place-items-center border border-[var(--border-strong)] bg-[var(--surface)] p-6 text-center">
       <div className="max-w-md">
         <h2 className="text-base font-semibold text-[var(--text-primary)]">{__('Membership settings unavailable')}</h2>
         <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
@@ -34,7 +34,7 @@ export function MembershipErrorState({
   const serviceError = error as MembershipServiceError;
   if (['network_unavailable', 'request_timeout'].includes(serviceError.code ?? '')) {
     return (
-      <div className="border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="alert">
+      <div className="border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-4 py-3 text-sm text-[var(--warning)]" role="alert">
         <p className="font-semibold">{__('You appear to be offline')}</p>
         <p className="mt-1">{__('Reconnect, then try loading this workspace again.')}</p>
         <Button className="mt-3 rounded-none" size="sm" variant="outline" onClick={onRetry}>{__('Try again')}</Button>
@@ -65,10 +65,10 @@ export function MembershipMutationNotice({
             : ['network_unavailable', 'request_timeout'].includes(code ?? '')
               ? 'The result was not confirmed. Try again; this retry safely uses the same command.'
               : 'The change could not be saved. Review the details and try again.';
-    return <p className="mb-3 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(message)}</p>;
+    return <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(message)}</p>;
   }
   if (success) {
-    return <p className="mb-3 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status">{__(success)}</p>;
+    return <p className="mb-3 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-sm text-[var(--success)]" role="status">{__(success)}</p>;
   }
   return null;
 }
@@ -76,9 +76,9 @@ export function MembershipMutationNotice({
 export function StatusPill({ label, tone }: { label: string; tone: 'positive' | 'warning' | 'neutral' }) {
   const __ = useAdminTranslations();
   const className = tone === 'positive'
-    ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+    ? 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]'
     : tone === 'warning'
-      ? 'border-amber-300 bg-amber-50 text-amber-950'
-      : 'border-slate-300 bg-slate-50 text-slate-700';
+      ? 'border-[var(--warning-border)] bg-[var(--warning-surface)] text-[var(--warning)]'
+      : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)]';
   return <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${className}`}>{__(label)}</span>;
 }

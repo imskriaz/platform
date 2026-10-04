@@ -8,7 +8,7 @@ test('provides one reusable two-column administration editor composition', async
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /export function AdminEditor/);
-  assert.match(source, /xl:grid-cols-\[minmax\(0,1fr\)_280px\]/);
+  assert.match(source, /xl:grid-cols-\[minmax\(0,1fr\)_var\(--site-navigation-width\)\]/);
   assert.match(source, /AdminEditorRegion = 'content' \| 'sidebar'/);
   assert.match(source, /heading && <div className="min-w-0">/);
   assert.doesNotMatch(source, /heading && <div className="mb-/);

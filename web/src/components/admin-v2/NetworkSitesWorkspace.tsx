@@ -103,6 +103,7 @@ export function NetworkSitesWorkspace() {
       name: site.name,
       url: site.url,
       url_aliases: site.url_aliases,
+      url_redirects: site.url_redirects,
       status: site.status as UpdateNetworkSiteInput['status'],
       tagline: site.tagline,
       administration_email: site.administration_email,
@@ -141,11 +142,9 @@ export function NetworkSitesWorkspace() {
                   {site.name}
                 </button>
               </AdminListPrimaryAction>
-              {site.primary && <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">— {__('Root Site')} · {__('Protected')}</span>}
               <AdminListRowActions>
                 <button type="button" onClick={(event) => openEdit(site, event.currentTarget)}>{__('Edit')}</button>
                 <a aria-disabled={!dashboardTarget} className="aria-disabled:pointer-events-none aria-disabled:opacity-50" href={dashboardTarget}>{__('View')}</a>
-                {site.primary && <span className="text-[var(--text-secondary)]">{__('Cannot delete root Site')}</span>}
               </AdminListRowActions>
             </div>
           </div>
@@ -157,7 +156,7 @@ export function NetworkSitesWorkspace() {
       header: 'Address',
       headerClassName: 'w-[39%] px-3 py-2 sm:w-[47%]',
       className: 'break-all px-3 py-2 align-top font-mono text-xs',
-      render: (site) => <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>,
+      render: (site) => <a className="text-[var(--link)] hover:underline" href={site.url}>{site.url}</a>,
     },
     { key: 'status', header: 'Status', headerClassName: 'hidden w-[15%] px-3 py-2 md:table-cell', className: 'hidden px-3 py-2 align-top md:table-cell', render: (site) => __(site.status === 'public' ? 'Public' : 'Private') },
   ];
@@ -166,12 +165,12 @@ export function NetworkSitesWorkspace() {
     <AdminWorkspace
       title="Sites"
       description="Manage Sites in the current Network."
-      help="Each Site has one canonical address. The permanent root Site identifies the Network and must remain public or private."
+      help="Each Site has one canonical address."
       screenOptions={
         <label className="flex items-center gap-3 text-sm">
           {__('Sites per page')}
           <select
-            className="min-h-9 border border-[var(--border-strong)] bg-white px-2"
+            className="min-h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2"
             value={pageSize}
             onChange={(event) => {
               setPageSize(Number(event.target.value));
@@ -199,7 +198,7 @@ export function NetworkSitesWorkspace() {
       action={
         <Button
           ref={createTriggerRef}
-          className="h-11 rounded-none border-[var(--teal-600)] text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] hover:text-[var(--teal-700)] sm:h-8"
+          className="h-11 rounded-none border-[var(--teal-600)] text-[var(--link)] hover:bg-[var(--accent-subtle)] hover:text-[var(--link)] sm:h-8"
           size="sm"
           variant="outline"
           onClick={() => {
@@ -244,7 +243,7 @@ export function NetworkSitesWorkspace() {
             <DialogHeader>
               <DialogTitle>{__('Add Site')}</DialogTitle>
               <DialogDescription>
-                {__('Configure a Site in this Network. Network ownership is set automatically.')}
+                {__('Add a Site and its addresses.')}
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid grid-cols-12 gap-3.5">
@@ -260,7 +259,7 @@ export function NetworkSitesWorkspace() {
                 })}
               />
               {createSite.error && (
-                <p className="col-span-12 border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+                <p className="col-span-12 border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]" role="alert">
                   {__('We could not create this Site. Check the details and try again.')}
                 </p>
               )}
@@ -306,7 +305,7 @@ export function NetworkSitesWorkspace() {
             >
               <DialogHeader>
                 <DialogTitle>{__('Edit Site')}</DialogTitle>
-                <DialogDescription>{__('Update this Site’s details and URL aliases.')}</DialogDescription>
+                <DialogDescription>{__('Update this Site’s details and addresses.')}</DialogDescription>
               </DialogHeader>
               <DialogBody className="grid grid-cols-12 gap-3.5">
                 <SiteConfigurationFields
@@ -315,7 +314,7 @@ export function NetworkSitesWorkspace() {
                   iconURL={editingSite.icon_url}
                   iconEditable={editingSite.id === environment.data?.site_id}
                   rootSite={editingSite.primary}
-                  showCanonicalURL={false}
+                  showCanonicalURL={Boolean(environment.data && editingSite.url !== environment.data.platform_url)}
                   status={editInput.status}
                   value={editInput}
                   onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
@@ -324,15 +323,10 @@ export function NetworkSitesWorkspace() {
                     status: status as UpdateNetworkSiteInput['status'],
                   })}
                 />
-                <div className="col-span-12 border-t border-[var(--border)] pt-4">
-                  {editingSite.primary ? (
-                    <p className="text-sm leading-5 text-[var(--text-secondary)]">
-                      <strong className="text-[var(--text-primary)]">{__('Root Site protected.')}</strong>{' '}
-                      {__('Every Network must retain its root Site, so this Site cannot be deleted.')}
-                    </p>
-                  ) : (
+                {!editingSite.primary && (
+                  <div className="col-span-12 border-t border-[var(--border)] pt-4">
                     <Button
-                      className="h-11 text-red-700 sm:h-10"
+                      className="h-11 text-[var(--danger)] sm:h-10"
                       disabled={updateSite.isPending}
                       type="button"
                       variant="outline"
@@ -343,10 +337,10 @@ export function NetworkSitesWorkspace() {
                     >
                       {__('Delete Site…')}
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
                 {updateSite.error && (
-                  <p className="col-span-12 border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+                  <p className="col-span-12 border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]" role="alert">
                     {__('We could not update this Site. Check the details and try again.')}
                   </p>
                 )}
@@ -375,8 +369,8 @@ export function NetworkSitesWorkspace() {
             </DialogHeader>
             {deleteSite.error && (
               <DialogBody>
-                <p className="border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
-                  {__('We could not delete this Site. Confirm it is not the Network root Site and try again.')}
+                <p className="border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]" role="alert">
+                  We could not delete this Site. Try again.
                 </p>
               </DialogBody>
             )}
@@ -403,7 +397,7 @@ export function NetworkSitesWorkspace() {
       </Dialog>
 
       {sites.isLoading ? (
-        <p className="border border-[var(--border-strong)] bg-white p-5 text-sm text-[var(--text-secondary)]" role="status">
+        <p className="border border-[var(--border-strong)] bg-[var(--surface)] p-5 text-sm text-[var(--text-secondary)]" role="status">
           {__('Loading Sites…')}
         </p>
       ) : sites.data?.items.length === 0 ? (
@@ -447,7 +441,7 @@ function SiteIcon({ iconURL, name }: { iconURL?: string; name: string }) {
 function Notice({ message, onDismiss }: { message: string; onDismiss: () => void }) {
   const __ = useAdminTranslations();
   return (
-    <div className="mb-3 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-emerald-600 bg-white px-3 py-2 text-sm" role="status">
+    <div className="mb-3 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-[var(--success)] bg-[var(--surface)] px-3 py-2 text-sm" role="status">
       <p>{message}</p>
       <button type="button" className="min-h-9 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]" onClick={onDismiss}>
         {__('Dismiss')}

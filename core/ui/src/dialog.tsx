@@ -100,7 +100,7 @@ export const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-base font-semibold text-[var(--text-primary,#1d2327)]', className)}
+    className={cn('break-words text-base font-semibold text-[var(--text-primary,#1d2327)]', className)}
     {...props}
   />
 ));
@@ -123,7 +123,7 @@ export function DialogBody({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4', className)} {...props} />
+    <div className={cn('min-w-0 max-w-full min-h-0 flex-1 overflow-y-auto px-5 py-4', className)} {...props} />
   );
 }
 

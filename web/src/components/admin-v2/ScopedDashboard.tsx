@@ -58,7 +58,7 @@ function DashboardFrame({ area, metrics }: {
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help={`Use this dashboard to enter the most common ${area === 'network' ? 'Network' : 'Site'} administration tasks.`} />
       <AdminPageHeader title="Dashboard" />
-      <section className="max-w-4xl border border-[var(--border-strong)] bg-white" aria-labelledby="at-a-glance-heading">
+      <section className="max-w-4xl border border-[var(--border-strong)] bg-[var(--surface)]" aria-labelledby="at-a-glance-heading">
         <h2 id="at-a-glance-heading" className="border-b border-[var(--border)] px-3 py-2 text-sm font-semibold">{__('At a glance')}</h2>
         <div className="grid sm:grid-cols-2">
           {metrics.map((metric) => (

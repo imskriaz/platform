@@ -63,12 +63,12 @@ export function SiteSettingsWorkspace() {
   return (
     <SettingsMain>
       {update.isSuccess && !dirty && (
-        <p className="mb-4 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900" role="status">
+        <p className="mb-4 border-l-4 border-[var(--success)] bg-[var(--success-surface)] px-3 py-2 text-[13px] text-[var(--success)]" role="status">
           {__('Settings saved.')}
         </p>
       )}
       {update.error && (
-        <p className="mb-4 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-[13px] text-red-900" role="alert">
+        <p className="mb-4 border-l-4 border-[var(--danger)] bg-[var(--danger-surface)] px-3 py-2 text-[13px] text-[var(--danger)]" role="alert">
           {__(siteSettingsError(update.error))}
         </p>
       )}
@@ -111,11 +111,11 @@ export function SiteSettingsWorkspace() {
         <div className="col-span-12 grid gap-1.5">
           <span className="text-[13px] font-medium text-[var(--text-primary)]">{__('Site Icon')}</span>
           <div className="flex items-center gap-3">
-            <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-[var(--border-strong)] bg-white sm:size-20">
+            <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] sm:size-20">
               {draft.icon_url ? (
                 <img src={draft.icon_url} alt={__('Current Site icon')} width={80} height={80} className="size-full object-cover" />
               ) : (
-                <ImageIcon aria-hidden="true" className="size-7 text-slate-400" />
+                <ImageIcon aria-hidden="true" className="size-7 text-[var(--text-muted)]" />
               )}
             </span>
             <div className="flex flex-wrap gap-2">
@@ -123,7 +123,7 @@ export function SiteSettingsWorkspace() {
                 {__(draft.icon_asset_id ? 'Change Site Icon' : 'Choose Site Icon')}
               </Button>
               {draft.icon_asset_id && (
-                <Button type="button" variant="outline" size="sm" className="h-10 rounded-[2px] text-red-700" onClick={() => changeDraft(setDraft, draft, { icon_asset_id: null, icon_url: null }, update.reset)}>
+                <Button type="button" variant="outline" size="sm" className="h-10 rounded-[2px] text-[var(--danger)]" onClick={() => changeDraft(setDraft, draft, { icon_asset_id: null, icon_url: null }, update.reset)}>
                   {__('Remove Site Icon')}
                 </Button>
               )}
@@ -168,7 +168,7 @@ export function SiteSettingsWorkspace() {
             {__(update.isPending ? 'Saving…' : 'Save Changes')}
           </Button>
           {dirty && !update.isPending && (
-            <button type="button" className="min-h-9 px-2 text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(settings.data); update.reset(); }}>
+            <button type="button" className="min-h-9 px-2 text-[var(--link)] hover:underline" onClick={() => { setDraft(settings.data); update.reset(); }}>
               {__('Discard changes')}
             </button>
           )}

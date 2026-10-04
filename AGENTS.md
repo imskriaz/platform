@@ -33,9 +33,25 @@
 - Use shared semantic UI, the typed Site Design System, declarative templates and
   catalog/translation authorities. Fix shared causes; preserve accessible responsive
   states and stable URLs. Follow [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
+- During UI development, run `node tools/platform.mjs dev` as the single source
+  of truth. It uses Vite's live module reload, so do not start a production
+  bundle or keep hand-built `web/dist` and `.web-production-*` copies beside it.
+  Use `node tools/platform.mjs start` only for an explicit production build;
+  the launcher owns cleanup of obsolete generated bundles.
 
 ## Complete and verify
 
+- Deliver requested behavior end to end. A visible control must validate, save,
+  survive reload, and produce its advertised effect through the owning contracts;
+  local-only mock behavior is not completion unless explicitly requested.
+- Keep the full requested scope open until its acceptance gates pass. Do not
+  silently reduce an all-screen audit to one example, weaken tests, bypass
+  translations, or defer authorized dependencies. Report implemented, verified,
+  and remaining work separately; never claim completion with known gaps.
+- After changing UI composition, inspect the rendered result at all required
+  viewports, including newly opened tabs and dialogs. Check width, alignment,
+  whitespace, overflow, and save/reload behavior; source assertions alone do not
+  establish visual or functional acceptance. Follow the owning [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
 - Define the bounded outcome, owners, dependencies, exclusions and acceptance matrix
   before implementation. Finish the whole slice before starting tests.
 - Audit normal, offline, stale, missing, partial, reconnect, retry, duplicate/concurrent,

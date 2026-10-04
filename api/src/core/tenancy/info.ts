@@ -11,6 +11,8 @@ export function tenantInformation(tenant: TenantContext): ApiInfo {
     site_name: tenant.site_name,
     site_icon_url: tenant.site_icon_url,
     url: tenant.url,
+    route_url: `${tenant.origin}${tenant.path_prefix === '/' ? '' : tenant.path_prefix}`,
+    address_type: tenant.address_type ?? 'primary',
     scope: tenant.scope,
     status: tenant.status,
     theme_key: tenant.theme_key ?? builtInThemeRegistry().defaultTheme().key,

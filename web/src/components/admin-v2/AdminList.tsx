@@ -192,7 +192,7 @@ export function AdminListTable<Item, Context = undefined>({
       data-view={activeView}
       data-variant={variant}
       aria-busy={loading || undefined}
-      className="admin-list-table overflow-x-auto border border-[var(--border-strong)] bg-[var(--surface)]"
+      className="admin-list-table min-w-0 max-w-full overflow-x-auto border border-[var(--border-strong)] bg-[var(--surface)]"
     >
       <table
         className={cn(
@@ -725,7 +725,7 @@ export function AdminListPagination({
       </span>
       <button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
         disabled={safeOffset === 0}
         onClick={() => onOffsetChange(Math.max(0, safeOffset - safeLimit))}
       >
@@ -733,7 +733,7 @@ export function AdminListPagination({
       </button>
       <button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
         disabled={safeOffset + safeLimit >= safeTotal}
         onClick={() => onOffsetChange(safeOffset + safeLimit)}
       >

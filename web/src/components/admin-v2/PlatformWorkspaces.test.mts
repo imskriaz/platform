@@ -16,8 +16,8 @@ test('creates a Network atomically with complete root Site configuration', async
   assert.match(source, /rootSite/);
   assert.match(source, /root_site: \{ \.\.\.current\.root_site, locale: default_locale \}/);
   assert.match(source, /root_site: \{ \.\.\.current\.root_site, timezone: default_timezone \}/);
-  assert.match(source, /Both are created together/);
-  assert.match(source, /root Site[\s\S]*cannot be deleted/i);
+  assert.match(source, /Create a Network and its first Site/);
+  assert.doesNotMatch(source, /cannot be deleted/i);
 });
 
 test('creates and edits Networks with an optional parent Network', async () => {
@@ -43,7 +43,8 @@ test('uses full generated Site configuration and protects the permanent root Sit
   assert.match(source, /type UpdateSiteInput/);
   assert.match(source, /useDeletePlatformSite\(\)/);
   assert.match(source, /<SiteConfigurationFields/);
-  assert.match(source, /showCanonicalURL=\{false\}/);
+  assert.match(source, /showCanonicalURL=\{Boolean\(environment\.data && editingSite\.url !== environment\.data\.platform_url\)\}/);
+  assert.match(source, /url_redirects: site\.url_redirects/);
   assert.match(source, /url: site\.url/);
   assert.match(source, /url_aliases: site\.url_aliases/);
   assert.match(source, /status=\{siteInput\.status\}/);
@@ -51,8 +52,7 @@ test('uses full generated Site configuration and protects the permanent root Sit
   assert.match(source, /rootSite=\{editingSite\.primary\}/);
   assert.match(source, /locale: network\?\.default_locale/);
   assert.match(source, /timezone: network\?\.default_timezone/);
-  assert.match(source, /Root Site protected/);
-  assert.match(source, /root Site, so this Site cannot be deleted/);
+  assert.doesNotMatch(source, /Root Site protected|root Site, so this Site cannot be deleted/);
   assert.doesNotMatch(source, /access_mode|Site access/i);
   assert.doesNotMatch(source, /Change primary Site/);
   assert.doesNotMatch(source, /useSetNetworkPrimarySite/);

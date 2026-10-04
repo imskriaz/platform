@@ -18,7 +18,7 @@ export function ExtensionReleaseChannelSelect({
   return <label className={`flex items-center gap-2 text-sm${compact ? '' : ' mb-3'}`}>
     {translate('Release channel')}
     <select
-      className={`${compact ? 'h-8' : 'h-9'} border border-[var(--border-strong)] bg-white px-2`}
+      className={`${compact ? 'h-8' : 'h-9'} border border-[var(--border-strong)] bg-[var(--surface)] px-2`}
       value={channel}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value as ExtensionUpdateChannel)}

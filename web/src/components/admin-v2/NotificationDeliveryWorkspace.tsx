@@ -343,7 +343,7 @@ function ChannelCard({ area, channel, disabled, onEdit, onManageConnection, onRe
     (provider) => provider.driver_key === channel.driver_key,
   );
   return (
-    <section className="flex h-full flex-col border border-[var(--border-strong)] bg-white p-4 shadow-sm" aria-labelledby={`${channel.channel_type}-channel-title`}>
+    <section className="flex h-full flex-col border border-[var(--border-strong)] bg-[var(--surface)] p-4 shadow-sm" aria-labelledby={`${channel.channel_type}-channel-title`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-[var(--text-primary)]" id={`${channel.channel_type}-channel-title`}>
@@ -361,7 +361,7 @@ function ChannelCard({ area, channel, disabled, onEdit, onManageConnection, onRe
       </div>
 
       {blocked && (
-        <p className="mt-3 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
+        <p className="mt-3 border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs leading-5 text-[var(--warning)]">
           This Network override blocks inherited delivery.
         </p>
       )}
@@ -411,10 +411,10 @@ function ChannelCard({ area, channel, disabled, onEdit, onManageConnection, onRe
 function ReadinessBadge({ channel }: { channel: ChannelConfiguration }) {
   const label = channel.available ? 'Ready' : channel.status === 'disabled' ? 'Disabled' : 'Needs attention';
   const className = channel.available
-    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+    ? 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]'
     : channel.status === 'disabled'
-      ? 'border-slate-200 bg-slate-100 text-slate-700'
-      : 'border-amber-200 bg-amber-50 text-amber-900';
+      ? 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)]'
+      : 'border-[var(--warning-border)] bg-[var(--warning-surface)] text-[var(--warning)]';
   return <span className={`rounded-full border px-2 py-1 text-[11px] font-semibold ${className}`}>{label}</span>;
 }
 
@@ -517,7 +517,7 @@ function ChannelEditor({ area, channel, draft, error, pending, dirty, onChange, 
               onChange={(status) => updateDraft({ status: text(status) as ChannelDraft['status'] })}
             />
             {area === 'network' && draft.status === 'disabled' && (
-              <p className="text-xs leading-5 text-amber-800">A disabled Network override blocks inherited delivery.</p>
+              <p className="text-xs leading-5 text-[var(--warning)]">A disabled Network override blocks inherited delivery.</p>
             )}
 
             <AdminFormControl
@@ -577,7 +577,7 @@ function ChannelEditor({ area, channel, draft, error, pending, dirty, onChange, 
                 </div>
               )}
               {draft.credentialAction === 'clear' && (
-                <p className="mt-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
+                <p className="mt-2 border-l-4 border-[var(--warning-border)] bg-[var(--warning-surface)] px-3 py-2 text-xs leading-5 text-[var(--warning)]">
                   Clearing removes the saved credential. Disable delivery before saving this change.
                 </p>
               )}
@@ -625,16 +625,16 @@ function RevertDialog({ channel, error, pending, onClose, onConfirm }: {
 
 function Notice({ tone, children }: { tone: 'success' | 'warning' | 'error'; children: React.ReactNode }) {
   const classes = tone === 'success'
-    ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+    ? 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]'
     : tone === 'warning'
-      ? 'border-amber-500 bg-amber-50 text-amber-950'
-      : 'border-red-600 bg-red-50 text-red-900';
+      ? 'border-[var(--warning-border)] bg-[var(--warning-surface)] text-[var(--warning)]'
+      : 'border-[var(--danger-border)] bg-[var(--danger-surface)] text-[var(--danger)]';
   return <div className={`mb-4 border-l-4 px-3 py-2 text-[13px] leading-5 ${classes}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div>;
 }
 
 
 function ChannelLoadingState() {
-  return <div className="grid max-w-6xl gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading notification delivery settings" aria-busy="true">{channelTypes.map((type) => <div key={type} className="h-64 animate-pulse border border-[var(--border)] bg-white p-4"><div className="h-5 w-24 rounded bg-slate-200" /><div className="mt-6 h-3 w-full rounded bg-slate-100" /><div className="mt-3 h-3 w-2/3 rounded bg-slate-100" /></div>)}</div>;
+  return <div className="grid max-w-6xl gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading notification delivery settings" aria-busy="true">{channelTypes.map((type) => <div key={type} className="h-64 animate-pulse border border-[var(--border)] bg-[var(--surface)] p-4"><div className="h-5 w-24 rounded bg-[var(--surface-2)]" /><div className="mt-6 h-3 w-full rounded bg-[var(--surface-2)]" /><div className="mt-3 h-3 w-2/3 rounded bg-[var(--surface-2)]" /></div>)}</div>;
 }
 
 function channelDraft(channel: ChannelConfiguration): ChannelDraft {

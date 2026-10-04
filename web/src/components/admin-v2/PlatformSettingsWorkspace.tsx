@@ -12,7 +12,7 @@ export function PlatformSettingsWorkspace() {
       <AdminPageHeader
         title="Settings"
       />
-      <section className="max-w-2xl border border-[var(--border-strong)] bg-white p-5 shadow-sm">
+      <section className="min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] p-5 shadow-sm">
         <h2 className="text-base font-semibold text-[var(--text-primary)]">
           {__('Deployment-managed settings')}
         </h2>

@@ -44,6 +44,8 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
     site_name: tenant.site_name,
     site_icon_url: null,
     url: tenant.url,
+    route_url: tenant.origin,
+    address_type: 'primary',
     scope: 'site',
     status: 'public',
     theme_key: 'twentytwentyfive',
@@ -181,4 +183,16 @@ test('accepts same-origin cookie mutations and Origin-less Bearer mutations', as
   assert.equal(sameOrigin.status, 204);
   assert.equal(bearer.status, 204);
   assert.equal(authenticationCalls, 2);
+});
+
+
+test('redirect addresses preserve API paths and queries before invoking a service', async () => {
+  const response = await routeApiRequest(
+    new Request('http://platform.localhost:3000/api/v1/theme-assets?version=2', { headers: { host: 'platform.localhost:3000' } }),
+    ['theme-assets'],
+    async () => ({ ...tenant, url: 'https://canonical.example.com/community', address_type: 'redirect' }),
+  );
+  assert.equal(response.status, 307);
+  assert.equal(response.headers.get('location'), 'https://canonical.example.com/api/v1/theme-assets?version=2');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
 });

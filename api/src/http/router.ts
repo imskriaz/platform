@@ -89,6 +89,13 @@ async function routeRequest(
     return apiError(403, 'request_origin_invalid', 'The request could not be verified.');
   }
   if (operation.contract.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
+  if (resolved.tenant.address_type === 'redirect') {
+    const destination = new URL(resolved.tenant.url);
+    const source = new URL(request.url);
+    destination.pathname = source.pathname;
+    destination.search = source.search;
+    return new Response(null, { status: 307, headers: { Location: destination.href, 'Cache-Control': 'no-store' } });
+  }
   if ((PLUGIN_RECORD_OPERATIONS as readonly string[]).includes(operation.contract.operationId)) {
     const runtime = await publicRuntime();
     return routePluginRecordOperation(operation.contract.operationId as PluginRecordOperationId, request, resolved.tenant,

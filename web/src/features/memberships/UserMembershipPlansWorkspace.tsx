@@ -183,8 +183,8 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
           <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.description || durationLabel(item.durationDays)}</p>
           {access.canManage && (
             <AdminListRowActions>
-              <button type="button" className="text-[var(--teal-700)]" onClick={() => editPlan(item)}>Edit</button>
-              {item.activeMemberships === 0 && <button type="button" className="text-red-700" onClick={() => {
+              <button type="button" className="text-[var(--link)]" onClick={() => editPlan(item)}>Edit</button>
+              {item.activeMemberships === 0 && <button type="button" className="text-[var(--danger)]" onClick={() => {
                 setMutationError(null);
                 setRemoving(item);
               }}>Remove</button>}
@@ -243,7 +243,7 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
       filterControls={access.canView ? (
         <AdminListFilters label="Plan status">
           {(['all', 'draft', 'active', 'archived'] as const).map((next) => (
-            <button key={next} type="button" aria-pressed={filter === next} className={filter === next ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'} onClick={() => {
+            <button key={next} type="button" aria-pressed={filter === next} className={filter === next ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--link)] hover:underline'} onClick={() => {
               setFilter(next);
               setOffset(0);
             }}>{next === 'all' ? 'All' : planStatusLabel(next)}</button>
@@ -332,7 +332,7 @@ function MembershipPlanEditor({ access, draft, dirty, saving, error, options, on
           </label>
           <label className="grid gap-1 text-[13px] font-semibold" htmlFor="user-membership-plan-description">
             Description
-            <textarea id="user-membership-plan-description" className="min-h-28 rounded-none border border-[var(--border-strong)] bg-white p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" disabled={!access.canManage || saving} maxLength={1000} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+            <textarea id="user-membership-plan-description" className="min-h-28 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" disabled={!access.canManage || saving} maxLength={1000} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
           </label>
           <label className="grid gap-1 text-[13px] font-semibold" htmlFor="user-membership-plan-duration">
             Duration in days
@@ -362,19 +362,19 @@ function MembershipPlanEditor({ access, draft, dirty, saving, error, options, on
       description: 'An active membership applies this role effect. It does not change the Role definition.',
       content: (
         <div className="space-y-4 p-3">
-          <div className="border-l-4 border-[#72aee6] bg-[#f0f6fc] px-3 py-2 text-xs leading-5 text-slate-800">
+          <div className="border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-xs leading-5 text-[var(--text-primary)]">
             Eligible user → active membership → assigned role
           </div>
           <label className="grid gap-1 text-xs font-semibold" htmlFor="membership-role">
             Role while active
-            <select id="membership-role" className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={!access.canManage || saving} value={draft.roleKey} onChange={(event) => onChange({ ...draft, roleKey: event.target.value })}>
+            <select id="membership-role" className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" disabled={!access.canManage || saving} value={draft.roleKey} onChange={(event) => onChange({ ...draft, roleKey: event.target.value })}>
               <option value="">Select a role</option>
               {options.data?.roles.map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}
             </select>
           </label>
           <label className="grid gap-1 text-xs font-semibold" htmlFor="membership-expiry-role">
             Role after membership ends
-            <select id="membership-expiry-role" className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={!access.canManage || saving} value={draft.expiryRoleKey} onChange={(event) => onChange({ ...draft, expiryRoleKey: event.target.value })}>
+            <select id="membership-expiry-role" className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" disabled={!access.canManage || saving} value={draft.expiryRoleKey} onChange={(event) => onChange({ ...draft, expiryRoleKey: event.target.value })}>
               <option value="">Select a role</option>
               {options.data?.roles.map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}
             </select>
@@ -391,7 +391,7 @@ function MembershipPlanEditor({ access, draft, dirty, saving, error, options, on
         <div className="space-y-3 p-3">
           <label className="grid gap-1 text-xs font-semibold" htmlFor="membership-plan-status">
             Status
-            <select id="membership-plan-status" className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={!access.canManage || saving} value={draft.status} onChange={(event) => onChange({ ...draft, status: event.target.value as UserMembershipPlanStatus })}>
+            <select id="membership-plan-status" className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" disabled={!access.canManage || saving} value={draft.status} onChange={(event) => onChange({ ...draft, status: event.target.value as UserMembershipPlanStatus })}>
               <option value="draft">Draft</option>
               <option value="active">Active</option>
               <option value="archived">Archived</option>

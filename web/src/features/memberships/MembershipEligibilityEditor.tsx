@@ -40,11 +40,11 @@ export function MembershipEligibilityEditor({
           </p>
         </div>
         {value.rules.length > 1 && (
-          <label className="grid gap-1 text-xs font-semibold" htmlFor="membership-condition-match">
+          <label className="grid min-w-0 gap-1 text-xs font-semibold" htmlFor="membership-condition-match">
             {__('Matching')}
             <select
               id="membership-condition-match"
-              className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
+              className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9"
               disabled={disabled}
               value={value.match}
               onChange={(event) => onChange({ ...value, match: event.target.value as MembershipEligibility['match'] })}
@@ -57,11 +57,11 @@ export function MembershipEligibilityEditor({
       </div>
 
       {fields.length === 0 ? (
-        <p className="mt-4 border border-dashed border-[var(--border-strong)] bg-white p-3 text-sm text-[var(--text-secondary)]">
+        <p className="mt-4 border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)]">
           {__('No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions.')}
         </p>
       ) : value.rules.length === 0 ? (
-        <div className="mt-4 border border-dashed border-[var(--border-strong)] bg-white p-4 text-center">
+        <div className="mt-4 border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-4 text-center">
           <p className="text-sm font-semibold">{__('Available to every Network member')}</p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">{__('Add a condition to limit who can take this membership.')}</p>
           <Button className="mt-3 h-11 rounded-none sm:h-9" size="sm" variant="outline" disabled={disabled} onClick={addRule}>{__('Add condition')}</Button>
@@ -105,29 +105,29 @@ function EligibilityRule({ rule, fields, disabled, onChange, onRemove }: {
   const operator: ConditionOperator = operators.includes(rule.operator) ? rule.operator : (operators[0] ?? 'equals');
   const expectsValue = !['is_empty', 'is_not_empty'].includes(operator);
   return (
-    <div className="grid gap-2 border border-[var(--border)] bg-slate-50 p-3 md:grid-cols-[minmax(10rem,1.2fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] md:items-end">
-      <label className="grid gap-1 text-xs font-semibold">
+    <div className="grid min-w-0 gap-2 border border-[var(--border)] bg-[var(--surface-2)] p-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+      <label className="grid min-w-0 gap-1 text-xs font-semibold">
         {__('Eligibility fact')}
-        <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={field.key} onChange={(event) => {
+        <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" disabled={disabled} value={field.key} onChange={(event) => {
           const nextField = fields.find((candidate) => candidate.key === event.target.value);
           if (nextField) onChange(newRule(nextField));
         }}>
           {fields.map((field) => <option key={field.key} value={field.key}>{__(eligibilitySourceLabel(field.source))} · {field.label}</option>)}
         </select>
       </label>
-      <label className="grid gap-1 text-xs font-semibold">
+      <label className="grid min-w-0 gap-1 text-xs font-semibold">
         {__('Comparison')}
-        <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={operator} onChange={(event) => onChange(ruleWithOperator(field, event.target.value as ConditionOperator))}>
+        <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" disabled={disabled} value={operator} onChange={(event) => onChange(ruleWithOperator(field, event.target.value as ConditionOperator))}>
           {operators.map((candidate) => <option key={candidate} value={candidate}>{__(operatorLabel(candidate))}</option>)}
         </select>
       </label>
       {expectsValue ? (
-        <label className="grid gap-1 text-xs font-semibold">
+        <label className="grid min-w-0 gap-1 text-xs font-semibold">
           {__('Value')}
           <EligibilityValueInput field={field} operator={operator} value={rule.value} disabled={disabled} onChange={(nextValue) => onChange({ field_key: field.key, operator, value: nextValue })} />
         </label>
       ) : <span className="hidden md:block" />}
-      <Button className="h-11 rounded-none text-red-700 md:px-2 sm:h-9" size="sm" variant="ghost" disabled={disabled} onClick={onRemove}>{__('Remove')}</Button>
+      <Button className="h-11 rounded-none text-[var(--danger)] md:px-2 sm:h-9" size="sm" variant="ghost" disabled={disabled} onClick={onRemove}>{__('Remove')}</Button>
     </div>
   );
 }
@@ -145,7 +145,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
     return (
       <select
         multiple
-        className="min-h-24 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 py-1 font-normal"
+        className="min-h-24 min-w-0 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1 font-normal"
         disabled={disabled}
         value={selected}
         onChange={(event) => onChange([...event.currentTarget.selectedOptions].map((option) => option.value))}
@@ -156,7 +156,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   }
   if (field.choices.length) {
     return (
-      <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={conditionValue(value)} onChange={(event) => onChange(event.target.value)}>
+      <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" disabled={disabled} value={conditionValue(value)} onChange={(event) => onChange(event.target.value)}>
         <option value="">{__('Select a value')}</option>
         {field.choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select>
@@ -164,7 +164,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   }
   if (field.valueKind === 'boolean') {
     return (
-      <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={String(value ?? false)} onChange={(event) => onChange(event.target.value === 'true')}>
+      <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal sm:h-9" disabled={disabled} value={String(value ?? false)} onChange={(event) => onChange(event.target.value === 'true')}>
         <option value="true">{__('True')}</option>
         <option value="false">{__('False')}</option>
       </select>
@@ -173,7 +173,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   if (field.valueKind === 'integer' || field.valueKind === 'decimal') {
     return (
       <Input
-        className="h-11 min-w-0 rounded-none bg-white font-normal sm:h-9"
+        className="h-11 min-w-0 rounded-none bg-[var(--surface)] font-normal sm:h-9"
         disabled={disabled}
         inputMode={field.valueKind === 'integer' ? 'numeric' : 'decimal'}
         step={field.valueKind === 'integer' ? 1 : 'any'}
@@ -186,7 +186,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   if (field.valueKind === 'timestamp') {
     return (
       <Input
-        className="h-11 min-w-0 rounded-none bg-white font-normal sm:h-9"
+        className="h-11 min-w-0 rounded-none bg-[var(--surface)] font-normal sm:h-9"
         disabled={disabled}
         type="datetime-local"
         value={timestampInputValue(value)}
@@ -196,7 +196,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   }
   return (
     <Input
-      className="h-11 min-w-0 rounded-none bg-white font-normal sm:h-9"
+      className="h-11 min-w-0 rounded-none bg-[var(--surface)] font-normal sm:h-9"
       disabled={disabled}
       value={conditionValue(value)}
       onChange={(event) => onChange(parseTextValue(operator, event.target.value))}

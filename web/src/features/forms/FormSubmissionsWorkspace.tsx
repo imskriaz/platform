@@ -56,13 +56,13 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
       title={title}
       description="Review responses received by this form."
       help="Responses are read-only. Each row shows when a response arrived and how many answers it contains."
-      action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] sm:min-h-8">{__('Edit form')}</Link>}
+      action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:min-h-8">{__('Edit form')}</Link>}
       listControls={<AdminListToolbar label="Responses" total={submissions.data?.page.total} />}
     >
       {form.error ? (
         <ErrorState title={__('Form unavailable')} onRetry={() => form.refetch()} />
       ) : submissions.isLoading || form.isLoading ? (
-        <p className="border border-[var(--border-strong)] bg-white py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading responses…')}</p>
+        <p className="border border-[var(--border-strong)] bg-[var(--surface)] py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading responses…')}</p>
       ) : submissions.error ? (
         <ErrorState title={__('Responses unavailable')} onRetry={() => submissions.refetch()} />
       ) : submissions.data?.items.length === 0 ? (

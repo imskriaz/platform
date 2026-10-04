@@ -60,7 +60,7 @@ export function AdminScreenMeta({
       </div>
       {panel && (
         <section
-          className="border-b border-[var(--border-strong)] bg-white px-4 py-4 text-[13px] leading-5 text-[var(--text-secondary)] sm:px-5"
+          className="border-b border-[var(--border-strong)] bg-[var(--surface)] px-4 py-4 text-[13px] leading-5 text-[var(--text-secondary)] sm:px-5"
           id={panelId}
           aria-label={__(panel === 'help' ? 'Help' : 'Screen options')}
         >
@@ -94,7 +94,7 @@ function ScreenMetaButton({
       type="button"
       aria-controls={controls}
       aria-expanded={expanded}
-      className="-ml-px flex min-h-11 items-center gap-1 border border-t-0 border-[var(--border-strong)] bg-white px-3 text-[13px] text-[var(--text-secondary)] hover:bg-slate-50 hover:text-[var(--teal-700)] focus-visible:relative focus-visible:z-10 sm:h-8 sm:min-h-8 sm:px-3 sm:text-xs"
+      className="-ml-px flex min-h-11 items-center gap-1 border border-t-0 border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus-visible:relative focus-visible:z-10 sm:h-8 sm:min-h-8 sm:px-3 sm:text-xs"
       onClick={onClick}
     >
       {children}

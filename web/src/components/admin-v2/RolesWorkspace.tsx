@@ -147,7 +147,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       <label className="sr-only" htmlFor="role-bulk-action">{__('Bulk actions')}</label>
       <select
         id="role-bulk-action"
-        className="h-11 min-w-36 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-8"
+        className="h-11 min-w-36 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8"
         defaultValue="delete"
       >
         <option value="delete">{__('Delete')}</option>
@@ -170,7 +170,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
   const columns: Array<AdminListColumn<(typeof items)[number]>> = [
     {
       key: 'role', header: __('Role'), primary: true, headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top',
-      render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{roleText(role, role.name)}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{roleText(role, role.description)}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{__(role.editable ? 'Edit' : 'View')}</SiteLink>{role.deletable && <button type="button" className="text-red-700" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>{__(role.plugin_owner ? 'Reset' : 'Delete')}</button>}</AdminListRowActions></>,
+      render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{roleText(role, role.name)}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{roleText(role, role.description)}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{__(role.editable ? 'Edit' : 'View')}</SiteLink>{role.deletable && <button type="button" className="text-[var(--danger)]" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>{__(role.plugin_owner ? 'Reset' : 'Delete')}</button>}</AdminListRowActions></>,
     },
     { key: 'capabilities', header: __('Capabilities'), className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.capability_count },
     { key: 'allowed', header: __('Allowed actions'), className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.allowed_action_count },
@@ -191,7 +191,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
     >
       {roles.isLoading && <LoadingState message={__('Loading roles…')} />}
       {roles.error && <ErrorState title={__('Roles unavailable')} onRetry={() => roles.refetch()} />}
-      {error && <div className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(error)}</div>}
+      {error && <div className="mb-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(error)}</div>}
       {roles.data?.items.length === 0 && <AdminListEmpty title={__('No roles found')} description={__('Add the first role for this administration level.')} />}
       {roles.data && roles.data.items.length > 0 && (
         <>
@@ -227,7 +227,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
               {items.some((role) => deleteKeys.includes(role.key) && role.plugin_owner) ? __('Plugin roles keep their declarations. Removing them clears local permissions; other roles are deleted.') : __('Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted.')}
             </DialogDescription>
           </DialogHeader>
-          {error && <DialogBody><p className="text-sm text-red-700" role="alert">{__(error)}</p></DialogBody>}
+          {error && <DialogBody><p className="text-sm text-[var(--danger)]" role="alert">{__(error)}</p></DialogBody>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteKeys([])}>{__('Cancel')}</Button>
             <Button type="button" variant="destructive" disabled={deleting} onClick={confirmDelete}>
@@ -299,7 +299,7 @@ function CreateRoleDialog({
               <label className="mb-1 block text-sm font-medium" htmlFor="new-role-description">{__('Description')}</label>
               <textarea
                 id="new-role-description"
-                className="min-h-20 w-full rounded-none border border-[var(--border-strong)] bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+                className="min-h-20 w-full rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
                 maxLength={240}
                 value={description}
                 onChange={(event) => onDescriptionChange(event.target.value)}
@@ -309,7 +309,7 @@ function CreateRoleDialog({
               <label className="mb-1 block text-sm font-medium" htmlFor="new-role-base">{__('Start with')}</label>
               <select
                 id="new-role-base"
-                className="h-11 w-full rounded-none border border-[var(--border-strong)] bg-white px-3 text-sm"
+                className="h-11 w-full rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm"
                 value={baseRoleKey}
                 onChange={(event) => onBaseRoleChange(event.target.value as RoleKey)}
               >
@@ -329,7 +329,7 @@ function CreateRoleDialog({
             <p id="new-role-default-help" className="-mt-3 text-xs leading-4 text-[var(--text-secondary)]">
               {__('Selecting this replaces the current signed-in default when the role is created.')}
             </p>
-            {error && <p className="text-sm text-red-700" role="alert">{__(error)}</p>}
+            {error && <p className="text-sm text-[var(--danger)]" role="alert">{__(error)}</p>}
           </form>
         </DialogBody>
         <DialogFooter>
@@ -463,7 +463,7 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
       {role.error && <ErrorState title="Role unavailable" onRetry={() => role.refetch()} />}
       {role.data && (
         <>
-          <section className="mb-3 flex flex-col gap-2 border border-[var(--border-strong)] bg-white px-3 py-2 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <section className="mb-3 flex flex-col gap-2 border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm">
               <strong>{scopeLabel(area)} policy.</strong>{' '}
               {role.data.reserved
@@ -489,13 +489,13 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
           </section>
 
           {notice && (
-            <div className="mb-3 flex items-start gap-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status">
+            <div className="mb-3 flex items-start gap-2 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-sm text-[var(--success)]" role="status">
               <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <p>{notice}</p>
             </div>
           )}
           {error && (
-            <div className="mb-3 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{error}</div>
+            <div className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{error}</div>
           )}
 
           <AdminEditor
@@ -518,7 +518,7 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
           />
 
           {role.data.editable && (
-            <div className="sticky bottom-0 mt-3 flex items-center justify-end gap-3 border border-[var(--border-strong)] bg-white/95 px-3 py-2 shadow-[0_-2px_8px_rgb(15_23_42/0.08)] backdrop-blur">
+            <div className="sticky bottom-0 mt-3 flex items-center justify-end gap-3 border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--surface)_95%,transparent)] px-3 py-2 shadow-[0_-2px_8px_rgb(15_23_42/0.08)] backdrop-blur">
               <p className="mr-auto text-xs text-[var(--text-secondary)]" aria-live="polite">
                 {changedCount === 0 ? 'No unsaved changes.' : `${changedCount} unsaved ${changedCount === 1 ? 'change' : 'changes'}.`}
               </p>
@@ -575,7 +575,7 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
                 </li>
               ))}
             </ul>
-            {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
+            {error && <p className="mt-3 text-sm text-[var(--danger)]" role="alert">{error}</p>}
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={updateRole.isPending} onClick={() => setConfirmOpen(false)}>Cancel</Button>
@@ -689,7 +689,7 @@ function roleEditorPanels({
                 <label className="mb-1 block text-xs font-medium" htmlFor="role-description">Description</label>
                 <textarea
                   id="role-description"
-                  className="min-h-20 w-full rounded-none border border-[var(--border-strong)] bg-white px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+                  className="min-h-20 w-full rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
                   maxLength={240}
                   value={draftDescription}
                   disabled={pending}
@@ -728,7 +728,7 @@ function roleEditorPanels({
           </dl>
           {role.deletable && (
             <div className="border-t border-[var(--border)] p-3">
-              <Button type="button" variant="link" size="sm" className="h-auto min-h-0 rounded-none p-0 text-red-700" onClick={onDelete}>
+              <Button type="button" variant="link" size="sm" className="h-auto min-h-0 rounded-none p-0 text-[var(--danger)]" onClick={onDelete}>
                 {translate(role.plugin_owner ? 'Reset' : 'Delete')}
               </Button>
             </div>
@@ -790,7 +790,7 @@ function RoleActionCheckbox({
         <button
           id={sourceID}
           type="button"
-          className="text-[10px] leading-3 text-[var(--teal-700)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+          className="text-[10px] leading-3 text-[var(--link)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
           disabled={pending}
           onClick={() => onChange('inherit')}
         >

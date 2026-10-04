@@ -18,17 +18,21 @@ export class NetworkReparentBlockedError extends NetworkManagementInputError {}
 
 export class NetworkManagementService {
   private readonly runTransaction: Runner;
-  private readonly platformURL: string;
+  private readonly platformURLOverride: string | undefined;
   private readonly languageManifests: readonly LanguageManifest[];
 
   constructor(
     runTransaction: Runner = withTransaction,
-    platformURL = process.env.PLATFORM_URL ?? '',
+    platformURL?: string,
     languageManifests: readonly LanguageManifest[] = [],
   ) {
     this.runTransaction = runTransaction;
-    this.platformURL = platformURL;
+    this.platformURLOverride = platformURL;
     this.languageManifests = languageManifests;
+  }
+
+  private get platformURL(): string {
+    return this.platformURLOverride ?? process.env.PLATFORM_URL ?? '';
   }
 
   async createNetwork(tenant: TenantContext, actor: Actor, input: CreateNetworkInput): Promise<Resource> {
@@ -102,9 +106,10 @@ export class NetworkManagementService {
   async createPlatformSite(tenant: TenantContext, actor: Actor, input: CreateSiteInput): Promise<Resource> {
     requirePlatform(actor);
     requireId(input.network_id);
-    const config = normalizeSite(input, false);
+    const { network_id: networkId, ...configuration } = input;
+    const config = normalizeSite(configuration, false);
     return this.runTransaction(context(tenant, actor), (client) =>
-      createSite(client, input.network_id, config, input.status, false, this.languageManifests),
+      createSite(client, networkId, config, input.status, false, this.languageManifests),
     );
   }
 
@@ -169,6 +174,18 @@ export class NetworkManagementService {
       `, [siteId, networkId]);
       const current = row.rows[0];
       if (!current) throw new Error('Site was not found.');
+      if (siteId === tenant.site_id && tenant.origin && tenant.path_prefix) {
+        const activeURL = normalizeSiteURL(`${tenant.origin}${tenant.path_prefix}`).url;
+        const active = await client.query<{ exists: boolean }>(`
+          SELECT EXISTS(SELECT 1 FROM site_meta
+            WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT
+              AND LEFT(meta_key,10)='url_alias.' AND value_text=$3) AS exists
+        `, [current.network_id, siteId, activeURL]);
+        if ((current.url === activeURL || active.rows[0]?.exists)
+          && config.url !== activeURL && !config.url_aliases.includes(activeURL)) {
+          throw new NetworkManagementInputError('The address currently in use must remain available.');
+        }
+      }
       if (current.is_primary && !siteIsAvailable(input.status)) throw new NetworkManagementInputError('The root Site must remain available.');
       if (this.platformURL && current.url === this.platformURL && (config.url !== current.url || !siteIsAvailable(input.status))) throw new NetworkManagementInputError('The configured Platform Site must remain available.');
       if (this.languageManifests.length && !await primaryLocaleIsActive(
@@ -350,7 +367,7 @@ async function validateNetworkReparent(
 function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput | CreateNetworkSiteInput | UpdateSiteInput | UpdateNetworkSiteInput, creation: boolean) {
   const value = input as CreateNetworkInput['root_site'];
   const allowedKeys = new Set([
-    'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone',
+    'name', 'url', 'url_aliases', 'url_redirects', 'tagline', 'administration_email', 'phone',
     'status', 'locale', 'timezone', 'date_format', 'icon_asset_id',
   ]);
   if (Object.keys(value).some((key) => !allowedKeys.has(key))) {
@@ -358,9 +375,16 @@ function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput 
   }
   let url: string;
   let aliases: string[];
+  let redirects: string[];
+  if (!Array.isArray(value.url_aliases) || !Array.isArray(value.url_redirects)
+    || value.url_aliases.length + value.url_redirects.length > 20
+    || [...value.url_aliases, ...value.url_redirects].some((address) => typeof address !== 'string')) {
+    throw new NetworkManagementInputError('Provide up to 20 alternate addresses.');
+  }
   try {
     url = normalizeSiteURL(value.url).url;
     aliases = value.url_aliases.map((alias: string) => normalizeSiteURL(alias).url);
+    redirects = value.url_redirects.map((redirect: string) => normalizeSiteURL(redirect).url);
   } catch {
     throw new NetworkManagementInputError('The Site URL is invalid.');
   }
@@ -368,8 +392,7 @@ function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput 
   requireLocale(value.locale);
   requireTimezone(value.timezone);
   if (!creation && value.icon_asset_id !== null && value.icon_asset_id !== undefined) requireId(value.icon_asset_id);
-  if (value.url_aliases.length > 20) throw new NetworkManagementInputError('Too many URL aliases.');
-  if (new Set([url, ...aliases]).size !== aliases.length + 1) throw new NetworkManagementInputError('URL aliases must be unique.');
+  if (new Set([url, ...aliases, ...redirects]).size !== aliases.length + redirects.length + 1) throw new NetworkManagementInputError('Addresses must be unique.');
   const tagline = value.tagline.trim();
   const administrationEmail = value.administration_email.trim();
   const phone = normalizePhone(value.phone);
@@ -382,6 +405,7 @@ function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput 
     name: value.name.trim(),
     url,
     url_aliases: aliases,
+    url_redirects: redirects,
     tagline,
     administration_email: administrationEmail,
     phone,
@@ -444,6 +468,9 @@ async function updateSite(
     `, [config.icon_asset_id, siteId]);
     if (!asset.rows[0]?.valid) throw new NetworkManagementInputError('The icon asset is invalid.');
   }
+  // Remove alternate rows before promoting an alias to the primary URL; the
+  // database collision trigger otherwise correctly rejects the old row.
+  await client.query(`DELETE FROM site_meta WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND LEFT(meta_key,10)='url_alias.'`, [networkId, siteId]);
   const updated = await client.query(`
     UPDATE sites
     SET name = $2, url = $3, status = $4, default_locale = $5,
@@ -460,12 +487,13 @@ async function replaceConfiguration(
   siteId: string,
   config: ReturnType<typeof normalizeSite>,
 ): Promise<void> {
-  await client.query(`DELETE FROM site_meta WHERE site_id = $1::BIGINT AND meta_key LIKE 'url_alias.%'`, [siteId]);
-  for (const [index, alias] of config.url_aliases.entries()) {
+  await client.query(`DELETE FROM site_meta WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND LEFT(meta_key,10)='url_alias.'`, [networkId, siteId]);
+  const addresses = [...config.url_aliases.map((url) => ({ url, type: 'alias' })), ...config.url_redirects.map((url) => ({ url, type: 'redirect' }))];
+  for (const [index, address] of addresses.entries()) {
     await client.query(`
-      INSERT INTO site_meta(network_id, site_id, meta_key, value_kind, value_text)
-      VALUES($1::BIGINT, $2::BIGINT, $3, 'text', $4)
-    `, [networkId, siteId, `url_alias.${String(index + 1).padStart(3, '0')}`, alias]);
+      INSERT INTO site_meta(network_id, site_id, meta_key, value_kind, value_text, address_type)
+      VALUES($1::BIGINT, $2::BIGINT, $3, 'text', $4, $5)
+    `, [networkId, siteId, `url_alias.${String(index + 1).padStart(3, '0')}`, address.url, address.type]);
   }
   const settings = {
     tagline: config.tagline,

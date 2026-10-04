@@ -29,8 +29,8 @@ export function PdfExportPreview({ open, draft, onClose }: { open: boolean; draf
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#f0f0f1] print:static print:overflow-visible print:bg-white" role="dialog" aria-label={__('PDF export preview')}>
       <div className="mx-auto flex min-h-screen w-full max-w-[1100px] flex-col gap-3 p-4 sm:p-6 print:block print:max-w-none print:p-0">
         <div className="flex items-center justify-between gap-3 print:hidden">
-          <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] px-2 text-[13px] font-medium text-[var(--teal-700)] hover:bg-white" onClick={onClose}><ArrowLeft size={15} aria-hidden="true" /> {__('Back to builder')}</button>
-          <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] bg-[var(--teal-600)] px-3 text-[13px] font-semibold text-white hover:bg-[var(--teal-700)]" onClick={() => window.print()}><Download size={15} aria-hidden="true" /> {__('Export PDF')}</button>
+          <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] px-2 text-[13px] font-medium text-[var(--link)] hover:bg-white" onClick={onClose}><ArrowLeft size={15} aria-hidden="true" /> {__('Back to builder')}</button>
+          <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] bg-[var(--accent-strong)] px-3 text-[13px] font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-strong)]" onClick={() => window.print()}><Download size={15} aria-hidden="true" /> {__('Export PDF')}</button>
         </div>
         <p className="text-[13px] text-[var(--text-secondary)] print:hidden">{__('The same fields are shown in a print-ready layout. Choose “Save as PDF” in the print dialog.')}</p>
         <article className="min-h-[297mm] bg-white p-6 shadow-sm [&_:disabled]:opacity-100 [&_input:disabled]:bg-white [&_select:disabled]:bg-white [&_textarea:disabled]:bg-white sm:p-10 print:min-h-0 print:p-[15mm] print:shadow-none" aria-labelledby="pdf-export-title">
