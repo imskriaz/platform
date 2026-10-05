@@ -4277,3 +4277,18 @@ msgstr "এই ফর্মে প্রতিক্রিয়া গ্রহ
 
 msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000."
 msgstr "শেষের সময় শুরুর পরে হতে হবে। প্রতিক্রিয়ার সীমা ১ থেকে ১০,০০,০০০-এর মধ্যে পূর্ণসংখ্যা হতে হবে।"
+
+msgid "Review current form"
+msgstr "বর্তমান ফর্ম পর্যালোচনা করুন"
+
+msgid "Review saved answers"
+msgstr "সংরক্ষিত উত্তর পর্যালোচনা করুন"
+
+msgid "Some saved answers cannot be restored because their fields changed or are no longer available. Omitted answers: {count}"
+msgstr "কিছু সংরক্ষিত উত্তর পুনরুদ্ধার করা যায়নি, কারণ সংশ্লিষ্ট ক্ষেত্র পরিবর্তিত হয়েছে বা আর নেই। বাদ দেওয়া উত্তর: {count}"
+
+msgid "This form changed since your answers were saved. Review the current form before continuing."
+msgstr "আপনার উত্তর সংরক্ষণের পর ফর্মটি পরিবর্তিত হয়েছে। চালিয়ে যাওয়ার আগে বর্তমান ফর্ম পর্যালোচনা করুন।"
+
+msgid "Your compatible answers are restored. Review the form, then save your answers before submitting."
+msgstr "সামঞ্জস্যপূর্ণ উত্তরগুলো পুনরুদ্ধার করা হয়েছে। ফর্ম পর্যালোচনা করে জমা দেওয়ার আগে উত্তর সংরক্ষণ করুন।"

@@ -1,4 +1,5 @@
 import { submissionRequestFingerprint } from './submission-receipts.ts';
+import { answerInput } from './submission-values.ts';
 import { projectFieldSchemaForAudience } from '@platform/field';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -291,17 +292,22 @@ export class FormsService {
       publicRequestContext(tenant, actor),
       id,
       draftHash(token),
-      async (schema, answers, client) => {
+      async (schema, answers, client, stale) => {
         const audience = await this.#audience.resolve(tenant, actor, client);
         if (!audience.networkMember) throw new FormsForbiddenError();
         const input = submitFormInput({ revision: schema.revision, answers });
-        await this.#values.validateDraft(schema, input.answers, audience.context);
+        const normalized = await (stale && this.#values.recoverDraft
+          ? this.#values.recoverDraft(schema, input.answers, audience.context)
+          : this.#values.validateDraft(schema, input.answers, audience.context));
+        return normalized.map(answerInput);
       },
       (client) => this.#activation.assertActive(tenant, client),
     );
     return {
       form_id: id,
       revision: draft.revision,
+      current_revision: draft.currentRevision,
+      omitted_answer_count: draft.omittedAnswerCount,
       version: draft.version,
       answers: draft.answers,
       expires_at: draft.expiresAt.toISOString(),

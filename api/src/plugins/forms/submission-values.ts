@@ -1,6 +1,14 @@
 import type { FieldValue, FieldValueMap } from '@platform/field';
 import { InvalidStoredFormError } from './errors.ts';
-import type { NormalizedFormAnswer } from './types.ts';
+import type { FormAnswerInput, NormalizedFormAnswer } from './types.ts';
+
+export function answerInput(answer: NormalizedFormAnswer): FormAnswerInput {
+  return {
+    field_key: answer.fieldKey,
+    occurrence_path: [...answer.occurrencePath],
+    value: answer.valueText ?? answer.valueInteger ?? answer.valueDecimal ?? answer.valueBoolean ?? answer.valueTimestamp ?? answer.valueJson,
+  };
+}
 
 /** Conditions and merge tags consume the same accepted, typed occurrence values. */
 export function submissionValues(answers: readonly NormalizedFormAnswer[]): FieldValueMap {

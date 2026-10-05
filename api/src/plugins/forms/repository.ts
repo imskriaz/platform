@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { formDraftPolicy } from '@platform/api-client/form-draft-policy';
-import { createFieldGroupDefinition, type FieldSchemaDefinition } from '@platform/field';
+import { createFieldGroupDefinition, fieldSubmissionProvenance, processFieldSubmission, type FieldSchemaDefinition } from '@platform/field';
+import { answerInput } from './submission-values.ts';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
@@ -275,12 +276,12 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       const confirmation = submissionConfirmation(current, answers);
       if (completedDraftHash) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${submitterId}`]);
-        const saved = await client.query<{ version: string }>(`
-          SELECT version FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+        const saved = await client.query<{ version: string; revision: string }>(`
+          SELECT version, draft_revision AS revision FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
             AND form_id = $3::BIGINT AND owner_user_id = $4::BIGINT AND draft_key_hash = $5::BYTEA
             AND expires_at > clock_timestamp() FOR UPDATE
         `, [tenant.network_id, tenant.site_id, formId, submitterId, completedDraftHash]);
-        if (!completedDraftVersion || saved.rows[0]?.version !== completedDraftVersion) throw new FormDraftConflictError();
+        if (!completedDraftVersion || saved.rows[0]?.version !== completedDraftVersion || saved.rows[0]?.revision !== expectedRevision) throw new FormDraftConflictError();
       }
       let receipt: FormSubmissionReceipt;
       try { receipt = await reserveReceipt(client, tenant, formId, submissionKey, submitterId, expectedRevision, requestFingerprint, confirmation); }
@@ -417,18 +418,21 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
           AND owner_user_id = $3::BIGINT AND expires_at <= clock_timestamp() AND draft_key_hash <> $4::BYTEA ORDER BY expires_at LIMIT $5::INTEGER
       )`, [tenant.network_id, tenant.site_id, creatorId(context), draftKeyHash, formDraftPolicy.cleanupBatch]);
       const serialized = answers.map(answerInput);
+      const provenance = fieldSubmissionProvenance(schema);
+      const savedProvenance = Object.fromEntries(serialized.map((answer) => [answer.field_key, provenance[answer.field_key]]));
       const version = createHash('sha256').update(JSON.stringify([revision, serialized])).digest('base64url');
       const result = await client.query<{ version: string; revision: string; expires_at: Date; updated_at: Date }>(`
         INSERT INTO form_draft (
           network_id, site_id, form_id, draft_key_hash, draft_revision,
-          draft_answers, owner_user_id, expires_at, version
-        ) SELECT $1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BYTEA, $5, $6::JSONB, $7::BIGINT, $8::TIMESTAMPTZ, $9
+          draft_answers, owner_user_id, expires_at, version, draft_provenance
+        ) SELECT $1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BYTEA, $5, $6::JSONB, $7::BIGINT, $8::TIMESTAMPTZ, $9, $12::JSONB
         WHERE $8::TIMESTAMPTZ > clock_timestamp() AND form_submission_availability($1::BIGINT, $2::BIGINT, $3::BIGINT) = 'open' AND (
           EXISTS (SELECT 1 FROM form_draft WHERE draft_key_hash = $4::BYTEA)
           OR ($10::TEXT = '' AND (SELECT COUNT(*) FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND owner_user_id = $7::BIGINT) < $11::INTEGER))
         ON CONFLICT (draft_key_hash) DO UPDATE SET
           draft_revision = EXCLUDED.draft_revision,
           draft_answers = EXCLUDED.draft_answers,
+          draft_provenance = EXCLUDED.draft_provenance,
           version = EXCLUDED.version,
           updated_at = NOW()
         WHERE form_draft.form_id = EXCLUDED.form_id
@@ -438,7 +442,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
           AND form_draft.expires_at > clock_timestamp()
           AND (form_draft.version = $10::TEXT OR form_draft.version = EXCLUDED.version)
         RETURNING version, draft_revision AS revision, expires_at, updated_at
-      `, [tenant.network_id, tenant.site_id, formId, draftKeyHash, revision, JSON.stringify(serialized), creatorId(context), expiresAt, version, expectedVersion, formDraftPolicy.maximumPerMemberSite]);
+      `, [tenant.network_id, tenant.site_id, formId, draftKeyHash, revision, JSON.stringify(serialized), creatorId(context), expiresAt, version, expectedVersion, formDraftPolicy.maximumPerMemberSite, JSON.stringify(savedProvenance)]);
       const saved = result.rows[0];
       if (!saved) {
         const availability = await submissionAvailability(client, tenant, formId);
@@ -454,9 +458,9 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     context: FormsRequestContext,
     formId: string,
     draftKeyHash: Buffer,
-    verify: (schema: FieldSchemaDefinition, answers: FormAnswerInput[], client: PoolClient) => Promise<void>,
+    verify: (schema: FieldSchemaDefinition, answers: FormAnswerInput[], client: PoolClient, stale: boolean) => Promise<readonly FormAnswerInput[] | void>,
     assertActive: (client: PoolClient) => Promise<void>,
-  ): Promise<{ version: string; revision: string; answers: FormAnswerInput[]; expiresAt: Date; updatedAt: Date }> {
+  ): Promise<{ version: string; revision: string; currentRevision: string; omittedAnswerCount: number; answers: FormAnswerInput[]; expiresAt: Date; updatedAt: Date }> {
     return this.#runTransaction(context.transactionContext, async (client) => {
       const form = await lockedPublishedFormById(client, tenant, formId);
       if (!form || !form.save_and_continue) throw new FormNotFoundError();
@@ -464,8 +468,8 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       await this.#schemas.lockForRead(client, form.field_group_id);
       const schema = await this.#schemas.read(client, form.field_group_id);
       assertStoredFormSchema(schema);
-      const result = await client.query<{ version: string; revision: string; draft_answers: unknown; expires_at: Date; updated_at: Date; expired: boolean }>(`
-        SELECT version, draft_revision AS revision, draft_answers, expires_at, updated_at, expires_at <= clock_timestamp() AS expired
+      const result = await client.query<{ version: string; revision: string; draft_answers: unknown; draft_provenance: unknown; expires_at: Date; updated_at: Date; expired: boolean }>(`
+        SELECT version, draft_revision AS revision, draft_answers, draft_provenance, expires_at, updated_at, expires_at <= clock_timestamp() AS expired
         FROM form_draft
         WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT
           AND draft_key_hash = $4::BYTEA AND owner_user_id = $5::BIGINT
@@ -475,9 +479,24 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       if (!row) throw new FormDraftNotFoundError();
       if (row.expired) throw new FormDraftExpiredError();
       if (!Array.isArray(row.draft_answers)) throw new InvalidStoredFormError();
-      if (definition(form, schema).revision !== row.revision) throw new FormRevisionConflictError();
-      await verify(schema, row.draft_answers as FormAnswerInput[], client);
-      return { version: row.version, revision: row.revision, answers: row.draft_answers as FormAnswerInput[], expiresAt: row.expires_at, updatedAt: row.updated_at };
+      const currentRevision = definition(form, schema).revision;
+      const stale = currentRevision !== row.revision;
+      let candidates = row.draft_answers as FormAnswerInput[];
+      if (stale) {
+        const currentProvenance = fieldSubmissionProvenance(schema);
+        const saved = row.draft_provenance;
+        // Drafts created before provenance was added remain recoverable as an
+        // explicit review with zero trusted answers; never guess compatibility.
+        if (!saved || typeof saved !== 'object' || Array.isArray(saved)) candidates = [];
+        else candidates = candidates.filter((answer) => answer && typeof answer.field_key === 'string'
+          && Object.hasOwn(saved, answer.field_key) && Object.hasOwn(currentProvenance, answer.field_key)
+          && (saved as Record<string, unknown>)[answer.field_key] === currentProvenance[answer.field_key]);
+      }
+      const verified = await verify(schema, candidates, client, stale);
+      const answers = [...(verified ?? candidates)];
+      const recovered = new Set(answers.map((answer) => JSON.stringify([answer.field_key, answer.occurrence_path])));
+      const omittedAnswerCount = row.draft_answers.filter((answer) => !recovered.has(JSON.stringify([answer.field_key, answer.occurrence_path]))).length;
+      return { version: row.version, revision: row.revision, currentRevision, omittedAnswerCount, answers, expiresAt: row.expires_at, updatedAt: row.updated_at };
     });
   }
 
@@ -509,14 +528,6 @@ function storedAnswerValue(row: SubmissionAnswerRow): unknown {
 
 function creatorId(context: FormsRequestContext): string | null {
   return context.actor?.networkMember === true ? context.actor.userId : null;
-}
-
-function answerInput(answer: NormalizedFormAnswer): FormAnswerInput {
-  return {
-    field_key: answer.fieldKey,
-    occurrence_path: [...answer.occurrencePath],
-    value: answer.valueText ?? answer.valueInteger ?? answer.valueDecimal ?? answer.valueBoolean ?? answer.valueTimestamp ?? answer.valueJson,
-  };
 }
 
 function escapedSearch(value: string): string {

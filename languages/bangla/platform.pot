@@ -2782,10 +2782,16 @@ msgstr ""
 msgid "Review autosave"
 msgstr ""
 
+msgid "Review current form"
+msgstr ""
+
 msgid "Review drafts"
 msgstr ""
 
 msgid "Review recent activity"
+msgstr ""
+
+msgid "Review saved answers"
 msgstr ""
 
 msgid "Review the plan and access state before applying this Platform-level change."
@@ -3211,6 +3217,9 @@ msgstr ""
 msgid "Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving."
 msgstr ""
 
+msgid "Some saved answers cannot be restored because their fields changed or are no longer available. Omitted answers: {count}"
+msgstr ""
+
 msgid "Some source formatting could not be shown visually. Correct it in Code view."
 msgstr ""
 
@@ -3569,6 +3578,9 @@ msgid "This destination does not belong to Network administration."
 msgstr ""
 
 msgid "This destination does not belong to Site administration."
+msgstr ""
+
+msgid "This form changed since your answers were saved. Review the current form before continuing."
 msgstr ""
 
 msgid "This form changed while you were completing it. Reload the form, review the latest questions, and submit again."
@@ -4016,6 +4028,9 @@ msgid "Your comment is awaiting moderation."
 msgstr ""
 
 msgid "Your comment will be reviewed before it appears publicly."
+msgstr ""
+
+msgid "Your compatible answers are restored. Review the form, then save your answers before submitting."
 msgstr ""
 
 msgid "Your earlier response may have been received. Starting another can create a duplicate."

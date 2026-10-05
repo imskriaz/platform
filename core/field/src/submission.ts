@@ -202,6 +202,43 @@ export function assertFieldSubmissionSchemaSupported(
   if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
 }
 
+/** Identity and type evidence for resuming saved answers after schema edits. */
+export function fieldSubmissionProvenance(schema: FieldSchemaDefinition): Record<string, string> {
+  return Object.fromEntries(collectSubmissionFields(schema.groups).map(({ field, repeatedGroups }) => [
+    field.key,
+    JSON.stringify([field.id ?? null, field.field_type, field.value_kind,
+      repeatedGroups.map(({ group }) => [group.id ?? group.key, group.repeat]),
+      field.repeat ? [field.id ?? field.key, field.repeat] : null]),
+  ]));
+}
+
+/** Recover only answers that pass the current partial-submission contract. */
+export function recoverFieldSubmission(
+  schema: FieldSchemaDefinition,
+  answersValue: unknown,
+  options: FieldSubmissionOptions = {},
+): NormalizedFieldSubmissionAnswer[] {
+  assertFieldSubmissionSchemaSupported(schema);
+  assertPayloadBound(answersValue);
+  const read = readAnswers(answersValue);
+  if (read.some((answer) => !answer)) throw new InvalidFieldSubmissionError([{ code: 'invalid_answer' }]);
+  let answers = read as FieldSubmissionAnswer[];
+  // Each retry removes at least one answer; condition dependencies are evaluated
+  // again after removals rather than returning answers hidden by a lost value.
+  for (let remaining = answers.length; remaining >= 0; remaining--) {
+    try { return processFieldSubmission(schema, answers, { ...options, partial: true }); }
+    catch (error) {
+      if (!(error instanceof InvalidFieldSubmissionError)
+        || error.issues.some((issue) => !issue.field_key || issue.code === 'unsupported_field')) throw error;
+      const next = answers.filter((answer) => !error.issues.some((issue) => issue.field_key === answer.field_key
+        && (!issue.occurrence_path || compareOccurrencePaths(issue.occurrence_path, answer.occurrence_path) === 0)));
+      if (next.length === answers.length) throw error;
+      answers = next;
+    }
+  }
+  throw new InvalidFieldSubmissionError([{ code: 'invalid_answer' }]);
+}
+
 /** Returns the same publish/runtime issues without throwing, for editor review. */
 export function fieldSubmissionSchemaIssues(
   schema: FieldSchemaDefinition,

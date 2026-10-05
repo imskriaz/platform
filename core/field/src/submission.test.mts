@@ -6,6 +6,8 @@ import {
   fieldSubmissionSchemaIssues,
   InvalidFieldSubmissionError,
   processFieldSubmission,
+  recoverFieldSubmission,
+  fieldSubmissionProvenance,
 } from './submission.ts';
 
 function field(
@@ -457,4 +459,20 @@ test('partial responses omit required repeat minimums while keeping maximums and
   assert.throws(()=>processFieldSubmission(candidate,one),(error)=>issues(error).some(issue=>issue.code==='invalid_repeat'));
   const three = [...one,answer('alias','second',['550e8400-e29b-41d4-a716-446655440001']),answer('alias','third',['550e8400-e29b-41d4-a716-446655440002'])];
   assert.throws(()=>processFieldSubmission(candidate,three,{partial:true}),(error)=>issues(error).some(issue=>issue.code==='invalid_repeat'));
+});
+
+test('recovery keeps current valid answers and drops removed or invalid answers', () => {
+  const current = schema([field('name'), field('email', { field_type: 'email' })]);
+  const result = recoverFieldSubmission(current, [
+    answer('name', ' Riaz '),
+    answer('removed', 'old'),
+    answer('email', 'bad'),
+  ], { partial: true });
+  assert.deepEqual(result.map((item) => [item.field_key, item.value]), [['name', 'Riaz']]);
+});
+
+test('provenance changes when a field type or repeat ancestry changes', () => {
+  const first = schema([field('name')]);
+  const changed = schema([field('name', { field_type: 'textarea' })]);
+  assert.notEqual(fieldSubmissionProvenance(first).name, fieldSubmissionProvenance(changed).name);
 });

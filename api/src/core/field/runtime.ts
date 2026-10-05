@@ -1,5 +1,6 @@
 import {
   processFieldSubmission,
+  recoverFieldSubmission,
   autoFillValuesForField,
   defaultValueForField,
   resolveEffectiveFieldState,
@@ -124,6 +125,18 @@ export class FieldRuntime {
       ? await this.validateValues(schema, candidate, context)
       : candidate;
     const result = processFieldSubmission(schema, filtered, options);
+    await this.hooks?.doAction('core.field.values.validated', schema, result, context);
+    return result;
+  }
+
+  async recoverSubmission(
+    schema: FieldSchemaDefinition,
+    answers: readonly FieldSubmissionAnswer[],
+    context: CoreFieldContext,
+    options?: FieldSubmissionOptions,
+  ) {
+    const filtered = this.hooks ? await this.validateValues(schema, answers, context) : answers;
+    const result = recoverFieldSubmission(schema, filtered, options);
     await this.hooks?.doAction('core.field.values.validated', schema, result, context);
     return result;
   }

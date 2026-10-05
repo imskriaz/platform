@@ -122,8 +122,14 @@ export function saveFormDraft(formId: string, input: SubmitFormInput, token: str
 }
 
 export function getFormDraft(formId: string, token: string, signal?: AbortSignal): Promise<FormDraft> {
-  return request(`/api/v1/forms/${encodeURIComponent(formId)}/draft`, {
+  return request<FormDraft>(`/api/v1/forms/${encodeURIComponent(formId)}/draft`, {
     signal, headers: { 'X-Form-Draft-Token': token },
+  }).then((draft) => {
+    if (!draft || typeof draft !== 'object' || typeof draft.current_revision !== 'string'
+      || !/^[A-Za-z0-9_-]{43}$/u.test(draft.current_revision)
+      || !Number.isSafeInteger(draft.omitted_answer_count) || draft.omitted_answer_count < 0 || draft.omitted_answer_count > 500
+      || !Array.isArray(draft.answers)) throw new FormApiError(0, 'invalid_response');
+    return draft;
   });
 }
 

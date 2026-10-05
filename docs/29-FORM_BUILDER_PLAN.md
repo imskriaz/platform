@@ -220,9 +220,12 @@ owners. Accepted receipt replay precedes current admission; drafts reserve no
 slots. Public reason states keep answers readable and block new writes, with an
 explicit availability check. Unchanged-definition drafts remain readable after
 timed closure or filling the cap; configuration edits retain the existing stale
-draft revision conflict. Improved stale-draft recovery remains an open gate.
-Same-page receipt fragment navigation now restores accepted results by GET after
-closure without another write. API1209 PostgreSQL tests, Web447, migration92,
+draft revision conflict. Stale-draft recovery now preserves only provenance-
+matched current answers through a read-only explicit review; incompatible or
+legacy answers are omitted and the original optimistic version remains fenced
+until an explicit save. Same-page receipt fragment navigation restores accepted
+results by GET after closure without another write. API1209 PostgreSQL tests,
+Web447, migration93,
 OpenAPI220/220, types/lint/build/client/catalog and 40 rendered states pass.
 Runtime recheck passes400 requests with unchanged thresholds; the earlier health
 timing failure and successful recheck are retained under ignored output/.

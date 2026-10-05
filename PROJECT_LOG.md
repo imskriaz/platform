@@ -1,5 +1,13 @@
 # Current coordination
 
+## Active stale-draft recovery API claim
+
+draft_recovery_audit owns migration93, Forms types/repository/service/runtime,
+owning API tests and OpenAPI draft contract. GET recovery remains read-only;
+saved provenance fences changed field identity/type/repeat ancestry. Root owns
+Core/Web/generated contracts, docs, database and acceptance gates. No tests run
+until the complete slice is implemented.
+
 ## Verified scheduling and response admission
 
 All claims are handed back; root owns publication and the remaining Forms inventory.
@@ -296,3 +304,37 @@ capability slices are owned by
 close those gates. Current admin acceptance is in docs/31-ADMIN_UI_ACCEPTANCE.md;
 tenancy scope/performance limits are in docs/30-TENANCY_PERFORMANCE_BUG_AUDIT_PLAN.md.
 Remaining physical managed-provider/cutover acceptance stays in docs/26-NODE_REACT_CUTOVER_PLAN.md.
+
+## Active stale-draft recovery slice
+
+Root owns Core field submission recovery helper/export/tests, Web EmbeddedForm,
+Forms api transport/tests, generated client, catalogs, docs and final gates.
+API ownership will be assigned after the read-only design audit. Outcome: an
+owner can explicitly recover current-authorized valid saved answers after edits
+without changing the stored draft on GET. Current revision and omitted-answer
+count make review explicit; save retains original optimistic version and expiry.
+Submission keeps the original draft revision fence until an explicit save.
+Audit covers removed/private/read-only/type/option/repeat changes, conditional
+dependencies, malformed data, offline/lost/partial replies, concurrent edits and
+recovery/save, expiry, scope denial, closure/capacity, cancel/reload and rollback.
+No new storage, queue, lifetime or reconnect write is introduced. Finish source
+and failure audit before tests; focused, full, DB, contract, resource and four-
+viewport rendered gates remain open. This does not close the broader inventory.
+## Active stale-draft recovery slice
+
+Core recovery now keeps only current-schema valid answers and drops removed,
+private, invalid, or type-mismatched values after bounded fixed-point validation.
+Draft provenance stores field/type/repeat evidence without a schema snapshot;
+legacy drafts recover with an explicit zero-trust review. GET remains read-only,
+returns current revision and omitted count, and preserves the original optimistic
+version. Submission still requires an explicit save at the current revision.
+Migration93 is applied. Core41, API focused32, API types, web types, API-client
+types and migration smoke through93 pass. Full workspace, DB, lint, build, browser and performance recheck gates pass.
+The broader Forms/Gravity inventory remains open.
+Rendered recovery acceptance passes the edited-definition review flow at all four
+viewports: stale draft answers are held behind Review current form, compatible
+answers restore, and Save and continue refreshes the revision before submission.
+Browser evidence has 40 views, no errors, and only token identity in the resume URL.
+The first post-restart performance run exceeded public-posts p95 (935.6ms); the
+unchanged immediate recheck passed all400 requests (health14.2ms, ready25.5ms,
+info12.7ms, posts438.2ms). No threshold was changed and both logs are retained.

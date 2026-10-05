@@ -139,6 +139,8 @@ export type FormDraft = {
   version: string;
   form_id: string;
   revision: string;
+  current_revision: string;
+  omitted_answer_count: number;
   answers: FormAnswerInput[];
   expires_at: string;
   updated_at: string;
@@ -198,6 +200,11 @@ export interface FormsFieldValueValidator {
     audience: FieldAudienceContext,
   ): Promise<readonly NormalizedFormAnswer[]>;
   validateDraft(
+    schema: FieldSchemaDefinition,
+    answers: readonly FormAnswerInput[],
+    audience: FieldAudienceContext,
+  ): Promise<readonly NormalizedFormAnswer[]>;
+  recoverDraft?(
     schema: FieldSchemaDefinition,
     answers: readonly FormAnswerInput[],
     audience: FieldAudienceContext,
@@ -302,9 +309,9 @@ export interface FormsRepositoryContract {
     context: FormsRequestContext,
     formId: string,
     draftKeyHash: Buffer,
-    verify: (schema: FieldSchemaDefinition, answers: FormAnswerInput[], client: PoolClient) => Promise<void>,
+    verify: (schema: FieldSchemaDefinition, answers: FormAnswerInput[], client: PoolClient, stale: boolean) => Promise<readonly FormAnswerInput[] | void>,
     assertActive: (client: PoolClient) => Promise<void>,
-  ): Promise<{ version: string; revision: string; answers: FormAnswerInput[]; expiresAt: Date; updatedAt: Date }>;
+  ): Promise<{ version: string; revision: string; currentRevision: string; omittedAnswerCount: number; answers: FormAnswerInput[]; expiresAt: Date; updatedAt: Date }>;
   getReceipt(
     tenant: TenantContext,
     context: FormsRequestContext,

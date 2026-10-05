@@ -13,10 +13,11 @@ import { CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from 'react-router';
 import { SiteLink as Link } from "@/components/SitePathProvider";
-import { FormApiError, getFormDraft, getFormReceipt, saveFormDraft } from "./api";
+import { FormApiError, getFormDraft, getFormReceipt, getPublicForm, saveFormDraft } from "./api";
+import { useQueryClient } from '@tanstack/react-query';
 import { decodeFieldValueKey, encodeFieldValueKey } from '@platform/ui/form-occurrences';
 import { createFormDraftToken, formDraftExpiry } from '@platform/api-client/form-draft-policy';
-import { usePublicForm, useSubmitForm } from "./hooks";
+import { formQueryKeys, usePublicForm, useSubmitForm } from "./hooks";
 import { prepareFormResponse } from "./model";
 import type { FormConfirmation, SubmitFormInput, SubmitFormResult } from "./types";
 import { usePublicLocalization } from '@/components/PublicLocalization';
@@ -27,6 +28,7 @@ export function EmbeddedForm({ formId }: { formId: string }) {
 }
 
 function RespondentForm({ formId }: { formId: string }) {
+  const queryClient = useQueryClient();
   const location = useLocation();
   const { translate: __, locale } = usePublicLocalization();
   const [receiptPhase, setReceiptPhase] = useState<'initializing' | 'idle' | 'checking' | 'uncertain' | 'submitting'>('initializing');
@@ -43,6 +45,8 @@ function RespondentForm({ formId }: { formId: string }) {
   const [draftMessage, setDraftMessage] = useState('');
   const [resumeLink, setResumeLink] = useState('');
   const [draftRecovery, setDraftRecovery] = useState(false);
+  const [draftReview, setDraftReview] = useState<number | undefined>(undefined);
+  const [draftNeedsSave, setDraftNeedsSave] = useState(false);
   const [draftSignIn, setDraftSignIn] = useState(false);
   const mounted = useRef(true);
   const draftToken = useRef<string | undefined>(undefined);
@@ -61,6 +65,8 @@ function RespondentForm({ formId }: { formId: string }) {
     setResumeLink('');
     setDraftMessage('');
     setDraftRecovery(false);
+    setDraftReview(undefined);
+    setDraftNeedsSave(false);
     setDraftSignIn(false);
     const url = new URL(window.location.href);
     const fragment = new URLSearchParams(url.hash.slice(1));
@@ -160,22 +166,43 @@ function RespondentForm({ formId }: { formId: string }) {
     loadReceipt(key);
   }, [formId, receiptPhase, loadReceipt]);
 
-  const loadSavedAnswers = useCallback((token: string) => {
+  const loadSavedAnswers = useCallback((token: string, review = false) => {
+    draftAbort.current?.abort();
     const controller = new AbortController();
     draftAbort.current = controller;
     setDraftPending(true);
     const deadline = window.setTimeout(() => controller.abort(), 30_000);
-    void getFormDraft(formId, token, controller.signal).then((draft) => {
+    void (async () => {
+      let current = query.data;
+      if (review) {
+        await queryClient.cancelQueries({ queryKey: formQueryKeys.publicDetail(formId) });
+        current = await getPublicForm(formId, controller.signal);
+      }
+      const draft = await getFormDraft(formId, token, controller.signal);
       if (controller.signal.aborted || draftAbort.current !== controller) return;
+      if (!current || draft.current_revision !== current.revision) throw new FormApiError(409, 'form_revision_conflict');
+      if (!review && (draft.revision !== draft.current_revision || draft.omitted_answer_count > 0)) {
+        setDraftReview(draft.omitted_answer_count);
+        setDraftRecovery(true);
+        setDraftMessage(__('This form changed since your answers were saved. Review the current form before continuing.'));
+        return;
+      }
       const restored: Record<string, FieldValue | undefined> = {};
       for (const answer of draft.answers) restored[encodeFieldValueKey(answer.field_key, answer.occurrence_path)] = answer.value;
       draftToken.current = token;
       draftVersion.current = draft.version;
       setValues(restored);
+      setLoadedRevision(current.revision);
+      if (review) queryClient.setQueryData(formQueryKeys.publicDetail(formId), current);
+      setDraftReview(undefined);
+      setDraftNeedsSave(draft.revision !== draft.current_revision);
+      setDraftRecovery(false);
       setDraftRecovery(false);
       setDraftSignIn(false);
-      setDraftMessage(__('Your saved answers are ready. Review them before submitting.'));
-    }).catch((error) => {
+      setDraftMessage(draft.revision !== draft.current_revision
+        ? __('Your compatible answers are restored. Review the form, then save your answers before submitting.')
+        : __('Your saved answers are ready. Review them before submitting.'));
+    })().catch((error) => {
       if (!mounted.current || draftAbort.current !== controller) return;
       setDraftRecovery(true);
       setDraftSignIn(error instanceof FormApiError && error.status === 401);
@@ -186,7 +213,7 @@ function RespondentForm({ formId }: { formId: string }) {
       window.clearTimeout(deadline);
       if (mounted.current && draftAbort.current === controller) setDraftPending(false);
     });
-  }, [formId, __]);
+  }, [formId, __, query.data, queryClient]);
 
   useEffect(() => {
     if (!query.data || loadedRevision || receiptPhase !== 'idle' || result) return;
@@ -194,6 +221,7 @@ function RespondentForm({ formId }: { formId: string }) {
       defaultValues(query.data.schema.groups as FieldGroupDefinition[]),
     );
     setLoadedRevision(query.data.revision);
+    if (draftToken.current) setDraftNeedsSave(true);
     const token = new URLSearchParams(window.location.hash.slice(1)).get(`form-draft-${formId}`);
     if (!token || !query.data.save_and_continue) return;
     if (formDraftExpiry(token) === null) {
@@ -288,6 +316,7 @@ function RespondentForm({ formId }: { formId: string }) {
       const saved = await saveFormDraft(formId, { revision: query.data.revision, answers: prepareFormResponse(query.data.schema as FieldSchemaDefinition, values, true).answers }, draftToken.current, draftVersion.current, controller.signal);
       if (!mounted.current || draftAbort.current !== controller) return;
       draftVersion.current = saved.version;
+      setDraftNeedsSave(false);
       setDraftMessage(__('Your answers are saved until {expires}. Keep this link and sign in with the same account to continue.', { expires: new Date(saved.expires_at).toLocaleDateString(locale) }));
     } catch (error) {
       if (!mounted.current || draftAbort.current !== controller) return;
@@ -352,6 +381,10 @@ function RespondentForm({ formId }: { formId: string }) {
         <Button type="button" variant="outline" className="mt-2" disabled={query.isFetching} onClick={() => void query.refetch()}>{__('Check availability')}</Button>
       </div>}
       {draftMessage && <p className="mb-3 text-sm" role="status">{draftMessage}</p>}
+      {draftReview !== undefined && <div className="mb-3 border border-[var(--border)] p-3 text-sm" role="region" aria-label={__('Review saved answers')}>
+        {draftReview > 0 && <p className="mb-2">{__('Some saved answers cannot be restored because their fields changed or are no longer available. Omitted answers: {count}', { count: draftReview })}</p>}
+        <Button type="button" variant="outline" disabled={draftPending || submit.isPending} onClick={() => loadSavedAnswers(draftToken.current!, true)}>{__('Review current form')}</Button>
+      </div>}
       {resumeLink && <label className="mb-4 block text-sm">{__('Resume link')}<Input className="mt-1 w-full" readOnly value={resumeLink} onFocus={(event) => event.currentTarget.select()} /></label>}
       {draftSignIn && <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="mb-3 inline-flex min-h-11 items-center underline">{__('Sign in again')}</Link>}
       {(draftRecovery || (submit.error instanceof FormApiError && submit.error.status === 409 && submit.error.code !== 'form_unavailable' && draftToken.current)) && <Button type="button" variant="outline" className="mb-3" onClick={() => {
@@ -361,6 +394,8 @@ function RespondentForm({ formId }: { formId: string }) {
         setResumeLink('');
         setDraftMessage('');
         setDraftRecovery(false);
+        setDraftReview(undefined);
+        setDraftNeedsSave(false);
         updateResumeLocation();
       }}>{__('Start a new saved response')}</Button>}
       {(draftRecovery || (submit.error instanceof FormApiError && submit.error.status === 409)) && draftToken.current && <Button type="button" variant="outline" className="mb-3 ml-2" disabled={draftPending || submit.isPending} onClick={() => { submit.reset(); loadSavedAnswers(draftToken.current!); }}>{__('Load saved answers')}</Button>}
@@ -384,7 +419,7 @@ function RespondentForm({ formId }: { formId: string }) {
         values={values}
         pending={submit.isPending || draftPending}
         actions={
-          <><Button type="submit" disabled={unavailable || submit.isPending || draftPending}>
+          <><Button type="submit" disabled={unavailable || submit.isPending || draftPending || draftNeedsSave || draftRecovery}>
             {submit.isPending
               ? __('Submitting…')
               : query.data.submit_label || __("Submit")}
@@ -397,7 +432,7 @@ function RespondentForm({ formId }: { formId: string }) {
           setValues(nextValues);
         }}
         onSubmit={(nextValues) => {
-          if (unavailable || submissionBusy.current || receiptPhase !== 'idle' || draftPending) return;
+          if (unavailable || submissionBusy.current || receiptPhase !== 'idle' || draftPending || draftNeedsSave || draftRecovery) return;
           let prepared: ReturnType<typeof prepareFormResponse>;
           try { prepared = prepareFormResponse(query.data!.schema as FieldSchemaDefinition, nextValues); }
           catch (error) { setTemplateError(error instanceof Error ? error : new Error('Invalid response')); return; }

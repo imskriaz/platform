@@ -42,7 +42,7 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
     duplicate: async () => ({...form,status:'draft'}),
     replace: async () => form,
     saveDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, expiresAt: new Date('2026-10-31T00:00:00Z'), savedAt: new Date('2026-10-01T00:00:00Z') }),
-    getDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, answers: [], expiresAt: new Date('2026-10-31T00:00:00Z'), updatedAt: new Date('2026-10-01T00:00:00Z') }),
+    getDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, currentRevision: form.revision, omittedAnswerCount: 0, answers: [], expiresAt: new Date('2026-10-31T00:00:00Z'), updatedAt: new Date('2026-10-01T00:00:00Z') }),
     submit: async (_tenant, _context, _formId, key) => ({
       form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', confirmation: { type: 'message', message: 'Received.' }, replayed: false,
     }),
@@ -338,7 +338,7 @@ test('draft save and resume recheck current membership inside their owning trans
   const client = {} as never;
   const repo = repository({
     saveDraft:async (_tenant,_request,_id,_hash,_revision,_version,_expires,prepare) => { await prepare(schema,client); throw new Error('must reject before persistence'); },
-    getDraft:async (_tenant,_request,_id,_hash,verify) => { await verify(schema,[],client); throw new Error('must reject before returning'); },
+    getDraft:async (_tenant,_request,_id,_hash,verify) => { await verify(schema,[],client,false); throw new Error('must reject before returning'); },
   });
   const instance = service(repo,{audience:{context:{roles:[],member_types:[],user_memberships:[]},networkMember:false}}).instance;
   await assert.rejects(instance.saveDraft(tenant,actor,'7',token,{revision:form.revision,answers:[]},''),FormsForbiddenError);

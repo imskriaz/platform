@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormReceipt, submitForm, listFormTemplates, getPublicForm } from './api';
+import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm } from './api';
 
 test('template inventory is bounded, read-only and rejects partial or duplicate replies', async () => {
   const original = globalThis.fetch;
@@ -17,6 +17,19 @@ test('template inventory is bounded, read-only and rejects partial or duplicate 
       { items: [{ ...item, field_count: -1 }] }, { items: [{ ...item, description: undefined }] }]) {
       response = invalid;
       await assert.rejects(listFormTemplates(), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
+    }
+  } finally { globalThis.fetch = original; }
+});
+
+test('draft recovery transport requires current revision and bounded omission metadata', async () => {
+  const original = globalThis.fetch;
+  let response: unknown = { form_id: '7', version: 'A'.repeat(43), revision: 'B'.repeat(43), current_revision: 'C'.repeat(43), omitted_answer_count: 0, answers: [], expires_at: '2026-10-31T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' };
+  globalThis.fetch = async () => new Response(JSON.stringify(response), { headers: { 'Content-Type': 'application/json' } });
+  try {
+    assert.equal((await getFormDraft('7', 'draft-token')).current_revision, 'C'.repeat(43));
+    for (const invalid of [{ ...response, current_revision: '' }, { ...response, omitted_answer_count: -1 }, { ...response, omitted_answer_count: 501 }, { ...response, answers: null }]) {
+      response = invalid;
+      await assert.rejects(getFormDraft('7', 'draft-token'), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
     }
   } finally { globalThis.fetch = original; }
 });

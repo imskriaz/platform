@@ -4225,6 +4225,10 @@ export interface components {
             form_id: string;
             version: string;
             revision: string;
+            /** @description Current authorized definition revision used to recover these answers. */
+            current_revision: string;
+            /** @description Original saved answers excluded because they cannot safely be recovered under the current definition. */
+            omitted_answer_count: number;
             answers: components["schemas"]["FormAnswer"][];
             /** Format: date-time */
             expires_at: string;

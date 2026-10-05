@@ -5332,11 +5332,13 @@ components:
     FormDraft:
       type: object
       additionalProperties: false
-      required: [form_id, revision, version, answers, expires_at, updated_at]
+      required: [form_id, revision, current_revision, omitted_answer_count, version, answers, expires_at, updated_at]
       properties:
         form_id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
         version: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        current_revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: Current authorized definition revision used to recover these answers.}
+        omitted_answer_count: {type: integer, minimum: 0, maximum: 500, description: Original saved answers excluded because they cannot safely be recovered under the current definition.}
         answers:
           type: array
           maxItems: 500

@@ -319,8 +319,12 @@ test('draft reads fail closed for disabled, absent, expired and stale responses 
       assert.equal(candidate,client); assert.deepEqual(answers,[]); verified++;
     },async () => undefined);
     if (state === 'available') assert.equal((await read).version,'D'.repeat(43));
-    else await assert.rejects(read,{disabled:FormNotFoundError,missing:FormDraftNotFoundError,expired:FormDraftExpiredError,stale:FormRevisionConflictError}[state]!);
-    assert.equal(verified,state === 'available' ? 1 : 0);
+    else if (state === 'stale') {
+      const recovered = await read;
+      assert.equal(recovered.currentRevision, published.revision);
+      assert.equal(recovered.omittedAnswerCount, 0);
+    } else await assert.rejects(read,{disabled:FormNotFoundError,missing:FormDraftNotFoundError,expired:FormDraftExpiredError}[state]!);
+    assert.equal(verified,state === 'available' || state === 'stale' ? 1 : 0);
   }
 });
 
@@ -330,7 +334,7 @@ test('new submissions fence and delete their current draft; receipt replay prese
     const hash = Buffer.alloc(32,9);
     const client = clientWith(async (sql, values) => {
       if (sql.includes('DELETE FROM form_draft')) { deleted++; assert.deepEqual(values,['3','31','7','101',hash,'A'.repeat(43)]); return rows([]); }
-      if (sql.includes('SELECT version FROM form_draft')) return rows([{version:'A'.repeat(43)}]);
+      if (sql.includes('SELECT version, draft_revision AS revision FROM form_draft')) return rows([{version:'A'.repeat(43), revision: published.revision}]);
       if (sql.includes('JOIN fields AS field')) return rows(replay ? [storedAnswer(answer.valueText!)] : []);
       if (sql.includes('UPDATE form SET view_count') || sql.includes('pg_advisory_xact_lock')) return rows([]);
       if (sql.includes('FROM form')) return rows([formRow]);
