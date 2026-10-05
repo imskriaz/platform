@@ -217,6 +217,8 @@ function FieldSchemaBuilderContent({
   showPageNavigation = true,
   recentFieldKeys,
   onRecentFieldKey,
+  favoriteFieldKeys,
+  onToggleFavorite,
 }: {
   definition: FieldSchemaDefinition;
   onChange: (definition: FieldSchemaDefinition) => void;
@@ -227,6 +229,8 @@ function FieldSchemaBuilderContent({
   showPageNavigation?: boolean;
   recentFieldKeys?: readonly string[];
   onRecentFieldKey?: (key: string) => void;
+  favoriteFieldKeys?: readonly string[];
+  onToggleFavorite?: (key: string) => void;
   translate?: (message: string) => string;
 }) {
   const translate = useFieldTranslation();
@@ -592,7 +596,7 @@ function FieldSchemaBuilderContent({
             <DialogDescription className="sr-only">{translate('Choose one element for the current page.')}</DialogDescription>
           </DialogHeader>
           <DialogBody className="min-h-0 overflow-y-auto p-0">
-            <ElementPickerPanel presentation="dialog" recentFieldKeys={recentFieldKeys} onRecentFieldKey={onRecentFieldKey} onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); onRecentFieldKey?.(field.key); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
+            <ElementPickerPanel presentation="dialog" recentFieldKeys={recentFieldKeys} onRecentFieldKey={onRecentFieldKey} favoriteFieldKeys={favoriteFieldKeys} onToggleFavorite={onToggleFavorite} onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); onRecentFieldKey?.(field.key); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
           </DialogBody>
         </DialogContent>
       </Dialog>
@@ -669,6 +673,8 @@ function ElementPickerPanel({
   onPaletteDragEnd,
   recentFieldKeys = [],
   onRecentFieldKey,
+  favoriteFieldKeys = [],
+  onToggleFavorite,
   presentation = 'sidebar',
 }: {
   onAddField: (fieldType: FieldType, label: string, preset?: FieldPreset) => void;
@@ -677,6 +683,8 @@ function ElementPickerPanel({
   onPaletteDragEnd: () => void;
   recentFieldKeys?: readonly string[];
   onRecentFieldKey?: (key: string) => void;
+  favoriteFieldKeys?: readonly string[];
+  onToggleFavorite?: (key: string) => void;
   presentation?: 'sidebar' | 'dialog';
 }) {
   const translate = useFieldTranslation();
@@ -688,6 +696,8 @@ function ElementPickerPanel({
     .filter((field): field is PaletteField => Boolean(field && field.available !== false));
   const remember = (field: PaletteField) => onRecentFieldKey?.(field.key);
   const addField = (field: PaletteField) => { remember(field); onAddField(field.type, field.label, field.preset); };
+  const isFavorite = (field: PaletteField) => favoriteFieldKeys.includes(field.key);
+  const paletteButton = (field: PaletteField) => <PaletteButton key={field.key} label={staticLabel(field.label, translate)} icon={field.icon} favorite={isFavorite(field)} favoriteLabel={translate(isFavorite(field) ? 'Remove favorite field' : 'Favorite field')} onToggleFavorite={onToggleFavorite ? () => onToggleFavorite(field.key) : undefined} onClick={() => addField(field)} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(FIELD_PALETTE_DRAG_TYPE, field.key); remember(field); onPaletteDragStart(field); }} onDragEnd={onPaletteDragEnd} />;
   const categories = fieldPalette
     .map((category) => ({
       ...category,
@@ -709,7 +719,7 @@ function ElementPickerPanel({
         {normalizedSearch === '' && recentFields.length > 0 && <section aria-labelledby="field-library-recent">
           <h4 id="field-library-recent" className="mb-2 text-xs font-semibold">{translate('Recent fields')}</h4>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            {recentFields.map((field) => <PaletteButton key={field.key} label={staticLabel(field.label, translate)} icon={field.icon} onClick={() => addField(field)} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(FIELD_PALETTE_DRAG_TYPE, field.key); remember(field); onPaletteDragStart(field); }} onDragEnd={onPaletteDragEnd} />)}
+            {recentFields.map(paletteButton)}
           </div>
         </section>}
         {normalizedSearch === '' && (
@@ -743,7 +753,7 @@ function ElementPickerPanel({
                 </button>
               </h4>
               {expanded && <div id={`field-library-${category.key}-fields`} className="grid grid-cols-2 gap-1.5 pb-2 sm:grid-cols-3">
-                {category.fields.map((field) => <PaletteButton key={field.key} label={staticLabel(field.label, translate)} icon={field.icon} onClick={() => addField(field)} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(FIELD_PALETTE_DRAG_TYPE, field.key); remember(field); onPaletteDragStart(field); }} onDragEnd={onPaletteDragEnd} />)}
+                {category.fields.map(paletteButton)}
               </div>}
             </section>
           );
@@ -755,20 +765,14 @@ function ElementPickerPanel({
   );
 }
 
-function PaletteButton({ label, icon: Icon, onClick, onDragStart, onDragEnd }: { label: string; icon: LucideIcon; onClick: () => void; onDragStart?: (event: React.DragEvent<HTMLButtonElement>) => void; onDragEnd?: () => void }) {
+function PaletteButton({ label, icon: Icon, favorite, favoriteLabel, onToggleFavorite, onClick, onDragStart, onDragEnd }: { label: string; icon: LucideIcon; favorite?: boolean; favoriteLabel?: string; onToggleFavorite?: () => void; onClick: () => void; onDragStart?: (event: React.DragEvent<HTMLButtonElement>) => void; onDragEnd?: () => void }) {
   return (
-    <button
-      type="button"
-      draggable={Boolean(onDragStart)}
-      className="group flex min-h-11 min-w-0 items-center gap-2 border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-left text-[13px] font-medium leading-4 text-[var(--text-primary)] transition-colors hover:border-[var(--focus)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
-      title={label}
-      onClick={onClick}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-    >
-      <Icon className="h-4 w-4 shrink-0 text-[var(--link)] group-disabled:text-[var(--text-secondary)]" aria-hidden="true" />
-      <span>{label}</span>
-    </button>
+    <div className="flex min-w-0 border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--focus)] hover:bg-[var(--surface-2)]">
+      <button type="button" draggable={Boolean(onDragStart)} className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left text-[13px] font-medium leading-4 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" title={label} onClick={onClick} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+        <Icon className="h-4 w-4 shrink-0 text-[var(--link)] group-disabled:text-[var(--text-secondary)]" aria-hidden="true" /><span className="truncate">{label}</span>
+      </button>
+      {onToggleFavorite && <button type="button" className="grid min-h-11 min-w-10 shrink-0 place-items-center border-l border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" aria-label={favoriteLabel} title={favoriteLabel} aria-pressed={favorite} onClick={onToggleFavorite}><Star className={`h-3.5 w-3.5 ${favorite ? 'fill-current text-[var(--link)]' : ''}`} aria-hidden="true" /></button>}
+    </div>
   );
 }
 

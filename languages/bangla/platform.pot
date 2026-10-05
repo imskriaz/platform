@@ -212,6 +212,12 @@ msgstr ""
 msgid "Recent fields"
 msgstr ""
 
+msgid "Favorite field"
+msgstr ""
+
+msgid "Remove favorite field"
+msgstr ""
+
 msgid "Add from Marketplace"
 msgstr ""
 

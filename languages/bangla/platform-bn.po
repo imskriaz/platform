@@ -4401,6 +4401,12 @@ msgstr "ফিল্ড যোগ করুন"
 msgid "Recent fields"
 msgstr "সাম্প্রতিক ফিল্ড"
 
+msgid "Favorite field"
+msgstr "পছন্দের ফিল্ডে যোগ করুন"
+
+msgid "Remove favorite field"
+msgstr "পছন্দের ফিল্ড থেকে সরান"
+
 msgid "Add query filter"
 msgstr "কুয়েরি ফিল্টার যোগ করুন"
 

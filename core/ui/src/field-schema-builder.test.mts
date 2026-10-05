@@ -22,6 +22,8 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /translate\('Recent fields'\)/);
   assert.match(source, /recentFieldKeys/);
   assert.match(source, /onRecentFieldKey/);
+  assert.match(source, /favoriteFieldKeys/);
+  assert.match(source, /onToggleFavorite/);
   assert.match(source, /placeholder=\{translate\('Search fields'\)\}/);
   assert.match(source, /field\.available !== false/);
   for (const category of ['Basic information', 'Text', 'Numbers', 'Choices', 'Date and time', 'Uploads', 'Advanced']) {

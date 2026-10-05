@@ -71,6 +71,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [recentFieldKeys, setRecentFieldKeys] = useState<string[]>([]);
+  const [favoriteFieldKeys, setFavoriteFieldKeys] = useState<string[]>([]);
   const requestedPageKey = searchParams.get('page') ?? undefined;
   const [activePageKey, setActivePageKey] = useState<string | undefined>(requestedPageKey);
   const latestDraft = useRef(draft);
@@ -80,11 +81,18 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     try {
       const value = JSON.parse(window.localStorage.getItem('platform.form-builder.recent-fields') ?? '[]');
       if (Array.isArray(value)) setRecentFieldKeys(value.filter((key): key is string => typeof key === 'string').slice(0, 5));
+      const favorites = JSON.parse(window.localStorage.getItem('platform.form-builder.favorite-fields') ?? '[]');
+      if (Array.isArray(favorites)) setFavoriteFieldKeys(favorites.filter((key): key is string => typeof key === 'string').slice(0, 20));
     } catch { setRecentFieldKeys([]); }
   }, []);
   const rememberRecentField = (key: string) => setRecentFieldKeys((current) => {
     const next = [key, ...current.filter((item) => item !== key)].slice(0, 5);
     try { window.localStorage.setItem('platform.form-builder.recent-fields', JSON.stringify(next)); } catch { /* optional browser preference */ }
+    return next;
+  });
+  const toggleFavoriteField = (key: string) => setFavoriteFieldKeys((current) => {
+    const next = current.includes(key) ? current.filter((item) => item !== key) : [key, ...current].slice(0, 20);
+    try { window.localStorage.setItem('platform.form-builder.favorite-fields', JSON.stringify(next)); } catch { /* optional browser preference */ }
     return next;
   });
   const resetUpdate = () => { if (!saveInFlight.current) update.reset(); };
@@ -199,6 +207,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
           <FieldSchemaBuilder translate={__}
             recentFieldKeys={recentFieldKeys}
             onRecentFieldKey={rememberRecentField}
+            favoriteFieldKeys={favoriteFieldKeys}
+            onToggleFavorite={toggleFavoriteField}
             activePageKey={activePageKey}
             definition={draft.schema as FieldSchemaDefinition}
             mode="definition"
