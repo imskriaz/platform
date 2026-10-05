@@ -460,3 +460,12 @@ test('partial-entry deletion reuses the redaction capability and rejects malform
   assert.deepEqual(await editor.instance.deleteDraft(tenant, actor, '7', '9'), { deleted: true });
   assert.equal(writes, 1);
 });
+
+test('partial-entry cleanup retry succeeds after deletion and rejects bigint overflow', async () => {
+  let writes = 0;
+  const editor = service(repository({ deleteDraft: async () => { writes++; return false; } }), { allowedActions: ['redact'] });
+  assert.deepEqual(await editor.instance.deleteDraft(tenant, actor, '7', '9'), { deleted: true });
+  assert.deepEqual(await editor.instance.deleteDraft(tenant, actor, '7', '9'), { deleted: true });
+  await assert.rejects(editor.instance.deleteDraft(tenant, actor, '7', '9223372036854775808'), InvalidFormInputError);
+  assert.equal(writes, 2);
+});

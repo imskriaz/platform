@@ -1098,7 +1098,7 @@ paths:
           schema: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
       responses:
         '200':
-          description: Partial entry deleted.
+          description: Partial entry is absent in the authorized Form scope. Repeated deletion succeeds without revealing a foreign draft.
           content:
             application/json:
               schema:

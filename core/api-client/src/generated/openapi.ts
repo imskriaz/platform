@@ -8199,7 +8199,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Partial entry deleted. */
+            /** @description Partial entry is absent in the authorized Form scope. Repeated deletion succeeds without revealing a foreign draft. */
             200: {
                 headers: {
                     [name: string]: unknown;

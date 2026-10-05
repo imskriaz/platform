@@ -446,3 +446,12 @@ insertion. Imported definitions remain inspectable so publish review can report
 their field-keyed capability errors. Core UI 61/61 and full Web 426/426 pass.
 Respondent attachments, durable provider delivery, and user-owned templates
 remain open contracts requiring storage, authorization, and recovery work.
+
+Root owns draft cleanup retry in Forms service, focused service tests, browser
+mutation policy and OpenAPI description. Missing rows now acknowledge authorized
+cleanup, so lost replies can be retried without500 or cross-Site disclosure.
+Numeric IDs reject PostgreSQL bigint overflow. Browser deletes dispatch only
+explicitly; offline reads/recovery retain the existing query lifecycle.
+Latest Core browser inspection passes32 states; partial-entry rendered acceptance
+is still open. Prior unscoped runtime user counts were RLS-filtered and did not
+prove the database was empty; use authenticated or scoped owner evidence.

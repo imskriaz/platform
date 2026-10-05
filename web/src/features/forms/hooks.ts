@@ -89,6 +89,8 @@ export function useFormDrafts(formId: string, page: { limit: number; offset: num
 export function useDeleteFormDraft() {
   const queryClient = useQueryClient();
   return useMutation<{ deleted: true }, Error, { formId: string; draftId: string; signal?: AbortSignal }>({
+    networkMode: 'always',
+    retry: false,
     mutationFn: ({ formId, draftId, signal }) => deleteFormDraft(formId, draftId, signal),
     onSettled: (_result, _error, variables) => { queryClient.invalidateQueries({ queryKey: ['forms', 'admin', variables.formId, 'drafts'] }); },
   });
