@@ -4997,3 +4997,15 @@ msgstr "চলমান"
 
 msgid "Responses"
 msgstr "উত্তরসমূহ"
+
+msgid "Delete partial entry"
+msgstr "আংশিক এন্ট্রি মুছুন"
+
+msgid "Delete partial entry?"
+msgstr "আংশিক এন্ট্রি মুছবেন?"
+
+msgid "The partial entry could not be deleted. Retry to check its current state."
+msgstr "আংশিক এন্ট্রি মুছতে পারা যায়নি। বর্তমান অবস্থা যাচাই করতে আবার চেষ্টা করুন।"
+
+msgid "This removes the saved answers and resume link. The member can start a new saved response."
+msgstr "এতে সংরক্ষিত উত্তর ও পুনরায় চালুর লিংক মুছে যাবে। সদস্য নতুন সংরক্ষিত উত্তর শুরু করতে পারবেন।"

@@ -1124,6 +1124,12 @@ msgstr ""
 msgid "Delete block"
 msgstr ""
 
+msgid "Delete partial entry"
+msgstr ""
+
+msgid "Delete partial entry?"
+msgstr ""
+
 msgid "Delete permanently"
 msgstr ""
 
@@ -4135,6 +4141,9 @@ msgstr ""
 msgid "The page you are looking for does not exist or may have moved."
 msgstr ""
 
+msgid "The partial entry could not be deleted. Retry to check its current state."
+msgstr ""
+
 msgid "The primary language uses addresses without a language prefix."
 msgstr ""
 
@@ -4286,6 +4295,9 @@ msgid "This permanently removes {count} selected comments and cannot be undone. 
 msgstr ""
 
 msgid "This places the Network in the hierarchy. Leave blank for a top-level Network."
+msgstr ""
+
+msgid "This removes the saved answers and resume link. The member can start a new saved response."
 msgstr ""
 
 msgid "This removes the selected content and cannot be undone."
