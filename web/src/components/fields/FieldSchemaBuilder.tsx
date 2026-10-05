@@ -495,20 +495,20 @@ export function FieldSchemaBuilder({
 
   return (
     <>
-      <section className="w-full min-w-0 bg-white" aria-label={`${schemaLabel} builder`} onPointerDownCapture={() => { suppressDragClick.current = false; }} onKeyDownCapture={(event) => { suppressDragClick.current = false; if (event.key === 'Escape') cancelPointerDrag(); }} onClickCapture={(event) => { if (suppressDragClick.current) { suppressDragClick.current = false; event.preventDefault(); event.stopPropagation(); } }}>
+      <section className="w-full min-w-0 bg-[var(--surface)]" aria-label={`${schemaLabel} builder`} onPointerDownCapture={() => { suppressDragClick.current = false; }} onKeyDownCapture={(event) => { suppressDragClick.current = false; if (event.key === 'Escape') cancelPointerDrag(); }} onClickCapture={(event) => { if (suppressDragClick.current) { suppressDragClick.current = false; event.preventDefault(); event.stopPropagation(); } }}>
         <div className="grid w-full min-w-0 items-start gap-2">
           <div className="w-full min-w-0">
             {definition.groups.length > 0 && (
             <Tabs value={activePageKey ?? ''} onValueChange={(pageKey) => { setActivePageKey(pageKey); setSelection({ kind: 'group', key: pageKey }); }}>
-              {showPageNavigation && <div className="flex min-w-0 items-end border border-[var(--border-strong)] bg-[#dcdcde] pl-1 pt-1" aria-label="Page tabs">
+              {showPageNavigation && <div className="flex min-w-0 items-end border border-[var(--border-strong)] bg-[var(--surface-2)] pl-1 pt-1" aria-label="Page tabs">
                 <TabsList aria-label={`${schemaLabel} pages`} className="min-w-0 flex-1 overflow-x-auto border-0 bg-transparent">
-                  {definition.groups.map((group, index) => <TabsTrigger key={group.key} value={group.key} data-page-key={group.key} draggable={mode === 'definition'} onDragStart={(event) => { if (mode !== 'definition') return; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); setDraggedGroupKey(group.key); }} onDragOver={(event) => { if (draggedFieldKey || draggedGroupKey || draggedPaletteField) { event.preventDefault(); if (!draggedGroupKey || !latestDefinition.current.groups.some((page) => page.key === draggedGroupKey)) setActivePageKey(group.key); } }} onDrop={(event) => dropOnPage(group.key, index, event)} onDragEnd={() => setDraggedGroupKey(undefined)} className="min-h-10 shrink-0 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-[#2271b1] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
-                  {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[#2271b1] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
+                  {definition.groups.map((group, index) => <TabsTrigger key={group.key} value={group.key} data-page-key={group.key} draggable={mode === 'definition'} onDragStart={(event) => { if (mode !== 'definition') return; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); setDraggedGroupKey(group.key); }} onDragOver={(event) => { if (draggedFieldKey || draggedGroupKey || draggedPaletteField) { event.preventDefault(); if (!draggedGroupKey || !latestDefinition.current.groups.some((page) => page.key === draggedGroupKey)) setActivePageKey(group.key); } }} onDrop={(event) => dropOnPage(group.key, index, event)} onDragEnd={() => setDraggedGroupKey(undefined)} className="min-h-10 shrink-0 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-[var(--surface)] data-[state=active]:font-semibold data-[state=active]:text-[var(--link)] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
+                  {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[var(--link)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
                 </TabsList>
-                {activePageKey && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-white hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
+                {activePageKey && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
               </div>}
               {definition.groups.map((group) => (
-                  <TabsContent key={group.key} value={group.key} className={`relative w-full min-h-32 border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 sm:min-h-48 ${showPageNavigation ? 'border-t-0' : ''}`}>
+                  <TabsContent key={group.key} value={group.key} className={`relative w-full border border-[var(--border)] bg-[var(--surface)] p-1 ${showPageNavigation ? 'border-t-0' : ''}`}>
                   <PreviewGroup
                     group={group}
                     structuralEditing={mode === 'definition'}
@@ -555,7 +555,7 @@ export function FieldSchemaBuilder({
             </Tabs>
             )}
             {definition.groups.length === 0 && (
-            <div className="grid min-h-40 place-items-center border border-dashed border-[var(--border-strong)] bg-[#fcfcfc] p-4 text-center">
+            <div className="grid min-h-24 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-4 text-center">
               <div>
                 <p className="text-sm font-medium">Start your first page.</p>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">Choose a field to create the first page automatically, or start with an empty page.</p>
@@ -571,7 +571,7 @@ export function FieldSchemaBuilder({
         <DialogContent className="max-h-[92dvh] max-w-md overflow-hidden p-0">
           <DialogHeader className="border-b border-[var(--border)] px-4 py-3">
             <DialogTitle>Add field or container</DialogTitle>
-            <DialogDescription>Choose one element for the current page.</DialogDescription>
+            <DialogDescription className="sr-only">Choose one element for the current page.</DialogDescription>
           </DialogHeader>
           <DialogBody className="min-h-0 overflow-y-auto p-0">
             <ElementPickerPanel presentation="dialog" onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
@@ -589,7 +589,7 @@ export function FieldSchemaBuilder({
             {selectedField ? (
               <>
                 {mode === 'definition' && (
-                  <div className="border-b border-[var(--border)] bg-[#f6f7f7] px-4 py-2.5">
+                  <div className="grid gap-2 border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 sm:grid-cols-2">
                     <Control label={__('Place in')} htmlFor="field-placement">
                       <select id="field-placement" className={controlClass} value={fieldTargetGroupKey} onChange={(event) => { setFieldTargetGroupKey(event.target.value); setPlacementIndex(findGroup(latestDefinition.current, event.target.value)?.fields.filter((field) => field.key !== selectedField.key).length ?? 0); }}>
                         {flattenGroups(definition.groups).map((group) => <option key={group.key} value={group.key}>{definition.groups.some((page) => page.key === group.key) ? `Page: ${group.label}` : `Container: ${group.label}`}</option>)}
@@ -609,7 +609,7 @@ export function FieldSchemaBuilder({
               </>
             ) : selectedGroup ? (
               <>
-              {mode === 'definition' && <div className="border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5">
+              {mode === 'definition' && <div className="grid gap-2 border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 sm:grid-cols-2">
                 <Control label={__('Place in')} htmlFor="group-placement">
                   <select id="group-placement" className={controlClass} value={groupTargetParentKey ?? ''} onChange={(event) => { const parentKey = event.target.value || null; setGroupTargetParentKey(parentKey); const siblings = parentKey ? findGroup(latestDefinition.current, parentKey)?.groups ?? [] : latestDefinition.current.groups; setPlacementIndex(siblings.filter((group) => group.key !== selectedGroup.key).length); }}>
                     {!selectedGroup.repeat && <option value="">{__('Pages')}</option>}
@@ -629,7 +629,7 @@ export function FieldSchemaBuilder({
               </>
             ) : null}
           </DialogBody>
-          <DialogFooter className="border-t border-[var(--border)] bg-[#f6f7f7] px-4 py-2.5">
+          <DialogFooter className="border-t border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5">
             <div className="flex w-full items-center gap-2">
               {selectionRemovable && mode === 'definition' && <IconButton label="Remove element" danger onClick={removeSelected}><Trash2 /></IconButton>}
               <div className="ml-auto flex items-center gap-2">
@@ -667,21 +667,21 @@ function ElementPickerPanel({
     }))
     .filter((category) => category.fields.length > 0);
   return (
-    <aside className={presentation === 'sidebar' ? 'h-fit max-h-[calc(100vh-12rem)] overflow-y-auto border border-[var(--border-strong)] bg-[#f6f7f7] lg:sticky lg:top-4' : 'bg-[#f6f7f7]'} aria-label="Field library">
-      <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#f6f7f7] p-3">
+    <aside className={presentation === 'sidebar' ? 'h-fit max-h-[calc(100vh-12rem)] overflow-y-auto border border-[var(--border-strong)] bg-[var(--surface-2)] lg:sticky lg:top-4' : 'bg-[var(--surface-2)]'} aria-label="Field library">
+      <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-2)] p-2">
         {presentation === 'sidebar' && <><h3 className="text-[13px] font-semibold">Add fields</h3><p className="mt-0.5 text-xs leading-5 text-[var(--text-secondary)]">Choose an element for the current page.</p></>}
         <label className={`relative block ${presentation === 'sidebar' ? 'mt-2' : ''}`}>
           <span className="sr-only">Search fields</span>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
-          <Input type="search" value={search} className="h-10 rounded-[2px] bg-white pl-8 text-[13px]" placeholder="Search fields" onChange={(event) => setSearch(event.target.value)} />
+          <Input type="search" value={search} className="h-10 rounded-[2px] bg-[var(--surface)] pl-8 text-[13px]" placeholder="Search fields" onChange={(event) => setSearch(event.target.value)} />
         </label>
       </div>
 
-      <div className="space-y-3 p-3">
+      <div className="space-y-1 p-2">
         {normalizedSearch === '' && (
           <section aria-labelledby="field-library-layout">
             <h4 id="field-library-layout" className="mb-2 text-xs font-semibold">Layout</h4>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid gap-1.5">
               <PaletteButton label="Container" icon={Grid2X2} onClick={onAddContainer} />
             </div>
           </section>
@@ -690,11 +690,11 @@ function ElementPickerPanel({
         {categories.map((category) => {
           const expanded = normalizedSearch !== '' || expandedCategories.has(category.key);
           return (
-            <section key={category.key} className="border border-[var(--border)] bg-white" aria-labelledby={`field-library-${category.key}`}>
+            <section key={category.key} className="border-b border-[var(--border)] bg-[var(--surface)]" aria-labelledby={`field-library-${category.key}`}>
               <h4 id={`field-library-${category.key}`}>
                 <button
                   type="button"
-                  className="flex min-h-10 w-full items-center justify-between gap-2 px-3 text-left text-xs font-semibold hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1]"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] sm:min-h-8"
                   aria-expanded={expanded}
                   aria-controls={`field-library-${category.key}-fields`}
                   onClick={() => setExpandedCategories((current) => {
@@ -708,14 +708,14 @@ function ElementPickerPanel({
                   <span className="flex items-center gap-1.5 font-normal text-[var(--text-secondary)]">{category.fields.length}<ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-0' : '-rotate-90'}`} aria-hidden="true" /></span>
                 </button>
               </h4>
-              {expanded && <div id={`field-library-${category.key}-fields`} className="grid grid-cols-3 gap-2 border-t border-[var(--border)] bg-[#f6f7f7] p-2">
+              {expanded && <div id={`field-library-${category.key}-fields`} className="grid grid-cols-2 gap-1.5 pb-2 sm:grid-cols-3">
                 {category.fields.map((field) => <PaletteButton key={field.key} label={field.label} icon={field.icon} onClick={() => onAddField(field.type, field.label, field.preset)} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(FIELD_PALETTE_DRAG_TYPE, field.key); onPaletteDragStart(field); }} onDragEnd={onPaletteDragEnd} />)}
               </div>}
             </section>
           );
         })}
 
-        {categories.length === 0 && <p className="border border-dashed border-[var(--border-strong)] bg-white p-3 text-center text-xs text-[var(--text-secondary)]">No fields match “{search.trim()}”.</p>}
+        {categories.length === 0 && <p className="border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-3 text-center text-xs text-[var(--text-secondary)]">No fields match “{search.trim()}”.</p>}
       </div>
     </aside>
   );
@@ -726,13 +726,13 @@ function PaletteButton({ label, icon: Icon, onClick, onDragStart, onDragEnd }: {
     <button
       type="button"
       draggable={Boolean(onDragStart)}
-      className="group grid min-h-16 min-w-0 place-items-center gap-1 border border-[var(--border)] bg-white px-1.5 py-1.5 text-center text-[11px] font-medium leading-4 text-[var(--text-primary)] transition-colors hover:border-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-[66px]"
+      className="group flex min-h-11 min-w-0 items-center gap-2 border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-left text-[13px] font-medium leading-4 text-[var(--text-primary)] transition-colors hover:border-[var(--focus)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
       title={label}
       onClick={onClick}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
-      <Icon className="h-5 w-5 text-[#2271b1] group-disabled:text-[#a7aaad]" aria-hidden="true" />
+      <Icon className="h-4 w-4 shrink-0 text-[var(--link)] group-disabled:text-[var(--text-secondary)]" aria-hidden="true" />
       <span>{label}</span>
     </button>
   );
@@ -793,11 +793,11 @@ function PreviewGroup({
 }) {
   const groupSelected = selection?.kind === 'group' && selection.key === group.key;
   const activeDrag = Boolean(draggedFieldKey || draggedPaletteField || draggedGroupKey);
-  const collapsedPageDrop = isPage && group.fields.every((field) => field.input.remove_field) && group.groups.length > 0;
+  const empty = group.fields.every((field) => field.input.remove_field) && group.groups.length === 0;
   return (
     <section
       data-group-key={group.key}
-      className={isPage ? 'bg-white' : `mb-3 border border-dashed bg-white ${groupSelected ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[#8c8f94]'}`}
+      className={isPage ? 'bg-[var(--surface)]' : `border bg-[var(--surface)] ${groupSelected ? 'border-[var(--focus)] ring-1 ring-[var(--focus)]' : 'border-[var(--border-strong)]'}`}
       onDragOver={(event) => { if (draggedGroupKey && draggedGroupKey !== group.key) event.preventDefault(); }}
       onDrop={(event) => {
         if (!draggedGroupKey || draggedGroupKey === group.key) return;
@@ -809,16 +809,16 @@ function PreviewGroup({
       }}
     >
       {!isPage && (
-        <button type="button" data-group-drag-handle style={{ touchAction: 'none' }} onPointerDown={(event) => onPointerStart(group.key, event, 'group')} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerCancel} onLostPointerCapture={onPointerCancel} draggable={structuralEditing} className="flex min-h-11 w-full items-center gap-1.5 border-b sm:min-h-8 border-dashed border-[var(--border)] bg-[#f6f7f7] px-2 text-left text-[11px] text-[var(--text-secondary)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'group', key: group.key })} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); onGroupDragStart(group.key); }} onDragEnd={onGroupDragEnd}>
+        <button type="button" data-group-drag-handle style={{ touchAction: 'none' }} onPointerDown={(event) => onPointerStart(group.key, event, 'group')} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerCancel} onLostPointerCapture={onPointerCancel} draggable={structuralEditing} className="flex min-h-11 w-full items-center gap-1.5 border-b sm:min-h-8 border-[var(--border)] bg-[var(--surface-2)] px-2 text-left text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]" onClick={() => onEdit({ kind: 'group', key: group.key })} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); onGroupDragStart(group.key); }} onDragEnd={onGroupDragEnd}>
           <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="truncate font-semibold">{group.label || 'Untitled container'}</span>
-          {group.repeat && <span className="shrink-0 text-[#2271b1]">Repeater</span>}
+          {group.repeat && <span className="shrink-0 text-[var(--link)]">Repeater</span>}
           <Settings2 className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </button>
       )}
       {isPage && group.description && <p className="border-b border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]">{group.description}</p>}
       <div
-        className={`${isPage ? (collapsedPageDrop ? 'grid p-2' : 'grid min-h-32 p-2 sm:min-h-48') : 'm-2 grid min-h-16 p-2'} grid-cols-12 gap-3 border border-dashed ${activeDrag ? 'border-[var(--teal-600)] bg-[var(--surface-2)]' : 'border-transparent'}`}
+        className={`grid ${isPage ? 'p-2' : 'p-1.5'} grid-cols-12 items-start gap-2 border border-dashed ${activeDrag ? 'border-[var(--teal-600)] bg-[var(--surface-2)]' : 'border-transparent'}`}
         data-layout-grid={group.key}
         onDragOver={(event) => { if (activeDrag) event.preventDefault(); }}
         onDrop={(event) => {
@@ -839,7 +839,7 @@ function PreviewGroup({
             draggable={structuralEditing}
             key={field.key}
             data-field-key={field.key}
-            className={`group relative col-span-12 min-w-0 border bg-white sm:col-span-[var(--field-span)] ${draggedFieldKey === field.key ? 'opacity-50' : ''} ${selection?.kind === 'field' && selection.key === field.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-transparent hover:border-[#8c8f94]'}`}
+            className={`group relative col-span-12 min-w-0 border bg-[var(--surface)] sm:col-span-[var(--field-span)] ${draggedFieldKey === field.key ? 'opacity-50' : ''} ${selection?.kind === 'field' && selection.key === field.key ? 'border-[var(--focus)] ring-1 ring-[var(--focus)]' : 'border-transparent hover:border-[var(--border-strong)]'}`}
             style={{ '--field-span': field.general.width } as React.CSSProperties}
             onFocusCapture={() => onSelect({ kind: 'field', key: field.key })}
             onDragEnd={onDragEnd}
@@ -868,14 +868,14 @@ function PreviewGroup({
               else if (draggedFieldKey) onDropField(draggedFieldKey, group.key, index);
             }}
           >
-            <div className={`absolute right-1 top-1 z-20 flex items-center border border-[var(--border-strong)] bg-white text-[11px] text-[var(--text-secondary)] shadow-sm sm:-top-3 sm:transition-opacity ${selection?.kind === 'field' && selection.key === field.key ? 'opacity-100' : 'opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100'}`}>
+            <div className={`absolute right-1 top-1 z-20 flex items-center border border-[var(--border-strong)] bg-[var(--surface)] text-[11px] text-[var(--text-secondary)] shadow-sm sm:-top-3 sm:transition-opacity ${selection?.kind === 'field' && selection.key === field.key ? 'opacity-100' : 'pointer-events-none opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}>
               {structuralEditing && <span data-field-drag-handle style={{ touchAction: 'none' }} className="grid min-h-11 min-w-11 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 cursor-grab place-items-center" title="Drag field"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /></span>}
-              {structuralEditing && <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Duplicate ${field.general.label}`} title="Duplicate" onClick={() => onDuplicateField(field.key)}><Copy className="h-3.5 w-3.5" /></button>}
-              <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Settings for ${field.general.label}`} title="Settings" onClick={() => onEdit({ kind: 'field', key: field.key })}><Settings2 className="h-3.5 w-3.5" /></button>
-              {structuralEditing && <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-red-50 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-red-600" aria-label={`Delete ${field.general.label}`} title="Delete" onClick={() => onRemoveField(field.key)}><Trash2 className="h-3.5 w-3.5" /></button>}
+              {structuralEditing && <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]" aria-label={`Duplicate ${field.general.label}`} title="Duplicate" onClick={() => onDuplicateField(field.key)}><Copy className="h-3.5 w-3.5" /></button>}
+              <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]" aria-label={`Settings for ${field.general.label}`} title="Settings" onClick={() => onEdit({ kind: 'field', key: field.key })}><Settings2 className="h-3.5 w-3.5" /></button>
+              {structuralEditing && <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[var(--danger-surface)] hover:text-[var(--danger)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--danger)]" aria-label={`Delete ${field.general.label}`} title="Delete" onClick={() => onRemoveField(field.key)}><Trash2 className="h-3.5 w-3.5" /></button>}
             </div>
-            <div className={`block w-full p-3 text-left sm:pt-3 ${selection?.kind === 'field' && selection.key === field.key ? 'pt-11' : 'pt-3'}`}>
-              {field.general.label_visibility === 'visible' && <span className="mb-1 block text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-red-700">*</span>}</span>}
+            <div className={`block w-full px-2 pb-2 text-left ${selection?.kind === 'field' && selection.key === field.key ? 'pt-12 sm:pt-2' : 'pt-2'}`}>
+              {field.general.label_visibility === 'visible' && <span className="mb-1 block break-words text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-[var(--danger)]">*</span>}</span>}
               <FieldPreviewControl field={field} />
               {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
             </div>
@@ -883,10 +883,10 @@ function PreviewGroup({
           </div>
         ))}
         {(structuralEditing || pageAction) && (
-          <div className="col-span-12 flex min-w-0 items-stretch gap-2">
+          <div className="col-span-12 flex min-w-0 items-start gap-2">
           {structuralEditing && <button
             type="button"
-            className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 border border-dashed border-[var(--border-strong)] bg-white/70 text-xs font-semibold text-[#2271b1] transition-colors hover:border-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1]"
+            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 border border-dashed border-[var(--border)] bg-[var(--surface)] text-[13px] font-medium text-[var(--link)] transition-colors hover:border-[var(--focus)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${empty ? 'min-h-24' : 'min-h-11 sm:min-h-8'}`}
             aria-label="Add field to this page"
             onClick={() => onAddPaletteField(group.key)}
           >
@@ -896,7 +896,7 @@ function PreviewGroup({
           </div>
         )}
       </div>
-      {group.groups.length > 0 && <div className="mx-2 mb-2 border-l-2 border-[var(--border)] pl-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} structuralEditing={structuralEditing} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} draggedGroupKey={draggedGroupKey} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onAddPaletteField={onAddPaletteField} onGroupDragStart={onGroupDragStart} onGroupDragEnd={onGroupDragEnd} onGroupDrop={onGroupDrop} onSelect={onSelect} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onSetFieldWidth={onSetFieldWidth} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
+      {group.groups.length > 0 && <div className="mx-2 mb-2 grid gap-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} structuralEditing={structuralEditing} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} draggedGroupKey={draggedGroupKey} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onAddPaletteField={onAddPaletteField} onGroupDragStart={onGroupDragStart} onGroupDragEnd={onGroupDragEnd} onGroupDrop={onGroupDrop} onSelect={onSelect} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onSetFieldWidth={onSetFieldWidth} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
     </section>
   );
 }
@@ -969,16 +969,16 @@ function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChan
 
 function FieldPreviewControl({ field }: { field: FieldDefinition }) {
   const label = field.general.placeholder || previewLabel(field);
-  const frame = 'block min-h-9 border border-[var(--border-strong)] bg-[#f6f7f7] px-2 py-2 text-[13px] font-normal text-[var(--text-secondary)]';
+  const frame = 'flex min-h-9 items-center border border-[var(--border-strong)] bg-[var(--surface-2)] px-2 py-1.5 text-[13px] font-normal text-[var(--text-secondary)]';
 
-  if (field.field_type === 'textarea') return <span className={`${frame} min-h-16`}>{label}</span>;
+  if (field.field_type === 'textarea') return <span className={`${frame} min-h-16 items-start`}>{label}</span>;
   if (field.field_type === 'select') return <span className={`${frame} flex items-center justify-between`}><span>{label}</span><ChevronDown className="h-4 w-4" aria-hidden="true" /></span>;
-  if (field.field_type === 'radio') return <span className="grid gap-1.5 py-1 text-[12px] font-normal text-[var(--text-secondary)]"><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-full border border-[var(--border-strong)] bg-white" />Option one</span><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-full border border-[var(--border-strong)] bg-white" />Option two</span></span>;
-  if (field.field_type === 'checkbox') return <span className="grid gap-1.5 py-1 text-[12px] font-normal text-[var(--text-secondary)]"><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 border border-[var(--border-strong)] bg-white" />Option one</span><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 border border-[var(--border-strong)] bg-white" />Option two</span></span>;
-  if (field.field_type === 'toggle') return <span className="flex min-h-9 items-center gap-2 text-[12px] font-normal text-[var(--text-secondary)]"><span className="relative h-5 w-9 rounded-full bg-[#c3c4c7]"><span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm" /></span>No</span>;
-  if (field.field_type === 'file') return <span className="flex min-h-14 items-center justify-center gap-2 border border-dashed border-[var(--border-strong)] bg-[#f6f7f7] px-2 py-2 text-[12px] font-normal text-[var(--text-secondary)]"><FileUp className="h-4 w-4" aria-hidden="true" />Choose a file</span>;
-  if (field.field_type === 'hidden') return <span className="inline-flex min-h-8 items-center gap-1.5 border border-dashed border-[var(--border-strong)] bg-[#f6f7f7] px-2 text-[12px] font-normal text-[var(--text-secondary)]"><EyeOff className="h-3.5 w-3.5" aria-hidden="true" />Not shown to respondents</span>;
-  return <span className={frame}>{label}</span>;
+  if (field.field_type === 'radio') return <span className="grid gap-1.5 py-1 text-[12px] font-normal text-[var(--text-secondary)]"><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)]" />Option one</span><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)]" />Option two</span></span>;
+  if (field.field_type === 'checkbox') return <span className="grid gap-1.5 py-1 text-[12px] font-normal text-[var(--text-secondary)]"><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 border border-[var(--border-strong)] bg-[var(--surface)]" />Option one</span><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 border border-[var(--border-strong)] bg-[var(--surface)]" />Option two</span></span>;
+  if (field.field_type === 'toggle') return <span className="flex min-h-9 items-center gap-2 text-[12px] font-normal text-[var(--text-secondary)]"><span className="relative h-5 w-9 rounded-full bg-[var(--border-strong)]"><span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--surface)] shadow-sm" /></span>No</span>;
+  if (field.field_type === 'file') return <span className="flex min-h-14 items-center justify-center gap-2 border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] px-2 py-2 text-[12px] font-normal text-[var(--text-secondary)]"><FileUp className="h-4 w-4" aria-hidden="true" />Choose a file</span>;
+  if (field.field_type === 'hidden') return <span className="inline-flex min-h-8 items-center gap-1.5 border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] px-2 text-[12px] font-normal text-[var(--text-secondary)]"><EyeOff className="h-3.5 w-3.5" aria-hidden="true" />Not shown to respondents</span>;
+  return <span className={`${frame} break-words`}>{label}</span>;
 }
 
 function GroupInspector({ group, identityLocked, isPage, onChange }: { group: FieldGroupDefinition; identityLocked: boolean; isPage: boolean; onChange: (group: FieldGroupDefinition) => void }) {
@@ -1146,7 +1146,7 @@ function AudienceRuleEditor({
   }, [canonicalValues]);
 
   return (
-    <fieldset className="mt-3 border border-[var(--border)] bg-[#f6f7f7] p-3">
+    <fieldset className="mt-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
       <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">Audience rule {ruleNumber}</legend>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-xs font-medium text-[var(--text-secondary)]" htmlFor={audienceId}>
@@ -1210,7 +1210,7 @@ function AudienceRuleEditor({
         type="button"
         size="sm"
         variant="ghost"
-        className="mt-2 rounded-[2px] px-2 text-red-700 hover:bg-red-50 hover:text-red-800"
+        className="mt-2 rounded-[2px] px-2 text-[var(--danger)] hover:bg-[var(--danger-surface)] hover:text-red-800"
         aria-label={`Remove audience rule ${ruleNumber}`}
         onClick={onRemove}
       >
@@ -1265,7 +1265,7 @@ function SuggestionSettings({ field, fields, onChange }: { field: FieldDefinitio
   const suggestions = field.suggestions ?? { enabled: false, mode: 'suggest' as const, source: { type: 'entries' as const, entries: [] }, mappings: [] };
   return <div className="space-y-4">
     <Check label="Enable suggestions" checked={suggestions.enabled} onChange={(enabled) => onChange({ ...field, suggestions: { ...suggestions, enabled } })} />
-    {suggestions.enabled && <><Control label="Behavior" htmlFor="suggestion-mode"><select id="suggestion-mode" className={controlClass} value={suggestions.mode} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mode: event.target.value as 'suggest' | 'auto_fill' } })}><option value="suggest">Suggest values</option><option value="auto_fill">Auto-fill mapped fields</option></select></Control><ValueSourceEditor value={suggestions.source} onChange={(source) => onChange({ ...field, suggestions: { ...suggestions, source } })} />{suggestions.mode === 'auto_fill' && <div className="border-l-4 border-[#72aee6] bg-[#f0f6fc] px-3 py-2 text-xs text-[#1d2327]"><p>Auto-fill uses provider field mappings. Users can review populated values before saving.</p>{suggestions.mappings.map((mapping, index) => <div key={index} className="mt-2 grid grid-cols-2 gap-2"><Input aria-label="Provider field" placeholder="Provider field" value={mapping.source_field} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, source_field: event.target.value } : item) } })} /><select aria-label="Target field" className={controlClass} value={mapping.target_field_key} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, target_field_key: event.target.value } : item) } })}>{fields.filter((item) => item.key !== field.key).map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select></div>)}<button type="button" className="mt-2 min-h-9 text-[#2271b1]" disabled={fields.length < 2} onClick={() => { const target = fields.find((item) => item.key !== field.key); if (target) onChange({ ...field, suggestions: { ...suggestions, mappings: [...suggestions.mappings, { source_field: '', target_field_key: target.key }] } }); }}>+ Add mapping</button></div>}</>}
+    {suggestions.enabled && <><Control label="Behavior" htmlFor="suggestion-mode"><select id="suggestion-mode" className={controlClass} value={suggestions.mode} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mode: event.target.value as 'suggest' | 'auto_fill' } })}><option value="suggest">Suggest values</option><option value="auto_fill">Auto-fill mapped fields</option></select></Control><ValueSourceEditor value={suggestions.source} onChange={(source) => onChange({ ...field, suggestions: { ...suggestions, source } })} />{suggestions.mode === 'auto_fill' && <div className="border-l-4 border-[#72aee6] bg-[var(--surface-2)] px-3 py-2 text-xs text-[#1d2327]"><p>Auto-fill uses provider field mappings. Users can review populated values before saving.</p>{suggestions.mappings.map((mapping, index) => <div key={index} className="mt-2 grid grid-cols-2 gap-2"><Input aria-label="Provider field" placeholder="Provider field" value={mapping.source_field} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, source_field: event.target.value } : item) } })} /><select aria-label="Target field" className={controlClass} value={mapping.target_field_key} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, target_field_key: event.target.value } : item) } })}>{fields.filter((item) => item.key !== field.key).map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select></div>)}<button type="button" className="mt-2 min-h-9 text-[var(--link)]" disabled={fields.length < 2} onClick={() => { const target = fields.find((item) => item.key !== field.key); if (target) onChange({ ...field, suggestions: { ...suggestions, mappings: [...suggestions.mappings, { source_field: '', target_field_key: target.key }] } }); }}>+ Add mapping</button></div>}</>}
   </div>;
 }
 
@@ -1285,22 +1285,22 @@ function ConditionSettings({ field, fields, onChange }: { field: FieldDefinition
 }
 
 function ConditionEditor({ condition, fields, onChange, onRemove }: { condition: FieldCondition; fields: FieldDefinition[]; onChange: (condition: FieldCondition) => void; onRemove: () => void }) {
-  return <div className="mt-4 border border-[var(--border)] bg-[#f6f7f7] p-3">
-    <div className="mb-3 flex items-center justify-between"><select aria-label="Rule matching" className={`${controlClass} w-auto`} value={condition.match} onChange={(event) => onChange({ ...condition, match: event.target.value as 'all' | 'any' })}><option value="all">Match all rules</option><option value="any">Match any rule</option></select><button type="button" className="min-h-9 px-2 text-xs text-red-700" onClick={onRemove}>Remove</button></div>
+  return <div className="mt-4 border border-[var(--border)] bg-[var(--surface-2)] p-3">
+    <div className="mb-3 flex items-center justify-between"><select aria-label="Rule matching" className={`${controlClass} w-auto`} value={condition.match} onChange={(event) => onChange({ ...condition, match: event.target.value as 'all' | 'any' })}><option value="all">Match all rules</option><option value="any">Match any rule</option></select><button type="button" className="min-h-9 px-2 text-xs text-[var(--danger)]" onClick={onRemove}>Remove</button></div>
     <div className="space-y-2">{condition.rules.map((rule, index) => <RuleEditor key={`${condition.key}-rule-${index}`} rule={rule} fields={fields} onChange={(next) => onChange({ ...condition, rules: condition.rules.map((item, itemIndex) => itemIndex === index ? next : item) })} onRemove={condition.rules.length > 1 ? () => onChange({ ...condition, rules: condition.rules.filter((_, itemIndex) => itemIndex !== index) }) : undefined} />)}</div>
-    <button type="button" className="mt-2 min-h-9 text-xs text-[#2271b1]" onClick={() => onChange({ ...condition, rules: [...condition.rules, { field_key: fields[0]!.key, operator: 'equals', value: '' }] })}>+ Add rule</button>
+    <button type="button" className="mt-2 min-h-9 text-xs text-[var(--link)]" onClick={() => onChange({ ...condition, rules: [...condition.rules, { field_key: fields[0]!.key, operator: 'equals', value: '' }] })}>+ Add rule</button>
     <div className="my-3 border-t border-[var(--border)]" />
     <div className="space-y-2">{condition.impacts.map((impact, index) => <ImpactEditor key={`${condition.key}-impact-${index}`} impact={impact} onChange={(next) => onChange({ ...condition, impacts: condition.impacts.map((item, itemIndex) => itemIndex === index ? next : item) })} onRemove={condition.impacts.length > 1 ? () => onChange({ ...condition, impacts: condition.impacts.filter((_, itemIndex) => itemIndex !== index) }) : undefined} />)}</div>
-    <button type="button" className="mt-2 min-h-9 text-xs text-[#2271b1]" onClick={() => onChange({ ...condition, impacts: [...condition.impacts, { setting: 'display.visible', value: true }] })}>+ Add action</button>
+    <button type="button" className="mt-2 min-h-9 text-xs text-[var(--link)]" onClick={() => onChange({ ...condition, impacts: [...condition.impacts, { setting: 'display.visible', value: true }] })}>+ Add action</button>
   </div>;
 }
 
 function RuleEditor({ rule, fields, onChange, onRemove }: { rule: FieldCondition['rules'][number]; fields: FieldDefinition[]; onChange: (rule: FieldCondition['rules'][number]) => void; onRemove?: () => void }) {
-  return <div className="grid gap-2 border border-[var(--border)] bg-white p-2"><select aria-label="Source field" className={controlClass} value={rule.field_key} onChange={(event) => onChange({ ...rule, field_key: event.target.value })}>{fields.map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select><select aria-label="Operator" className={controlClass} value={rule.operator} onChange={(event) => onChange({ ...rule, operator: event.target.value as ConditionOperator })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{humanize(operator)}</option>)}</select>{!['is_empty', 'is_not_empty'].includes(rule.operator) && <Input aria-label="Matching value" value={Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '')} onChange={(event) => onChange({ ...rule, value: parseConditionValue(rule.operator, event.target.value) })} />}{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-red-700" onClick={onRemove}>Remove rule</button>}</div>;
+  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><select aria-label="Source field" className={controlClass} value={rule.field_key} onChange={(event) => onChange({ ...rule, field_key: event.target.value })}>{fields.map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select><select aria-label="Operator" className={controlClass} value={rule.operator} onChange={(event) => onChange({ ...rule, operator: event.target.value as ConditionOperator })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{humanize(operator)}</option>)}</select>{!['is_empty', 'is_not_empty'].includes(rule.operator) && <Input aria-label="Matching value" value={Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '')} onChange={(event) => onChange({ ...rule, value: parseConditionValue(rule.operator, event.target.value) })} />}{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-[var(--danger)]" onClick={onRemove}>Remove rule</button>}</div>;
 }
 
 function ImpactEditor({ impact, onChange, onRemove }: { impact: FieldCondition['impacts'][number]; onChange: (impact: FieldCondition['impacts'][number]) => void; onRemove?: () => void }) {
-  return <div className="grid gap-2 border border-[var(--border)] bg-white p-2"><select aria-label="Setting to change" className={controlClass} value={impact.setting} onChange={(event) => onChange(defaultImpact(event.target.value as FieldSettingPath))}>{fieldSettingPaths.map((setting) => <option key={setting} value={setting}>{humanize(setting.replace('.', ' '))}</option>)}</select><Input aria-label="Setting value" value={String(impact.value ?? '')} onChange={(event) => onChange(impactWithValue(impact, event.target.value))} />{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-red-700" onClick={onRemove}>Remove action</button>}</div>;
+  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><select aria-label="Setting to change" className={controlClass} value={impact.setting} onChange={(event) => onChange(defaultImpact(event.target.value as FieldSettingPath))}>{fieldSettingPaths.map((setting) => <option key={setting} value={setting}>{humanize(setting.replace('.', ' '))}</option>)}</select><Input aria-label="Setting value" value={String(impact.value ?? '')} onChange={(event) => onChange(impactWithValue(impact, event.target.value))} />{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-[var(--danger)]" onClick={onRemove}>Remove action</button>}</div>;
 }
 
 function ValueSourceEditor({ value, onChange, compact = false }: { value: FieldSource; onChange: (source: FieldSource) => void; compact?: boolean }) {
@@ -1315,27 +1315,27 @@ function DefaultValueEditor({ value, onChange }: { value: NonNullable<FieldDefin
 function QuerySourceEditor({ value, onChange, prefix }: { value: FieldSource; onChange: (source: FieldSource) => void; prefix: string }) {
   const query = value.query ?? { resource: '', label_field: 'label', value_field: 'value', limit: 20 };
   const updateQuery = (next: typeof query) => onChange({ ...value, query: next });
-  return <div className="space-y-3 border border-[var(--border)] bg-[#f6f7f7] p-3">
+  return <div className="space-y-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
     <Control label="Approved provider" htmlFor={`${prefix}-provider`} hint="Providers are registered by Core or a Plugin; raw database access is never accepted here."><Input id={`${prefix}-provider`} value={value.provider_key ?? ''} onChange={(event) => onChange({ ...value, provider_key: event.target.value })} /></Control>
     <Control label="Resource" htmlFor={`${prefix}-resource`}><Input id={`${prefix}-resource`} value={query.resource} maxLength={160} onChange={(event) => updateQuery({ ...query, resource: event.target.value })} /></Control>
     <div className="grid grid-cols-2 gap-2"><Control label="Label field" htmlFor={`${prefix}-label-field`}><Input id={`${prefix}-label-field`} value={query.label_field} maxLength={100} onChange={(event) => updateQuery({ ...query, label_field: event.target.value })} /></Control><Control label="Value field" htmlFor={`${prefix}-value-field`}><Input id={`${prefix}-value-field`} value={query.value_field} maxLength={100} onChange={(event) => updateQuery({ ...query, value_field: event.target.value })} /></Control></div>
     <div className="grid grid-cols-2 gap-2"><Control label="Match field" htmlFor={`${prefix}-search-field`}><Input id={`${prefix}-search-field`} value={query.search_field ?? ''} maxLength={100} onChange={(event) => updateQuery({ ...query, search_field: event.target.value })} /></Control><Control label="Result limit" htmlFor={`${prefix}-limit`}><Input id={`${prefix}-limit`} type="number" min={1} max={100} value={query.limit ?? 20} onChange={(event) => updateQuery({ ...query, limit: Number(event.target.value) })} /></Control></div>
     <Control label="Order by" htmlFor={`${prefix}-order`}><div className="grid grid-cols-[1fr_100px] gap-2"><Input id={`${prefix}-order`} value={query.order?.field ?? ''} maxLength={100} onChange={(event) => updateQuery({ ...query, order: { field: event.target.value, direction: query.order?.direction ?? 'asc' } })} /><select aria-label="Order direction" className={controlClass} value={query.order?.direction ?? 'asc'} onChange={(event) => updateQuery({ ...query, order: { field: query.order?.field ?? '', direction: event.target.value as 'asc' | 'desc' } })}><option value="asc">Ascending</option><option value="desc">Descending</option></select></div></Control>
     <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={() => updateQuery({ ...query, filters: [...(query.filters ?? []), { field: '', operator: 'equals', value: '' }] })}>Add query filter</Button>
-    {query.filters?.map((filter, index) => <div key={index} className="grid gap-2 border border-[var(--border)] bg-white p-2"><Input aria-label="Filter field" value={filter.field} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, field: event.target.value } : item) })} /><select aria-label="Filter operator" className={controlClass} value={filter.operator} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, operator: event.target.value as ConditionOperator } : item) })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{humanize(operator)}</option>)}</select><Input aria-label="Filter value" value={String(filter.value ?? '')} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, value: parseConditionValue(item.operator, event.target.value) } : item) })} /></div>)}
+    {query.filters?.map((filter, index) => <div key={index} className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><Input aria-label="Filter field" value={filter.field} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, field: event.target.value } : item) })} /><select aria-label="Filter operator" className={controlClass} value={filter.operator} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, operator: event.target.value as ConditionOperator } : item) })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{humanize(operator)}</option>)}</select><Input aria-label="Filter value" value={String(filter.value ?? '')} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, value: parseConditionValue(item.operator, event.target.value) } : item) })} /></div>)}
   </div>;
 }
 
 function SettingsTabs() {
   return (
-    <TabsList aria-label="Field settings" className="max-w-full overflow-x-auto border-b border-[var(--border)] bg-[#f6f7f7] p-1">
+    <TabsList aria-label="Field settings" className="max-w-full overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-2)] p-1">
       {tabs.map((item) => <TabsTrigger key={item.key} value={item.key} className="min-h-9 shrink-0 px-2.5 text-[12px] sm:min-h-8">{item.label}</TabsTrigger>)}
     </TabsList>
   );
 }
 
 function Control({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
-  return <div><label htmlFor={htmlFor} className="mb-1 block text-[13px] font-semibold">{label}</label>{children}{hint && <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{hint}</p>}</div>;
+  return <div><label htmlFor={htmlFor} className="mb-1 block break-words text-[13px] font-semibold">{label}</label>{children}{hint && <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{hint}</p>}</div>;
 }
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
@@ -1343,11 +1343,11 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 }
 
 function IconButton({ label, danger = false, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactElement<{ className?: string }> }) {
-  return <button type="button" aria-label={label} title={label} className={`grid h-10 w-10 shrink-0 place-items-center border border-[var(--border-strong)] bg-white ${danger ? 'text-red-700' : 'text-[#2271b1]'}`} onClick={onClick}>{children}</button>;
+  return <button type="button" aria-label={label} title={label} className={`grid h-10 w-10 shrink-0 place-items-center border border-[var(--border-strong)] bg-[var(--surface)] ${danger ? 'text-[var(--danger)]' : 'text-[var(--link)]'}`} onClick={onClick}>{children}</button>;
 }
 
-const controlClass = 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f0f0f1] disabled:text-[#646970]';
-const audienceControlClass = 'mt-1 min-h-11 w-full rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f0f0f1] disabled:text-[#646970] sm:min-h-10';
+const controlClass = 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] focus:border-[var(--focus)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] disabled:bg-[#f0f0f1] disabled:text-[#646970]';
+const audienceControlClass = 'mt-1 min-h-11 w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] focus:border-[var(--focus)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] disabled:bg-[#f0f0f1] disabled:text-[#646970] sm:min-h-10';
 
 function previewLabel(field: FieldDefinition): string {
   if (field.field_type === 'select') return 'Select an option';

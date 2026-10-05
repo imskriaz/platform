@@ -91,10 +91,16 @@ Current behavior and remaining gaps:
    checks protect historical keys and reject cross-owner answer attachment.
    Draft completion, conditional confirmations, notification rollback/retry and
    replay use the same response transaction.
-10. Rendered compact-layout follow-up remains: page settings stretches to the
-    empty insertion row's height, narrow page navigation clips the next label,
-    and mobile settings navigation consumes excess height above its content.
-    Correct these shared compositions across Builder and all settings sections.
+10. The density revision removes tall populated-page insertion zones, nested
+    container indentation, oversized field tiles and the second settings sidebar.
+    Canvas and focused settings use the named Site content width; section
+    navigation wraps above settings, paired General fields stack on mobile, and
+    conditional confirmations/notifications use native disclosures. Page settings
+    remains square and tablet pages retain their own row. Public Site design
+    settings feed semantic aliases without requiring Settings permission. Four-viewport
+    acceptance covers empty/populated/selected/nested states, dialogs, expanded
+    rule editing, Entries, preview and the shared Profile/Post field builders.
+    Nested runtime containers now span their owning grid row.
 
 ## Compact editor target
 

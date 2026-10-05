@@ -17,10 +17,10 @@ export function FormRespondentPreview({ draft }: { draft: FormDefinition }) {
   const [generation, setGeneration] = useState(0);
   const supported = fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition).length === 0 && flattenFields(draft.schema.groups).some((field) => !field.input.remove_field);
   const reset = () => { setValues({}); setConfirmation(undefined); setError(false); setGeneration((current) => current + 1); };
-  return <section className="border border-[var(--border-strong)] bg-[var(--surface)] p-3 sm:p-5" aria-labelledby="respondent-preview-heading">
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+  return <section className="mx-auto max-w-[var(--site-content-width)] border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4" aria-labelledby="respondent-preview-heading">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div><h2 id="respondent-preview-heading" className="font-semibold">{__('Respondent preview')}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{__('Try your form. Responses are not saved and links stay in preview.')}</p></div>
-      <Button type="button" variant="outline" onClick={reset}>{__('Reset preview')}</Button>
+      <Button type="button" size="sm" variant="outline" onClick={reset}>{__('Reset preview')}</Button>
     </div>
     <h3 className="mb-2 text-lg font-semibold">{draft.name}</h3>
     {draft.description && <p className="mb-4 text-sm">{draft.description}</p>}

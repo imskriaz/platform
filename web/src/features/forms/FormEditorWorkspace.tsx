@@ -182,7 +182,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
           </>}
         />
 
-        <TabsContent value="edit" className="max-w-full overflow-x-auto">
+        <TabsContent value="edit" className="mx-auto max-w-[var(--site-content-width)]">
           <FieldSchemaBuilder
             activePageKey={activePageKey}
             definition={draft.schema as FieldSchemaDefinition}
@@ -219,12 +219,12 @@ function SettingsScreen({ section, draft, onSectionChange, onChange, onPreviewPd
     { key: 'notifications', label: 'Notifications' },
     { key: 'pdf', label: 'PDF and export' },
   ];
-  return <section className="mt-2 grid min-w-0 items-start overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] md:grid-cols-[var(--admin-navigation-width)_minmax(0,1fr)]" aria-labelledby="form-settings-sections-heading">
-    <nav className="flex min-w-0 flex-wrap gap-1 border-b border-[var(--border)] bg-[var(--surface-2)] p-2 md:block md:self-stretch md:border-b-0 md:border-r" aria-label={__('Form settings sections')}>
+  return <section className="mt-2 min-w-0 overflow-hidden border border-[var(--border)] bg-[var(--surface)]" aria-labelledby="form-settings-sections-heading">
+    <nav className="flex min-w-0 flex-wrap gap-1 border-b border-[var(--border)] px-2 py-1" aria-label={__('Form settings sections')}>
       <h2 id="form-settings-sections-heading" className="sr-only">{__('Form settings')}</h2>
       {items.map((item) => <button key={item.key} type="button" className={settingsMenuItemClass(section === item.key, 'sections')} aria-current={section === item.key ? 'page' : undefined} onClick={() => onSectionChange(item.key)}>{__(item.label)}</button>)}
     </nav>
-    <div className="min-w-0 overflow-y-auto p-3 sm:p-5">
+    <div className="mx-auto min-w-0 max-w-[var(--site-content-width)] p-3 sm:p-4">
       {section === 'settings' && <FormSettings draft={draft} onChange={onChange} />}
       {section === 'confirmations' && <FormConfirmations draft={draft} onChange={onChange} />}
       {section === 'notifications' && <FormNotifications draft={draft} onChange={onChange} />}
@@ -258,27 +258,31 @@ function PageToolbar({ activePageKey, active, groups, onAdd, onSelect, onReorder
 function FormNotifications({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
   const __ = useAdminTranslations();
   const notifications = draft.notifications ?? [];
+  const [newNotificationKey, setNewNotificationKey] = useState<string>();
   const fields = flattenFields(draft.schema.groups as FieldGroupDefinition[]).filter((field) => !field.input.remove_field).map((field) => ({ key: field.key, label: field.general.label }));
   const setNotifications = (next: FormNotification[]) => onChange({ ...draft, notifications: next });
   const updateNotification = (index: number, next: FormNotification) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? next : item));
-  return <section className="max-w-3xl border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5" aria-labelledby="form-notifications-heading">
+  return <section className="min-w-0" aria-labelledby="form-notifications-heading">
     <h2 id="form-notifications-heading" className="text-base font-semibold">{__('Notifications')}</h2>
     <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{__('Send an email after a response is saved.')}</p>
     <MergeTagHints fields={fields} />
-    <div className="mt-4 grid gap-3">
-      {notifications.map((notification, index) => <div key={notification.key} className="border border-[var(--border)] p-3">
-        <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.enabled} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} />{__('Enabled')}</label><button type="button" className="text-xs text-[var(--danger)] underline" onClick={() => setNotifications(notifications.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove notification')}</button></div>
+    <Accordion className="mt-3 border-y border-[var(--border)]">
+      {notifications.map((notification, index) => <AccordionItem key={notification.key} open={notification.key === newNotificationKey}>
+        <AccordionTrigger className="min-h-11 break-words px-0 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"><span>{notification.subject || __('Notifications')}</span><span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">{__(notification.enabled ? 'Enabled' : 'Inactive')}{notification.condition && <> · {notification.condition.conditions.length} {__(notification.condition.match === 'all' ? 'All conditions' : 'Any condition')}</>}</span></AccordionTrigger>
+        <AccordionContent className="px-0 py-3">
+        <div className="flex items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.enabled} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} />{__('Enabled')}</label><button type="button" className="min-h-11 text-xs text-[var(--danger)] underline sm:min-h-9" onClick={() => setNotifications(notifications.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove notification')}</button></div>
         <label htmlFor={`${notification.key}-recipients`} className="mt-3 block text-[13px] font-semibold">{__('Recipients')}</label><NotificationRecipientsInput id={`${notification.key}-recipients`} value={notification.to} onChange={(to) => updateNotification(index, { ...notification, to })} />
-        <label htmlFor={`${notification.key}-subject`} className="mt-3 block text-[13px] font-semibold">{__('Subject')}</label><Input id={`${notification.key}-subject`} className="mt-1 h-10 rounded-[2px]" value={notification.subject} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, subject: event.target.value } : item))} />
+        <label htmlFor={`${notification.key}-subject`} className="mt-3 block text-[13px] font-semibold">{__('Subject')}</label><Input id={`${notification.key}-subject`} className="mt-1 min-h-11 rounded-[2px] sm:min-h-10" value={notification.subject} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, subject: event.target.value } : item))} />
         <label htmlFor={`${notification.key}-body`} className="mt-3 block text-[13px] font-semibold">{__('Body')}</label><textarea id={`${notification.key}-body`} className="mt-1 min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={notification.body} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, body: event.target.value } : item))} />
-        <label className="mt-4 flex items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.condition !== undefined} onChange={(event) => {
+        <label className="mt-3 flex min-h-11 items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.condition !== undefined} onChange={(event) => {
           if (event.target.checked) updateNotification(index, { ...notification, condition: { match: 'all', conditions: [] } });
           else { const { condition: _condition, ...unconditional } = notification; void _condition; updateNotification(index, unconditional); }
         }} />{__('Send only when conditions match')}</label>
         {notification.condition && <ConditionGroupEditor prefix={notification.key} group={notification.condition} fields={fields} onChange={(condition) => updateNotification(index, { ...notification, condition })} />}
-      </div>)}
-    </div>
-    <Button type="button" size="sm" variant="outline" className="mt-4 rounded-[2px]" disabled={notifications.length >= 20} onClick={() => setNotifications([...notifications, { key: `notification-${crypto.randomUUID()}`, enabled: true, to: [''], subject: '', body: '' }])}>{__('Add notification')}</Button>
+        </AccordionContent>
+      </AccordionItem>)}
+    </Accordion>
+    <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px] sm:min-h-9" disabled={notifications.length >= 20} onClick={() => { const key = `notification-${crypto.randomUUID()}`; setNewNotificationKey(key); setNotifications([...notifications, { key, enabled: true, to: [''], subject: '', body: '' }]); }}>{__('Add notification')}</Button>
   </section>;
 }
 
@@ -292,7 +296,7 @@ function NotificationRecipientsInput({ id, value, onChange }: { id: string; valu
       setText(value.join(', '));
     }
   }, [value]);
-  return <Input id={id} className="mt-1 h-10 rounded-[2px]" value={text} onChange={(event) => {
+  return <Input id={id} className="mt-1 min-h-11 rounded-[2px] sm:min-h-10" value={text} onChange={(event) => {
     const nextText = event.target.value;
     const next = nextText.split(',').map((recipient) => recipient.trim()).filter(Boolean);
     latestValue.current = JSON.stringify(next);
@@ -305,28 +309,32 @@ function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChang
   const __ = useAdminTranslations();
   const confirmation: FormConfirmation = draft.confirmation ?? { type: 'message', message: draft.confirmation_message };
   const rules = draft.confirmations ?? [];
+  const [newRuleKey, setNewRuleKey] = useState<string>();
   const fields = flattenFields(draft.schema.groups as FieldGroupDefinition[]).filter((field) => !field.input.remove_field).map((field) => ({ key: field.key, label: field.general.label }));
   const updateConfirmation = (next: FormConfirmation) => onChange({ ...draft, confirmation: next, confirmation_message: next.message });
   const updateRules = (next: FormConfirmationRule[]) => onChange({ ...draft, confirmations: next });
-  const addRule = () => updateRules([...rules, { key: `confirmation-${crypto.randomUUID()}`, name: `Confirmation ${rules.length + 1}`, match: 'all', conditions: [], confirmation: { type: 'message', message: draft.confirmation_message } }]);
+  const addRule = () => { const key = `confirmation-${crypto.randomUUID()}`; setNewRuleKey(key); updateRules([...rules, { key, name: `Confirmation ${rules.length + 1}`, match: 'all', conditions: [], confirmation: { type: 'message', message: draft.confirmation_message } }]); };
   return (
-    <section className="max-w-4xl" aria-labelledby="form-confirmations-heading">
-      <h2 id="form-confirmations-heading" className="text-lg font-semibold">{__('Confirmations')}</h2>
+    <section className="min-w-0" aria-labelledby="form-confirmations-heading">
+      <h2 id="form-confirmations-heading" className="text-base font-semibold">{__('Confirmations')}</h2>
       <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{__('Choose the first matching confirmation after a response. Rules are evaluated in order; the default is used when none match.')}</p>
       <MergeTagHints fields={fields} />
-      <div className="mt-5 border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5">
+      <div className="mt-3 border-t border-[var(--border)] py-3">
         <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{__('Default confirmation')}</h3><p className="mt-1 text-xs text-[var(--text-secondary)]">{__('Shown when no conditional rule matches.')}</p></div><span className="text-xs text-[var(--text-secondary)]">{__('Always')}</span></div>
         <ConfirmationEditor prefix="default" confirmation={confirmation} fields={fields} onChange={updateConfirmation} />
       </div>
-      <div className="mt-4 grid gap-3">
-        {rules.map((rule, index) => <div key={rule.key} className="border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><Input aria-label={__('Confirmation rule name')} value={rule.name} className="h-10 rounded-[2px] font-semibold" onChange={(event) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /><p className="mt-1 text-xs text-[var(--text-secondary)]">{__('Rule {number} · evaluated in order', { number: index + 1 })}</p></div><Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" onClick={() => updateRules(rules.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove')}</Button></div>
-          <div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="outline" disabled={index === 0} onClick={() => updateRules(moveConfirmationRule(rules, index, -1))}>{__('Move up')}</Button><Button type="button" size="sm" variant="outline" disabled={index === rules.length - 1} onClick={() => updateRules(moveConfirmationRule(rules, index, 1))}>{__('Move down')}</Button></div>
+      <Accordion className="border-y border-[var(--border)]">
+        {rules.map((rule, index) => <AccordionItem key={rule.key} open={rule.key === newRuleKey}>
+          <AccordionTrigger className="min-h-11 break-words px-0 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">{rule.name}<span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">{__('Rule {number} · evaluated in order', { number: index + 1 })} · {rule.conditions.length} {__(rule.match === 'all' ? 'All conditions' : 'Any condition')}</span></AccordionTrigger>
+          <AccordionContent className="px-0 py-3">
+          <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><Input aria-label={__('Confirmation rule name')} value={rule.name} className="min-h-11 rounded-[2px] font-semibold sm:min-h-10" onChange={(event) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /></div><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)] sm:min-h-9" onClick={() => updateRules(rules.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove')}</Button></div>
+          <div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" disabled={index === 0} onClick={() => updateRules(moveConfirmationRule(rules, index, -1))}>{__('Move up')}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" disabled={index === rules.length - 1} onClick={() => updateRules(moveConfirmationRule(rules, index, 1))}>{__('Move down')}</Button></div>
           <ConditionGroupEditor prefix={rule.key} group={rule} fields={fields} onChange={(group) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, ...group } : item))} />
           <ConfirmationEditor prefix={rule.key} confirmation={rule.confirmation} fields={fields} onChange={(next) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, confirmation: next } : item))} />
-        </div>)}
-      </div>
-      <Button type="button" size="sm" variant="outline" className="mt-4 rounded-[2px]" onClick={addRule} disabled={rules.length >= 20}>{__('Add conditional confirmation')}</Button>
+          </AccordionContent>
+        </AccordionItem>)}
+      </Accordion>
+      <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px] sm:min-h-9" onClick={addRule} disabled={rules.length >= 20}>{__('Add conditional confirmation')}</Button>
     </section>
   );
 }
@@ -339,44 +347,49 @@ function MergeTagHints({ fields }: { fields: Array<{ key: string; label: string 
   return <Accordion className="mt-3 border border-[var(--border)]"><AccordionItem>
     <AccordionTrigger>{__('Merge tags')}</AccordionTrigger><AccordionContent>
     <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Copy a tag into a message, email subject or body. Links and recipients stay unchanged.')}</p>
-    <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label={__('Select a merge tag')} className="h-10 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={value} onChange={(event) => setSelected(event.target.value)}>{tags.map((tag) => <option key={tag.value} value={tag.value}>{tag.label}</option>)}</select><Input aria-label={__('Merge tag')} readOnly className="h-10 min-w-0 rounded-[2px]" value={value} onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} /></div>
+    <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label={__('Select a merge tag')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-10" value={value} onChange={(event) => setSelected(event.target.value)}>{tags.map((tag) => <option key={tag.value} value={tag.value}>{tag.label}</option>)}</select><Input aria-label={__('Merge tag')} readOnly className="min-h-11 min-w-0 rounded-[2px] sm:min-h-10" value={value} onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} /></div>
   </AccordionContent></AccordionItem></Accordion>;
 }
 
 function ConditionGroupEditor({ prefix, group, fields, onChange }: { prefix: string; group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }; fields: Array<{ key: string; label: string }>; onChange: (group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }) => void }) {
   const __ = useAdminTranslations();
   return <div>
-    <div className="mt-4 flex flex-wrap items-center gap-2"><label htmlFor={`${prefix}-match`} className="text-[13px] font-semibold">{__('Match')}</label><select id={`${prefix}-match`} className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={group.match} onChange={(event) => onChange({ ...group, match: event.target.value as 'all' | 'any' })}><option value="all">{__('All conditions')}</option><option value="any">{__('Any condition')}</option></select></div>
+    <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor={`${prefix}-match`} className="text-[13px] font-semibold">{__('Match')}</label><select id={`${prefix}-match`} className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-9" value={group.match} onChange={(event) => onChange({ ...group, match: event.target.value as 'all' | 'any' })}><option value="all">{__('All conditions')}</option><option value="any">{__('Any condition')}</option></select></div>
     {group.conditions.length === 0 && <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Add a condition. Empty rules do not match any response.')}</p>}
     <div className="mt-3 grid gap-2">{group.conditions.map((condition, index) => <ConditionEditor key={`${prefix}-${index}`} condition={condition} fields={fields} onChange={(next) => onChange({ ...group, conditions: group.conditions.map((entry, entryIndex) => entryIndex === index ? next : entry) })} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, entryIndex) => entryIndex !== index) })} />)}</div>
-    <Button type="button" size="sm" variant="outline" className="mt-3 rounded-[2px]" onClick={() => onChange({ ...group, conditions: [...group.conditions, { field_key: fields[0]?.key ?? '', operator: 'equals', value: '' }] })} disabled={!fields.length || group.conditions.length >= 20}>{__('Add condition')}</Button>
+    <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px] sm:min-h-9" onClick={() => onChange({ ...group, conditions: [...group.conditions, { field_key: fields[0]?.key ?? '', operator: 'equals', value: '' }] })} disabled={!fields.length || group.conditions.length >= 20}>{__('Add condition')}</Button>
   </div>;
 }
 
 function ConditionEditor({ condition, fields, onChange, onRemove }: { condition: FormConfirmationCondition; fields: Array<{ key: string; label: string }>; onChange: (condition: FormConfirmationCondition) => void; onRemove: () => void }) {
   const __ = useAdminTranslations();
-  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface-2)] p-2 sm:grid-cols-[1.2fr_1fr_1.2fr_auto] sm:items-center">
-    <select aria-label={__('Field')} className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={condition.field_key} onChange={(event) => onChange({ ...condition, field_key: event.target.value })}>
+  return <div className="grid min-w-0 gap-2 border-b border-[var(--border)] pb-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center">
+    <select aria-label={__('Field')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-9" value={condition.field_key} onChange={(event) => onChange({ ...condition, field_key: event.target.value })}>
       {!fields.some((field) => field.key === condition.field_key) && <option value={condition.field_key}>{condition.field_key}</option>}
       {fields.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
     </select>
-    <select aria-label={__('Operator')} className="h-9 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={condition.operator} onChange={(event) => onChange(changeConfirmationOperator(condition, event.target.value as FormConfirmationCondition['operator']))}>
+    <select aria-label={__('Operator')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-9" value={condition.operator} onChange={(event) => onChange(changeConfirmationOperator(condition, event.target.value as FormConfirmationCondition['operator']))}>
       <option value="equals">{__('Equals')}</option><option value="not_equals">{__('Does not equal')}</option><option value="contains">{__('Contains')}</option><option value="is_empty">{__('Is empty')}</option><option value="is_not_empty">{__('Is not empty')}</option>
     </select>
-    {condition.operator !== 'is_empty' && condition.operator !== 'is_not_empty' ? <Input aria-label={__('Value')} className="h-9 rounded-[2px]" value={condition.value ?? ''} onChange={(event) => onChange({ ...condition, value: event.target.value })} placeholder={__('Value')} /> : <span className="text-xs text-[var(--text-secondary)]">{__('No value required')}</span>}
-    <Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" onClick={onRemove}>{__('Remove')}</Button>
+    {condition.operator !== 'is_empty' && condition.operator !== 'is_not_empty' ? <Input aria-label={__('Value')} className="min-h-11 min-w-0 rounded-[2px] sm:min-h-9" value={condition.value ?? ''} onChange={(event) => onChange({ ...condition, value: event.target.value })} placeholder={__('Value')} /> : <span className="text-xs text-[var(--text-secondary)]">{__('No value required')}</span>}
+    <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)] sm:min-h-9" onClick={onRemove}>{__('Remove')}</Button>
   </div>;
 }
 
 function ConfirmationEditor({ prefix, confirmation, onChange }: { prefix: string; confirmation: FormConfirmation; fields: Array<{ key: string; label: string }>; onChange: (confirmation: FormConfirmation) => void }) {
   const __ = useAdminTranslations();
-  return <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-4"><label htmlFor={`${prefix}-type`} className="text-[13px] font-semibold">{__('Confirmation type')}</label><select id={`${prefix}-type`} className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[14px]" value={confirmation.type} onChange={(event) => { const type = event.target.value as FormConfirmation['type']; onChange(type === 'page' ? { type, message: confirmation.message, page: confirmation.page ?? '/' } : type === 'redirect' ? { type, message: confirmation.message, url: confirmation.url ?? 'https://' } : { type: 'message', message: confirmation.message }); }}><option value="message">{__('Show message')}</option><option value="page">{__('Show page')}</option><option value="redirect">{__('Redirect')}</option></select>{confirmation.type === 'page' && <Input aria-label={__('Page path')} className="h-10 rounded-[2px]" value={confirmation.page ?? ''} onChange={(event) => onChange({ ...confirmation, page: event.target.value })} />}{confirmation.type === 'redirect' && <Input aria-label={__('Redirect URL')} className="h-10 rounded-[2px]" type="url" value={confirmation.url ?? ''} onChange={(event) => onChange({ ...confirmation, url: event.target.value })} />}<textarea id={prefix === 'default' ? 'form-confirmation-message' : `${prefix}-message`} className="min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={confirmation.message} onChange={(event) => onChange({ ...confirmation, message: event.target.value })} aria-label={__('Message')} /></div>;
+  return <div className={`mt-3 grid min-w-0 gap-3 ${confirmation.type === 'message' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+    <div className="min-w-0"><label htmlFor={`${prefix}-type`} className="text-[13px] font-semibold">{__('Confirmation type')}</label><select id={`${prefix}-type`} className="mt-1 min-h-11 w-full min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[14px] sm:min-h-10" value={confirmation.type} onChange={(event) => { const type = event.target.value as FormConfirmation['type']; onChange(type === 'page' ? { type, message: confirmation.message, page: confirmation.page ?? '/' } : type === 'redirect' ? { type, message: confirmation.message, url: confirmation.url ?? 'https://' } : { type: 'message', message: confirmation.message }); }}><option value="message">{__('Show message')}</option><option value="page">{__('Show page')}</option><option value="redirect">{__('Redirect')}</option></select></div>
+    {confirmation.type === 'page' && <div className="min-w-0"><label htmlFor={`${prefix}-page`} className="text-[13px] font-semibold">{__('Page path')}</label><Input id={`${prefix}-page`} className="mt-1 min-h-11 min-w-0 rounded-[2px] sm:min-h-10" value={confirmation.page ?? ''} onChange={(event) => onChange({ ...confirmation, page: event.target.value })} /></div>}
+    {confirmation.type === 'redirect' && <div className="min-w-0"><label htmlFor={`${prefix}-url`} className="text-[13px] font-semibold">{__('Redirect URL')}</label><Input id={`${prefix}-url`} className="mt-1 min-h-11 min-w-0 rounded-[2px] sm:min-h-10" type="url" value={confirmation.url ?? ''} onChange={(event) => onChange({ ...confirmation, url: event.target.value })} /></div>}
+    <div className="min-w-0 sm:col-span-2"><label htmlFor={prefix === 'default' ? 'form-confirmation-message' : `${prefix}-message`} className="text-[13px] font-semibold">{__('Message')}</label><textarea id={prefix === 'default' ? 'form-confirmation-message' : `${prefix}-message`} className="mt-1 min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={confirmation.message} onChange={(event) => onChange({ ...confirmation, message: event.target.value })} /></div>
+  </div>;
 }
 
 function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
   const __ = useAdminTranslations();
   return (
-    <section className="max-w-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5" aria-labelledby="form-settings-heading">
+    <section className="min-w-0" aria-labelledby="form-settings-heading">
       <h2 id="form-settings-heading" className="text-base font-semibold">{__('Form settings')}</h2>
       <AdminSchemaForm
         schema={localizeAdminSchema(formSettingsSchema, __)}
@@ -411,23 +424,23 @@ function FormPdfSettings({ draft, onPreview, onImport }: { draft: FormDefinition
     finally { if (generation === importGeneration.current) setImportPending(false); }
   };
   return (
-    <section className="max-w-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-4 sm:p-5" aria-labelledby="form-pdf-heading">
+    <section className="min-w-0" aria-labelledby="form-pdf-heading">
       <h2 id="form-pdf-heading" className="text-base font-semibold">{__('PDF design and export')}</h2>
-      <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--text-secondary)]">
+      <p className="mt-1 text-[13px] leading-5 text-[var(--text-secondary)]">
         {__('The PDF uses this form’s title, description, sections, and fields in a print-ready layout.')}
       </p>
-      <div className="mt-4 border border-[var(--border)] bg-[var(--surface-2)] p-3">
+      <div className="mt-3 border-y border-[var(--border)] py-3">
         <p className="text-[13px] font-semibold text-[var(--text-primary)]">{draft.name}</p>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
           {__('{sections} {sectionLabel} · {fields} fields', { sections: draft.schema.groups.length, sectionLabel: __(draft.schema.groups.length === 1 ? 'section' : 'sections'), fields: flattenFields(draft.schema.groups as FieldGroupDefinition[]).length })}
         </p>
       </div>
-      <Button type="button" size="sm" className="mt-4 rounded-[2px]" onClick={onPreview}>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" className="min-h-11 rounded-[2px] sm:min-h-9" onClick={onPreview}>
         <FileDown size={15} aria-hidden="true" /> {__('Preview and export PDF')}
       </Button>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={() => downloadFormDefinition(draft)}>{__('Export definition')}</Button>
-        <label className="inline-flex min-h-9 cursor-pointer items-center rounded-[2px] border border-[var(--border-strong)] px-3 text-[13px] font-medium hover:bg-[var(--surface-2)]">{__('Import definition')}<input type="file" accept="application/json,.json" className="sr-only" disabled={importPending} aria-busy={importPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importDefinition(file); event.currentTarget.value = ''; }} /></label>
+        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] sm:min-h-9" onClick={() => downloadFormDefinition(draft)}>{__('Export definition')}</Button>
+        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-[2px] border border-[var(--border-strong)] px-3 text-[13px] font-medium hover:bg-[var(--surface-2)] focus-within:ring-2 focus-within:ring-[var(--focus)] sm:min-h-9">{__('Import definition')}<input type="file" accept="application/json,.json" className="sr-only" disabled={importPending} aria-busy={importPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importDefinition(file); event.currentTarget.value = ''; }} /></label>
       </div>
       {importError && <p className="mt-2 text-[13px] text-[var(--danger)]" role="alert">{__('Invalid form definition file')}</p>}
     </section>
@@ -518,14 +531,14 @@ const formSettingsSchema: FieldSchemaDefinition = {
     sort_order: 0,
     groups: [],
     fields: [
-      settingsField('name', 'Name', 'text_input', 'text', 0),
-      settingsField('description', 'Description', 'textarea', 'textarea', 1),
-      settingsField('submit_label', 'Submit button', 'text_input', 'text', 2, 'The action label shown to members.'),
-      settingsField('save_and_continue', 'Save and Continue', 'toggle', 'toggle', 4, 'Allow signed-in members to save answers and return within 30 days.'),
+      settingsField('name', 'Name', 'text_input', 'text', 0, '', 8),
       {
-        ...settingsField('status', 'Status', 'select', 'select', 3),
+        ...settingsField('status', 'Status', 'select', 'select', 1, '', 4),
         options: { type: 'entries', entries: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }, { value: 'archived', label: 'Archived' }] },
       },
+      settingsField('description', 'Description', 'textarea', 'textarea', 2),
+      settingsField('submit_label', 'Submit button', 'text_input', 'text', 3, 'The action label shown to members.', 6),
+      settingsField('save_and_continue', 'Save and Continue', 'toggle', 'toggle', 4, 'Allow signed-in members to save answers and return within 30 days.', 6),
     ],
   }],
 };
@@ -537,6 +550,7 @@ function settingsField(
   fieldType: FieldDefinition['field_type'],
   sortOrder: number,
   description = '',
+  width: FieldDefinition['general']['width'] = 12,
 ): FieldDefinition {
   return {
     key,
@@ -549,9 +563,9 @@ function settingsField(
       description,
       placeholder: '',
       description_placement: 'after',
-      size: 'medium',
+      size: fieldType === 'textarea' ? 'small' : 'medium',
       label_visibility: 'visible',
-      width: 12,
+      width,
       break_before: false,
     },
     input: {

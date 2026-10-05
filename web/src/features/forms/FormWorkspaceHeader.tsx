@@ -7,11 +7,11 @@ import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { useAdminForms } from './hooks';
 export type EditorSection = 'edit' | 'settings' | 'confirmations' | 'notifications' | 'pdf' | 'preview';
 export function FormWorkspaceHeader({ switcher, pages, actions }: { switcher: ReactNode; pages: ReactNode; actions: ReactNode }) {
-  return <div className="sticky top-0 z-30 mb-1 grid min-w-0 grid-cols-1 items-start gap-1 border border-[var(--border-strong)] bg-[var(--surface)] p-1 shadow-sm sm:flex sm:flex-nowrap sm:items-center">
-    <div className="min-w-0 sm:contents">{switcher}</div>
-    <span className="mx-0.5 hidden h-6 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
-    <div className="min-w-0 sm:contents">{pages}</div>
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:ml-auto sm:shrink-0 sm:flex-nowrap">{actions}</div>
+  return <div className="sticky top-0 z-30 mb-1 grid min-w-0 grid-cols-1 items-start gap-1 border border-[var(--border)] bg-[var(--surface)] p-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center xl:flex xl:flex-nowrap">
+    <div className="min-w-0 xl:contents">{switcher}</div>
+    <span className="mx-0.5 hidden h-5 w-px bg-[var(--border)] xl:block" aria-hidden="true" />
+    <div className="min-w-0 sm:col-span-2 sm:row-start-2 xl:flex-1">{pages}</div>
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:col-start-2 sm:row-start-1 sm:shrink-0 sm:flex-nowrap xl:ml-auto">{actions}</div>
   </div>;
 }
 
@@ -33,7 +33,7 @@ export function FormSwitcher({ formId, forms, onSelect }: { formId: string; form
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(''); }}>
       <PopoverTrigger asChild>
-        <button type="button" id="form-switcher" className="flex min-h-11 w-full min-w-0 max-w-none shrink-0 items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:min-h-8 sm:w-auto sm:min-w-36 sm:max-w-[min(26rem,40vw)]" aria-label={__('Switch form. Current form: {name}', { name: currentForm?.name ?? __('Untitled form') })}>
+        <button type="button" id="form-switcher" className="flex min-h-11 w-full min-w-0 max-w-none shrink-0 items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:min-h-8 sm:w-auto sm:min-w-0 sm:max-w-[var(--site-navigation-width)]" aria-label={__('Switch form. Current form: {name}', { name: currentForm?.name ?? __('Untitled form') })}>
           <span className="truncate">{currentForm?.name ?? __('Untitled form')}</span>
           <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
         </button>
@@ -84,5 +84,5 @@ export function toolbarItemClass(active: boolean): string {
 }
 
 export function settingsMenuItemClass(active: boolean, layout: 'menu' | 'sections' = 'menu'): string {
-  return `flex min-h-11 items-center rounded-[2px] px-3 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] ${layout === 'sections' ? 'w-auto whitespace-nowrap md:mb-1 md:min-h-11 md:w-full md:whitespace-normal' : 'w-full'} ${active ? 'bg-[var(--surface-2)] font-semibold text-[var(--link)]' : 'hover:bg-[var(--surface-2)]'}`;
+  return `flex min-h-11 items-center rounded-[2px] px-3 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] ${layout === 'sections' ? 'w-auto whitespace-nowrap sm:min-h-9' : 'w-full'} ${active ? 'bg-[var(--surface-2)] font-semibold text-[var(--link)]' : 'hover:bg-[var(--surface-2)]'}`;
 }

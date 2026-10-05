@@ -159,7 +159,7 @@ const sharedClasses = {
   root: 'grid gap-[var(--form-gap,1rem)]',
   step: 'grid gap-[var(--form-step-gap,1rem)]',
   stepHeading: 'text-xl font-semibold text-[var(--form-heading,var(--text-primary,#0f172a))]',
-  group: 'min-w-0 border-0 p-0',
+  group: 'col-span-12 min-w-0 border-0 p-0',
   groupHeading: 'mb-1 text-base font-semibold text-[var(--form-heading,var(--text-primary,#0f172a))]',
   groupDescription: 'mb-3 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]',
   fields: 'grid grid-cols-12 gap-x-[var(--form-column-gap,1rem)] gap-y-[var(--form-row-gap,1rem)]',
