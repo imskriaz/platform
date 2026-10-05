@@ -93,6 +93,7 @@ test('derives one storage kind for each input type', () => {
   assert.equal(storageKindForFieldType('toggle'), 'boolean');
   assert.equal(storageKindForFieldType('checkbox'), 'json');
   assert.equal(storageKindForFieldType('date'), 'text');
+  assert.equal(storageKindForFieldType('month'), 'text');
   assert.equal(storageKindForFieldType('text'), 'text');
   assert.equal(createGroup('identity').fields.length, 0);
 });
@@ -117,6 +118,24 @@ test('creates reusable vendor-neutral field presets from the core field contract
   assert.equal(findField(consent.schema, currency.fieldKey)?.value_kind, 'decimal');
   assert.deepEqual(findField(consent.schema, rating.fieldKey)?.options?.entries?.map((entry) => entry.value), ['1', '2', '3', '4', '5']);
   assert.equal(findField(consent.schema, consent.fieldKey)?.input.required, true);
+});
+
+test('presets create canonical month and searchable checkbox definitions', () => {
+  const page = addPage(empty);
+  const month = addFieldPreset(page.schema, page.groupKey, 'text', 'Month', 'month');
+  const choices = addFieldPreset(month.schema, page.groupKey, 'text', 'Topics', 'searchable_multiselect');
+  const monthField = findField(choices.schema, month.fieldKey)!;
+  const choicesField = findField(choices.schema, choices.fieldKey)!;
+  assert.equal(monthField.field_type, 'month');
+  assert.equal(monthField.value_kind, 'text');
+  assert.equal(monthField.general.render_type, 'month_picker');
+  assert.equal(monthField.input.mask, '');
+  assert.equal(choicesField.field_type, 'checkbox');
+  assert.equal(choicesField.value_kind, 'json');
+  assert.equal(choicesField.general.render_type, 'searchable_multiselect');
+  assert.deepEqual(choicesField.options, { type: 'entries', entries: [] });
+  assert.equal(fieldWithType(choicesField, 'month').options, undefined);
+  assert.equal(fieldWithType(choicesField, 'month').general.render_type, 'month_picker');
 });
 
 test('adds Gutenberg-style Page, Container, and typed field elements', () => {

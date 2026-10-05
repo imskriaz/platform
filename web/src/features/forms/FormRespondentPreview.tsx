@@ -26,7 +26,7 @@ export function FormRespondentPreview({ draft }: { draft: FormDefinition }) {
     {(draft.opens_at !== null || draft.closes_at !== null || draft.response_limit !== null) && <p className="mb-3 text-sm text-[var(--text-secondary)]">{__('Preview ignores the schedule and response limit.')}</p>}
     {draft.description && <p className="mb-4 text-sm">{draft.description}</p>}
     {(error || !supported) && <p role="alert" className="mb-3 text-sm text-[var(--danger)]">{__('Check your fields and confirmation settings, then try again.')}</p>}
-    {confirmation ? <SubmissionSuccess preview translate={__} confirmation={confirmation} onAnother={reset} /> : <SchemaForm key={generation} disabled={!supported} schema={draft.schema as FieldSchemaDefinition} values={values} onValuesChange={(next) => { setValues(next); setError(false); }} actions={<Button type="submit" disabled={!supported}>{draft.submit_label || __('Submit')}</Button>} onSubmit={(next) => {
+    {confirmation ? <SubmissionSuccess preview translate={__} confirmation={confirmation} onAnother={reset} /> : <SchemaForm key={generation} translate={__} disabled={!supported} schema={draft.schema as FieldSchemaDefinition} values={values} onValuesChange={(next) => { setValues(next); setError(false); }} actions={<Button type="submit" disabled={!supported}>{draft.submit_label || __('Submit')}</Button>} onSubmit={(next) => {
       try { setConfirmation(resolveFormConfirmation(draft, prepareFormResponse(draft.schema as FieldSchemaDefinition, next).values)); setError(false); }
       catch { setError(true); }
     }} />}

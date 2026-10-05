@@ -4,6 +4,7 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from './utils';
+import { useFieldTranslation } from './field-translation';
 
 export const Dialog = DialogPrimitive.Root;
 
@@ -42,7 +43,9 @@ export const DialogContent = React.forwardRef<
       ...props
     },
     ref,
-  ) => (
+  ) => {
+    const translate = useFieldTranslation();
+    return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
       <DialogPrimitive.Content
@@ -66,7 +69,7 @@ export const DialogContent = React.forwardRef<
         <DialogPrimitive.Close asChild>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={translate('Close')}
             className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary,#646970)] transition-colors hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
             disabled={closeDisabled}
           >
@@ -75,7 +78,8 @@ export const DialogContent = React.forwardRef<
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
-  ),
+    );
+  },
 );
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 

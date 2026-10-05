@@ -5,7 +5,22 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "(required)"
+msgstr ""
+
+msgid "+ Add action"
+msgstr ""
+
+msgid "+ Add mapping"
+msgstr ""
+
+msgid "+ Add rule"
+msgstr ""
+
 msgid "0 members"
+msgstr ""
+
+msgid "1 column"
 msgstr ""
 
 msgid "1 comment permanently deleted."
@@ -17,7 +32,13 @@ msgstr ""
 msgid "12-hour (3:45 pm)"
 msgstr ""
 
+msgid "2 columns"
+msgstr ""
+
 msgid "24-hour (15:45)"
+msgstr ""
+
+msgid "3 columns"
 msgstr ""
 
 msgid "A focused place for people, stories, and the next chapter of your community."
@@ -42,6 +63,15 @@ msgid "A stronger alumni community starts here."
 msgstr ""
 
 msgid "A subscription belongs to the organization running a Network. It is separate from memberships that a Network offers to its users."
+msgstr ""
+
+msgid "Above field"
+msgstr ""
+
+msgid "Access"
+msgstr ""
+
+msgid "Access for rule {number}"
 msgstr ""
 
 msgid "Access state"
@@ -146,7 +176,13 @@ msgstr ""
 msgid "Add another condition"
 msgstr ""
 
+msgid "Add another field before creating a condition."
+msgstr ""
+
 msgid "Add any alternate addresses for this Site, including the full address and path prefix."
+msgstr ""
+
+msgid "Add audience rule"
 msgstr ""
 
 msgid "Add blocks"
@@ -156,6 +192,21 @@ msgid "Add condition"
 msgstr ""
 
 msgid "Add conditional confirmation"
+msgstr ""
+
+msgid "Add empty page"
+msgstr ""
+
+msgid "Add field here"
+msgstr ""
+
+msgid "Add field or container"
+msgstr ""
+
+msgid "Add field to this page"
+msgstr ""
+
+msgid "Add fields"
 msgstr ""
 
 msgid "Add from Marketplace"
@@ -177,6 +228,9 @@ msgid "Add plugin"
 msgstr ""
 
 msgid "Add poster"
+msgstr ""
+
+msgid "Add query filter"
 msgstr ""
 
 msgid "Add role"
@@ -201,6 +255,9 @@ msgid "Add your own fields to an empty form."
 msgstr ""
 
 msgid "Add {item}"
+msgstr ""
+
+msgid "Add {label}"
 msgstr ""
 
 msgid "Adding…"
@@ -228,6 +285,9 @@ msgid "Administration unavailable"
 msgstr ""
 
 msgid "Administrator"
+msgstr ""
+
+msgid "Advanced"
 msgstr ""
 
 msgid "Alias"
@@ -293,13 +353,22 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
+msgid "Apply field settings when all or any rules match."
+msgstr ""
+
 msgid "Approve"
+msgstr ""
+
+msgid "Approved provider"
 msgstr ""
 
 msgid "Archive"
 msgstr ""
 
 msgid "Archived"
+msgstr ""
+
+msgid "Ascending"
 msgstr ""
 
 msgid "Ask a Site administrator for comment moderation access."
@@ -320,6 +389,18 @@ msgstr ""
 msgid "Attributes"
 msgstr ""
 
+msgid "Audience"
+msgstr ""
+
+msgid "Audience for rule {number}"
+msgstr ""
+
+msgid "Audience rule {number}"
+msgstr ""
+
+msgid "Audience visibility"
+msgstr ""
+
 msgid "Audit history"
 msgstr ""
 
@@ -327,6 +408,12 @@ msgid "Authentication hashes, delivery credentials, encrypted payloads, and mana
 msgstr ""
 
 msgid "Author"
+msgstr ""
+
+msgid "Auto-fill mapped fields"
+msgstr ""
+
+msgid "Auto-fill uses provider field mappings. Users can review populated values before saving."
 msgstr ""
 
 msgid "Autosave loaded. Review your changes, then save."
@@ -363,6 +450,15 @@ msgid "Background worker"
 msgstr ""
 
 msgid "Bangla"
+msgstr ""
+
+msgid "Basic information"
+msgstr ""
+
+msgid "Behavior"
+msgstr ""
+
+msgid "Below field"
 msgstr ""
 
 msgid "Beta"
@@ -429,6 +525,9 @@ msgid "Bulk actions"
 msgstr ""
 
 msgid "Bulleted list"
+msgstr ""
+
+msgid "Calculated"
 msgstr ""
 
 msgid "Cancel"
@@ -542,6 +641,12 @@ msgstr ""
 msgid "Checking…"
 msgstr ""
 
+msgid "Choice options"
+msgstr ""
+
+msgid "Choices"
+msgstr ""
+
 msgid "Choose"
 msgstr ""
 
@@ -575,6 +680,12 @@ msgstr ""
 msgid "Choose a cover image"
 msgstr ""
 
+msgid "Choose a field to create the first page automatically, or start with an empty page."
+msgstr ""
+
+msgid "Choose a file"
+msgstr ""
+
 msgid "Choose a parent to nest this item beneath it."
 msgstr ""
 
@@ -585,6 +696,15 @@ msgid "Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB."
 msgstr ""
 
 msgid "Choose a valid permalink structure and archive bases."
+msgstr ""
+
+msgid "Choose an element for the current page."
+msgstr ""
+
+msgid "Choose at least one option"
+msgstr ""
+
+msgid "Choose at least one option."
 msgstr ""
 
 msgid "Choose cover image"
@@ -600,6 +720,9 @@ msgid "Choose how this Site looks in this browser. System follows your device pr
 msgstr ""
 
 msgid "Choose how to link"
+msgstr ""
+
+msgid "Choose one element for the current page."
 msgstr ""
 
 msgid "Choose published content"
@@ -725,6 +848,12 @@ msgstr ""
 msgid "Completed in one hour"
 msgstr ""
 
+msgid "Conditional actions"
+msgstr ""
+
+msgid "Conditions"
+msgstr ""
+
 msgid "Configure"
 msgstr ""
 
@@ -734,7 +863,13 @@ msgstr ""
 msgid "Configure behavior and follow-up actions without leaving the builder."
 msgstr ""
 
+msgid "Configure this field."
+msgstr ""
+
 msgid "Configure this language’s public address and primary status."
+msgstr ""
+
+msgid "Configure this layout element."
 msgstr ""
 
 msgid "Confirmation rule name"
@@ -755,7 +890,22 @@ msgstr ""
 msgid "Connections unavailable"
 msgstr ""
 
+msgid "Consent"
+msgstr ""
+
 msgid "Contact form"
+msgstr ""
+
+msgid "Container"
+msgstr ""
+
+msgid "Container label"
+msgstr ""
+
+msgid "Container: {label}"
+msgstr ""
+
+msgid "Containers group related fields and may repeat as one unit."
 msgstr ""
 
 msgid "Contains"
@@ -857,6 +1007,9 @@ msgstr ""
 msgid "Credentials are write-only. Keeping the current value never sends it back to the browser."
 msgstr ""
 
+msgid "Currency"
+msgstr ""
+
 msgid "Current Site Icon"
 msgstr ""
 
@@ -864,6 +1017,9 @@ msgid "Current Site icon"
 msgstr ""
 
 msgid "Custom"
+msgstr ""
+
+msgid "Custom widths"
 msgstr ""
 
 msgid "Customise"
@@ -902,7 +1058,13 @@ msgstr ""
 msgid "Date"
 msgstr ""
 
+msgid "Date & time"
+msgstr ""
+
 msgid "Date Format"
+msgstr ""
+
+msgid "Date and time"
 msgstr ""
 
 msgid "Date format"
@@ -912,6 +1074,9 @@ msgid "Day and name"
 msgstr ""
 
 msgid "Deactivate"
+msgstr ""
+
+msgid "Decimal"
 msgstr ""
 
 msgid "Default"
@@ -935,6 +1100,18 @@ msgstr ""
 msgid "Default template"
 msgstr ""
 
+msgid "Default value"
+msgstr ""
+
+msgid "Defined by the base schema so stored values remain compatible."
+msgstr ""
+
+msgid "Delegate"
+msgstr ""
+
+msgid "Delegate field"
+msgstr ""
+
 msgid "Delete"
 msgstr ""
 
@@ -951,6 +1128,9 @@ msgid "Delete row {number}"
 msgstr ""
 
 msgid "Delete this file permanently?"
+msgstr ""
+
+msgid "Delete {label}"
 msgstr ""
 
 msgid "Delete {name}?"
@@ -971,6 +1151,9 @@ msgstr ""
 msgid "Deployment-managed settings"
 msgstr ""
 
+msgid "Descending"
+msgstr ""
+
 msgid "Describe the image for people who cannot see it. Leave empty only for decorative images."
 msgstr ""
 
@@ -978,6 +1161,9 @@ msgid "Describe the image if it conveys meaning"
 msgstr ""
 
 msgid "Description"
+msgstr ""
+
+msgid "Description placement"
 msgstr ""
 
 msgid "Desktop preview"
@@ -1037,7 +1223,16 @@ msgstr ""
 msgid "Dismiss request"
 msgstr ""
 
+msgid "Display"
+msgstr ""
+
 msgid "Display name"
+msgstr ""
+
+msgid "Display value"
+msgstr ""
+
+msgid "Does not contain"
 msgstr ""
 
 msgid "Does not equal"
@@ -1049,6 +1244,9 @@ msgstr ""
 msgid "Drafts"
 msgstr ""
 
+msgid "Drag field"
+msgstr ""
+
 msgid "Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns."
 msgstr ""
 
@@ -1058,6 +1256,12 @@ msgstr ""
 msgid "Drop files here or"
 msgstr ""
 
+msgid "Dropdown"
+msgstr ""
+
+msgid "Duplicate"
+msgstr ""
+
 msgid "Duplicate block"
 msgstr ""
 
@@ -1065,6 +1269,9 @@ msgid "Duplicate row {number}"
 msgstr ""
 
 msgid "Duplicate selected"
+msgstr ""
+
+msgid "Duplicate {label}"
 msgstr ""
 
 msgid "Each Plugin owns its connection, permissions, and secure credential lifecycle. Core never stores generic provider keys."
@@ -1085,6 +1292,9 @@ msgstr ""
 msgid "Edit form"
 msgstr ""
 
+msgid "Edit lock"
+msgstr ""
+
 msgid "Edit media details"
 msgstr ""
 
@@ -1094,7 +1304,19 @@ msgstr ""
 msgid "Edit row {number}"
 msgstr ""
 
+msgid "Edit the settings this Network may override."
+msgstr ""
+
 msgid "Edit {item}"
+msgstr ""
+
+msgid "Editable"
+msgstr ""
+
+msgid "Editable for"
+msgstr ""
+
+msgid "Element settings"
 msgstr ""
 
 msgid "Eligibility fact"
@@ -1115,10 +1337,16 @@ msgstr ""
 msgid "Enable auto-updates"
 msgstr ""
 
+msgid "Enable suggestions"
+msgstr ""
+
 msgid "Enabled"
 msgstr ""
 
 msgid "Enabled for Sites"
+msgstr ""
+
+msgid "Ends with"
 msgstr ""
 
 msgid "English"
@@ -1211,6 +1439,24 @@ msgstr ""
 msgid "Field"
 msgstr ""
 
+msgid "Field columns"
+msgstr ""
+
+msgid "Field label"
+msgstr ""
+
+msgid "Field library"
+msgstr ""
+
+msgid "Field settings"
+msgstr ""
+
+msgid "Field size"
+msgstr ""
+
+msgid "Field type"
+msgstr ""
+
 msgid "Fields"
 msgstr ""
 
@@ -1220,7 +1466,19 @@ msgstr ""
 msgid "File name"
 msgstr ""
 
+msgid "File upload"
+msgstr ""
+
 msgid "Files"
+msgstr ""
+
+msgid "Filter field"
+msgstr ""
+
+msgid "Filter operator"
+msgstr ""
+
+msgid "Filter value"
 msgstr ""
 
 msgid "Filter {column}"
@@ -1313,6 +1571,15 @@ msgstr ""
 msgid "Graceful shutdown"
 msgstr ""
 
+msgid "Greater than"
+msgstr ""
+
+msgid "Greater than or equal"
+msgstr ""
+
+msgid "Grid width"
+msgstr ""
+
 msgid "Guest"
 msgstr ""
 
@@ -1328,7 +1595,16 @@ msgstr ""
 msgid "Help topics"
 msgstr ""
 
+msgid "Hidden"
+msgstr ""
+
+msgid "Hidden value"
+msgstr ""
+
 msgid "Hide controls"
+msgstr ""
+
+msgid "Hide field label"
 msgstr ""
 
 msgid "Home Page"
@@ -1341,6 +1617,9 @@ msgid "Homepage"
 msgstr ""
 
 msgid "Howdy,"
+msgstr ""
+
+msgid "Image upload"
 msgstr ""
 
 msgid "Images"
@@ -1365,6 +1644,9 @@ msgid "Import definition"
 msgstr ""
 
 msgid "Important"
+msgstr ""
+
+msgid "In"
 msgstr ""
 
 msgid "In a few words, explain what this Site is about."
@@ -1397,7 +1679,16 @@ msgstr ""
 msgid "Inherited from an ancestor Network"
 msgstr ""
 
+msgid "Initially shown"
+msgstr ""
+
 msgid "Inline code format"
+msgstr ""
+
+msgid "Input"
+msgstr ""
+
+msgid "Input mask"
 msgstr ""
 
 msgid "Insert Code Block"
@@ -1472,6 +1763,12 @@ msgstr ""
 msgid "Keep editing"
 msgstr ""
 
+msgid "Label field"
+msgstr ""
+
+msgid "Label visibility"
+msgstr ""
+
 msgid "Language"
 msgstr ""
 
@@ -1511,6 +1808,9 @@ msgstr ""
 msgid "Languages unavailable"
 msgstr ""
 
+msgid "Large"
+msgstr ""
+
 msgid "Last heartbeat"
 msgstr ""
 
@@ -1529,10 +1829,19 @@ msgstr ""
 msgid "Latest updates"
 msgstr ""
 
+msgid "Layout"
+msgstr ""
+
 msgid "Leave blank for no schedule or limit. Saved answers do not reserve a response slot."
 msgstr ""
 
 msgid "Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot."
+msgstr ""
+
+msgid "Less than"
+msgstr ""
+
+msgid "Less than or equal"
 msgstr ""
 
 msgid "Light"
@@ -1694,7 +2003,13 @@ msgstr ""
 msgid "Locale"
 msgstr ""
 
+msgid "Lock after first save"
+msgstr ""
+
 msgid "Log out"
+msgstr ""
+
+msgid "Long text"
 msgstr ""
 
 msgid "Manage"
@@ -1793,7 +2108,16 @@ msgstr ""
 msgid "Match any rule"
 msgstr ""
 
+msgid "Match field"
+msgstr ""
+
 msgid "Matching"
+msgstr ""
+
+msgid "Matching value"
+msgstr ""
+
+msgid "Maximum"
 msgstr ""
 
 msgid "Maximum reply depth"
@@ -1815,6 +2139,12 @@ msgid "Media type"
 msgstr ""
 
 msgid "Media uses the Site Media Library’s safe upload rules."
+msgstr ""
+
+msgid "Medium"
+msgstr ""
+
+msgid "Member Type"
 msgstr ""
 
 msgid "Member directory unavailable"
@@ -1856,10 +2186,16 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
+msgid "Minimum"
+msgstr ""
+
 msgid "Mobile administration"
 msgstr ""
 
 msgid "Mobile preview"
+msgstr ""
+
+msgid "Month"
 msgstr ""
 
 msgid "Month and name"
@@ -1896,6 +2232,9 @@ msgid "Move {item} down"
 msgstr ""
 
 msgid "Move {item} up"
+msgstr ""
+
+msgid "Multiple choice"
 msgstr ""
 
 msgid "My Networks"
@@ -2066,6 +2405,9 @@ msgstr ""
 msgid "No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions."
 msgstr ""
 
+msgid "No fields match “{search}”."
+msgstr ""
+
 msgid "No forms match your search"
 msgstr ""
 
@@ -2075,10 +2417,16 @@ msgstr ""
 msgid "No loaded rows match these filters."
 msgstr ""
 
+msgid "No lock"
+msgstr ""
+
 msgid "No matching admin page."
 msgstr ""
 
 msgid "No matching blocks in this content."
+msgstr ""
+
+msgid "No matching options"
 msgstr ""
 
 msgid "No matching tables."
@@ -2144,6 +2492,9 @@ msgstr ""
 msgid "No {items} found"
 msgstr ""
 
+msgid "No {label} added."
+msgstr ""
+
 msgid "No {status} forms"
 msgstr ""
 
@@ -2153,13 +2504,22 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+msgid "Not in"
+msgstr ""
+
 msgid "Not installed"
 msgstr ""
 
 msgid "Not linked"
 msgstr ""
 
+msgid "Not provided"
+msgstr ""
+
 msgid "Not selected"
+msgstr ""
+
+msgid "Not shown to respondents"
 msgstr ""
 
 msgid "Nothing published yet"
@@ -2177,7 +2537,13 @@ msgstr ""
 msgid "Notifications, {count} unread"
 msgstr ""
 
+msgid "Number"
+msgstr ""
+
 msgid "Numbered list"
+msgstr ""
+
+msgid "Numbers"
 msgstr ""
 
 msgid "Numeric"
@@ -2186,10 +2552,19 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
+msgid "Off"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
 msgid "One reply"
 msgid_plural "{count} replies"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "One value and label per line, separated by |."
+msgstr ""
 
 msgid "Only Platform administrators can inspect operational database diagnostics."
 msgstr ""
@@ -2236,6 +2611,15 @@ msgstr ""
 msgid "Operator"
 msgstr ""
 
+msgid "Opinion scale"
+msgstr ""
+
+msgid "Option one"
+msgstr ""
+
+msgid "Option two"
+msgstr ""
+
 msgid "Optional word used before category archive addresses."
 msgstr ""
 
@@ -2245,7 +2629,16 @@ msgstr ""
 msgid "Optional. Use international format, beginning with + and the country code."
 msgstr ""
 
+msgid "Options"
+msgstr ""
+
 msgid "Order"
+msgstr ""
+
+msgid "Order by"
+msgstr ""
+
+msgid "Order direction"
 msgstr ""
 
 msgid "Organization subscriptions for Networks on this Platform"
@@ -2281,19 +2674,37 @@ msgstr ""
 msgid "Page blocks"
 msgstr ""
 
+msgid "Page label"
+msgstr ""
+
 msgid "Page not found"
 msgstr ""
 
 msgid "Page path"
 msgstr ""
 
+msgid "Page settings"
+msgstr ""
+
+msgid "Page tabs"
+msgstr ""
+
 msgid "Page unavailable"
+msgstr ""
+
+msgid "Page {current} of {total}"
 msgstr ""
 
 msgid "Page {number}"
 msgstr ""
 
+msgid "Page: {label}"
+msgstr ""
+
 msgid "Pages"
+msgstr ""
+
+msgid "Pages define navigation steps and cannot repeat."
 msgstr ""
 
 msgid "Paragraph"
@@ -2309,6 +2720,15 @@ msgid "Parent Network"
 msgstr ""
 
 msgid "Parent category"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Password entry"
+msgstr ""
+
+msgid "Password input"
 msgstr ""
 
 msgid "Paste the provider credential. It will not be shown again after saving."
@@ -2327,6 +2747,9 @@ msgid "People"
 msgstr ""
 
 msgid "People may lose access to Network features when this change takes effect."
+msgstr ""
+
+msgid "Percentage"
 msgstr ""
 
 msgid "Permalink"
@@ -2357,6 +2780,9 @@ msgid "Phone"
 msgstr ""
 
 msgid "Place in"
+msgstr ""
+
+msgid "Placeholder"
 msgstr ""
 
 msgid "Placement"
@@ -2461,6 +2887,9 @@ msgstr ""
 msgid "Prefer browser language"
 msgstr ""
 
+msgid "Presentation"
+msgstr ""
+
 msgid "Preview"
 msgstr ""
 
@@ -2554,6 +2983,12 @@ msgstr ""
 msgid "Provider endpoint"
 msgstr ""
 
+msgid "Provider field"
+msgstr ""
+
+msgid "Providers are registered by Core or a Plugin; raw database access is never accepted here."
+msgstr ""
+
 msgid "Public"
 msgstr ""
 
@@ -2590,6 +3025,9 @@ msgstr ""
 msgid "Publishing…"
 msgstr ""
 
+msgid "Query"
+msgstr ""
+
 msgid "Queue"
 msgstr ""
 
@@ -2603,6 +3041,15 @@ msgid "Quick actions"
 msgstr ""
 
 msgid "Quote"
+msgstr ""
+
+msgid "Rating"
+msgstr ""
+
+msgid "Read only"
+msgstr ""
+
+msgid "Read-only value"
 msgstr ""
 
 msgid "Reading"
@@ -2627,6 +3074,9 @@ msgid "Redact"
 msgstr ""
 
 msgid "Redact response"
+msgstr ""
+
+msgid "Redact stored value"
 msgstr ""
 
 msgid "Redact this response?"
@@ -2692,13 +3142,28 @@ msgstr ""
 msgid "Remove a Widget before adding another."
 msgstr ""
 
+msgid "Remove action"
+msgstr ""
+
 msgid "Remove address {number}"
+msgstr ""
+
+msgid "Remove audience rule"
+msgstr ""
+
+msgid "Remove audience rule {number}"
 msgstr ""
 
 msgid "Remove cover image"
 msgstr ""
 
+msgid "Remove element"
+msgstr ""
+
 msgid "Remove featured media"
+msgstr ""
+
+msgid "Remove field from forms"
 msgstr ""
 
 msgid "Remove file"
@@ -2710,10 +3175,25 @@ msgstr ""
 msgid "Remove notification"
 msgstr ""
 
+msgid "Remove rule"
+msgstr ""
+
 msgid "Remove this saved override?"
 msgstr ""
 
+msgid "Remove {label} {number}"
+msgstr ""
+
 msgid "Renews {date}"
+msgstr ""
+
+msgid "Repeat this container"
+msgstr ""
+
+msgid "Repeat this field"
+msgstr ""
+
+msgid "Repeater"
 msgstr ""
 
 msgid "Replay"
@@ -2723,6 +3203,12 @@ msgid "Reply"
 msgstr ""
 
 msgid "Request timeout (milliseconds)"
+msgstr ""
+
+msgid "Require moderation"
+msgstr ""
+
+msgid "Required"
 msgstr ""
 
 msgid "Required dependencies will be activated as part of this change."
@@ -2743,7 +3229,13 @@ msgstr ""
 msgid "Reset translation"
 msgstr ""
 
+msgid "Resize {label}"
+msgstr ""
+
 msgid "Resolve these field issues before publishing."
+msgstr ""
+
+msgid "Resource"
 msgstr ""
 
 msgid "Respondent preview"
@@ -2783,6 +3275,9 @@ msgid "Restore the Plugin or remove this Widget."
 msgstr ""
 
 msgid "Result"
+msgstr ""
+
+msgid "Result limit"
 msgstr ""
 
 msgid "Resume link"
@@ -2854,6 +3349,9 @@ msgstr ""
 msgid "Role"
 msgstr ""
 
+msgid "Role, Member Type, and User Membership rules use the shared condition processor at render and access boundaries."
+msgstr ""
+
 msgid "Roles"
 msgstr ""
 
@@ -2876,6 +3374,9 @@ msgid "Rows"
 msgstr ""
 
 msgid "Rows per page"
+msgstr ""
+
+msgid "Rule matching"
 msgstr ""
 
 msgid "Rule {number} · evaluated in order"
@@ -2980,6 +3481,9 @@ msgstr ""
 msgid "Search administration"
 msgstr ""
 
+msgid "Search fields"
+msgstr ""
+
 msgid "Search forms"
 msgstr ""
 
@@ -2992,6 +3496,9 @@ msgstr ""
 msgid "Search members"
 msgstr ""
 
+msgid "Search options"
+msgstr ""
+
 msgid "Search published content"
 msgstr ""
 
@@ -3001,6 +3508,9 @@ msgstr ""
 msgid "Search results for {query}"
 msgstr ""
 
+msgid "Searchable multiselect"
+msgstr ""
+
 msgid "Searching Marketplace…"
 msgstr ""
 
@@ -3008,6 +3518,9 @@ msgid "Searching directory…"
 msgstr ""
 
 msgid "Searching forms…"
+msgstr ""
+
+msgid "Seconds after the first saved value."
 msgstr ""
 
 msgid "Select"
@@ -3046,6 +3559,9 @@ msgstr ""
 msgid "Select code block language"
 msgstr ""
 
+msgid "Select options"
+msgstr ""
+
 msgid "Select or paste an URL"
 msgstr ""
 
@@ -3076,6 +3592,9 @@ msgstr ""
 msgid "Sender identity"
 msgstr ""
 
+msgid "Separate multiple values with commas."
+msgstr ""
+
 msgid "Separate tags with commas."
 msgstr ""
 
@@ -3088,10 +3607,19 @@ msgstr ""
 msgid "Set this subscription to Active and save before changing its plan."
 msgstr ""
 
+msgid "Sets the grid width of fields directly inside this page or container."
+msgstr ""
+
 msgid "Setting"
 msgstr ""
 
 msgid "Setting saved."
+msgstr ""
+
+msgid "Setting to change"
+msgstr ""
+
+msgid "Setting value"
 msgstr ""
 
 msgid "Settings"
@@ -3104,6 +3632,9 @@ msgid "Settings could not be refreshed."
 msgstr ""
 
 msgid "Settings could not be saved. Try again."
+msgstr ""
+
+msgid "Settings for {label}"
 msgstr ""
 
 msgid "Settings saved."
@@ -3160,10 +3691,19 @@ msgstr ""
 msgid "Sign out failed. Try again."
 msgstr ""
 
+msgid "Signature"
+msgstr ""
+
 msgid "Signed-in member"
 msgstr ""
 
 msgid "Signing out…"
+msgstr ""
+
+msgid "Single choice"
+msgstr ""
+
+msgid "Single line"
 msgstr ""
 
 msgid "Site"
@@ -3256,6 +3796,9 @@ msgstr ""
 msgid "Slug"
 msgstr ""
 
+msgid "Small"
+msgstr ""
+
 msgid "Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving."
 msgstr ""
 
@@ -3272,6 +3815,9 @@ msgid "Source"
 msgstr ""
 
 msgid "Source block"
+msgstr ""
+
+msgid "Source field"
 msgstr ""
 
 msgid "Source mode"
@@ -3301,10 +3847,19 @@ msgstr ""
 msgid "Start blank or choose a template. You can edit every field."
 msgstr ""
 
+msgid "Start on a new row"
+msgstr ""
+
 msgid "Start the block canvas"
 msgstr ""
 
 msgid "Start with"
+msgstr ""
+
+msgid "Start your first page."
+msgstr ""
+
+msgid "Starts with"
 msgstr ""
 
 msgid "Status"
@@ -3352,6 +3907,15 @@ msgstr ""
 msgid "Subscriptions appear after an organization obtains a Network."
 msgstr ""
 
+msgid "Suggest values"
+msgstr ""
+
+msgid "Suggestions"
+msgstr ""
+
+msgid "Suggestions do not apply to this field type."
+msgstr ""
+
 msgid "Suspended"
 msgstr ""
 
@@ -3397,6 +3961,9 @@ msgstr ""
 msgid "Tags could not be loaded."
 msgstr ""
 
+msgid "Target field"
+msgstr ""
+
 msgid "Task"
 msgstr ""
 
@@ -3428,6 +3995,9 @@ msgid "Template"
 msgstr ""
 
 msgid "Templates could not be loaded. You can create a blank form or retry."
+msgstr ""
+
+msgid "Text"
 msgstr ""
 
 msgid "Thank you for creating with {site}."
@@ -3509,6 +4079,9 @@ msgid "The form may already exist. Check again or retry with the original name."
 msgstr ""
 
 msgid "The form will accept responses wherever it is embedded."
+msgstr ""
+
+msgid "The inherited layout identity remains unchanged."
 msgstr ""
 
 msgid "The name is how it appears on your Site."
@@ -3703,10 +4276,16 @@ msgstr ""
 msgid "This translation is missing. The primary-language content is read-only."
 msgstr ""
 
+msgid "Time"
+msgstr ""
+
 msgid "Time Zone"
 msgstr ""
 
 msgid "Time format"
+msgstr ""
+
+msgid "Timed lock"
 msgstr ""
 
 msgid "Timezone"
@@ -3814,6 +4393,9 @@ msgstr ""
 msgid "Untitled"
 msgstr ""
 
+msgid "Untitled container"
+msgstr ""
+
 msgid "Untitled form"
 msgstr ""
 
@@ -3883,6 +4465,9 @@ msgstr ""
 msgid "Uploading…"
 msgstr ""
 
+msgid "Uploads"
+msgstr ""
+
 msgid "Usage"
 msgstr ""
 
@@ -3934,6 +4519,9 @@ msgstr ""
 msgid "User"
 msgstr ""
 
+msgid "User Membership"
+msgstr ""
+
 msgid "User permissions"
 msgstr ""
 
@@ -3956,6 +4544,15 @@ msgid "Uses the content ID."
 msgstr ""
 
 msgid "Value"
+msgstr ""
+
+msgid "Value field"
+msgstr ""
+
+msgid "Values"
+msgstr ""
+
+msgid "Values for rule {number}"
 msgstr ""
 
 msgid "Version"
@@ -4015,6 +4612,9 @@ msgstr ""
 msgid "We could not update this Site. Check the details and try again."
 msgstr ""
 
+msgid "Website"
+msgstr ""
+
 msgid "Week starts on"
 msgstr ""
 
@@ -4040,6 +4640,9 @@ msgid "Writing defaults"
 msgstr ""
 
 msgid "Yes"
+msgstr ""
+
+msgid "Yes / No"
 msgstr ""
 
 msgid "You appear to be offline"
@@ -4301,6 +4904,18 @@ msgid "{first}-{last} of {total}"
 msgstr ""
 
 msgid "{forced} of {total} tables forced"
+msgstr ""
+
+msgid "{label} builder"
+msgstr ""
+
+msgid "{label} cannot be rendered because “{type}” is not registered."
+msgstr ""
+
+msgid "{label} is unavailable right now."
+msgstr ""
+
+msgid "{label} pages"
 msgstr ""
 
 msgid "{label} view"

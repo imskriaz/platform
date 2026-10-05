@@ -378,3 +378,23 @@ ready to commit/push; the broader inventory remains open.
 Registration reference inventory/defects and ownership are in docs29; external
 account/OTP and personal lookup mutations were not performed. The quota message
 was withdrawn. The broader Forms/Gravity goal remains active.
+
+## Active reusable field slice
+Root owns core/ui/src/form-controls.tsx, schema-form.tsx and focused UI tests;
+API migration95/OpenAPI/generated client; host runtime translation adapters,
+Bangla catalogs, docs and final gates. Delegated exact owners: Core field types,
+schema, submission, builder model and their tests; Core builder UI and its tests.
+Outcome: native month values YYYY-MM (years0001..9999), checkbox-backed searchable
+multiselect and full static builder/control translation without authored-label
+mutation. Existing masked text is not silently converted. Acceptance covers JSON
+save/reload, publish/submission/Entries, draft recovery after type/options changes,
+required/optional/malformed/duplicate/unknown/bounded values, filter selection,
+read-only/disabled/empty/keyboard/SSR and four widths. Search stays local/offline;
+existing host revision/retry/tenancy and bounded storage contracts remain owners.
+Root also owns the returned builder/default-editor tests, shared translation
+context, adapters/dialog/index and AdminShell provider. Month defaults use the
+same native bounds as respondent controls; ineffective date/month/datetime
+placeholder settings are hidden. Search error descriptions reach the focused
+input. Empty static choice sets cannot publish; editable drafts remain allowed.
+No new providers/queue/storage or credentials. Finish the whole slice and audit
+failure paths before focused then full tests; no gate is accepted yet.

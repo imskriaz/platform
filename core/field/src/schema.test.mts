@@ -60,7 +60,26 @@ test('rejects incompatible value and renderer contracts', () => {
 
 test('exposes only compatible presentations for each canonical field type', () => {
   assert.deepEqual(renderTypesForFieldType('number'), ['number_input']);
-  assert.deepEqual(renderTypesForFieldType('checkbox'), ['checkbox_group']);
+  assert.deepEqual(renderTypesForFieldType('checkbox'), ['checkbox_group', 'searchable_multiselect']);
+  assert.deepEqual(renderTypesForFieldType('month'), ['month_picker']);
+});
+
+test('round-trips month and searchable checkbox contracts without changing legacy masks', () => {
+  const month = createFieldDefinition({ key: 'started', label: 'Started', field_type: 'month' });
+  const choices = createFieldDefinition({ key: 'topics', label: 'Topics', field_type: 'checkbox', render_type: 'searchable_multiselect', options: { type: 'entries', entries: [{ value: 'a', label: 'A' }] } });
+  const legacy = createFieldDefinition({ key: 'legacy', label: 'Legacy', input: { mask: 'month' } });
+  const definition = { context_key: 'form', schema_key: 'intake', revision, groups: [createFieldGroupDefinition({ key: 'details', label: 'Details', fields: [month, choices, legacy] })] };
+  assert.deepEqual(validateFieldSchemaDefinition(JSON.parse(JSON.stringify(definition))), definition);
+  assert.equal(month.value_kind, 'text');
+  assert.equal(month.general.render_type, 'month_picker');
+  assert.equal(legacy.field_type, 'text');
+  for (const invalid of [
+    { ...month, value_kind: 'timestamp' },
+    { ...month, general: { ...month.general, render_type: 'text_input' } },
+    { ...choices, field_type: 'select' },
+  ]) {
+    assert.throws(() => validateFieldSchemaDefinition({ ...definition, groups: [{ ...definition.groups[0]!, fields: [invalid] }] }), InvalidFieldSchemaError);
+  }
 });
 
 test('rejects condition impacts whose value does not match the semantic setting', () => {

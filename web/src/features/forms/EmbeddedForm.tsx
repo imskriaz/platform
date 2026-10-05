@@ -414,6 +414,7 @@ function RespondentForm({ formId }: { formId: string }) {
         />
       )}
       <SchemaForm
+        translate={__}
         disabled={unavailable}
         schema={query.data.schema as FieldSchemaDefinition}
         values={values}

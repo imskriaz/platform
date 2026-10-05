@@ -4787,7 +4787,7 @@ components:
         value: {$ref: '#/components/schemas/ProfileFieldValue'}
     ProfileFieldRenderType:
       type: string
-      enum: [text_input, textarea, email_input, phone_input, url_input, password_input, number_input, date_picker, datetime_picker, select, radio_group, checkbox_group, toggle, file_upload, hidden]
+      enum: [text_input, textarea, email_input, phone_input, url_input, password_input, number_input, date_picker, month_picker, datetime_picker, select, radio_group, checkbox_group, searchable_multiselect, toggle, file_upload, hidden]
     ProfileFieldGeneralSettings:
       type: object
       additionalProperties: false
@@ -4982,7 +4982,7 @@ components:
       properties:
         id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
         key: {$ref: '#/components/schemas/ProfileFieldKey'}
-        field_type: {type: string, enum: [text, textarea, email, phone, url, password, number, date, datetime, select, radio, checkbox, toggle, file, hidden]}
+        field_type: {type: string, enum: [text, textarea, email, phone, url, password, number, date, month, datetime, select, radio, checkbox, toggle, file, hidden]}
         value_kind: {type: string, enum: [text, integer, decimal, boolean, timestamp, json]}
         sort_order: {type: integer, minimum: 0, maximum: 100000}
         general: {$ref: '#/components/schemas/ProfileFieldGeneralSettings'}

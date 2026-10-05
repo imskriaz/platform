@@ -47,6 +47,13 @@ Validate the JSON at the host's save/import boundary. The host owns revision
 handling, authorization, persistence and error recovery; the builder emits the
 same typed schema for field, container, page, order and size changes.
 
+`FieldTranslationProvider` supplies static builder and runtime control copy to
+shared dialogs and forms; individual builders and forms can also accept
+`translate`. Authored labels, options and values remain unchanged. The native
+`month` field stores canonical `YYYY-MM` text (0001-01 through 9999-12).
+`searchable_multiselect` renders the existing checkbox JSON string-array
+contract, with local option filtering and the shared 100-selection limit.
+
 ## Plugins own business capabilities
 
 One Plugin may own a coherent user-facing domain and its records, routes, policies, actions, filters, tasks, UI, and translations. Related screens stay in the same Plugin when they share the same business authority. Current ownership is:

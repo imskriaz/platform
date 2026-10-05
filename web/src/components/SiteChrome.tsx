@@ -206,7 +206,7 @@ export function SitePageChrome({
   return (
     <div className="flex min-h-screen flex-col" style={siteDesignSystemStyle(info.data?.design_system)}>
     <theme.Root surface={surface}>
-      <SiteFormThemeProvider adapter={theme.formAdapter}>
+      <SiteFormThemeProvider adapter={theme.formAdapter} translate={__}>
         {context && (
           <ThemeRegion
             context={context}

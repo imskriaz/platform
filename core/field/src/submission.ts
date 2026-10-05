@@ -1,6 +1,7 @@
 import { resolveConditionImpacts } from './conditions.ts';
 import { resolveEffectiveFieldState } from './effective-state.ts';
 import { defaultValueForField } from './sources.ts';
+import { monthValueBounds, normalizedMonth, validMonthDefault } from './month.ts';
 import type {
   FieldAudienceContext,
   FieldDefinition,
@@ -18,6 +19,10 @@ const MAXIMUM_TEXT_LENGTH = 4_000;
 const MAXIMUM_TEXTAREA_LENGTH = 16_000;
 const MAXIMUM_OPTION_LENGTH = 500;
 const MAXIMUM_CHECKBOX_VALUES = 100;
+export const fieldSubmissionLimits = Object.freeze({
+  checkboxValues: MAXIMUM_CHECKBOX_VALUES,
+  ...monthValueBounds,
+});
 const POSTGRESQL_BIGINT_MINIMUM = BigInt('-9223372036854775808');
 const POSTGRESQL_BIGINT_MAXIMUM = BigInt('9223372036854775807');
 const FIELD_KEY_PATTERN = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
@@ -290,6 +295,7 @@ function supportedDefinition(field: FieldDefinition): boolean {
   if (field.input.password) return false;
   if (field.input.moderation) return false;
   if (dynamicSource(field.options) || dynamicSource(field.default)) return false;
+  if (!validMonthDefault(field)) return false;
 
   switch (field.field_type) {
     case 'text':
@@ -302,14 +308,15 @@ function supportedDefinition(field: FieldDefinition): boolean {
       return (field.value_kind === 'integer' || field.value_kind === 'decimal')
         && field.options === undefined;
     case 'date':
+    case 'month':
       return field.value_kind === 'text' && field.options === undefined;
     case 'datetime':
       return field.value_kind === 'timestamp' && field.options === undefined;
     case 'select':
     case 'radio':
-      return field.value_kind === 'text' && staticOptions(field.options) !== undefined;
+      return field.value_kind === 'text' && (staticOptions(field.options)?.size ?? 0) > 0;
     case 'checkbox':
-      return field.value_kind === 'json' && staticOptions(field.options) !== undefined;
+      return field.value_kind === 'json' && (staticOptions(field.options)?.size ?? 0) > 0;
     case 'toggle':
       return field.value_kind === 'boolean' && field.options === undefined;
     case 'file':
@@ -345,6 +352,7 @@ function normalizeValue(
       ? normalizedInteger(rawValue)
       : normalizedDecimal(rawValue);
     case 'date': return normalizedDate(rawValue);
+    case 'month': return normalizedMonth(rawValue);
     case 'datetime': return normalizedDateTime(rawValue);
     case 'select':
     case 'radio': return normalizedOption(field, rawValue);

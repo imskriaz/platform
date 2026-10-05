@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FieldDefinition, FieldSchemaDefinition } from './types.ts';
+import { createFieldDefinition } from './schema.ts';
+import { validateFieldSchemaDefinition } from './validation.ts';
 import {
   assertFieldSubmissionSchemaSupported,
   fieldSubmissionSchemaIssues,
@@ -8,6 +10,7 @@ import {
   processFieldSubmission,
   recoverFieldSubmission,
   fieldSubmissionProvenance,
+  fieldSubmissionLimits,
 } from './submission.ts';
 
 function field(
@@ -71,6 +74,88 @@ function issues(error: unknown) {
 function answer(fieldKey: string, value: unknown, occurrencePath: string[] = []) {
   return { field_key: fieldKey, occurrence_path: occurrencePath, value };
 }
+
+test('month accepts only canonical bounded year-month values through submit, defaults and recovery', () => {
+  const month = createFieldDefinition({ key: 'started', label: 'Started', field_type: 'month' });
+  const definition = schema([month]);
+  assertFieldSubmissionSchemaSupported(definition);
+  for (const value of [fieldSubmissionLimits.monthMinimum, '0099-12', '2026-02', fieldSubmissionLimits.monthMaximum]) {
+    assert.equal(processFieldSubmission(definition, [answer('started', value)])[0]?.value, value);
+  }
+  assert.equal(processFieldSubmission(definition, [answer('started', ' 2026-02 ')])[0]?.value, '2026-02');
+  for (const value of ['0000-01', '10000-01', '2026-00', '2026-13', '2026-1', '26-01', '2026-01-01', '2026-01T00:00Z', 'January 2026', 202601, [], {}]) {
+    assert.throws(() => processFieldSubmission(definition, [answer('started', value)], { partial: true }), (error) => issues(error).some((issue) => issue.code === 'invalid_value'));
+    assert.deepEqual(recoverFieldSubmission(definition, [answer('started', value)]), []);
+  }
+  for (const empty of [null, '', undefined]) assert.deepEqual(processFieldSubmission(definition, [answer('started', empty)]), []);
+  assert.deepEqual(processFieldSubmission(definition, []), []);
+  const required = schema([{ ...month, input: { ...month.input, required: true } }]);
+  assert.throws(() => processFieldSubmission(required, []), (error) => issues(error).some((issue) => issue.code === 'missing_required'));
+  assert.deepEqual(processFieldSubmission(required, [], { partial: true }), []);
+  assert.equal(processFieldSubmission(schema([{ ...month, default: { type: 'custom', value: '0001-02' } }]), [])[0]?.value, '0001-02');
+  const invalidDefault = schema([{ ...month, default: { type: 'custom' as const, value: '0000-02' } }]);
+  assert.throws(() => processFieldSubmission(invalidDefault, []), (error) => issues(error).some((issue) => issue.code === 'unsupported_field'));
+  assert.deepEqual(fieldSubmissionSchemaIssues(invalidDefault), [{ code: 'unsupported_field', field_key: 'started' }]);
+  assert.deepEqual(fieldSubmissionSchemaIssues(schema([{ ...month, default: { type: 'entries', entries: [{ value: '2024-13', label: 'Invalid' }] } }])), [{ code: 'unsupported_field', field_key: 'started' }]);
+  assert.throws(() => recoverFieldSubmission(invalidDefault, []), InvalidFieldSubmissionError);
+  assert.notEqual(fieldSubmissionProvenance(definition).started, fieldSubmissionProvenance(schema([{ ...month, field_type: 'text', general: { ...month.general, render_type: 'text_input' } }])).started);
+  assert.throws(() => assertFieldSubmissionSchemaSupported(schema([{ ...month, value_kind: 'timestamp' }])), InvalidFieldSubmissionError);
+});
+
+test('searchable multiselect retains static checkbox validation and bounded selection semantics', () => {
+  const choices = createFieldDefinition({
+    key: 'topics', label: 'Topics', field_type: 'checkbox', render_type: 'searchable_multiselect',
+    options: { type: 'entries', entries: Array.from({ length: fieldSubmissionLimits.checkboxValues + 1 }, (_, index) => ({ value: `option_${index}`, label: `Option ${index}` })) },
+  });
+  const definition = schema([choices]);
+  assertFieldSubmissionSchemaSupported(definition);
+  const values = choices.options!.entries!.slice(0, fieldSubmissionLimits.checkboxValues).map((entry) => entry.value);
+  assert.deepEqual(processFieldSubmission(definition, [answer('topics', values)])[0]?.value, values);
+  assert.deepEqual(processFieldSubmission(definition, [answer('topics', [])]), []);
+  for (const invalid of [[...values, 'option_100'], ['option_1', 'option_1'], ['unknown'], 'option_1', [1]]) {
+    assert.throws(() => processFieldSubmission(definition, [answer('topics', invalid)]), (error) => issues(error).some((issue) => issue.code === 'invalid_value'));
+  }
+  const required = schema([{ ...choices, input: { ...choices.input, required: true } }]);
+  assert.throws(() => processFieldSubmission(required, [answer('topics', [])]), (error) => issues(error).some((issue) => issue.code === 'missing_required'));
+  assert.deepEqual(processFieldSubmission(required, [], { partial: true }), []);
+  assert.deepEqual(processFieldSubmission(schema([{ ...choices, default: { type: 'custom', value: ['option_1'] } }]), [])[0]?.value, ['option_1']);
+  assert.deepEqual(recoverFieldSubmission(schema([{ ...choices, options: { type: 'entries', entries: [{ value: 'option_2', label: 'Option 2' }] } }]), [answer('topics', ['option_1'])]), []);
+});
+
+test('empty static choices remain editable drafts but cannot publish or accept submissions', () => {
+  for (const fieldType of ['select', 'radio', 'checkbox'] as const) {
+    for (const sourceType of ['entries', 'custom'] as const) {
+      for (const required of [false, true]) {
+        const choice = createFieldDefinition({ key: 'choice', label: 'Choice', field_type: fieldType, input: { required }, options: { type: sourceType, entries: [] } });
+        const definition = schema([choice]);
+        assert.deepEqual(validateFieldSchemaDefinition(definition), definition);
+        assert.deepEqual(fieldSubmissionSchemaIssues(definition), [{ code: 'unsupported_field', field_key: 'choice' }]);
+        assert.throws(() => assertFieldSubmissionSchemaSupported(definition), InvalidFieldSubmissionError);
+        assert.throws(() => processFieldSubmission(definition, [], { partial: true }), InvalidFieldSubmissionError);
+        assert.deepEqual(fieldSubmissionSchemaIssues(schema([{ ...choice, options: { type: sourceType, entries: [{ value: 'a', label: 'A' }] } }])), []);
+      }
+    }
+  }
+  const searchable = createFieldDefinition({ key: 'choice', label: 'Choice', field_type: 'checkbox', render_type: 'searchable_multiselect', options: { type: 'entries', entries: [] } });
+  assert.deepEqual(fieldSubmissionSchemaIssues(schema([searchable])), [{ code: 'unsupported_field', field_key: 'choice' }]);
+});
+
+test('month and searchable selections drive conditions and validate impacted values', () => {
+  const month = createFieldDefinition({ key: 'started', label: 'Started', field_type: 'month' });
+  const choices = createFieldDefinition({ key: 'topics', label: 'Topics', field_type: 'checkbox', render_type: 'searchable_multiselect', options: { type: 'entries', entries: [{ value: 'work', label: 'Work' }] } });
+  const details = createFieldDefinition({
+    key: 'details', label: 'Details',
+    conditions: [{ key: 'needed', match: 'all', rules: [
+      { field_key: 'started', operator: 'equals', value: '2026-01' },
+      { field_key: 'topics', operator: 'contains', value: 'work' },
+    ], impacts: [{ setting: 'input.required', value: true }] }],
+  });
+  const definition = schema([month, choices, details]);
+  assert.throws(() => processFieldSubmission(definition, [answer('started', '2026-01'), answer('topics', ['work'])]), (error) => issues(error).some((issue) => issue.code === 'missing_required' && issue.field_key === 'details'));
+  assert.equal(processFieldSubmission(definition, [answer('started', '2026-02'), answer('topics', ['work'])]).length, 2);
+  const impacted = { ...month, conditions: [{ key: 'invalid', match: 'all' as const, rules: [{ field_key: 'topics', operator: 'contains' as const, value: 'work' }], impacts: [{ setting: 'display.value' as const, value: '2026-13' }] }] };
+  assert.throws(() => processFieldSubmission(schema([choices, impacted]), [answer('topics', ['work'])]), (error) => issues(error).some((issue) => issue.code === 'invalid_value' && issue.field_key === 'started'));
+});
 
 test('normalizes supported scalar, option, checkbox, and timestamp values in schema order', () => {
   const fields = [

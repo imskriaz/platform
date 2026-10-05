@@ -1,5 +1,6 @@
 import * as React from 'react';
-import type { FieldDefinition, FieldValue } from '@platform/field';
+import { fieldSubmissionLimits, type FieldDefinition, type FieldValue } from '@platform/field';
+import { useFieldTranslation } from './field-translation';
 import type { FormThemeAdapter } from './form-adapters';
 import type { ResolvedFormField } from './form-runtime';
 
@@ -47,6 +48,8 @@ function ScalarInputControl({
       id={controlId}
       inputMode={inputMode(field)}
       name={name}
+      min={field.field_type === 'month' ? fieldSubmissionLimits.monthMinimum : undefined}
+      max={field.field_type === 'month' ? fieldSubmissionLimits.monthMaximum : undefined}
       placeholder={resolved.general.placeholder || undefined}
       readOnly={resolved.readOnly}
       required={resolved.required}
@@ -99,6 +102,7 @@ function SelectControl({
   resolved,
   onChange,
 }: FormControlRendererProps) {
+  const translate = useFieldTranslation();
   return (
     <select
       aria-describedby={describedBy}
@@ -112,7 +116,7 @@ function SelectControl({
       value={inputValue(resolved.value)}
       onChange={(event) => onChange(event.currentTarget.value)}
     >
-      <option value="">{resolved.general.placeholder || 'Select an option'}</option>
+      <option value="">{resolved.general.placeholder || translate('Select an option')}</option>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   );
@@ -175,12 +179,13 @@ function CheckboxControl(properties: FormControlRendererProps) {
       id={controlId}
       role="group"
     >
-      {options.map((option) => (
+      {options.map((option, index) => (
         <label className={adapter.choiceClassName} key={option.value}>
           <input
             checked={selected.includes(option.value)}
-            disabled={disabled || resolved.readOnly}
+            disabled={disabled || resolved.readOnly || !selected.includes(option.value) && selected.length >= fieldSubmissionLimits.checkboxValues}
             name={name}
+            required={resolved.required && selected.length === 0 && index === 0}
             type="checkbox"
             value={option.value}
             onChange={(event) => onChange(event.currentTarget.checked
@@ -195,6 +200,7 @@ function CheckboxControl(properties: FormControlRendererProps) {
 }
 
 function ToggleControl(properties: FormControlRendererProps) {
+  const translate = useFieldTranslation();
   const { adapter, controlId, describedBy, disabled, invalid, labelledBy, name, resolved, onChange } = properties;
   return (
     <button
@@ -210,9 +216,43 @@ function ToggleControl(properties: FormControlRendererProps) {
       type="button"
       onClick={() => onChange(resolved.value !== true)}
     >
-      {resolved.value === true ? 'On' : 'Off'}
+      {translate(resolved.value === true ? 'On' : 'Off')}
     </button>
   );
+}
+
+function SearchableMultiselectControl(properties: FormControlRendererProps) {
+  const { adapter, controlId, describedBy, disabled, invalid, labelledBy, name, options, resolved, onChange } = properties;
+  const translate = useFieldTranslation();
+  const [query, setQuery] = React.useState('');
+  React.useEffect(() => setQuery(''), [properties.field.key]);
+  const selected = Array.isArray(resolved.value) ? resolved.value.map(String) : [];
+  const filter = query.normalize('NFC').trim().toLowerCase();
+  const visible = options.filter((option) => !filter || option.label.normalize('NFC').toLowerCase().includes(filter));
+  const locked = disabled || resolved.readOnly;
+  return <details className={adapter.choiceGroupClassName} onKeyDown={(event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.currentTarget.open = false;
+    event.currentTarget.querySelector('summary')?.focus();
+  }}>
+    <summary className={adapter.controlClassName} aria-describedby={describedBy} aria-invalid={invalid || undefined} aria-labelledby={labelledBy}>
+      {selected.length ? translate('{count} selected').replace('{count}', String(selected.length)) : resolved.general.placeholder || translate('Select options')}
+    </summary>
+    <input id={controlId} className={adapter.controlClassName} type="search" aria-label={translate('Search options')} aria-controls={`${controlId}-options`} aria-describedby={describedBy} aria-invalid={invalid || undefined} disabled={locked} maxLength={160} value={query}
+      ref={(input) => input?.setCustomValidity(resolved.required && selected.length === 0 ? translate('Choose at least one option') : '')}
+      onInvalid={(event) => { const details = event.currentTarget.closest('details'); if (details) details.open = true; }}
+      onChange={(event) => setQuery(event.currentTarget.value)} />
+    <div id={`${controlId}-options`} className={adapter.choiceGroupClassName + ' overflow-y-auto'} style={{ maxHeight: 'min(50vh, calc(var(--site-control-height, 2.5rem) * 6))' }} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
+      {visible.map((option) => <label key={option.value} className={adapter.choiceClassName}>
+        <input type="checkbox" name={name} value={option.value} checked={selected.includes(option.value)} disabled={locked || !selected.includes(option.value) && selected.length >= fieldSubmissionLimits.checkboxValues} onChange={(event) => onChange(event.currentTarget.checked ? [...selected, option.value] : selected.filter((value) => value !== option.value))} />
+        <span>{option.label}</span>
+      </label>)}
+      {!visible.length && <p role="status">{translate('No matching options')}</p>}
+    </div>
+    {query && <button type="button" className={adapter.controlClassName} disabled={locked} onClick={() => setQuery('')}>{translate('Clear search')}</button>}
+    <p className="sr-only" role="status" aria-live="polite">{translate('{count} selected').replace('{count}', String(selected.length))}</p>
+  </details>;
 }
 
 function FileControl({
@@ -254,11 +294,13 @@ export const coreFormControlRegistry: FormControlRegistry = Object.freeze({
   password_input: ScalarInputControl,
   number_input: ScalarInputControl,
   date_picker: ScalarInputControl,
+  month_picker: ScalarInputControl,
   datetime_picker: ScalarInputControl,
   textarea: TextareaControl,
   select: SelectControl,
   radio_group: RadioControl,
   checkbox_group: CheckboxControl,
+  searchable_multiselect: SearchableMultiselectControl,
   toggle: ToggleControl,
   file_upload: FileControl,
   hidden: HiddenControl,
@@ -272,7 +314,7 @@ function inputType(field: FieldDefinition, resolved: ResolvedFormField): React.H
   if (resolved.input.password || field.field_type === 'password') return 'password';
   if (field.field_type === 'phone') return 'tel';
   if (field.field_type === 'datetime') return 'datetime-local';
-  if (['text', 'email', 'url', 'number', 'date'].includes(field.field_type)) return field.field_type;
+  if (['text', 'email', 'url', 'number', 'date', 'month'].includes(field.field_type)) return field.field_type;
   return 'text';
 }
 

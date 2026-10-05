@@ -32,6 +32,7 @@ export type FieldPreset =
   | 'consent'
   | 'time'
   | 'month'
+  | 'searchable_multiselect'
   | 'image'
   | 'signature';
 
@@ -403,7 +404,11 @@ function fieldForPreset(field: FieldDefinition, preset: FieldPreset): FieldDefin
     case 'time':
       return { ...field, general: { ...field.general, placeholder: 'HH:MM' }, input: { ...field.input, mask: 'time' } };
     case 'month':
-      return { ...field, general: { ...field.general, placeholder: 'YYYY-MM' }, input: { ...field.input, mask: 'month' } };
+      return { ...fieldWithType(field, 'month'), general: { ...field.general, render_type: 'month_picker', placeholder: 'YYYY-MM' } };
+    case 'searchable_multiselect': {
+      const checkbox = fieldWithType(field, 'checkbox');
+      return { ...checkbox, general: { ...checkbox.general, render_type: 'searchable_multiselect' } };
+    }
     case 'image':
       return { ...field, general: { ...field.general, description: 'Accept an image from the respondent.' } };
     case 'signature':
@@ -443,6 +448,7 @@ function fieldLabel(fieldType: FieldType): string {
     password: 'Password',
     number: 'Number',
     date: 'Date',
+    month: 'Month',
     datetime: 'Date and time',
     select: 'Dropdown',
     radio: 'Multiple choice',

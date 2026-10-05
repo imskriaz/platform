@@ -22,6 +22,7 @@ import {
   type FieldVisibilityRule,
 } from './types.ts';
 import { flattenFields, isFieldContractCompatible } from './schema.ts';
+import { validMonthDefault } from './month.ts';
 
 const limits = Object.freeze({
   bytes: 1_000_000,
@@ -151,6 +152,7 @@ function validateField(value: unknown, fieldKeys: Set<string>): FieldDefinition 
   if (!isFieldContractCompatible(fieldType, valueKind, general.render_type)) fail('field contract');
   if (field.options !== undefined) result.options = validateSource(field.options);
   if (field.default !== undefined) result.default = validateDefault(field.default);
+  if (!validMonthDefault(result)) fail('default.value');
   if (field.suggestions !== undefined) result.suggestions = validateSuggestions(field.suggestions);
   if (field.repeat !== undefined) result.repeat = validateRepeat(field.repeat, 'field.repeat');
   if (result.options !== undefined && !['select', 'radio', 'checkbox'].includes(fieldType)) {

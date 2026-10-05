@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { InvalidFieldSchemaError, validateFieldSchemaDefinition } from './validation.ts';
 import type { FieldDefinition, FieldSchemaDefinition } from './types.ts';
+import { createFieldDefinition } from './schema.ts';
 
 const revision = 'a'.repeat(43);
 
@@ -36,6 +37,20 @@ function schema(fields: FieldDefinition[]): FieldSchemaDefinition {
 test('accepts a direct custom default without unrelated option entries', () => {
   const definition = schema([field('name', { default: { type: 'custom', value: 'Member' } })]);
   assert.deepEqual(validateFieldSchemaDefinition(definition), definition);
+});
+
+test('rejects invalid authored month defaults at schema save and import boundaries', () => {
+  const month = createFieldDefinition({ key: 'started', label: 'Started', field_type: 'month' });
+  for (const value of ['2024-13', '0000-01', '10000-01', '2024-01-01', 'January', 202401, ['2024-01']]) {
+    assert.throws(() => validateFieldSchemaDefinition(schema([{ ...month, default: { type: 'custom', value } } as FieldDefinition])), InvalidFieldSchemaError);
+  }
+  assert.throws(() => validateFieldSchemaDefinition(schema([{ ...month, default: { type: 'entries', entries: [{ value: '2024-13', label: 'Invalid' }] } }])), InvalidFieldSchemaError);
+  for (const value of ['0001-01', '9999-12', ' 2024-01 ', '', null]) {
+    const definition = schema([{ ...month, default: { type: 'custom', value } }]);
+    assert.deepEqual(validateFieldSchemaDefinition(definition), definition);
+  }
+  const legacy = field('legacy', { input: { ...field('x').input, mask: 'month' }, default: { type: 'custom', value: 'January' } });
+  assert.deepEqual(validateFieldSchemaDefinition(schema([legacy])), schema([legacy]));
 });
 
 test('browser validation enforces UTF8 payload bounds without Node globals', () => {

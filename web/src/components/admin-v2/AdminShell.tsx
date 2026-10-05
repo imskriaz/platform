@@ -37,7 +37,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ThemeRegion, effectiveSiteExtensionRegistry, type AdminThemeMenuItem, type AdminThemeRegistry } from '@platform/ui';
+import { FieldTranslationProvider, ThemeRegion, effectiveSiteExtensionRegistry, type AdminThemeMenuItem, type AdminThemeRegistry } from '@platform/ui';
 import { useLocation, useSearchParams } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -528,6 +528,7 @@ export function AdminShell({
 
   return (
     <AdminLocalizationProvider locale={adminLocale} catalog={catalog}>
+    <FieldTranslationProvider translate={__}>
     <AdminThemeProvider registry={adminThemeRegistry} themeKey={selectedAdminThemeKey} onSelectTheme={selectAdminTheme}>
     <adminTheme.shell.Root context={adminThemeContext}>
     <div lang={adminLocale}
@@ -1031,6 +1032,7 @@ export function AdminShell({
     </div>
     </adminTheme.shell.Root>
     </AdminThemeProvider>
+    </FieldTranslationProvider>
     </AdminLocalizationProvider>
   );
 }

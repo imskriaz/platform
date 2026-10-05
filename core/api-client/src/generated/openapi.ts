@@ -3800,7 +3800,7 @@ export interface components {
             value?: components["schemas"]["ProfileFieldValue"];
         };
         /** @enum {string} */
-        ProfileFieldRenderType: "text_input" | "textarea" | "email_input" | "phone_input" | "url_input" | "password_input" | "number_input" | "date_picker" | "datetime_picker" | "select" | "radio_group" | "checkbox_group" | "toggle" | "file_upload" | "hidden";
+        ProfileFieldRenderType: "text_input" | "textarea" | "email_input" | "phone_input" | "url_input" | "password_input" | "number_input" | "date_picker" | "month_picker" | "datetime_picker" | "select" | "radio_group" | "checkbox_group" | "searchable_multiselect" | "toggle" | "file_upload" | "hidden";
         ProfileFieldGeneralSettings: {
             label: string;
             render_type: components["schemas"]["ProfileFieldRenderType"];
@@ -3980,7 +3980,7 @@ export interface components {
             id?: string;
             key: components["schemas"]["ProfileFieldKey"];
             /** @enum {string} */
-            field_type: "text" | "textarea" | "email" | "phone" | "url" | "password" | "number" | "date" | "datetime" | "select" | "radio" | "checkbox" | "toggle" | "file" | "hidden";
+            field_type: "text" | "textarea" | "email" | "phone" | "url" | "password" | "number" | "date" | "month" | "datetime" | "select" | "radio" | "checkbox" | "toggle" | "file" | "hidden";
             /** @enum {string} */
             value_kind: "text" | "integer" | "decimal" | "boolean" | "timestamp" | "json";
             sort_order: number;

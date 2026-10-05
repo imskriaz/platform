@@ -1,5 +1,5 @@
 export const fieldTypes = [
-  'text', 'textarea', 'email', 'phone', 'url', 'password', 'number', 'date',
+  'text', 'textarea', 'email', 'phone', 'url', 'password', 'number', 'date', 'month',
   'datetime', 'select', 'radio', 'checkbox', 'toggle', 'file', 'hidden',
 ] as const;
 
@@ -7,8 +7,8 @@ export type FieldType = typeof fieldTypes[number];
 
 export const fieldRenderTypes = [
   'text_input', 'textarea', 'email_input', 'phone_input', 'url_input',
-  'password_input', 'number_input', 'date_picker', 'datetime_picker',
-  'select', 'radio_group', 'checkbox_group', 'toggle', 'file_upload', 'hidden',
+  'password_input', 'number_input', 'date_picker', 'month_picker', 'datetime_picker',
+  'select', 'radio_group', 'checkbox_group', 'searchable_multiselect', 'toggle', 'file_upload', 'hidden',
 ] as const;
 
 export type FieldRenderType = typeof fieldRenderTypes[number];

@@ -3646,7 +3646,7 @@ msgid "Unavailable Widget"
 msgstr ""
 
 msgid "Visible"
-msgstr ""
+msgstr "দৃশ্যমান"
 
 msgid "Check the selected language or setting."
 msgstr ""
@@ -3676,7 +3676,7 @@ msgid "Loading settings…"
 msgstr ""
 
 msgid "No"
-msgstr ""
+msgstr "না"
 
 msgid "No settings are available."
 msgstr ""
@@ -3715,7 +3715,7 @@ msgid "Translation missing. Primary text is shown."
 msgstr ""
 
 msgid "Yes"
-msgstr ""
+msgstr "হ্যাঁ"
 
 msgid "Result"
 msgstr ""
@@ -4346,3 +4346,618 @@ msgstr "সংরক্ষণ নীতি"
 
 msgid "No audit events yet."
 msgstr "এখনও কোনো নিরীক্ষা ঘটনা নেই।"
+
+msgid "(required)"
+msgstr "(আবশ্যক)"
+
+msgid "+ Add action"
+msgstr "+ কাজ যোগ করুন"
+
+msgid "+ Add mapping"
+msgstr "+ ম্যাপিং যোগ করুন"
+
+msgid "+ Add rule"
+msgstr "+ নিয়ম যোগ করুন"
+
+msgid "1 column"
+msgstr "১টি কলাম"
+
+msgid "2 columns"
+msgstr "২টি কলাম"
+
+msgid "3 columns"
+msgstr "৩টি কলাম"
+
+msgid "Above field"
+msgstr "ফিল্ডের উপরে"
+
+msgid "Access"
+msgstr "প্রবেশাধিকার"
+
+msgid "Access for rule {number}"
+msgstr "{number} নম্বর নিয়মের প্রবেশাধিকার"
+
+msgid "Add another field before creating a condition."
+msgstr "শর্ত তৈরির আগে আরেকটি ফিল্ড যোগ করুন।"
+
+msgid "Add audience rule"
+msgstr "দর্শকের নিয়ম যোগ করুন"
+
+msgid "Add empty page"
+msgstr "খালি পৃষ্ঠা যোগ করুন"
+
+msgid "Add field here"
+msgstr "এখানে ফিল্ড যোগ করুন"
+
+msgid "Add field or container"
+msgstr "ফিল্ড বা কন্টেইনার যোগ করুন"
+
+msgid "Add field to this page"
+msgstr "এই পৃষ্ঠায় ফিল্ড যোগ করুন"
+
+msgid "Add fields"
+msgstr "ফিল্ড যোগ করুন"
+
+msgid "Add query filter"
+msgstr "কুয়েরি ফিল্টার যোগ করুন"
+
+msgid "Add {label}"
+msgstr "{label} যোগ করুন"
+
+msgid "Advanced"
+msgstr "উন্নত"
+
+msgid "Apply field settings when all or any rules match."
+msgstr "সব বা যেকোনো নিয়ম মিললে ফিল্ডের সেটিংস প্রয়োগ করুন।"
+
+msgid "Approved provider"
+msgstr "অনুমোদিত প্রদানকারী"
+
+msgid "Ascending"
+msgstr "ঊর্ধ্বক্রম"
+
+msgid "Audience"
+msgstr "দর্শক"
+
+msgid "Audience for rule {number}"
+msgstr "{number} নম্বর নিয়মের দর্শক"
+
+msgid "Audience rule {number}"
+msgstr "দর্শকের নিয়ম {number}"
+
+msgid "Audience visibility"
+msgstr "দর্শকের কাছে দৃশ্যমানতা"
+
+msgid "Auto-fill mapped fields"
+msgstr "ম্যাপ করা ফিল্ড স্বয়ংক্রিয়ভাবে পূরণ করুন"
+
+msgid "Auto-fill uses provider field mappings. Users can review populated values before saving."
+msgstr "স্বয়ংক্রিয় পূরণে প্রদানকারীর ফিল্ড ম্যাপিং ব্যবহৃত হয়। সংরক্ষণের আগে ব্যবহারকারীরা পূরণ করা মান পর্যালোচনা করতে পারবেন।"
+
+msgid "Basic information"
+msgstr "মৌলিক তথ্য"
+
+msgid "Behavior"
+msgstr "আচরণ"
+
+msgid "Below field"
+msgstr "ফিল্ডের নিচে"
+
+msgid "Calculated"
+msgstr "গণনা করা"
+
+msgid "Choice options"
+msgstr "বাছাইয়ের বিকল্প"
+
+msgid "Choices"
+msgstr "বাছাই"
+
+msgid "Choose a field to create the first page automatically, or start with an empty page."
+msgstr "প্রথম পৃষ্ঠা স্বয়ংক্রিয়ভাবে তৈরি করতে একটি ফিল্ড বাছুন, অথবা খালি পৃষ্ঠা দিয়ে শুরু করুন।"
+
+msgid "Choose a file"
+msgstr "একটি ফাইল বাছুন"
+
+msgid "Choose an element for the current page."
+msgstr "বর্তমান পৃষ্ঠার জন্য একটি উপাদান বাছুন।"
+
+msgid "Choose at least one option"
+msgstr "অন্তত একটি বিকল্প বাছুন"
+
+msgid "Choose at least one option."
+msgstr "অন্তত একটি বিকল্প বাছুন।"
+
+msgid "Choose one element for the current page."
+msgstr "বর্তমান পৃষ্ঠার জন্য একটি উপাদান বাছুন।"
+
+msgid "Conditional actions"
+msgstr "শর্তসাপেক্ষ কাজ"
+
+msgid "Conditions"
+msgstr "শর্ত"
+
+msgid "Configure this field."
+msgstr "এই ফিল্ড কনফিগার করুন।"
+
+msgid "Configure this layout element."
+msgstr "এই বিন্যাসের উপাদান কনফিগার করুন।"
+
+msgid "Consent"
+msgstr "সম্মতি"
+
+msgid "Container"
+msgstr "কন্টেইনার"
+
+msgid "Container label"
+msgstr "কন্টেইনারের লেবেল"
+
+msgid "Container: {label}"
+msgstr "কন্টেইনার: {label}"
+
+msgid "Containers group related fields and may repeat as one unit."
+msgstr "কন্টেইনারে সম্পর্কিত ফিল্ড একসঙ্গে থাকে এবং পুরো দলটি পুনরাবৃত্তি করা যায়।"
+
+msgid "Currency"
+msgstr "মুদ্রা"
+
+msgid "Custom widths"
+msgstr "নিজস্ব প্রস্থ"
+
+msgid "Date & time"
+msgstr "তারিখ ও সময়"
+
+msgid "Date and time"
+msgstr "তারিখ ও সময়"
+
+msgid "Decimal"
+msgstr "দশমিক"
+
+msgid "Default value"
+msgstr "ডিফল্ট মান"
+
+msgid "Defined by the base schema so stored values remain compatible."
+msgstr "সংরক্ষিত মান সামঞ্জস্যপূর্ণ রাখতে মূল কাঠামো এটি নির্ধারণ করে।"
+
+msgid "Delegate"
+msgstr "অর্পিত"
+
+msgid "Delegate field"
+msgstr "অর্পিত ফিল্ড"
+
+msgid "Delete {label}"
+msgstr "{label} মুছুন"
+
+msgid "Descending"
+msgstr "অধঃক্রম"
+
+msgid "Description placement"
+msgstr "বিবরণের অবস্থান"
+
+msgid "Display"
+msgstr "প্রদর্শন"
+
+msgid "Display value"
+msgstr "প্রদর্শিত মান"
+
+msgid "Does not contain"
+msgstr "ধারণ করে না"
+
+msgid "Drag field"
+msgstr "ফিল্ড টেনে সরান"
+
+msgid "Dropdown"
+msgstr "ড্রপডাউন"
+
+msgid "Duplicate"
+msgstr "প্রতিলিপি করুন"
+
+msgid "Duplicate {label}"
+msgstr "{label} প্রতিলিপি করুন"
+
+msgid "Edit lock"
+msgstr "সম্পাদনার লক"
+
+msgid "Edit the settings this Network may override."
+msgstr "এই নেটওয়ার্ক যে সেটিংস পরিবর্তন করতে পারে সেগুলো সম্পাদনা করুন।"
+
+msgid "Editable"
+msgstr "সম্পাদনাযোগ্য"
+
+msgid "Editable for"
+msgstr "সম্পাদনাযোগ্য থাকবে"
+
+msgid "Element settings"
+msgstr "উপাদানের সেটিংস"
+
+msgid "Enable suggestions"
+msgstr "পরামর্শ চালু করুন"
+
+msgid "Ends with"
+msgstr "শেষে আছে"
+
+msgid "Field columns"
+msgstr "ফিল্ডের কলাম"
+
+msgid "Field label"
+msgstr "ফিল্ডের লেবেল"
+
+msgid "Field library"
+msgstr "ফিল্ডের সংগ্রহ"
+
+msgid "Field settings"
+msgstr "ফিল্ডের সেটিংস"
+
+msgid "Field size"
+msgstr "ফিল্ডের আকার"
+
+msgid "Field type"
+msgstr "ফিল্ডের ধরন"
+
+msgid "File upload"
+msgstr "ফাইল আপলোড"
+
+msgid "Filter field"
+msgstr "ফিল্টারের ফিল্ড"
+
+msgid "Filter operator"
+msgstr "ফিল্টারের অপারেটর"
+
+msgid "Filter value"
+msgstr "ফিল্টারের মান"
+
+msgid "Greater than"
+msgstr "এর চেয়ে বড়"
+
+msgid "Greater than or equal"
+msgstr "এর চেয়ে বড় বা সমান"
+
+msgid "Grid width"
+msgstr "গ্রিডের প্রস্থ"
+
+msgid "Hidden"
+msgstr "লুকানো"
+
+msgid "Hidden value"
+msgstr "লুকানো মান"
+
+msgid "Hide field label"
+msgstr "ফিল্ডের লেবেল লুকান"
+
+msgid "Image upload"
+msgstr "ছবি আপলোড"
+
+msgid "In"
+msgstr "অন্তর্ভুক্ত"
+
+msgid "Initially shown"
+msgstr "শুরুতে দেখানো হবে"
+
+msgid "Input"
+msgstr "ইনপুট"
+
+msgid "Input mask"
+msgstr "ইনপুট মাস্ক"
+
+msgid "Label field"
+msgstr "লেবেলের ফিল্ড"
+
+msgid "Label visibility"
+msgstr "লেবেলের দৃশ্যমানতা"
+
+msgid "Large"
+msgstr "বড়"
+
+msgid "Layout"
+msgstr "বিন্যাস"
+
+msgid "Less than"
+msgstr "এর চেয়ে ছোট"
+
+msgid "Less than or equal"
+msgstr "এর চেয়ে ছোট বা সমান"
+
+msgid "Lock after first save"
+msgstr "প্রথম সংরক্ষণের পর লক করুন"
+
+msgid "Long text"
+msgstr "দীর্ঘ লেখা"
+
+msgid "Match field"
+msgstr "মিলের ফিল্ড"
+
+msgid "Matching value"
+msgstr "মিলের মান"
+
+msgid "Maximum"
+msgstr "সর্বোচ্চ"
+
+msgid "Medium"
+msgstr "মাঝারি"
+
+msgid "Member Type"
+msgstr "সদস্যের ধরন"
+
+msgid "Minimum"
+msgstr "সর্বনিম্ন"
+
+msgid "Month"
+msgstr "মাস"
+
+msgid "Multiple choice"
+msgstr "একাধিক বাছাই"
+
+msgid "No fields match “{search}”."
+msgstr "“{search}”-এর সঙ্গে কোনো ফিল্ড মেলেনি।"
+
+msgid "No lock"
+msgstr "লক নেই"
+
+msgid "No matching options"
+msgstr "মিলে এমন বিকল্প নেই"
+
+msgid "No {label} added."
+msgstr "কোনো {label} যোগ করা হয়নি।"
+
+msgid "Not in"
+msgstr "অন্তর্ভুক্ত নয়"
+
+msgid "Not shown to respondents"
+msgstr "উত্তরদাতাদের দেখানো হয় না"
+
+msgid "Number"
+msgstr "সংখ্যা"
+
+msgid "Numbers"
+msgstr "সংখ্যা"
+
+msgid "Off"
+msgstr "বন্ধ"
+
+msgid "On"
+msgstr "চালু"
+
+msgid "One value and label per line, separated by |."
+msgstr "প্রতি লাইনে একটি মান ও লেবেল লিখুন, মাঝে | দিন।"
+
+msgid "Opinion scale"
+msgstr "মতামতের স্কেল"
+
+msgid "Option one"
+msgstr "প্রথম বিকল্প"
+
+msgid "Option two"
+msgstr "দ্বিতীয় বিকল্প"
+
+msgid "Options"
+msgstr "বিকল্প"
+
+msgid "Order by"
+msgstr "সাজানোর ভিত্তি"
+
+msgid "Order direction"
+msgstr "সাজানোর ক্রম"
+
+msgid "Page label"
+msgstr "পৃষ্ঠার লেবেল"
+
+msgid "Page settings"
+msgstr "পৃষ্ঠার সেটিংস"
+
+msgid "Page tabs"
+msgstr "পৃষ্ঠার ট্যাব"
+
+msgid "Page {current} of {total}"
+msgstr "{total}টির মধ্যে পৃষ্ঠা {current}"
+
+msgid "Page: {label}"
+msgstr "পৃষ্ঠা: {label}"
+
+msgid "Pages define navigation steps and cannot repeat."
+msgstr "পৃষ্ঠা নেভিগেশনের ধাপ নির্ধারণ করে এবং পুনরাবৃত্তি করা যায় না।"
+
+msgid "Password"
+msgstr "পাসওয়ার্ড"
+
+msgid "Password entry"
+msgstr "পাসওয়ার্ড প্রবেশ"
+
+msgid "Password input"
+msgstr "পাসওয়ার্ড ইনপুট"
+
+msgid "Percentage"
+msgstr "শতকরা হার"
+
+msgid "Placeholder"
+msgstr "স্থানধারক লেখা"
+
+msgid "Presentation"
+msgstr "উপস্থাপন"
+
+msgid "Provider field"
+msgstr "প্রদানকারীর ফিল্ড"
+
+msgid "Providers are registered by Core or a Plugin; raw database access is never accepted here."
+msgstr "প্রদানকারী কোর বা প্লাগইন থেকে নিবন্ধিত হয়; এখানে সরাসরি ডেটাবেসে প্রবেশ গ্রহণ করা হয় না।"
+
+msgid "Query"
+msgstr "কুয়েরি"
+
+msgid "Rating"
+msgstr "মূল্যায়ন"
+
+msgid "Read only"
+msgstr "শুধু পড়ার জন্য"
+
+msgid "Read-only value"
+msgstr "শুধু পড়ার মান"
+
+msgid "Redact stored value"
+msgstr "সংরক্ষিত মান গোপন করুন"
+
+msgid "Remove action"
+msgstr "কাজ সরান"
+
+msgid "Remove audience rule"
+msgstr "দর্শকের নিয়ম সরান"
+
+msgid "Remove audience rule {number}"
+msgstr "দর্শকের নিয়ম {number} সরান"
+
+msgid "Remove element"
+msgstr "উপাদান সরান"
+
+msgid "Remove field from forms"
+msgstr "ফর্ম থেকে ফিল্ড সরান"
+
+msgid "Remove rule"
+msgstr "নিয়ম সরান"
+
+msgid "Remove {label} {number}"
+msgstr "{label} {number} সরান"
+
+msgid "Repeat this container"
+msgstr "এই কন্টেইনারের পুনরাবৃত্তি করুন"
+
+msgid "Repeat this field"
+msgstr "এই ফিল্ডের পুনরাবৃত্তি করুন"
+
+msgid "Repeater"
+msgstr "পুনরাবৃত্তি"
+
+msgid "Require moderation"
+msgstr "পর্যালোচনা আবশ্যক করুন"
+
+msgid "Required"
+msgstr "আবশ্যক"
+
+msgid "Resize {label}"
+msgstr "{label}-এর আকার বদলান"
+
+msgid "Resource"
+msgstr "রিসোর্স"
+
+msgid "Result limit"
+msgstr "ফলাফলের সীমা"
+
+msgid "Role, Member Type, and User Membership rules use the shared condition processor at render and access boundaries."
+msgstr "দেখানো ও প্রবেশাধিকার নির্ধারণের সময় ভূমিকা, সদস্যের ধরন ও ব্যবহারকারীর সদস্যপদের নিয়ম একই শর্ত প্রক্রিয়াকরণ ব্যবহার করে।"
+
+msgid "Rule matching"
+msgstr "নিয়মের মিল"
+
+msgid "Search fields"
+msgstr "ফিল্ড খুঁজুন"
+
+msgid "Search options"
+msgstr "বিকল্প খুঁজুন"
+
+msgid "Searchable multiselect"
+msgstr "অনুসন্ধানসহ একাধিক বাছাই"
+
+msgid "Seconds after the first saved value."
+msgstr "প্রথম মান সংরক্ষণের পর সেকেন্ড হিসেবে।"
+
+msgid "Select options"
+msgstr "বিকল্প বাছুন"
+
+msgid "Separate multiple values with commas."
+msgstr "একাধিক মান কমা দিয়ে আলাদা করুন।"
+
+msgid "Sets the grid width of fields directly inside this page or container."
+msgstr "এই পৃষ্ঠা বা কন্টেইনারের সরাসরি ভেতরে থাকা ফিল্ডের গ্রিড প্রস্থ নির্ধারণ করে।"
+
+msgid "Setting to change"
+msgstr "যে সেটিংস পরিবর্তন হবে"
+
+msgid "Setting value"
+msgstr "সেটিংসের মান"
+
+msgid "Settings for {label}"
+msgstr "{label}-এর সেটিংস"
+
+msgid "Signature"
+msgstr "স্বাক্ষর"
+
+msgid "Single choice"
+msgstr "একটি বাছাই"
+
+msgid "Single line"
+msgstr "এক লাইন"
+
+msgid "Small"
+msgstr "ছোট"
+
+msgid "Source field"
+msgstr "উৎস ফিল্ড"
+
+msgid "Start on a new row"
+msgstr "নতুন সারিতে শুরু করুন"
+
+msgid "Start your first page."
+msgstr "আপনার প্রথম পৃষ্ঠা শুরু করুন।"
+
+msgid "Starts with"
+msgstr "শুরুতে আছে"
+
+msgid "Suggest values"
+msgstr "মানের পরামর্শ দিন"
+
+msgid "Suggestions"
+msgstr "পরামর্শ"
+
+msgid "Suggestions do not apply to this field type."
+msgstr "এই ধরনের ফিল্ডে পরামর্শ প্রযোজ্য নয়।"
+
+msgid "Target field"
+msgstr "লক্ষ্য ফিল্ড"
+
+msgid "Text"
+msgstr "লেখা"
+
+msgid "The inherited layout identity remains unchanged."
+msgstr "উত্তরাধিকারসূত্রে পাওয়া বিন্যাসের পরিচয় অপরিবর্তিত থাকে।"
+
+msgid "Time"
+msgstr "সময়"
+
+msgid "Timed lock"
+msgstr "সময়ভিত্তিক লক"
+
+msgid "Untitled container"
+msgstr "নামহীন কন্টেইনার"
+
+msgid "Uploads"
+msgstr "আপলোড"
+
+msgid "User Membership"
+msgstr "ব্যবহারকারীর সদস্যপদ"
+
+msgid "Value field"
+msgstr "মানের ফিল্ড"
+
+msgid "Values"
+msgstr "মান"
+
+msgid "Values for rule {number}"
+msgstr "{number} নম্বর নিয়মের মান"
+
+msgid "Website"
+msgstr "ওয়েবসাইট"
+
+msgid "Yes / No"
+msgstr "হ্যাঁ / না"
+
+msgid "{label} builder"
+msgstr "{label} নির্মাতা"
+
+msgid "{label} cannot be rendered because “{type}” is not registered."
+msgstr "“{type}” নিবন্ধিত না থাকায় {label} দেখানো যাচ্ছে না।"
+
+msgid "{label} is unavailable right now."
+msgstr "{label} এই মুহূর্তে উপলভ্য নয়।"
+
+msgid "{label} pages"
+msgstr "{label}-এর পৃষ্ঠা"
+
+msgid "Not provided"
+msgstr "দেওয়া হয়নি"

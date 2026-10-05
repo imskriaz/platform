@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { formatFieldMessage, useFieldTranslation } from './field-translation';
 import { cn } from './utils';
 import type { ResolvedFormField } from './form-runtime';
 import type {
@@ -103,11 +104,12 @@ function createFormAdapter(classes: AdapterClasses, exposeRenderType: boolean): 
   }
 
   function Label({ children, controlId, hidden, id, required }: FormLabelSlotProps) {
+    const translate = useFieldTranslation();
     return (
       <label className={cn(classes.label, hidden && 'sr-only')} htmlFor={controlId} id={id}>
         {children}
         {required && <span aria-hidden="true"> *</span>}
-        {required && <span className="sr-only"> (required)</span>}
+        {required && <span className="sr-only"> {translate('(required)')}</span>}
       </label>
     );
   }
@@ -125,11 +127,12 @@ function createFormAdapter(classes: AdapterClasses, exposeRenderType: boolean): 
   }
 
   function Unsupported({ fieldLabel, renderType }: FormUnsupportedSlotProps) {
+    const translate = useFieldTranslation();
     return (
       <div className={classes.unsupported} role="alert">
-        {exposeRenderType
-          ? `${fieldLabel} cannot be rendered because “${renderType}” is not registered.`
-          : `${fieldLabel} is unavailable right now.`}
+        {formatFieldMessage(exposeRenderType
+          ? translate('{label} cannot be rendered because “{type}” is not registered.')
+          : translate('{label} is unavailable right now.'), { label: fieldLabel, type: renderType })}
       </div>
     );
   }

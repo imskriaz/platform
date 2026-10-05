@@ -39,6 +39,7 @@ export function PdfExportPreview({ open, draft, onClose }: { open: boolean; draf
             {draft.description.trim() && <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{draft.description}</p>}
           </header>
           <CoreSchemaForm
+            translate={__}
             schema={printableSchema(draft.schema as FieldSchemaDefinition)}
             values={values}
             disabled

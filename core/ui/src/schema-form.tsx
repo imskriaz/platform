@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { FieldTranslationContext, formatFieldMessage, useFieldTranslation } from './field-translation';
 import {
   defaultValueForField,
   type FieldDefinition,
@@ -58,20 +59,24 @@ export function SiteFormThemeProvider({
   adapter,
   children,
   controls = {},
+  translate,
 }: {
   adapter: FormThemeAdapter;
   children: React.ReactNode;
   controls?: FormControlRegistry;
+  translate?: (message: string) => string;
 }) {
   const parent = React.useContext(SiteFormThemeContext);
+  const parentTranslate = useFieldTranslation();
   const value = React.useMemo<SiteFormThemeContextValue>(() => ({
     adapter,
     controls: Object.freeze({ ...parent.controls, ...controls }),
   }), [adapter, controls, parent.controls]);
-  return <SiteFormThemeContext.Provider value={value}>{children}</SiteFormThemeContext.Provider>;
+  return <SiteFormThemeContext.Provider value={value}><FieldTranslationContext.Provider value={translate ?? parentTranslate}>{children}</FieldTranslationContext.Provider></SiteFormThemeContext.Provider>;
 }
 
 export type SchemaFormProps = {
+  translate?: (message: string) => string;
   schema: FieldSchemaDefinition;
   values: FieldValueMap;
   actions?: React.ReactNode;
@@ -102,6 +107,7 @@ export function AdminSchemaForm(properties: SchemaFormProps) {
 }
 
 export type FormControlProps = {
+  translate?: (message: string) => string;
   field: FieldDefinition;
   value: FieldValue | undefined;
   audience?: FormAudience;
@@ -145,8 +151,10 @@ function SchemaFormWithAdapter({
   pending = false,
   placement = 'page',
   schema,
+  translate,
   values,
 }: SchemaFormProps & { adapter: FormThemeAdapter; inheritedControls: FormControlRegistry }) {
+  const parentTranslate = useFieldTranslation();
   const instanceId = sanitizeId(React.useId());
   const [currentPageKey, setCurrentPageKey] = React.useState('');
   const [occurrences, setOccurrences] = React.useState<FormOccurrenceState>(() => (
@@ -236,6 +244,7 @@ function SchemaFormWithAdapter({
   }
 
   return (
+    <FieldTranslationContext.Provider value={translate ?? parentTranslate}>
     <adapter.Root mode={mode} pending={pending} placement={placement} onSubmit={submit}>
       {renderedGroups.map((group) => (
         <FormGroup
@@ -272,6 +281,7 @@ function SchemaFormWithAdapter({
         />
       ) : actions && <adapter.Actions>{actions}</adapter.Actions>}
     </adapter.Root>
+    </FieldTranslationContext.Provider>
   );
 }
 
@@ -293,6 +303,7 @@ function FormPageNavigation({
   submitActions?: React.ReactNode;
 }) {
   const currentPage = pages[currentPageIndex]!;
+  const translate = useFieldTranslation();
   const finalPage = currentPageIndex === pages.length - 1;
 
   function changePage(nextIndex: number) {
@@ -308,7 +319,7 @@ function FormPageNavigation({
   return (
     <>
       <p className="text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]" role="status">
-        Page {currentPageIndex + 1} of {pages.length}
+        {formatFieldMessage(translate('Page {current} of {total}'), { current: currentPageIndex + 1, total: pages.length })}
       </p>
       <adapter.Actions>
         {currentPageIndex > 0 && (
@@ -317,7 +328,7 @@ function FormPageNavigation({
             disabled={disabled}
             type="button"
             onClick={() => changePage(currentPageIndex - 1)}
-          >Previous</button>
+          >{translate('Previous')}</button>
         )}
         {finalPage ? submitActions : (
           <button
@@ -325,7 +336,7 @@ function FormPageNavigation({
             disabled={disabled}
             type="button"
             onClick={nextPage}
-          >Next</button>
+          >{translate('Next')}</button>
         )}
       </adapter.Actions>
     </>
@@ -377,6 +388,7 @@ function FormGroup({
   ) => void;
   onValueChange: (valueKey: string, value: FieldValue) => void;
 }) {
+  const translate = useFieldTranslation();
   if (group.repeat) {
     const scopeKey = groupOccurrenceScope(structurePath, occurrencePath);
     const occurrenceIds = occurrences[scopeKey] ?? [];
@@ -393,13 +405,13 @@ function FormGroup({
               type="button"
               onClick={() => onAddOccurrence(scopeKey, group.repeat!.maximum_items)}
             >
-              Add {group.label}
+              {formatFieldMessage(translate('Add {label}'), { label: group.label })}
             </button>
           )}
         </div>
         {occurrenceIds.length === 0 ? (
           <p className="rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
-            No {group.label.toLowerCase()} added.
+            {formatFieldMessage(translate('No {label} added.'), { label: group.label })}
           </p>
         ) : occurrenceIds.map((occurrenceId, index) => (
           <div
@@ -413,7 +425,7 @@ function FormGroup({
               </p>
               {canRemove && (
                 <button
-                  aria-label={`Remove ${group.label} ${index + 1}`}
+                  aria-label={formatFieldMessage(translate('Remove {label} {number}'), { label: group.label, number: index + 1 })}
                   className="min-h-10 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
                   type="button"
                   onClick={() => onRemoveOccurrence(
@@ -424,7 +436,7 @@ function FormGroup({
                     repeatAddButtonId(instanceId, scopeKey),
                   )}
                 >
-                  Remove
+                  {translate('Remove')}
                 </button>
               )}
             </div>
@@ -626,6 +638,7 @@ function RepeatField({
   ) => void;
   onValueChange: (valueKey: string, value: FieldValue) => void;
 }) {
+  const translate = useFieldTranslation();
   const repeat = field.repeat;
   if (!repeat) return null;
   const scopeKey = fieldOccurrenceScope(structurePath, occurrencePath);
@@ -643,13 +656,13 @@ function RepeatField({
             type="button"
             onClick={() => onAddOccurrence(scopeKey, repeat.maximum_items)}
           >
-            Add {field.general.label}
+            {formatFieldMessage(translate('Add {label}'), { label: field.general.label })}
           </button>
         )}
       </div>
       {occurrenceIds.length === 0 ? (
         <p className="col-span-12 rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
-          No {field.general.label.toLowerCase()} added.
+          {formatFieldMessage(translate('No {label} added.'), { label: field.general.label })}
         </p>
       ) : occurrenceIds.map((occurrenceId, index) => {
         const itemOccurrencePath = [...occurrencePath, occurrenceId];
@@ -674,7 +687,7 @@ function RepeatField({
             {canRemove && (
               <div className="col-span-12 flex justify-end">
                 <button
-                  aria-label={`Remove ${field.general.label} ${index + 1}`}
+                  aria-label={formatFieldMessage(translate('Remove {label} {number}'), { label: field.general.label, number: index + 1 })}
                   className="min-h-10 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
                   type="button"
                   onClick={() => onRemoveOccurrence(
@@ -685,7 +698,7 @@ function RepeatField({
                     repeatAddButtonId(instanceId, scopeKey),
                   )}
                 >
-                  Remove
+                  {translate('Remove')}
                 </button>
               </div>
             )}
@@ -709,15 +722,18 @@ function FormControlWithAdapter({
   onChange,
   onFilesChange,
   options = fieldOptions(field),
+  translate,
   value,
   values = { [field.key]: value },
 }: FormControlProps & { adapter: FormThemeAdapter; inheritedControls: FormControlRegistry }) {
+  const parentTranslate = useFieldTranslation();
   const instanceId = sanitizeId(React.useId());
   const registry = React.useMemo<FormControlRegistry>(
     () => Object.freeze({ ...coreFormControlRegistry, ...inheritedControls, ...controls }),
     [controls, inheritedControls],
   );
   return (
+    <FieldTranslationContext.Provider value={translate ?? parentTranslate}>
     <RenderedFormControl
       adapter={adapter}
       audience={audience}
@@ -733,6 +749,7 @@ function FormControlWithAdapter({
       onChange={onChange}
       onFilesChange={onFilesChange}
     />
+    </FieldTranslationContext.Provider>
   );
 }
 
@@ -765,6 +782,7 @@ function RenderedFormControl({
   onChange: (value: FieldValue) => void;
   onFilesChange?: (files: FileList | null) => void;
 }) {
+  const translate = useFieldTranslation();
   const resolved = resolveFormField(field, values, mode, audience);
   if (resolved.hidden) return null;
   const Renderer = controls[resolved.general.render_type];
@@ -809,7 +827,7 @@ function RenderedFormControl({
         <adapter.Unsupported fieldLabel={resolved.general.label} renderType={resolved.general.render_type} />
       ) : mode === 'read' || resolved.redacted ? (
         <adapter.ReadValue redacted={resolved.redacted}>
-          {resolved.redacted ? 'Redacted' : displayFieldValue(resolved.value)}
+          {resolved.redacted ? translate('Redacted') : resolved.value === null || resolved.value === undefined ? translate('Not provided') : typeof resolved.value === 'boolean' ? translate(resolved.value ? 'Yes' : 'No') : displayFieldValue(resolved.value)}
         </adapter.ReadValue>
       ) : (
         <Renderer
