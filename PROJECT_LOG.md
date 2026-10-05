@@ -478,3 +478,5 @@ mutation outside the rollback-only fixture. Full regression and rendered
 partial-entry acceptance remain separate open gates.
 
 The compact editor page drop handler now reads the native drag payload rather than relying on React state having committed before drop; this preserves same-page reorder, cross-page field/container moves, and fast page drags. Web type and lint gates pass; rendered four-width drag acceptance remains open.
+
+Rendered builder acceptance now passes through the committed Playwright flow at 1920x1080, 1440x900, 1024x768, and 390x844. It proves field/container/page reorder, cross-page and touch moves, cycle rejection, pointer and keyboard resize with Escape rollback, picker persistence, pending-save navigation protection, settings/Entries header parity, and form-switch state reset. Console errors are empty; request failures are only expected net::ERR_ABORTED cancellations during route changes.
