@@ -44,6 +44,7 @@ import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
 import {
   FormNotFoundError,
+  FormUnavailableError,
   FormRevisionConflictError,
   FormSubmissionConflictError,
   FormSubmissionNotFoundError,
@@ -399,6 +400,7 @@ export async function routePublicOperation(
     if (error instanceof FormReceiptUnavailableError) {
       return apiError(409, 'form_receipt_unavailable', 'This response has no recoverable confirmation receipt.');
     }
+    if (error instanceof FormUnavailableError) return apiError(409, 'form_unavailable', error.reason);
     if (error instanceof FormRevisionConflictError || error instanceof FormSubmissionConflictError || error instanceof FormDraftConflictError) {
       return apiError(409, 'form_changed', 'This form changed. Refresh and try again.');
     }

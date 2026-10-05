@@ -10,7 +10,7 @@ import type {
   UpdateFormInput,
 } from './types';
 import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt, type FormTemplatePage } from '@platform/api-client';
-import { validateFormDefinitionContent } from './definitionFile';
+import { validateFormDefinitionContent, validateFormResponsePolicy } from './definitionFile';
 
 const templateKeys = { 'contact-v1': true, 'feedback-v1': true, 'registration-v1': true } satisfies Record<NonNullable<CreateFormInput['template_key']>, true>;
 
@@ -74,15 +74,15 @@ function checkedFormDefinition(form: FormDefinition): FormDefinition {
   return form;
 }
 
-export function getAdminForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {
-  return request<FormDefinition>(`/api/v1/admin/forms/${encodeURIComponent(formId)}`, { signal });
+export async function getAdminForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {
+  return checkedFormDefinition(await request<FormDefinition>(`/api/v1/admin/forms/${encodeURIComponent(formId)}`, { signal }));
 }
 
-export function updateForm(formId: string, input: UpdateFormInput): Promise<FormDefinition> {
-  return request<FormDefinition>(
+export async function updateForm(formId: string, input: UpdateFormInput): Promise<FormDefinition> {
+  return checkedFormDefinition(await request<FormDefinition>(
     `/api/v1/admin/forms/${encodeURIComponent(formId)}`,
     jsonRequest('PUT', input),
-  );
+  ));
 }
 
 export function listFormSubmissions(
@@ -102,8 +102,12 @@ export function getFormSubmission(formId: string, submissionKey: string, signal?
   return request<FormSubmissionDetail>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionKey)}`, { signal });
 }
 
-export function getPublicForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {
-  return request<FormDefinition>(`/api/v1/forms/${encodeURIComponent(formId)}`, { signal });
+export async function getPublicForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {
+  const form = await request<FormDefinition>(`/api/v1/forms/${encodeURIComponent(formId)}`, { signal });
+  try { validateFormResponsePolicy(form as unknown as Record<string, unknown>); }
+  catch { throw new FormApiError(0, 'invalid_response'); }
+  if (!['open', 'not_open', 'closed', 'limit_reached'].includes(form.availability ?? '')) throw new FormApiError(0, 'invalid_response');
+  return form;
 }
 
 export async function getFormReceipt(formId: string, submissionKey: string, signal?: AbortSignal): Promise<SubmitFormResult> {

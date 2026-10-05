@@ -15,6 +15,7 @@ import {
   FormDraftNotFoundError,
   FormDraftExpiredError,
   FormDraftConflictError,
+  FormUnavailableError,
 } from './errors.ts';
 import {
   databaseCount,
@@ -145,7 +146,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     return this.#runTransaction(context.transactionContext, async (client) => {
       const row = await publishedFormById(client, tenant, formId);
       if (!row) throw new FormNotFoundError();
-      return this.#definition(client, row);
+      return { ...await this.#definition(client, row), availability: await submissionAvailability(client, tenant, formId) };
     });
   }
 
@@ -223,10 +224,10 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       assertStoredFormSchema(schema);
       const result = await client.query<{ id: string }>(`
         UPDATE form
-        SET name = $4, status = $5
+        SET name = $4, status = $5, opens_at = $6::TIMESTAMPTZ, closes_at = $7::TIMESTAMPTZ, response_limit = $8::INTEGER
         WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
         RETURNING id::TEXT
-      `, [formId, tenant.network_id, tenant.site_id, input.name, input.status]);
+      `, [formId, tenant.network_id, tenant.site_id, input.name, input.status, input.opens_at, input.closes_at, input.response_limit]);
       if (!result.rows[0]) throw new FormRevisionConflictError();
       await replaceFormMeta(client, tenant, formId, input);
       const updated = await formById(client, tenant, formId);
@@ -281,7 +282,13 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         `, [tenant.network_id, tenant.site_id, formId, submitterId, completedDraftHash]);
         if (!completedDraftVersion || saved.rows[0]?.version !== completedDraftVersion) throw new FormDraftConflictError();
       }
-      const receipt = await reserveReceipt(client, tenant, formId, submissionKey, submitterId, expectedRevision, requestFingerprint, confirmation);
+      let receipt: FormSubmissionReceipt;
+      try { receipt = await reserveReceipt(client, tenant, formId, submissionKey, submitterId, expectedRevision, requestFingerprint, confirmation); }
+      catch (error) {
+        const failure = error as { code?: string; constraint?: string; detail?: string };
+        if (failure.code === 'P0001' && failure.constraint === 'form_submission_availability' && ['not_open', 'closed', 'limit_reached'].includes(failure.detail ?? '')) throw new FormUnavailableError(failure.detail as FormUnavailableError['reason']);
+        throw error;
+      }
       await storeSubmission(client, tenant, row.id, submissionKey, submitterId, answers);
       await this.#queueNotifications(client, tenant, current, receipt, answers);
       if (completedDraftHash && !receipt.replayed) await client.query(`
@@ -402,6 +409,8 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       assertStoredFormSchema(schema);
       if (definition(row, schema).revision !== revision) throw new FormRevisionConflictError();
       const answers = await prepare(schema, client);
+      const availability = await submissionAvailability(client, tenant, formId);
+      if (availability !== 'open') throw new FormUnavailableError(availability);
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${creatorId(context)}`]);
       await client.query(`DELETE FROM form_draft WHERE id IN (
         SELECT id FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
@@ -414,7 +423,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
           network_id, site_id, form_id, draft_key_hash, draft_revision,
           draft_answers, owner_user_id, expires_at, version
         ) SELECT $1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BYTEA, $5, $6::JSONB, $7::BIGINT, $8::TIMESTAMPTZ, $9
-        WHERE $8::TIMESTAMPTZ > clock_timestamp() AND (
+        WHERE $8::TIMESTAMPTZ > clock_timestamp() AND form_submission_availability($1::BIGINT, $2::BIGINT, $3::BIGINT) = 'open' AND (
           EXISTS (SELECT 1 FROM form_draft WHERE draft_key_hash = $4::BYTEA)
           OR ($10::TEXT = '' AND (SELECT COUNT(*) FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND owner_user_id = $7::BIGINT) < $11::INTEGER))
         ON CONFLICT (draft_key_hash) DO UPDATE SET
@@ -431,7 +440,11 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         RETURNING version, draft_revision AS revision, expires_at, updated_at
       `, [tenant.network_id, tenant.site_id, formId, draftKeyHash, revision, JSON.stringify(serialized), creatorId(context), expiresAt, version, expectedVersion, formDraftPolicy.maximumPerMemberSite]);
       const saved = result.rows[0];
-      if (!saved) throw new FormDraftConflictError();
+      if (!saved) {
+        const availability = await submissionAvailability(client, tenant, formId);
+        if (availability !== 'open') throw new FormUnavailableError(availability);
+        throw new FormDraftConflictError();
+      }
       return { version: saved.version, revision: saved.revision, expiresAt: saved.expires_at, savedAt: saved.updated_at };
     });
   }
@@ -473,6 +486,13 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     assertStoredFormSchema(schema);
     return definition(row, schema);
   }
+}
+
+async function submissionAvailability(client: PoolClient, tenant: TenantContext, formId: string): Promise<NonNullable<FormDefinition['availability']>> {
+  const result = await client.query<{ reason: string }>('SELECT form_submission_availability($1::BIGINT, $2::BIGINT, $3::BIGINT) AS reason', [tenant.network_id, tenant.site_id, formId]);
+  const reason = result.rows[0]?.reason;
+  if (!['open', 'not_open', 'closed', 'limit_reached'].includes(reason ?? '')) throw new InvalidStoredFormError();
+  return reason as NonNullable<FormDefinition['availability']>;
 }
 
 function storedAnswerValue(row: SubmissionAnswerRow): unknown {

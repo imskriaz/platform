@@ -11,6 +11,7 @@ import {
 import { Button, ErrorState, Input, SchemaForm } from "@platform/ui";
 import { CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from 'react-router';
 import { SiteLink as Link } from "@/components/SitePathProvider";
 import { FormApiError, getFormDraft, getFormReceipt, saveFormDraft } from "./api";
 import { decodeFieldValueKey, encodeFieldValueKey } from '@platform/ui/form-occurrences';
@@ -26,6 +27,7 @@ export function EmbeddedForm({ formId }: { formId: string }) {
 }
 
 function RespondentForm({ formId }: { formId: string }) {
+  const location = useLocation();
   const { translate: __, locale } = usePublicLocalization();
   const [receiptPhase, setReceiptPhase] = useState<'initializing' | 'idle' | 'checking' | 'uncertain' | 'submitting'>('initializing');
   const [receiptMessage, setReceiptMessage] = useState('');
@@ -35,6 +37,7 @@ function RespondentForm({ formId }: { formId: string }) {
   const [loadedRevision, setLoadedRevision] = useState("");
   const [result, setResult] = useState<SubmitFormResult>();
   const query = usePublicForm(formId, { enabled: receiptPhase === 'idle' && !result });
+  const unavailable = query.data !== undefined && query.data.availability !== 'open';
   const [templateError, setTemplateError] = useState<Error>();
   const [draftPending, setDraftPending] = useState(false);
   const [draftMessage, setDraftMessage] = useState('');
@@ -86,6 +89,7 @@ function RespondentForm({ formId }: { formId: string }) {
         pendingSubmission.current = undefined;
         try { updateReceiptLocation(); } catch { /* A rejected first write has no accepted receipt to recover. */ }
         setReceiptPhase('idle');
+        if (error instanceof FormApiError && error.code === 'form_unavailable') void query.refetch();
       } else {
         setReceiptMessage(__('We could not confirm your response. Check again before starting another response.'));
         setReceiptSignIn(error instanceof FormApiError && error.status === 401);
@@ -127,9 +131,31 @@ function RespondentForm({ formId }: { formId: string }) {
   }, [formId, __, acceptReceipt]);
 
   useEffect(() => {
+    const restore = () => {
+      const key = new URLSearchParams(window.location.hash.slice(1)).get(`form-receipt-${formId}`)?.toLowerCase();
+      if (!key || key === receiptKey.current) return;
+      submissionAbort.current?.abort();
+      draftAbort.current?.abort();
+      pendingSubmission.current = undefined;
+      submissionBusy.current = false;
+      receiptKey.current = key;
+      setResult(undefined);
+      loadReceipt(key);
+    };
+    restore();
+    window.addEventListener('hashchange', restore);
+    window.addEventListener('popstate', restore);
+    return () => {
+      window.removeEventListener('hashchange', restore);
+      window.removeEventListener('popstate', restore);
+    };
+  }, [formId, loadReceipt, location.key]);
+
+  useEffect(() => {
     if (receiptPhase !== 'initializing') return;
     const key = new URLSearchParams(window.location.hash.slice(1)).get(`form-receipt-${formId}`)?.toLowerCase();
     if (!key) { setReceiptPhase('idle'); return; }
+    if (key === receiptKey.current) return;
     receiptKey.current = key;
     loadReceipt(key);
   }, [formId, receiptPhase, loadReceipt]);
@@ -243,7 +269,7 @@ function RespondentForm({ formId }: { formId: string }) {
   }
 
   const saveProgress = async () => {
-    if (!query.data?.save_and_continue || draftPending || submit.isPending || draftRecovery || receiptPhase !== 'idle') return;
+    if (!query.data?.save_and_continue || unavailable || draftPending || submit.isPending || draftRecovery || receiptPhase !== 'idle') return;
     if (draftToken.current && formDraftExpiry(draftToken.current) === null) {
       setDraftRecovery(true);
       setDraftMessage(__('This saved response has expired. Start a new saved response to keep your current answers.'));
@@ -265,6 +291,11 @@ function RespondentForm({ formId }: { formId: string }) {
       setDraftMessage(__('Your answers are saved until {expires}. Keep this link and sign in with the same account to continue.', { expires: new Date(saved.expires_at).toLocaleDateString(locale) }));
     } catch (error) {
       if (!mounted.current || draftAbort.current !== controller) return;
+      if (error instanceof FormApiError && error.code === 'form_unavailable') {
+        setDraftMessage(availabilityMessage(error.message, __));
+        void query.refetch();
+        return;
+      }
       if (error instanceof FormApiError && [400, 404, 409].includes(error.status)) setDraftRecovery(true);
       setDraftSignIn(error instanceof FormApiError && error.status === 401);
       setDraftMessage(error instanceof FormApiError && error.status === 401
@@ -316,10 +347,14 @@ function RespondentForm({ formId }: { formId: string }) {
     <ErrorState title={__("Form unavailable")} onRetry={() => query.refetch()} />
   ) : (
     <>
+      {unavailable && <div className="mb-3 border border-[var(--border)] bg-[var(--surface)] p-3 text-sm" role="status">
+        <p>{availabilityMessage(query.data.availability, __)}</p>
+        <Button type="button" variant="outline" className="mt-2" disabled={query.isFetching} onClick={() => void query.refetch()}>{__('Check availability')}</Button>
+      </div>}
       {draftMessage && <p className="mb-3 text-sm" role="status">{draftMessage}</p>}
       {resumeLink && <label className="mb-4 block text-sm">{__('Resume link')}<Input className="mt-1 w-full" readOnly value={resumeLink} onFocus={(event) => event.currentTarget.select()} /></label>}
       {draftSignIn && <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="mb-3 inline-flex min-h-11 items-center underline">{__('Sign in again')}</Link>}
-      {(draftRecovery || (submit.error instanceof FormApiError && submit.error.status === 409 && draftToken.current)) && <Button type="button" variant="outline" className="mb-3" onClick={() => {
+      {(draftRecovery || (submit.error instanceof FormApiError && submit.error.status === 409 && submit.error.code !== 'form_unavailable' && draftToken.current)) && <Button type="button" variant="outline" className="mb-3" onClick={() => {
         submit.reset();
         draftToken.current = undefined;
         draftVersion.current = '';
@@ -344,24 +379,25 @@ function RespondentForm({ formId }: { formId: string }) {
         />
       )}
       <SchemaForm
+        disabled={unavailable}
         schema={query.data.schema as FieldSchemaDefinition}
         values={values}
         pending={submit.isPending || draftPending}
         actions={
-          <><Button type="submit" disabled={submit.isPending || draftPending}>
+          <><Button type="submit" disabled={unavailable || submit.isPending || draftPending}>
             {submit.isPending
               ? __('Submitting…')
               : query.data.submit_label || __("Submit")}
-          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={submit.isPending || draftPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}{submit.isPending && <Button type="button" variant="outline" onClick={() => submissionAbort.current?.abort()}>{__('Cancel')}</Button>}</>
+          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={unavailable || submit.isPending || draftPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}{submit.isPending && <Button type="button" variant="outline" onClick={() => submissionAbort.current?.abort()}>{__('Cancel')}</Button>}</>
         }
         onValuesChange={(nextValues) => {
-          if (submissionBusy.current || receiptPhase !== 'idle') return;
+          if (unavailable || submissionBusy.current || receiptPhase !== 'idle') return;
           submit.reset();
           setTemplateError(undefined);
           setValues(nextValues);
         }}
         onSubmit={(nextValues) => {
-          if (submissionBusy.current || receiptPhase !== 'idle' || draftPending) return;
+          if (unavailable || submissionBusy.current || receiptPhase !== 'idle' || draftPending) return;
           let prepared: ReturnType<typeof prepareFormResponse>;
           try { prepared = prepareFormResponse(query.data!.schema as FieldSchemaDefinition, nextValues); }
           catch (error) { setTemplateError(error instanceof Error ? error : new Error('Invalid response')); return; }
@@ -432,6 +468,12 @@ export function SubmissionSuccess({
   );
 }
 
+function availabilityMessage(reason: string | undefined, __: MessageTranslator): string {
+  if (reason === 'not_open') return __('This form is not accepting responses yet. Your answers are still here.');
+  if (reason === 'limit_reached') return __('This form has reached its response limit. Your answers are still here.');
+  return __('This form is closed. Your answers are still here.');
+}
+
 function SubmissionError({
   error,
   returnTo,
@@ -443,7 +485,9 @@ function SubmissionError({
 }) {
   const { translate: __ } = usePublicLocalization();
   const message =
-    error instanceof FormApiError && error.status === 409
+    error instanceof FormApiError && error.code === 'form_unavailable'
+      ? availabilityMessage(error.message, __)
+      : error instanceof FormApiError && error.status === 409
       ? __("This form changed while you were completing it. Reload the form, review the latest questions, and submit again.")
       : error instanceof FormApiError && error.status === 401
         ? __("Your sign-in expired. Sign in again before submitting.")

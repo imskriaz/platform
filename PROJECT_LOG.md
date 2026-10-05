@@ -1,40 +1,37 @@
 # Current coordination
 
-## Verified starter templates and database recovery
+## Verified scheduling and response admission
 
-All claims are handed back; root owns publication and remaining Forms inventory.
-Outcome: choose blank/contact/feedback/registration before creation; accepted
-template fields and form metadata commit in the existing single transaction,
-survive reload, publish, respond and Entries. One Plugin catalog supplies the UI.
-Template identity is versioned and locked with name for safe identical retry;
-URL recovery retains only command/template identity, never names or answers.
-Audit: malformed/unknown catalog or key, stale/partial response, offline,
-reconnect, cancellation/deadline and lost response preserve read/explicit retry;
-changed intent conflicts before writes. Existing owner/tenant permissions,
-24h expiry, admission capacity and transaction rollback cover duplicate,
-concurrent, storage-full and dependency failures. No queue or new durable store.
-Required gates: focused API/recovery checks, full regression/types/lint/build,
-OpenAPI/client/catalog drift, actual PostgreSQL and four-width browser creation,
-retry/reload, publish/respond/Entries plus overflow, keyboard and console.
-Custom reusable user presets remain a separate open inventory item.
-Runtime startup exposed an unhandled checked-out pg Client error after an idle
-transaction timeout. The shared pool now captures connection errors, waits for
-callback settlement, discards failed clients and preserves commit uncertainty.
-Focused API43/Web12 and actual PostgreSQL2 pass. Root68 and full workspace pass:
-API1164 (37 environment skips), Web445 and shared/extension gates. PostgreSQL1205
-passes without skips; migration smoke, query plans, OpenAPI220/220, generated
-client drift, types/lint/build and catalog gates pass. Worker16 passes alone;
-full workspace passes without overlapping heavy gates or changed test limits.
-Rendered56 states pass at four widths: each starter creates, reloads, publishes,
-accepts a response and appears in Entries. Partial accepted replies recover by
-GET without POST; unaccepted retries retain template identity. Changed template
-conflicts and malformed catalogs allow blank fallback/explicit retry. Keyboard,
-overflow and console/request checks pass. Owned fixtures287,352–356 are archived;
-accepted responses remain, notifications stayed empty and no auth was saved.
-Performance400 requests all200 passes; ready/info/login return200. Evidence is
-ignored under output/starter-* and output/playwright; runtime uses the pool fix.
-The next inventory audit confirms scheduling and total limits are absent;
-public RLS counts are owner-filtered and cannot enforce a global response cap.
+All claims are handed back; root owns publication and the remaining Forms inventory.
+Nullable UTC opening/closing times and total response limits save, reload, copy
+and round-trip through version2 definition files. Migration92 serializes admission
+across owners, counts receipts/historical keys once and bounds threshold reads.
+Accepted replay remains immutable; drafts reserve no slots. Public unavailable
+states retain answers, expose explicit retry and block new writes. Fragment
+receipt navigation recovers by GET, including after an edited closure.
+Unchanged-definition drafts remain readable after timed closure/cap exhaustion;
+configuration edits retain the existing stale-draft revision conflict. Better
+stale-draft recovery and the broader Gravity-style inventory remain open.
+Failure coverage includes concurrent last-slot admission, malformed UTC/caps,
+forced tenancy/owner checks, historical/empty answers, stale definitions,
+offline availability retry and immutable accepted replay. Existing transaction,
+delivery rollback, expiry and bounded command recovery remain authoritative;
+no new queue or durable store is introduced. Physical disk-full testing remains
+an infrastructure gate; injected SQL failure covers transaction rollback.
+Focused API55/Web19 and root68 pass. Full workspace passes API1167 (38 environment
+skips), Web447 and shared/extension gates. PostgreSQL1209 passes without skips;
+migration smoke92, query plans, OpenAPI220/220, generated-client drift, catalog
+1140+52, types/lint/build all pass. Build runs in the ignored isolated checkout.
+Rendered40 states pass at four widths: settings validation/save/reload/publish,
+preview, capacity-full draft read/reload, offline explicit retry, closed receipt
+recovery and Entries. Keyboard, overflow, console and scoped request checks pass.
+Owned fixtures357,358,397,401–407 are archived; accepted data remains. Notifications
+stayed empty; contexts closed and no browser authentication was saved.
+Runtime performance recheck passes400 requests/all200 with unchanged thresholds:
+health p95 239.6ms, ready106.7ms, info62.4ms, posts332.1ms. The preceding run failed
+health p95 355.3ms; its evidence is retained without assigning an unverified cause.
+Ready/info/login return200. Evidence remains ignored under output/schedule-* and
+output/playwright. This milestone does not close the broader Forms goal.
 
 Read the documentation index, then the owning guide. Root owns final acceptance
 and publication. Prior milestone ownership is handed back; active claims below

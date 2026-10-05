@@ -4244,3 +4244,36 @@ msgstr "অংশগ্রহণকারীর তথ্য ও নিবন্
 
 msgid "This creation request expired or its original name or template does not match. Check the forms list."
 msgstr "এই ফর্ম তৈরির অনুরোধের মেয়াদ শেষ হয়েছে অথবা মূল নাম বা টেমপ্লেট মিলছে না। ফর্মের তালিকা দেখুন।"
+
+msgid "Response availability"
+msgstr "প্রতিক্রিয়া গ্রহণের সময় ও সীমা"
+
+msgid "Opens at (UTC)"
+msgstr "শুরুর সময় (UTC)"
+
+msgid "Closes at (UTC)"
+msgstr "শেষের সময় (UTC)"
+
+msgid "Total response limit"
+msgstr "মোট প্রতিক্রিয়ার সীমা"
+
+msgid "Leave blank for no schedule or limit. Saved answers do not reserve a response slot."
+msgstr "সময়সূচি বা সীমা না রাখতে খালি রাখুন। সংরক্ষিত উত্তর কোনো প্রতিক্রিয়ার স্থান সংরক্ষণ করে না।"
+
+msgid "Preview ignores the schedule and response limit."
+msgstr "প্রাকদর্শনে সময়সূচি ও প্রতিক্রিয়ার সীমা প্রযোজ্য নয়।"
+
+msgid "Check availability"
+msgstr "প্রতিক্রিয়া গ্রহণের অবস্থা দেখুন"
+
+msgid "This form is not accepting responses yet. Your answers are still here."
+msgstr "এই ফর্মে এখনো প্রতিক্রিয়া গ্রহণ শুরু হয়নি। আপনার উত্তরগুলো এখানেই আছে।"
+
+msgid "This form has reached its response limit. Your answers are still here."
+msgstr "এই ফর্মের প্রতিক্রিয়ার সীমা পূর্ণ হয়েছে। আপনার উত্তরগুলো এখানেই আছে।"
+
+msgid "This form is closed. Your answers are still here."
+msgstr "এই ফর্মে প্রতিক্রিয়া গ্রহণ বন্ধ হয়েছে। আপনার উত্তরগুলো এখানেই আছে।"
+
+msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000."
+msgstr "শেষের সময় শুরুর পরে হতে হবে। প্রতিক্রিয়ার সীমা ১ থেকে ১০,০০,০০০-এর মধ্যে পূর্ণসংখ্যা হতে হবে।"

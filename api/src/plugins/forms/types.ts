@@ -52,6 +52,10 @@ export type FormNotification = {
 };
 
 export type FormDefinition = FormSummary & {
+  opens_at: string | null;
+  closes_at: string | null;
+  response_limit: number | null;
+  availability?: 'open' | 'not_open' | 'closed' | 'limit_reached';
   save_and_continue?: boolean;
   description: string;
   submit_label: string;
@@ -75,6 +79,9 @@ export type CreateFormInput = {
 };
 
 export type UpdateFormInput = {
+  opens_at: string | null;
+  closes_at: string | null;
+  response_limit: number | null;
   save_and_continue?: boolean;
   name: string;
   status: FormStatus;

@@ -9,7 +9,7 @@ import { FormCreationCapacityError,FormCreationConflictError,FormNotFoundError,F
 
 const tenant={network_id:'3',site_id:'31'} as TenantContext;
 const schema={context_key:'form',schema_key:'created',revision:'A'.repeat(43),groups:[]};
-const destination={id:'7',field_group_id:'70',name:'Edited destination',view_count:'0',status:'archived',description:'',submit_label:'Submit',save_and_continue:false,confirmation_message:'Received.',submission_count:'0',schema_updated_at:new Date(0),created_at:new Date(0),updated_at:new Date(0)};
+const destination={opens_at: null, closes_at: null, response_limit: null, id:'7',field_group_id:'70',name:'Edited destination',view_count:'0',status:'archived',description:'',submit_label:'Submit',save_and_continue:false,confirmation_message:'Received.',submission_count:'0',schema_updated_at:new Date(0),created_at:new Date(0),updated_at:new Date(0)};
 const created={id:'7',name:'Example',status:'draft'} as FormDefinition;
 const schemas={read:async()=>schema,lockForRead:async()=>undefined} as unknown as FormsFieldSchemaStore;
 function storage(options:{prior?:{command_action:string;request_fingerprint:string;destination_form_id:string};capacity?:number;clocks?:number[];collision?:boolean;missing?:boolean}={}){

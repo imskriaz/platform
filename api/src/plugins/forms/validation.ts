@@ -47,7 +47,13 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   exactKeys(input, [
     'name', 'status', 'description', 'submit_label', 'save_and_continue',
     'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'revision', 'schema',
+    'opens_at', 'closes_at', 'response_limit',
   ]);
+  const opensAt = formScheduleInstant(input.opens_at);
+  const closesAt = formScheduleInstant(input.closes_at);
+  if (opensAt !== null && closesAt !== null && closesAt <= opensAt) invalid();
+  const responseLimit = input.response_limit;
+  if (responseLimit !== null && (!Number.isSafeInteger(responseLimit) || (responseLimit as number) < 1 || (responseLimit as number) > 1_000_000)) invalid();
   const status = input.status;
   if (input.save_and_continue !== undefined && typeof input.save_and_continue !== 'boolean') invalid();
   if (!formStatuses.includes(status as never)) invalid();
@@ -62,6 +68,9 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   const confirmationMessage = boundedString(input.confirmation_message, 4_000, 1);
   for (const message of [confirmationMessage, ...(confirmation ? [confirmation.message] : []), ...(confirmations ?? []).map((rule) => rule.confirmation.message)]) validateFormText(message, fields);
   return {
+    opens_at: opensAt,
+    closes_at: closesAt,
+    response_limit: responseLimit as number | null,
     name: boundedTrimmedString(input.name, 200),
     status: status as UpdateFormInput['status'],
     save_and_continue: input.save_and_continue === true,
@@ -74,6 +83,20 @@ export function updateFormInput(value: unknown): UpdateFormInput {
     revision,
     schema,
   };
+}
+
+export function formScheduleInstant(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/u.test(value)) invalid();
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) invalid();
+  // Reject normalized invalid calendar dates before accepting an offset instant.
+  const day = Number(value.slice(8, 10));
+  const month = Number(value.slice(5, 7));
+  const year = Number(value.slice(0, 4));
+  const days = [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (month < 1 || month > 12 || day < 1 || day > days[month - 1]! || Number(value.slice(11, 13)) > 23 || Number(value.slice(14, 16)) > 59 || Number(value.slice(17, 19)) > 59) invalid();
+  return date.toISOString();
 }
 
 export function confirmationsInput(value: unknown): FormConfirmationRule[] {

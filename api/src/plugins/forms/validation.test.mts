@@ -17,7 +17,7 @@ const revision = 'A'.repeat(43);
 const occurrence = '550e8400-e29b-41d4-a716-446655440000';
 
 test('validates merge tags against surviving fields in every message surface', () => {
-  const base = { name: 'Survey', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: '{{ form.name }}', revision,
+  const base = { opens_at: null, closes_at: null, response_limit: null,  name: 'Survey', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: '{{ form.name }}', revision,
     schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [createFieldDefinition({ key: 'name', label: 'Name' })] })] } };
   const message = '{{ field("name") }}';
   assert.equal(updateFormInput({ ...base, confirmation: { type: 'message', message } }).confirmation?.message, message);
@@ -44,7 +44,7 @@ test('creates a Form from a required native command and normalized bounded name'
 });
 
 test('validates the complete revisioned Form replacement contract', () => {
-  const input = updateFormInput({
+  const input = updateFormInput({ opens_at: null, closes_at: null, response_limit: null,
     name: 'Event registration',
     status: 'published',
     description: 'Register for the annual event.',
@@ -61,7 +61,7 @@ test('validates the complete revisioned Form replacement contract', () => {
 });
 
 test('validates confirmation modes and rejects mode-specific fields', () => {
-  const base = {
+  const base = { opens_at: null, closes_at: null, response_limit: null,
     name: 'Event registration', status: 'draft' as const, description: '', submit_label: 'Register',
     confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [] },
   };
@@ -75,7 +75,7 @@ test('validates confirmation modes and rejects mode-specific fields', () => {
 });
 
 test('bounds notification definitions and recipient lists', () => {
-  const base = {
+  const base = { opens_at: null, closes_at: null, response_limit: null,
     name: 'Event registration', status: 'draft' as const, description: '', submit_label: 'Register',
     confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [] },
   };
@@ -86,7 +86,7 @@ test('bounds notification definitions and recipient lists', () => {
 });
 
 test('validates ordered conditional confirmations with bounded field conditions', () => {
-  const base = {
+  const base = { opens_at: null, closes_at: null, response_limit: null,
     name: 'Event registration', status: 'draft' as const, description: '', submit_label: 'Register',
     confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form-example', revision, groups: [createFieldGroupDefinition({ key: 'main', label: 'Main', fields: [createFieldDefinition({ key: 'membership', label: 'Membership' })] })] },
   };
@@ -176,7 +176,7 @@ test('conditional notifications validate bounded groups against the saved schema
   assert.throws(() => notificationsInput([{ ...notice, condition: { ...notice.condition, conditions: Array(21).fill(notice.condition.conditions[0]) } }]), InvalidFormInputError);
   assert.throws(() => notificationsInput([{ ...notice, condition: { match: 'all', conditions: [{ field_key: 'amount', operator: 'is_empty', value: 'stale' }] } }]), InvalidFormInputError);
   assert.throws(() => notificationsInput([{ ...notice, condition: { ...notice.condition, extra: true } }]), InvalidFormInputError);
-  const base = { name: 'Example', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form', revision, groups: [] }, notifications: [notice] };
+  const base = { opens_at: null, closes_at: null, response_limit: null,  name: 'Example', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'form', revision, groups: [] }, notifications: [notice] };
   assert.throws(() => updateFormInput(base), InvalidFormInputError);
   const field = createFieldDefinition({ key: 'amount', label: 'Amount' });
   assert.equal(updateFormInput({ ...base, schema: { ...base.schema, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [field] })] } }).notifications?.[0]?.condition?.match, 'all');

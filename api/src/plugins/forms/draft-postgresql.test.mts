@@ -65,8 +65,8 @@ test('PostgreSQL draft writes survive uncertain replay, reject stale updates and
     await client.query('UPDATE form_draft SET expires_at=NOW()-INTERVAL \'1 second\' WHERE draft_key_hash=$1',[hash]);
     await assert.rejects(repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined),FormDraftExpiredError);
     await authority(client,{worker:true});
-    assert.equal((await client.query('SELECT id FROM form_draft')).rowCount,1);
-    assert.equal((await client.query('DELETE FROM form_draft RETURNING id')).rowCount,1);
+    assert.equal((await client.query('SELECT id FROM form_draft WHERE form_id=$1', [form])).rowCount,1);
+    assert.equal((await client.query('DELETE FROM form_draft WHERE form_id=$1 RETURNING id', [form])).rowCount,1);
     await authority(client,{network,site,user:owner});
     assert.equal((await client.query('SELECT id FROM form_draft')).rowCount,99);
     const submittedKey=randomUUID();

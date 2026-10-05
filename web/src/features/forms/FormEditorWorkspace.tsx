@@ -15,6 +15,7 @@ import {
   AccordionContent,
   Button,
   AdminSchemaForm,
+  adminFormAdapter,
   Dialog,
   DialogBody,
   DialogContent,
@@ -120,7 +121,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   useUnsavedChanges(dirty, __('Discard your unsaved form changes?'), false);
 
   const save = () => {
-    if (!draft || saveInFlight.current) return;
+    if (!draft || !responsePolicyValid(draft) || saveInFlight.current) return;
     saveInFlight.current = true;
     update.mutate({ formId, input: updateInput(draft) }, { onSettled: () => { saveInFlight.current = false; } });
   };
@@ -177,7 +178,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
           actions={<>
             <SettingsMenu section={section} onSelect={setSection} />
             <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>{__('Entries')}</Link>
-            <div className="inline-flex shrink-0 items-center gap-1"><Button size="sm" className="min-h-11 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
+            <div className="inline-flex shrink-0 items-center gap-1"><Button size="sm" className="min-h-11 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || !responsePolicyValid(draft) || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
             <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} hasPublishIssues={publishIssues.length > 0} onReload={() => { if (query.data) setDraft(query.data); resetUpdate(); }} /></div>
           </>}
         />
@@ -396,6 +397,26 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
         values={formSettingsValues(draft)}
         onValuesChange={(values) => onChange(formFromSettingsValues(draft, values))}
       />
+      <fieldset className="mt-4 grid min-w-0 gap-3 sm:grid-cols-3">
+        <legend className="mb-2 text-sm font-semibold">{__('Response availability')}</legend>
+        {(['opens_at', 'closes_at'] as const).map((key) => <div key={key} className="min-w-0">
+          <adminFormAdapter.Label controlId={`form-settings-${key}`} id={`form-settings-${key}-label`} hidden={false} required={false}>{key === 'opens_at' ? __('Opens at (UTC)') : __('Closes at (UTC)')}</adminFormAdapter.Label>
+          <Input id={`form-settings-${key}`} className={adminFormAdapter.controlClassName} type="datetime-local" step="any" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999" value={draft[key]?.replace(/(?::00)?\.000Z$/u, '').replace(/Z$/u, '') ?? ''} onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (!value) onChange({ ...draft, [key]: null });
+            else if (event.currentTarget.validity.valid) onChange({ ...draft, [key]: new Date(`${value}Z`).toISOString() });
+          }} />
+        </div>)}
+        <div className="min-w-0">
+          <adminFormAdapter.Label controlId="form-settings-response-limit" id="form-settings-response-limit-label" hidden={false} required={false}>{__('Total response limit')}</adminFormAdapter.Label>
+          <Input id="form-settings-response-limit" className={adminFormAdapter.controlClassName} type="number" min="1" max="1000000" step="1" value={draft.response_limit ?? ''} onChange={(event) => {
+            if (!event.currentTarget.value) onChange({ ...draft, response_limit: null });
+            else onChange({ ...draft, response_limit: Number(event.currentTarget.value) });
+          }} />
+        </div>
+        <p className="text-sm text-[var(--text-secondary)] sm:col-span-3">{__('Leave blank for no schedule or limit. Saved answers do not reserve a response slot.')}</p>
+        {!responsePolicyValid(draft) && <p role="alert" className="text-sm text-[var(--danger)] sm:col-span-3">{__('Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000.')}</p>}
+      </fieldset>
     </section>
   );
 }
@@ -500,12 +521,20 @@ function saveState(error: Error | null, saved: boolean, dirty: boolean, saving: 
   return { icon: CheckCircle2, message: 'All changes saved', className: 'text-[var(--text-secondary)]' };
 }
 
+function responsePolicyValid(form: FormDefinition): boolean {
+  return (form.opens_at === null || form.closes_at === null || form.closes_at > form.opens_at)
+    && (form.response_limit === null || (Number.isSafeInteger(form.response_limit) && form.response_limit >= 1 && form.response_limit <= 1_000_000));
+}
+
 function updateInput(form: FormDefinition): UpdateFormInput {
   return {
     revision: form.revision,
     name: form.name.trim(),
     status: form.status,
     save_and_continue: form.save_and_continue === true,
+    opens_at: form.opens_at,
+    closes_at: form.closes_at,
+    response_limit: form.response_limit,
     description: form.description.trim(),
     submit_label: form.submit_label.trim(),
     confirmation_message: form.confirmation_message.trim(),

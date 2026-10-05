@@ -211,12 +211,21 @@ Owner: Forms Plugin. Add response detail, filters, search, export, retention,
 deletion, audit history, form duplication, definition import/export, templates,
 and restore/revision workflows.
 
-Scheduling and total response limits remain open. Admission must check the
-database clock and serialize the final response slot across owners, counting
-empty-answer receipts and historical responses once. Respondent RLS counts
-cannot enforce a global cap. Accepted receipt replay stays ahead of current
-availability; drafts reserve no slots. Save/revision, copy/import/export, public
-availability and recovery must change together without exposing other owners.
+Scheduling and total response limits pass final regression and four-width
+rendered acceptance. Nullable UTC opens/closes and a bounded total cap
+participate in definition revision, replacement, copy and version2 portable
+import/export. A database guard serializes the last slot across all owners,
+counting empty-answer receipts and historical keys once without revealing other
+owners. Accepted receipt replay precedes current admission; drafts reserve no
+slots. Public reason states keep answers readable and block new writes, with an
+explicit availability check. Unchanged-definition drafts remain readable after
+timed closure or filling the cap; configuration edits retain the existing stale
+draft revision conflict. Improved stale-draft recovery remains an open gate.
+Same-page receipt fragment navigation now restores accepted results by GET after
+closure without another write. API1209 PostgreSQL tests, Web447, migration92,
+OpenAPI220/220, types/lint/build/client/catalog and 40 rendered states pass.
+Runtime recheck passes400 requests with unchanged thresholds; the earlier health
+timing failure and successful recheck are retained under ignored output/.
 
 ### Slice 5 — Extension and add-on capabilities
 

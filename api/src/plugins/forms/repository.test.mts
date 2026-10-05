@@ -20,7 +20,7 @@ const timestamp = new Date('2026-08-22T00:00:00.000Z');
 const schema: FieldSchemaDefinition = {
   context_key: 'form', schema_key: 'form-example', revision: 'A'.repeat(43), groups: [],
 };
-const formRow = {
+const formRow = { opens_at: null, closes_at: null, response_limit: null,
   id: '7', field_group_id: '70', name: 'Example', view_count: '0', status: 'published',
   description: '', submit_label: 'Submit', save_and_continue: false, confirmation_message: 'Received.',
   submission_count: '0', schema_updated_at: timestamp, created_at: timestamp, updated_at: timestamp,
@@ -218,6 +218,7 @@ function runner(client: PoolClient, onRun: () => void = () => undefined): FormsT
 
 function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<QueryResult<never>>, accepted?: ReturnType<typeof frozenReceipt>, historical = false): PoolClient {
   return { query: (sql: string, values: readonly unknown[] = []) => {
+    if (sql.includes('SELECT form_submission_availability(')) return Promise.resolve(rows([{reason:'open'}]));
     if (sql.includes('SELECT lock_published_form(')) return Promise.resolve(rows([{locked:true}]));
     if (sql.includes('SELECT request_fingerprint, confirmation, submitted_at FROM form_submission_receipt')) return Promise.resolve(rows(accepted ? [accepted] : []));
     if (sql.includes('INSERT INTO form_submission_receipt')) return Promise.resolve(rows([{submitted_at:timestamp}]));

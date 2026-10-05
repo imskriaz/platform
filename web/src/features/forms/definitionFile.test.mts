@@ -5,7 +5,7 @@ import { exportFormDefinition, importFormDefinition } from './definitionFile';
 import type { FormDefinition } from './types';
 
 const destination: FormDefinition = {
-  id: '9', name: 'Destination', view_count: 0, status: 'draft', description: '', submit_label: 'Submit', save_and_continue: false,
+  id: '9', name: 'Destination', view_count: 0, status: 'draft', description: '', submit_label: 'Submit', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null,
   confirmation_message: 'Received.', submission_count: 0, created_at: '2026-10-04T00:00:00.000Z', updated_at: '2026-10-04T00:00:00.000Z',
   schema: { context_key: 'form', schema_key: 'form-destination', revision: 'A'.repeat(43), groups: [{ key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [], step: { key: 'step_1', label: 'Page 1', sort_order: 0 } }] },
   revision: 'B'.repeat(43),
@@ -13,7 +13,7 @@ const destination: FormDefinition = {
 
 test('exports portable definitions without persisted ids', () => {
   const text = exportFormDefinition(destination);
-  assert.match(text, /"version": 1/u);
+  assert.match(text, /"version": 2/u);
   assert.doesNotMatch(text, /"id"/u);
 });
 
@@ -33,6 +33,23 @@ test('imports a bounded schema while preserving destination identity and revisio
   assert.equal(imported.revision, destination.revision);
   assert.equal(imported.name, 'Imported');
   assert.equal(imported.schema.schema_key, destination.schema.schema_key);
+});
+
+test('schedule and total cap round trip, canonicalize offsets and reject malformed policies', () => {
+  const source = { ...destination, opens_at: '0004-02-29T02:00:00+02:00', closes_at: '2026-12-01T00:00:00.000Z', response_limit: 1 };
+  const file = JSON.parse(exportFormDefinition(source));
+  const imported = importFormDefinition(JSON.stringify(file), destination);
+  assert.equal(imported.opens_at, '0004-02-29T00:00:00.000Z');
+  assert.equal(imported.closes_at, source.closes_at);
+  assert.equal(imported.response_limit, 1);
+  for (const patch of [
+    { version: 1 }, { opens_at: undefined }, { closes_at: undefined }, { response_limit: undefined },
+    { opens_at: '2026-02-29T00:00:00Z' }, { opens_at: '0000-01-01T00:00:00Z' },
+    { opens_at: '2026-01-01T00:00:00' }, { opens_at: '2026-01-01T00:00:00+24:00' },
+    { opens_at: '2026-12-01T00:00:00Z' }, { response_limit: 0 }, { response_limit: 1.5 },
+    { response_limit: '1' }, { response_limit: 1_000_001 },
+  ]) assert.throws(() => importFormDefinition(JSON.stringify({ ...file, ...patch }), destination));
+  assert.equal(importFormDefinition(exportFormDefinition(destination), destination).response_limit, null);
 });
 
 test('duplication preserves the destination schema identity and removes stored group ids', () => {

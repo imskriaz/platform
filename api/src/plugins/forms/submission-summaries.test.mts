@@ -49,3 +49,30 @@ test('entries count, list and detail share headers, preserving empty existence a
   missing = true;
   await assert.rejects(repo.getSubmission(tenant,context,'7',key),FormSubmissionNotFoundError);
 });
+
+test('preexisting mixed-owner historical detail retains every answer without attributing one owner', async () => {
+  const tenant = {network_id:'3',site_id:'31'} as TenantContext;
+  const key = '550e8400-e29b-41d4-a716-446655440000';
+  const time = new Date('2026-10-05T00:00:00Z');
+  const client = {query:async(sql:string,values:readonly unknown[])=>{
+    const rows = sql.includes('SELECT form.id::TEXT') ? [{id:'7'}]
+      : sql.includes('AS submissions') ? [{submission_key:key,submitted_by_user_id:null,submitted_at:time,answer_count:'2'}]
+      : sql.includes('JOIN fields AS field') ? ['101','102'].map((owner,index)=>({
+        field_key:`legacy_${index}`,occurrence_path:[],value_kind:'text',
+        value_text:`Answer ${index}`,submitted_by_user_id:owner,submitted_at:time,
+      })) : undefined;
+    assert.ok(rows,`Unexpected query ${sql}`);
+    assert.deepEqual(values.slice(0,3),sql.includes('SELECT form.id::TEXT') ? ['7','3','31'] : ['3','31','7']);
+    if (!sql.includes('SELECT form.id::TEXT')) assert.equal(values[3],key);
+    return {rows,rowCount:rows.length};
+  }} as unknown as PoolClient;
+  const repo = new PostgreSQLFormsRepository({} as never,async(_context,operation)=>operation(client));
+  const detail = await repo.getSubmission(tenant,{transactionContext:{networkId:'3',siteId:'31',siteAdmin:true}},'7',key);
+  assert.deepEqual(detail,{
+    submission_key:key,submitted_by_user_id:null,submitted_at:time.toISOString(),answer_count:2,
+    answers:[
+      {field_key:'legacy_0',occurrence_path:[],value_kind:'text',value:'Answer 0'},
+      {field_key:'legacy_1',occurrence_path:[],value_kind:'text',value:'Answer 1'},
+    ],
+  });
+});

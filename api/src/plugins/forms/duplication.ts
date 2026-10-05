@@ -17,6 +17,7 @@ export async function duplicateSavedForm(client:PoolClient, tenant:TenantContext
   let copied;
   try { copied = updateFormInput({
     name:duplicatedFormName(original.name),status:'draft',revision:original.revision,
+    opens_at: original.opens_at, closes_at: original.closes_at, response_limit: original.response_limit,
     save_and_continue:original.save_and_continue===true,description:original.description,
     submit_label:original.submit_label,confirmation_message:original.confirmation_message,
     confirmation:original.confirmation,confirmations:original.confirmations,notifications:original.notifications,
@@ -26,9 +27,9 @@ export async function duplicateSavedForm(client:PoolClient, tenant:TenantContext
   const stored = await schemas.create(client,{networkId:tenant.network_id,siteId:tenant.site_id},`form-${randomUUID()}`,copied.schema.groups);
   assertStoredFormSchema(stored.schema);
   const created = await client.query<{id:string}>(`
-    INSERT INTO form(network_id,site_id,field_group_id,created_by_user_id,name,status)
-    VALUES($1::BIGINT,$2::BIGINT,$3::BIGINT,$4::BIGINT,$5,'draft') RETURNING id::TEXT
-  `,[tenant.network_id,tenant.site_id,stored.rootGroupId,creator,copied.name]);
+    INSERT INTO form(network_id,site_id,field_group_id,created_by_user_id,name,status,opens_at,closes_at,response_limit)
+    VALUES($1::BIGINT,$2::BIGINT,$3::BIGINT,$4::BIGINT,$5,'draft',$6::TIMESTAMPTZ,$7::TIMESTAMPTZ,$8::INTEGER) RETURNING id::TEXT
+  `,[tenant.network_id,tenant.site_id,stored.rootGroupId,creator,copied.name,copied.opens_at,copied.closes_at,copied.response_limit]);
   const destination = created.rows[0]?.id;
   if (!destination) throw new Error('PostgreSQL did not return the duplicated Form.');
   await replaceFormMeta(client,tenant,destination,copied);

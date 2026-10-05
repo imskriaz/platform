@@ -2,6 +2,13 @@ export class FormsForbiddenError extends Error {}
 export class FormsInactiveError extends Error {}
 export class InvalidFormInputError extends Error {}
 export class FormNotFoundError extends Error {}
+export class FormUnavailableError extends Error {
+  readonly reason: 'not_open' | 'closed' | 'limit_reached';
+  constructor(reason: 'not_open' | 'closed' | 'limit_reached') {
+    super(reason);
+    this.reason = reason;
+  }
+}
 export class FormRevisionConflictError extends Error {}
 export class FormSubmissionConflictError extends Error {}
 export class FormSubmissionNotFoundError extends Error {}

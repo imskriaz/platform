@@ -15,11 +15,14 @@ function portableGroups(groups: readonly FieldGroupDefinition[]): FieldGroupDefi
 
 export function exportFormDefinition(form: FormDefinition): string {
   return JSON.stringify({
-    version: 1,
+    version: 2,
     name: form.name,
     description: form.description,
     submit_label: form.submit_label,
     save_and_continue: form.save_and_continue === true,
+    opens_at: form.opens_at,
+    closes_at: form.closes_at,
+    response_limit: form.response_limit,
     confirmation_message: form.confirmation_message,
     confirmation: form.confirmation,
     confirmations: form.confirmations,
@@ -32,12 +35,13 @@ export function exportFormDefinition(form: FormDefinition): string {
 export function importFormDefinition(text: string, destination: FormDefinition): FormDefinition {
   if (new TextEncoder().encode(text).byteLength > maximumDefinitionFileBytes) throw new Error('Invalid definition');
   const file = record(JSON.parse(text));
-  if (file.version !== 1 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
+  if (file.version !== 2 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'opens_at', 'closes_at', 'response_limit', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
   return validateFormDefinitionContent(file, destination);
 }
 
 /** Imports and recovery replies must satisfy the same editor content contract. */
 export function validateFormDefinitionContent(file: Record<string, unknown>, destination: FormDefinition): FormDefinition {
+  const policy = validateFormResponsePolicy(file);
   if (file.save_and_continue !== undefined && typeof file.save_and_continue !== 'boolean') throw new Error('Invalid definition');
   const schema = validateFieldSchemaDefinition(file.schema, { contextKey: 'form' });
   const notifications = file.notifications === undefined ? [] : notificationDefinitions(file.notifications);
@@ -56,12 +60,32 @@ export function validateFormDefinitionContent(file: Record<string, unknown>, des
     description: string(file.description, 4_000),
     submit_label: string(file.submit_label, 80, 1, true),
     save_and_continue: file.save_and_continue === true,
+    ...policy,
     confirmation_message: confirmationMessage,
     confirmation,
     confirmations,
     notifications,
     schema: { ...destination.schema, groups: portableGroups(schema.groups) },
   };
+}
+
+/** Public schemas omit hidden fields; their admission settings remain complete. */
+export function validateFormResponsePolicy(file: Record<string, unknown>): Pick<FormDefinition, 'opens_at' | 'closes_at' | 'response_limit'> {
+  const opensAt = scheduleInstant(file.opens_at);
+  const closesAt = scheduleInstant(file.closes_at);
+  if (opensAt !== null && closesAt !== null && closesAt <= opensAt) throw new Error('Invalid schedule');
+  if (file.response_limit !== null && (!Number.isSafeInteger(file.response_limit) || (file.response_limit as number) < 1 || (file.response_limit as number) > 1_000_000)) throw new Error('Invalid response limit');
+  return { opens_at: opensAt, closes_at: closesAt, response_limit: file.response_limit as number | null };
+}
+
+function scheduleInstant(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/u.test(value)) throw new Error('Invalid schedule');
+  const date = new Date(value);
+  const calendar = new Date(`${value.slice(0, 7)}-01T00:00:00Z`);
+  calendar.setUTCMonth(Number(value.slice(5, 7)), 0);
+  if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999 || Number(value.slice(8, 10)) < 1 || Number(value.slice(8, 10)) > calendar.getUTCDate() || Number(value.slice(11, 13)) > 23 || Number(value.slice(14, 16)) > 59 || Number(value.slice(17, 19)) > 59) throw new Error('Invalid schedule');
+  return date.toISOString();
 }
 
 function confirmationRules(value: unknown): FormConfirmationRule[] {

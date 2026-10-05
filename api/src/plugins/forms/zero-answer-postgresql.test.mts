@@ -111,10 +111,10 @@ test('PostgreSQL zero-answer responses retain identity, admin entries, draft ato
     assert.equal((await repo.listSubmissions(tenant,admin,form,{limit:20,offset:0,search:key})).items[0]?.answer_count,0);
     assert.equal((await repo.getSubmission(tenant,admin,form,historical)).answer_count,1);
     assert.equal((await repo.get(tenant,admin,form)).submission_count,2);
-    await transact({...context,userId:other},transaction=>transaction.query("INSERT INTO form_data(network_id,site_id,form_id,submission_key,field_id,submitted_by_user_id,value_kind,value_text) VALUES($1,$2,$3,$4,$5,$6,'text','Historical other owner')",[network,site,form,historical,otherField,other]));
-    const mixed = await repo.getSubmission(tenant,admin,form,historical);
-    assert.equal(mixed.submitted_by_user_id,null);
-    assert.equal(mixed.answer_count,2);
+    await assert.rejects(transact({...context,userId:other},transaction=>transaction.query("INSERT INTO form_data(network_id,site_id,form_id,submission_key,field_id,submitted_by_user_id,value_kind,value_text) VALUES($1,$2,$3,$4,$5,$6,'text','Historical other owner')",[network,site,form,historical,otherField,other])),(error:unknown)=>(error as {code?:string;constraint?:string}).code==='23505'&&(error as {constraint?:string}).constraint==='form_data_receipt_owner_unique');
+    const historicalDetail = await repo.getSubmission(tenant,admin,form,historical);
+    assert.equal(historicalDetail.submitted_by_user_id,owner);
+    assert.equal(historicalDetail.answer_count,1);
     const nonemptyKey = randomUUID();
     const answer: NormalizedFormAnswer = {fieldId:field,fieldKey:'name',occurrencePath:[],valueKind:'text',valueText:'Accepted',valueInteger:null,valueDecimal:null,valueBoolean:null,valueTimestamp:null,valueJson:null};
     const normalRepo = new PostgreSQLFormsRepository(schemas,transact,async()=>undefined);

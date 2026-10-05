@@ -100,6 +100,11 @@ test('PostgreSQL receipts freeze accepted confirmation, survive edits/archive, i
     await assert.rejects(repo.getReceipt(tenant, { ...wrongOwner, transactionContext: { ...wrongOwner.transactionContext, platformAdmin: true } }, form, key, async () => undefined), FormSubmissionNotFoundError);
     const wrongTenant = { ...tenant, site_id: String(BigInt(site) + 1n) };
     await assert.rejects(repo.getReceipt(wrongTenant, { ...request, transactionContext: { ...context, siteId: wrongTenant.site_id } }, form, key, async () => undefined), FormSubmissionNotFoundError);
+    // Seed legacy answers while new submissions are still admitted. Recovery
+    // below must keep reading them after archive without inventing a receipt.
+    await assert.rejects(transact(context, (transaction) => transaction.query("INSERT INTO form_submission_receipt(network_id,site_id,form_id,submission_key,owner_user_id,request_fingerprint,submitted_revision,confirmation) VALUES($1,$2,$3,$4,$5,$6,$7,$8::JSONB)", [network, site, form, randomUUID(), owner, 'f'.repeat(64), 'A'.repeat(43), JSON.stringify({type:'redirect',message:'Missing URL'})])), (error: unknown) => (error as {code?:string}).code === '23514');
+    const historical = randomUUID();
+    await transact(context, (transaction) => transaction.query("INSERT INTO form_data(network_id,site_id,form_id,submission_key,field_id,submitted_by_user_id,value_kind,value_text) VALUES($1,$2,$3,$4,$5,$6,'text','Historical')", [network, site, form, historical, field, owner]));
     await transact({ ...context, platformAdmin: true }, async (transaction) => {
       await transaction.query("UPDATE form SET name='Changed',status='archived' WHERE id=$1", [form]);
       await transaction.query("UPDATE fields SET label='Changed field' WHERE id=$1", [field]);
@@ -117,11 +122,6 @@ test('PostgreSQL receipts freeze accepted confirmation, survive edits/archive, i
     for (const sql of ['UPDATE form_submission_receipt SET confirmation=confirmation WHERE form_id=$1', 'DELETE FROM form_submission_receipt WHERE form_id=$1']) {
       await assert.rejects(transact(context, (transaction) => transaction.query(sql, [form])), (error: unknown) => (error as { code?: string }).code === '42501');
     }
-    await assert.rejects(transact(context, (transaction) => transaction.query("INSERT INTO form_submission_receipt(network_id,site_id,form_id,submission_key,owner_user_id,request_fingerprint,submitted_revision,confirmation) VALUES($1,$2,$3,$4,$5,$6,$7,$8::JSONB)", [network, site, form, randomUUID(), owner, 'f'.repeat(64), 'A'.repeat(43), JSON.stringify({type:'redirect',message:'Missing URL'})])), (error: unknown) => (error as {code?:string}).code === '23514');
-    const historical = randomUUID();
-    await transact(context, async (transaction) => {
-      await transaction.query("INSERT INTO form_data(network_id,site_id,form_id,submission_key,field_id,submitted_by_user_id,value_kind,value_text) VALUES($1,$2,$3,$4,$5,$6,'text','Historical')", [network, site, form, historical, field, owner]);
-    });
     await assert.rejects(repo.getReceipt(tenant, request, form, historical, async () => undefined), FormReceiptUnavailableError);
     await assert.rejects(repo.submit(tenant, request, form, historical, definition.revision, fingerprint, async () => undefined, async () => [accepted]), FormReceiptUnavailableError);
     await transact(context, async (transaction) => {

@@ -8,6 +8,9 @@ import { submissionSummaries } from './submission-summaries.ts';
 import type { FormConfirmation, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
 
 export type FormRow = {
+  opens_at: Date | null;
+  closes_at: Date | null;
+  response_limit: number | null;
   id: string;
   field_group_id: string;
   name: string;
@@ -95,6 +98,7 @@ export function formSelect(): string {
            form.name,
            form.view_count::TEXT,
            form.status,
+           form.opens_at, form.closes_at, form.response_limit,
            COALESCE((
              SELECT meta.value_boolean FROM form_meta AS meta
              WHERE meta.form_id = form.id AND meta.meta_key = 'save_and_continue' AND meta.value_kind = 'boolean'
@@ -153,6 +157,9 @@ export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDef
   const summary = formSummary(row);
   const { submission_count: _submissionCount, view_count: _viewCount, updated_at: _updatedAt, revision: _summaryRevision, ...stable } = summary;
   const metadata = {
+    opens_at: row.opens_at === null ? null : databaseTimestamp(row.opens_at),
+    closes_at: row.closes_at === null ? null : databaseTimestamp(row.closes_at),
+    response_limit: row.response_limit,
     description: row.description,
     save_and_continue: row.save_and_continue === true,
     submit_label: row.submit_label,
@@ -182,6 +189,9 @@ export function formSummary(row: FormRow): FormSummary {
     revision: revisionFor({
       ...summary,
       description: row.description,
+      opens_at: row.opens_at === null ? null : databaseTimestamp(row.opens_at),
+      closes_at: row.closes_at === null ? null : databaseTimestamp(row.closes_at),
+      response_limit: row.response_limit,
       save_and_continue: row.save_and_continue === true,
       submit_label: row.submit_label,
       confirmation_message: row.confirmation_message,
@@ -195,6 +205,7 @@ export function formSummary(row: FormRow): FormSummary {
 
 export function matchesReplacement(current: FormDefinition, input: UpdateFormInput): boolean {
   return current.name === input.name
+    && current.opens_at === input.opens_at && current.closes_at === input.closes_at && current.response_limit === input.response_limit
     && current.status === input.status
     && (current.save_and_continue === true) === (input.save_and_continue === true)
     && current.description === input.description

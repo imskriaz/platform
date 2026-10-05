@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormReceipt, submitForm, listFormTemplates } from './api';
+import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormReceipt, submitForm, listFormTemplates, getPublicForm } from './api';
 
 test('template inventory is bounded, read-only and rejects partial or duplicate replies', async () => {
   const original = globalThis.fetch;
@@ -17,6 +17,28 @@ test('template inventory is bounded, read-only and rejects partial or duplicate 
       { items: [{ ...item, field_count: -1 }] }, { items: [{ ...item, description: undefined }] }]) {
       response = invalid;
       await assert.rejects(listFormTemplates(), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
+    }
+  } finally { globalThis.fetch = original; }
+});
+
+test('public definitions require explicit scheduling policy and a derived availability reason', async () => {
+  const original = globalThis.fetch;
+  const form = { id: '8', revision: 'A'.repeat(43), status: 'published', name: 'Form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: true, opens_at: null, closes_at: null, response_limit: 1, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  let reply: unknown;
+  globalThis.fetch = async (_url, init) => {
+    assert.equal(init?.method ?? 'GET', 'GET');
+    return new Response(JSON.stringify(reply), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    for (const availability of ['open', 'not_open', 'closed', 'limit_reached']) {
+      reply = { ...form, availability };
+      assert.deepEqual(await getPublicForm('8'), reply);
+    }
+    reply = { ...form, availability: 'open', confirmations: [{ key: 'private-rule', name: 'Private', match: 'all', conditions: [{ field_key: 'hidden', operator: 'equals', value: 'yes' }], confirmation: { type: 'message', message: 'Received' } }] };
+    assert.deepEqual(await getPublicForm('8'), reply);
+    for (const patch of [{ availability: undefined }, { availability: 'unknown' }, { opens_at: undefined }, { closes_at: undefined }, { response_limit: undefined }, { response_limit: -1 }]) {
+      reply = { ...form, availability: 'open', ...patch };
+      await assert.rejects(getPublicForm('8'), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
     }
   } finally { globalThis.fetch = original; }
 });
@@ -51,7 +73,7 @@ test('receipt transport is owner lookup only, preserves identity and rejects inc
 test('atomic copy transport preserves command identity and rejects partial replies', async () => {
   const original = globalThis.fetch;
   const commandKey = '019abcde-0000-7000-8000-000000000000';
-  const form = { id: '8', revision: 'A_-'.repeat(14) + 'A', status: 'draft', name: 'Copy', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  const form = { id: '8', revision: 'A_-'.repeat(14) + 'A', status: 'draft', name: 'Copy', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
   let reply: unknown = form;
   const controller = new AbortController();
   globalThis.fetch = async (url, init) => {
@@ -73,7 +95,7 @@ test('atomic copy transport preserves command identity and rejects partial repli
 test('creation transport uses one command and read-only recovery, retaining partial replies as uncertain', async () => {
   const original = globalThis.fetch;
   const commandKey = '019abcde-0000-7000-8000-000000000000';
-  const form = { id: '8', revision: 'A'.repeat(43), status: 'draft', name: 'New form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  const form = { id: '8', revision: 'A'.repeat(43), status: 'draft', name: 'New form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
   let reply: unknown = form;
   const requests: { url: string; method: string; body: unknown }[] = [];
   const controller = new AbortController();

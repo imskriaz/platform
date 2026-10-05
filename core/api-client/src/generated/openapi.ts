@@ -4060,6 +4060,23 @@ export interface components {
         };
         FormDefinition: components["schemas"]["FormSummary"] & {
             description: string;
+            /**
+             * Format: date-time
+             * @description Inclusive opening instant, canonical UTC.
+             */
+            opens_at: string | null;
+            /**
+             * Format: date-time
+             * @description Exclusive closing instant, canonical UTC.
+             */
+            closes_at: string | null;
+            /** @description Total accepted responses across all members; null is unlimited. */
+            response_limit: number | null;
+            /**
+             * @description Current public response admission reason; receipt recovery remains available.
+             * @enum {string}
+             */
+            readonly availability?: "open" | "not_open" | "closed" | "limit_reached";
             submit_label: string;
             /**
              * @description Allow signed-in members to save incomplete answers and resume for up to 30 days.
@@ -4145,6 +4162,11 @@ export interface components {
             revision: string;
             name: string;
             status: components["schemas"]["FormStatus"];
+            /** Format: date-time */
+            opens_at: string | null;
+            /** Format: date-time */
+            closes_at: string | null;
+            response_limit: number | null;
             description: string;
             submit_label: string;
             /**

@@ -509,6 +509,9 @@ msgstr ""
 msgid "Check again"
 msgstr ""
 
+msgid "Check availability"
+msgstr ""
+
 msgid "Check list"
 msgstr ""
 
@@ -645,6 +648,12 @@ msgid "Close Customiser"
 msgstr ""
 
 msgid "Close navigation"
+msgstr ""
+
+msgid "Closes at (UTC)"
+msgstr ""
+
+msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000."
 msgstr ""
 
 msgid "Code block language"
@@ -1511,6 +1520,9 @@ msgstr ""
 msgid "Latest updates"
 msgstr ""
 
+msgid "Leave blank for no schedule or limit. Saved answers do not reserve a response slot."
+msgstr ""
+
 msgid "Light"
 msgstr ""
 
@@ -2191,6 +2203,9 @@ msgstr ""
 msgid "Open navigation"
 msgstr ""
 
+msgid "Opens at (UTC)"
+msgstr ""
+
 msgid "Operation recovery is unavailable. Enable session storage and reload."
 msgstr ""
 
@@ -2438,6 +2453,9 @@ msgid "Preview URL"
 msgstr ""
 
 msgid "Preview and export PDF"
+msgstr ""
+
+msgid "Preview ignores the schedule and response limit."
 msgstr ""
 
 msgid "Preview is available after publishing"
@@ -2696,6 +2714,9 @@ msgid "Resolve these field issues before publishing."
 msgstr ""
 
 msgid "Respondent preview"
+msgstr ""
+
+msgid "Response availability"
 msgstr ""
 
 msgid "Response details"
@@ -3553,6 +3574,15 @@ msgstr ""
 msgid "This form changed while you were completing it. Reload the form, review the latest questions, and submit again."
 msgstr ""
 
+msgid "This form has reached its response limit. Your answers are still here."
+msgstr ""
+
+msgid "This form is closed. Your answers are still here."
+msgstr ""
+
+msgid "This form is not accepting responses yet. Your answers are still here."
+msgstr ""
+
 msgid "This form is not available."
 msgstr ""
 
@@ -3626,6 +3656,9 @@ msgid "Too many recent forms. Retry this request later."
 msgstr ""
 
 msgid "Top level"
+msgstr ""
+
+msgid "Total response limit"
 msgstr ""
 
 msgid "Translate"

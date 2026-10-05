@@ -25,7 +25,7 @@ const actor: FormsActor = {
 const schema: FieldSchemaDefinition = {
   context_key: 'form', schema_key: 'form-example', revision: 'A'.repeat(43), groups: [],
 };
-const form: FormDefinition = {
+const form: FormDefinition = { opens_at: null, closes_at: null, response_limit: null,
   id: '7', name: 'Example', view_count: 0, status: 'published', description: '',
   submit_label: 'Submit', confirmation_message: 'Received.', submission_count: 0,
   created_at: '2026-08-22T00:00:00.000Z', updated_at: '2026-08-22T00:00:00.000Z',
@@ -151,7 +151,7 @@ test('starter inventory and creation require active plugin and create/view autho
 
 test('authorizes publish separately from ordinary edits', async () => {
   const { instance, actions } = service(repository());
-  await instance.replace(tenant, actor, '7', {
+  await instance.replace(tenant, actor, '7', { opens_at: null, closes_at: null, response_limit: null,
     name: 'Example', status: 'published', description: '',
     submit_label: 'Submit', confirmation_message: 'Received.',
     revision: 'B'.repeat(43), schema,
@@ -173,7 +173,7 @@ test('checks the shared field contract before publishing', async () => {
       throw new Error('unsupported schema');
     },
   });
-  await assert.rejects(instance.replace(tenant, actor, '7', {
+  await assert.rejects(instance.replace(tenant, actor, '7', { opens_at: null, closes_at: null, response_limit: null,
     name: 'Example', status: 'published', description: '',
     submit_label: 'Submit', confirmation_message: 'Received.',
     revision: form.revision, schema,
