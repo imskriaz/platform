@@ -78,12 +78,14 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const saveInFlight = useRef(false);
   latestDraft.current = draft;
   useEffect(() => {
-    try {
-      const value = JSON.parse(window.localStorage.getItem('platform.form-builder.recent-fields') ?? '[]');
-      if (Array.isArray(value)) setRecentFieldKeys(value.filter((key): key is string => typeof key === 'string').slice(0, 5));
-      const favorites = JSON.parse(window.localStorage.getItem('platform.form-builder.favorite-fields') ?? '[]');
-      if (Array.isArray(favorites)) setFavoriteFieldKeys(favorites.filter((key): key is string => typeof key === 'string').slice(0, 20));
-    } catch { setRecentFieldKeys([]); }
+    const readKeys = (storageKey: string, maximum: number) => {
+      try {
+        const value: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? '[]');
+        return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string').slice(0, maximum) : [];
+      } catch { return []; }
+    };
+    setRecentFieldKeys(readKeys('platform.form-builder.recent-fields', 5));
+    setFavoriteFieldKeys(readKeys('platform.form-builder.favorite-fields', 20));
   }, []);
   const rememberRecentField = (key: string) => setRecentFieldKeys((current) => {
     const next = [key, ...current.filter((item) => item !== key)].slice(0, 5);
