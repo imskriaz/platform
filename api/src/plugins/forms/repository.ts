@@ -369,6 +369,14 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     });
   }
 
+  deleteDraft(tenant: TenantContext, context: FormsRequestContext, formId: string, draftId: string): Promise<boolean> {
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      if (!await formById(client, tenant, formId)) throw new FormNotFoundError();
+      const result = await client.query('DELETE FROM form_draft WHERE id=$4::BIGINT AND network_id=$1::BIGINT AND site_id=$2::BIGINT AND form_id=$3::BIGINT', [tenant.network_id, tenant.site_id, formId, draftId]);
+      return (result.rowCount ?? 0) > 0;
+    });
+  }
+
   getSubmission(
     tenant: TenantContext,
     context: FormsRequestContext,

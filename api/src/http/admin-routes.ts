@@ -132,7 +132,7 @@ type AdminOperation =
   | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
-  | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'listAdminFormDrafts' | 'getAdminFormSubmission' | 'deleteAdminFormSubmission' | 'getAdminFormSubmissionAudit'
+  | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'listAdminFormDrafts' | 'deleteAdminFormDraft' | 'getAdminFormSubmission' | 'deleteAdminFormSubmission' | 'getAdminFormSubmissionAudit'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
@@ -468,6 +468,9 @@ export async function routeAdminOperation(
         ));
       case 'listAdminFormDrafts':
         return jsonResponse(await runtime.forms.listDrafts(tenant, formsActor(principal), pathParameters.formId ?? '', formsPageQuery(request)));
+      case 'deleteAdminFormDraft':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.deleteDraft(tenant, formsActor(principal), pathParameters.formId ?? '', pathParameters.draftId ?? ''));
       case 'deleteAdminFormSubmission':
         assertNoQuery(request);
         return jsonResponse(await runtime.forms.redactSubmission(

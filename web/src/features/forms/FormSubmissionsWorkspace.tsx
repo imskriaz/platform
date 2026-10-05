@@ -15,7 +15,7 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissionAudit, useFormSubmissions, useFormDrafts, useRedactFormSubmission } from './hooks';
+import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissionAudit, useFormSubmissions, useFormDrafts, useDeleteFormDraft, useRedactFormSubmission } from './hooks';
 import { getFormSubmission, listFormSubmissions } from './api';
 import { formatSubmissionTime } from './model';
 import type { FormDefinition, FormSubmissionDetail, FormSubmissionSummary, FormDraftSummary } from './types';
@@ -63,12 +63,13 @@ function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: 
   },
 ]; }
 
-function draftColumns(__: ReturnType<typeof useAdminTranslations>): AdminListColumn<FormDraftSummary>[] { return [
+function draftColumns(__: ReturnType<typeof useAdminTranslations>, onDelete: (id: string) => void): AdminListColumn<FormDraftSummary>[] { return [
   { key: 'updated', header: 'Last saved', primary: true, render: (draft) => formatSubmissionTime(draft.updated_at) },
   { key: 'owner', header: 'Member', render: (draft) => draft.owner_user_id },
   { key: 'answers', header: 'Saved answers', render: (draft) => draft.answer_count },
   { key: 'expires', header: 'Expires', render: (draft) => formatSubmissionTime(draft.expires_at) },
   { key: 'state', header: 'State', render: () => <span className="text-[var(--text-secondary)]">{__('In progress')}</span> },
+  { key: 'actions', header: 'Actions', kind: 'actions', align: 'end', render: (draft) => <Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" onClick={() => onDelete(draft.id)}>{__('Delete')}</Button> },
 ]; }
 
 export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
@@ -94,6 +95,8 @@ function FormResponses({ formId }: { formId: string }) {
   const form = useAdminForm(formId);
   const submissions = useFormSubmissions(formId, { limit: pageSize, offset, search: search.trim() || undefined }, !showingDrafts);
   const drafts = useFormDrafts(formId, { limit: pageSize, offset, search: search.trim() || undefined }, showingDrafts);
+  const deleteDraft = useDeleteFormDraft();
+  const [draftDeleteTarget, setDraftDeleteTarget] = useState('');
   useEffect(() => { setOffset(0); setSearch(''); }, [showingDrafts]);
   const detail = useFormSubmission(formId, selectedKey);
   const redact = useRedactFormSubmission();
@@ -179,7 +182,7 @@ function FormResponses({ formId }: { formId: string }) {
         <ErrorState title={__('Partial entries unavailable')} onRetry={() => drafts.refetch()} />
       ) : drafts.data?.items.length === 0 ? (
         <AdminListEmpty title="No partial entries" description="Saved responses appear here while members continue a form." />
-      ) : <><AdminListTable listId="form-drafts" caption={__('Partial entries for {name}', { name: form.data?.name ?? __('this form') })} items={drafts.data?.items ?? []} getRowKey={(draft) => draft.id} columns={draftColumns(__)} className="min-w-[620px]" /><AdminListBottomControls><AdminListPagination embedded label="Partial entries" limit={pageSize} offset={offset} total={drafts.data?.page.total ?? 0} onOffsetChange={setOffset} /></AdminListBottomControls></>
+      ) : <><AdminListTable listId="form-drafts" caption={__('Partial entries for {name}', { name: form.data?.name ?? __('this form') })} items={drafts.data?.items ?? []} getRowKey={(draft) => draft.id} columns={draftColumns(__, setDraftDeleteTarget)} className="min-w-[620px]" /><AdminListBottomControls><AdminListPagination embedded label="Partial entries" limit={pageSize} offset={offset} total={drafts.data?.page.total ?? 0} onOffsetChange={setOffset} /></AdminListBottomControls></>
       : submissions.error ? (
         <ErrorState title={__('Responses unavailable')} onRetry={() => submissions.refetch()} />
       ) : submissions.data?.items.length === 0 ? (
@@ -215,6 +218,13 @@ function FormResponses({ formId }: { formId: string }) {
               onSettled: () => { if (redactAbort.current === controller) redactAbort.current = undefined; },
             });
           }}>{__(redact.isPending ? 'Redacting…' : 'Redact response')}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={draftDeleteTarget !== ''} onOpenChange={(next) => !next && !deleteDraft.isPending && setDraftDeleteTarget('')}>
+        <DialogContent closeDisabled={deleteDraft.isPending}>
+          <DialogHeader><DialogTitle>{__('Delete partial entry?')}</DialogTitle><DialogDescription>{__('This removes the saved answers and resume link. The member can start a new saved response.')}</DialogDescription></DialogHeader>
+          {deleteDraft.error && <p role="alert" className="px-4 text-sm text-[var(--danger)]">{__('The partial entry could not be deleted. Retry to check its current state.')}</p>}
+          <DialogFooter><Button type="button" variant="outline" disabled={deleteDraft.isPending} onClick={() => setDraftDeleteTarget('')}>{__('Cancel')}</Button><Button type="button" variant="outline" className="text-[var(--danger)]" disabled={deleteDraft.isPending} onClick={() => { const target = draftDeleteTarget; deleteDraft.mutate({ formId, draftId: target }, { onSuccess: () => setDraftDeleteTarget('') }); }}>{__(deleteDraft.isPending ? 'Deleting…' : 'Delete partial entry')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </AdminWorkspace>

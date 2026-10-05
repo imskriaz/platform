@@ -12,6 +12,7 @@ import {
   listForms,
   listFormSubmissions,
   listFormDrafts,
+  deleteFormDraft,
   getFormSubmission,
   redactFormSubmission,
   getFormSubmissionAudit,
@@ -83,6 +84,14 @@ export function useFormSubmissions(formId: string, page: { limit: number; offset
 
 export function useFormDrafts(formId: string, page: { limit: number; offset: number; search?: string }, enabled = true) {
   return useQuery<FormDraftPage, Error>({ queryKey: formQueryKeys.drafts(formId, page.limit, page.offset, page.search ?? ''), queryFn: ({ signal }) => listFormDrafts(formId, page, signal), enabled: enabled && formId !== '' });
+}
+
+export function useDeleteFormDraft() {
+  const queryClient = useQueryClient();
+  return useMutation<{ deleted: true }, Error, { formId: string; draftId: string; signal?: AbortSignal }>({
+    mutationFn: ({ formId, draftId, signal }) => deleteFormDraft(formId, draftId, signal),
+    onSettled: (_result, _error, variables) => { queryClient.invalidateQueries({ queryKey: ['forms', 'admin', variables.formId, 'drafts'] }); },
+  });
 }
 
 export function useFormSubmission(formId: string, submissionKey: string) {

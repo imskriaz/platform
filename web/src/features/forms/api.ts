@@ -114,6 +114,12 @@ export async function listFormDrafts(formId: string, page: { limit: number; offs
   return result;
 }
 
+export async function deleteFormDraft(formId: string, draftId: string, signal?: AbortSignal): Promise<{ deleted: true }> {
+  const result = await request<{ deleted: true }>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE', signal });
+  if (!result || result.deleted !== true) throw new FormApiError(0, 'invalid_response');
+  return result;
+}
+
 export async function redactFormSubmission(formId: string, submissionKey: string, signal?: AbortSignal): Promise<{ state: 'redacted' }> {
   const result = await request<{ state: 'redacted' }>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionKey)}`, { method: 'DELETE', signal });
   if (!result || result.state !== 'redacted') throw new FormApiError(0, 'invalid_response');

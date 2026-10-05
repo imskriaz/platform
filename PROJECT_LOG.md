@@ -434,3 +434,8 @@ yet. Database RLS, rendered four-width acceptance and full gates remain open.
 Migration smoke applied 00096 in a disposable PostgreSQL database and reset it
 cleanly. Draft-summary SQL, service, API transport, focused Web tests and Web
 types pass; full API regression remains 1175 passed with 39 environment skips.
+Migration 00097 adds capability-scoped admin deletion for in-progress drafts.
+The delete route validates the numeric draft identity, removes only the exact
+Site/Form row, and returns a safe not-found result without reading answers or
+resume tokens. Full API regression remains 1175 passed with 39 skips; focused
+Web cleanup flow and generated OpenAPI operation pass.

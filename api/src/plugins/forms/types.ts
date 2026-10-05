@@ -352,6 +352,7 @@ export interface FormsRepositoryContract {
     page: FormsPageInput,
   ): Promise<FormSubmissionPage>;
   listDrafts(tenant: TenantContext, context: FormsRequestContext, formId: string, page: FormsPageInput): Promise<FormDraftPage>;
+  deleteDraft(tenant: TenantContext, context: FormsRequestContext, formId: string, draftId: string): Promise<boolean>;
   getSubmission(
     tenant: TenantContext,
     context: FormsRequestContext,

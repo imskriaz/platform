@@ -10,6 +10,7 @@ import {
   InvalidFormInputError,
   FormCreationConflictError,
   FormSubmissionNotFoundError,
+  FormDraftNotFoundError,
 } from './errors.ts';
 import type {
   FormDefinition,
@@ -339,6 +340,14 @@ export class FormsService {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.submissions', 'view');
     return this.#repository.listDrafts(tenant, adminRequestContext(tenant, actor), formId(rawFormId), formsPageInput(page.limit, page.offset, page.search));
+  }
+
+  async deleteDraft(tenant: TenantContext, actor: FormsActor, rawFormId: string, rawDraftId: unknown): Promise<{ deleted: true }> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.submissions', 'redact');
+    if (typeof rawDraftId !== 'string' || !/^[1-9][0-9]{0,18}$/u.test(rawDraftId)) throw new InvalidFormInputError();
+    if (!await this.#repository.deleteDraft(tenant, adminRequestContext(tenant, actor), formId(rawFormId), rawDraftId)) throw new FormDraftNotFoundError();
+    return { deleted: true };
   }
 
   async getSubmission(

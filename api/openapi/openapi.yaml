@@ -1086,6 +1086,30 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/{formId}/drafts/{draftId}:
+    delete:
+      operationId: deleteAdminFormDraft
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - name: draftId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+      responses:
+        '200':
+          description: Partial entry deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties: {deleted: {type: boolean, enum: [true]}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/forms/{formId}/submissions/{submissionKey}:
     get:
       operationId: getAdminFormSubmission
