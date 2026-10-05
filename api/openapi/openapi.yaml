@@ -957,6 +957,7 @@ paths:
         '503': {$ref: '#/components/responses/Error'}
     post:
       operationId: createAdminFormTemplate
+      description: Identical owner-scoped name, description and schema retries return the saved template. Changed same-name payloads conflict; each owner can retain at most 97 custom templates per Site.
       security: [{sessionCookie: []}, {bearerAuth: []}]
       requestBody:
         required: true
@@ -973,6 +974,8 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /admin/forms/creations/{commandKey}:
     get:

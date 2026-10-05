@@ -19,3 +19,5 @@ export class InvalidStoredFormError extends Error {}
 export class FormReceiptUnavailableError extends Error {}
 export class FormCreationConflictError extends Error {}
 export class FormCreationCapacityError extends Error {}
+export class FormTemplateConflictError extends Error {}
+export class FormTemplateCapacityError extends Error {}

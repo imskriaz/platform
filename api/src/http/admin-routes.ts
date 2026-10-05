@@ -72,7 +72,7 @@ import {
   ProfileInactiveError,
 } from '../plugins/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
-import { FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '../plugins/forms/index.ts';
+import { FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormTemplateConflictError, FormTemplateCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '../plugins/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 import {
   InvalidNotificationError,
@@ -962,6 +962,8 @@ export async function routeAdminOperation(
     if (error instanceof FormRevisionConflictError) return apiError(409, 'form_conflict', 'This form changed. Refresh and try again.');
     if (error instanceof FormCreationConflictError) return apiError(409,'form_creation_conflict','This form creation command expired or conflicts with an accepted command.');
     if (error instanceof FormCreationCapacityError) return apiError(429,'form_creation_capacity','Too many recent form creations. Wait for command expiry before starting another form.');
+    if (error instanceof FormTemplateConflictError) return apiError(409, 'form_template_conflict', 'A different template already uses this name.');
+    if (error instanceof FormTemplateCapacityError) return apiError(429, 'form_template_capacity', 'Remove an unused template before saving another.');
     if (error instanceof NotificationRevisionConflictError) return apiError(409, 'revision_conflict', 'The channel settings changed. Refresh and try again.');
     if (error instanceof InvalidNotificationError) return apiError(400, 'invalid_channel_configuration', 'Check the channel settings and try again.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');

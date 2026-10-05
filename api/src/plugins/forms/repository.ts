@@ -17,6 +17,8 @@ import {
   FormDraftExpiredError,
   FormDraftConflictError,
   FormUnavailableError,
+  FormTemplateConflictError,
+  FormTemplateCapacityError,
 } from './errors.ts';
 import {
   databaseCount,
@@ -125,11 +127,29 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     if (!owner) return Promise.reject(new FormsForbiddenError());
     const key = `user-${randomUUID()}`;
     return this.#runTransaction(context.transactionContext, async (client) => {
-      const result = await client.query<{ template_key: string; name: string; description: string }>(`
+      const scope = [tenant.network_id, tenant.site_id, owner];
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-template:${scope.join(':')}`]);
+      const existing = await client.query<{ template_key: string; name: string; description: string; matches: boolean }>(`
+        SELECT template_key, name, description, (description=$5 AND schema=$6::JSONB) AS matches
+        FROM form_template WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND owner_user_id=$3::BIGINT AND name=$4
+      `, [...scope, input.name, input.description, JSON.stringify(input.schema)]);
+      if (existing.rows[0]) {
+        const row = existing.rows[0];
+        if (!row.matches) throw new FormTemplateConflictError();
+        return templateSummary({ key: row.template_key, label: row.name, description: row.description, schema: input.schema, custom: true });
+      }
+      let result;
+      try { result = await client.query<{ template_key: string; name: string; description: string }>(`
         INSERT INTO form_template (network_id, site_id, owner_user_id, template_key, name, description, schema)
         VALUES ($1::BIGINT,$2::BIGINT,$3::BIGINT,$4,$5,$6,$7::JSONB)
         RETURNING template_key, name, description
-      `, [tenant.network_id, tenant.site_id, owner, key, input.name, input.description, JSON.stringify(input.schema)]);
+      `, [...scope, key, input.name, input.description, JSON.stringify(input.schema)]); }
+      catch (error) {
+        const failure = error as { code?: string; constraint?: string };
+        if (failure.code === 'P0001' && failure.constraint === 'form_template_capacity') throw new FormTemplateCapacityError();
+        if (failure.code === '23505' && failure.constraint === 'form_template_name_unique') throw new FormTemplateConflictError();
+        throw error;
+      }
       const row = result.rows[0];
       if (!row) throw new Error('PostgreSQL did not return the saved Form template.');
       return templateSummary({ key: row.template_key, label: row.name, description: row.description, schema: input.schema, custom: true });

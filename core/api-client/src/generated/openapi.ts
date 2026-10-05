@@ -878,6 +878,7 @@ export interface paths {
         };
         get: operations["listAdminFormTemplates"];
         put?: never;
+        /** @description Identical owner-scoped name, description and schema retries return the saved template. Changed same-name payloads conflict; each owner can retain at most 97 custom templates per Site. */
         post: operations["createAdminFormTemplate"];
         delete?: never;
         options?: never;
@@ -8058,6 +8059,8 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

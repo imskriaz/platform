@@ -99,16 +99,14 @@ export class FormsService {
   async saveTemplate(tenant: TenantContext, actor: FormsActor, rawInput: unknown): Promise<FormTemplateSummary> {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.definitions', 'create');
-    const save = this.#repository.saveTemplate;
-    if (!save) throw new FormsForbiddenError();
-    return save(tenant, adminRequestContext(tenant, actor), saveFormTemplateInput(rawInput));
+    if (!this.#repository.saveTemplate) throw new FormsForbiddenError();
+    return this.#repository.saveTemplate(tenant, adminRequestContext(tenant, actor), saveFormTemplateInput(rawInput));
   }
 
   async deleteTemplate(tenant: TenantContext, actor: FormsActor, rawKey: unknown): Promise<{ deleted: true }> {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.definitions', 'create');
-    const remove = this.#repository.deleteTemplate;
-    if (!remove || !remove(tenant, adminRequestContext(tenant, actor), formTemplateKey(rawKey))) throw new FormNotFoundError();
+    if (!this.#repository.deleteTemplate || !await this.#repository.deleteTemplate(tenant, adminRequestContext(tenant, actor), formTemplateKey(rawKey))) throw new FormNotFoundError();
     return { deleted: true };
   }
 

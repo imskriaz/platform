@@ -209,15 +209,6 @@ msgstr ""
 msgid "Add fields"
 msgstr ""
 
-msgid "Recent fields"
-msgstr ""
-
-msgid "Favorite field"
-msgstr ""
-
-msgid "Remove favorite field"
-msgstr ""
-
 msgid "Add from Marketplace"
 msgstr ""
 
@@ -1145,7 +1136,13 @@ msgstr ""
 msgid "Delete row {number}"
 msgstr ""
 
+msgid "Delete saved template"
+msgstr ""
+
 msgid "Delete this file permanently?"
+msgstr ""
+
+msgid "Delete this reusable template?"
 msgstr ""
 
 msgid "Delete {label}"
@@ -1158,6 +1155,9 @@ msgid "Delete {roles}?"
 msgstr ""
 
 msgid "Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted."
+msgstr ""
+
+msgid "Deleting template…"
 msgstr ""
 
 msgid "Deleting…"
@@ -1443,6 +1443,9 @@ msgid "Failed"
 msgstr ""
 
 msgid "False"
+msgstr ""
+
+msgid "Favorite field"
 msgstr ""
 
 msgid "Featured media"
@@ -3094,6 +3097,9 @@ msgstr ""
 msgid "Reading"
 msgstr ""
 
+msgid "Recent fields"
+msgstr ""
+
 msgid "Recipients"
 msgstr ""
 
@@ -3197,6 +3203,9 @@ msgid "Remove cover image"
 msgstr ""
 
 msgid "Remove element"
+msgstr ""
+
+msgid "Remove favorite field"
 msgstr ""
 
 msgid "Remove featured media"
@@ -3451,6 +3460,12 @@ msgstr ""
 msgid "Save and continue"
 msgstr ""
 
+msgid "Save as reusable template"
+msgstr ""
+
+msgid "Save as template"
+msgstr ""
+
 msgid "Save blocks"
 msgstr ""
 
@@ -3472,7 +3487,13 @@ msgstr ""
 msgid "Save setting"
 msgstr ""
 
+msgid "Save template"
+msgstr ""
+
 msgid "Save this content as a draft before adding featured media."
+msgstr ""
+
+msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
 msgstr ""
 
 msgid "Saved answers"
@@ -4045,6 +4066,9 @@ msgstr ""
 msgid "Template"
 msgstr ""
 
+msgid "Template name"
+msgstr ""
+
 msgid "Templates could not be loaded. You can create a blank form or retry."
 msgstr ""
 
@@ -4196,6 +4220,9 @@ msgid "The slug is the URL-friendly version of the name."
 msgstr ""
 
 msgid "The subscription could not be updated."
+msgstr ""
+
+msgid "The template could not be saved. Try again."
 msgstr ""
 
 msgid "Theme"
@@ -5017,29 +5044,3 @@ msgstr ""
 msgid "{visible}/{total} loaded"
 msgstr ""
 
-msgid "Save as template"
-msgstr ""
-
-msgid "Save as reusable template"
-msgstr ""
-
-msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
-msgstr ""
-
-msgid "Template name"
-msgstr ""
-
-msgid "Save template"
-msgstr ""
-
-msgid "The template could not be saved. Try again."
-msgstr ""
-
-msgid "Delete this reusable template?"
-msgstr ""
-
-msgid "Deleting template…"
-msgstr ""
-
-msgid "Delete saved template"
-msgstr ""

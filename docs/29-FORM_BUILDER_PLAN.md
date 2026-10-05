@@ -86,7 +86,10 @@ Current behavior and remaining gaps:
    Retention, scoped answer redaction and append-only audit history are
    accepted through migration94, with scoped deletion, immutable headers, replay
    protection, bounded retention batches and rendered recovery checks.
-   User-defined reusable presets remain open.
+   Owner-scoped reusable templates now save durable JSON schemas and create
+   independent drafts. Identical save retries recover the saved template;
+   changed same-name definitions conflict. PostgreSQL serializes admission at
+   97 custom templates per Site/owner so all retained templates fit the picker.
 7. The form switcher now uses a debounced server-side search instead of
    filtering only its first 100 loaded forms. Save conflicts now expose a
    reload-server-version action; a side-by-side compare remains future work.

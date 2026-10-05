@@ -66,6 +66,7 @@ try {
     await assertManagedChannelStateBoundary(target);
     await assertLongTermIntegrity(target);
     await assertMembershipExpiry(target);
+    await assertFormTemplateAdmission(target);
     await target.query('BEGIN');
     await target.query("SELECT set_config('app.is_platform_admin', 'true', true)");
     const result = await target.query(`
@@ -102,6 +103,35 @@ try {
   await maintenance.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=$1 AND pid<>pg_backend_pid()', [databaseName]);
   await maintenance.query(`DROP DATABASE IF EXISTS "${databaseName}"`);
   await maintenance.end();
+}
+
+async function assertFormTemplateAdmission(client) {
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    const site = (await client.query('SELECT id::TEXT, network_id::TEXT FROM sites ORDER BY id LIMIT 1')).rows[0];
+    const owner = (await client.query("INSERT INTO users(email,display_name) VALUES($1,'Template smoke') RETURNING id::TEXT", [`template-${randomUUID()}@example.test`])).rows[0].id;
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query("SELECT set_config('app.is_platform_admin','false',true), set_config('app.network_id',$1,true), set_config('app.site_id',$2,true), set_config('app.user_id',$3,true)", [site.network_id, site.id, owner]);
+    await client.query(`INSERT INTO form_template(network_id,site_id,owner_user_id,template_key,name,schema)
+      SELECT $1,$2,$3,'user-' || gen_random_uuid()::TEXT,'Template ' || n::TEXT,'{}'::JSONB FROM generate_series(1,97) n`, [site.network_id, site.id, owner]);
+    await client.query('SAVEPOINT capacity');
+    let rejected = false;
+    try {
+      await client.query("INSERT INTO form_template(network_id,site_id,owner_user_id,template_key,name,schema) VALUES($1,$2,$3,$4,'Overflow','{}')", [site.network_id, site.id, owner, `user-${randomUUID()}`]);
+    } catch (error) { if (error.code !== 'P0001' || error.constraint !== 'form_template_capacity') throw error; rejected = true; }
+    await client.query('ROLLBACK TO SAVEPOINT capacity');
+    if (!rejected) throw new Error('Form template capacity was not enforced.');
+    await client.query("SELECT set_config('app.user_id','',true)");
+    if ((await client.query('SELECT id FROM form_template WHERE network_id=$1 AND site_id=$2', [site.network_id, site.id])).rowCount !== 0) throw new Error('Form templates escaped owner RLS.');
+    await client.query("SELECT set_config('app.user_id',$1,true)", [owner]);
+    await client.query("DELETE FROM form_template WHERE network_id=$1 AND site_id=$2 AND owner_user_id=$3 AND name='Template 1'", [site.network_id, site.id, owner]);
+    await client.query("INSERT INTO form_template(network_id,site_id,owner_user_id,template_key,name,schema) VALUES($1,$2,$3,$4,'Replacement','{}')", [site.network_id, site.id, owner, `user-${randomUUID()}`]);
+    const count = await client.query('SELECT COUNT(*)::INTEGER AS total FROM form_template WHERE network_id=$1 AND site_id=$2 AND owner_user_id=$3', [site.network_id, site.id, owner]);
+    if (count.rows[0].total !== 97) throw new Error('Form template inventory admission changed existing data.');
+    const rls = await client.query("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid='form_template'::regclass");
+    if (!rls.rows[0].relrowsecurity || !rls.rows[0].relforcerowsecurity) throw new Error('Form template RLS is not forced.');
+  } finally { await client.query('ROLLBACK'); }
 }
 
 async function assertNearestAncestorResolution(client) {

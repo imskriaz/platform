@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFieldDefinition, type FieldAudienceContext, type FieldSchemaDefinition } from '@platform/field';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
-import { FormsForbiddenError,FormCreationConflictError,InvalidFormInputError } from './errors.ts';
+import { FormsForbiddenError,FormCreationConflictError,FormNotFoundError,InvalidFormInputError } from './errors.ts';
 import { FormsService } from './service.ts';
 import { createFormsHooks } from './hooks.ts';
 import type {
@@ -31,6 +31,27 @@ const form: FormDefinition = { opens_at: null, closes_at: null, response_limit: 
   created_at: '2026-08-22T00:00:00.000Z', updated_at: '2026-08-22T00:00:00.000Z',
   schema, revision: 'B'.repeat(43),
 };
+
+test('template service preserves repository receiver and waits for delete settlement', async () => {
+  const key = 'user-550e8400-e29b-41d4-a716-446655440000';
+  let removed = false; let failure: Error | undefined;
+  const repo = repository({
+    async saveTemplate(_tenant, _context, input) {
+      assert.equal(this, repo);
+      return { key, label: input.name, description: input.description, field_count: 0, custom: true };
+    },
+    async deleteTemplate() { assert.equal(this, repo); await Promise.resolve(); if (failure) throw failure; return removed; },
+  });
+  const instance = service(repo).instance;
+  assert.equal((await instance.saveTemplate(tenant, actor, { name: 'Saved', description: '', schema })).key, key);
+  await assert.rejects(instance.deleteTemplate(tenant, actor, key), FormNotFoundError);
+  removed = true;
+  assert.deepEqual(await instance.deleteTemplate(tenant, actor, key), { deleted: true });
+  failure = new Error('Deletion storage failed');
+  await assert.rejects(instance.deleteTemplate(tenant, actor, key), (error: unknown) => error === failure);
+  await assert.rejects(service(repo, { allowed: false }).instance.saveTemplate(tenant, actor, { name: 'Saved', description: '', schema }), FormsForbiddenError);
+  await assert.rejects(service(repo, { allowed: false }).instance.deleteTemplate(tenant, actor, key), FormsForbiddenError);
+});
 
 function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepositoryContract {
   return {

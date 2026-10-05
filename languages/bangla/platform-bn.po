@@ -5018,29 +5018,30 @@ msgstr "আংশিক এন্ট্রি মুছতে পারা য�
 
 msgid "This removes the saved answers and resume link. The member can start a new saved response."
 msgstr "এতে সংরক্ষিত উত্তর ও পুনরায় চালুর লিংক মুছে যাবে। সদস্য নতুন সংরক্ষিত উত্তর শুরু করতে পারবেন।"
+
 msgid "Save as template"
-msgstr ""
+msgstr "টেমপ্লেট হিসেবে সংরক্ষণ করুন"
 
 msgid "Save as reusable template"
-msgstr ""
+msgstr "পুনরায় ব্যবহারযোগ্য টেমপ্লেট হিসেবে সংরক্ষণ করুন"
 
 msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
-msgstr ""
+msgstr "ভবিষ্যতের ফর্মের জন্য এই যাচাইকৃত ক্ষেত্র বিন্যাস সংরক্ষণ করুন। এই সাইটে শুধু আপনার অ্যাকাউন্ট এটি ব্যবহার করতে পারবে।"
 
 msgid "Template name"
-msgstr ""
+msgstr "টেমপ্লেটের নাম"
 
 msgid "Save template"
-msgstr ""
+msgstr "টেমপ্লেট সংরক্ষণ করুন"
 
 msgid "The template could not be saved. Try again."
-msgstr ""
+msgstr "টেমপ্লেট সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
 
 msgid "Delete this reusable template?"
-msgstr ""
+msgstr "এই পুনরায় ব্যবহারযোগ্য টেমপ্লেট মুছবেন?"
 
 msgid "Deleting template…"
-msgstr ""
+msgstr "টেমপ্লেট মুছে ফেলা হচ্ছে…"
 
 msgid "Delete saved template"
-msgstr ""
+msgstr "সংরক্ষিত টেমপ্লেট মুছুন"

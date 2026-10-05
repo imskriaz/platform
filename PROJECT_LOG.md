@@ -1,5 +1,34 @@
 # Current coordination
 
+## Template recovery correction
+
+Root owns migration99, Forms repository/errors/template tests, admin error mapping,
+OpenAPI/generated template responses and this log. Identical save retries must
+return the owner-scoped template; changed same-name payloads conflict. Database
+admission serializes concurrent saves and bounds custom templates to the 97
+items exposed beside the three starter templates. Existing data is preserved.
+Audit includes lost replies, retries at capacity, cross-owner/Site isolation,
+concurrency, missing owners and transaction failure. Offline/reconnect remain
+explicit browser retries; no queue, file store or background lifetime is added.
+Respondent attachments remain the next unimplemented capability, not completion.
+Root also owns the template Bangla catalog entries and generated MO: full
+regression exposed a missing PO separator and empty translations from the
+preceding milestone. Migration smoke uses both owner/runtime logins and passes99.
+Root owns the migration-smoke template admission probe for actual PostgreSQL
+capacity, owner isolation, forced RLS and deletion/re-admission acceptance.
+Root owns template service methods/tests: save/delete detached their repository
+receiver and delete omitted await, allowing false success and unhandled failure.
+Focused33, root68 and full workspace regression pass. Final API1185 passes with
+39 existing environment skips; Web427 passes. Root types/lint, refreshed API
+types, OpenAPI226/226 and generated-client drift pass. Migration smoke99 passes
+with actual runtime capacity/RLS/delete-re-admission checks. Isolated client/server
+build passes under ignored output/template-verify; the live dev bundle is untouched.
+Language packaging initially failed on the preceding milestone's malformed PO;
+separator, Bangla translations and generated catalogs are corrected and accepted.
+No UI composition changed; new rendered template save/reload and concurrent
+last-slot acceptance remain open alongside respondent attachments/provider feeds.
+The full Forms goal remains active; these results do not establish its completion.
+
 ## Active stale-draft recovery API claim
 
 draft_recovery_audit owns migration93, Forms types/repository/service/runtime,
