@@ -37,7 +37,7 @@ import {
 } from './form-records.ts';
 import { storeSubmission } from './submission-persistence.ts';
 import { submissionSummaries } from './submission-summaries.ts';
-import { duplicateSavedForm } from './duplication.ts';
+import { duplicateSavedForm, independentGroups } from './duplication.ts';
 import { getFormCreationCommand,runFormCreationCommand } from './creation-commands.ts';
 import { formStarterTemplate, listFormStarterTemplates } from './starter-templates.ts';
 import { submissionConfirmation } from './submission-confirmation.ts';
@@ -440,7 +440,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     const row = result.rows[0];
     if (!row) throw new InvalidFormInputError();
     assertStoredFormSchema(row.schema);
-    return { groups: row.schema.groups as FieldGroupDefinition[], description: row.description };
+    return { groups: independentGroups(row.schema.groups), description: row.description };
   }
 
   deleteDraft(tenant: TenantContext, context: FormsRequestContext, formId: string, draftId: string): Promise<boolean> {

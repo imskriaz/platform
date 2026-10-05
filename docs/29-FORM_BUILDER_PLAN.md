@@ -90,6 +90,9 @@ Current behavior and remaining gaps:
    independent drafts. Identical save retries recover the saved template;
    changed same-name definitions conflict. PostgreSQL serializes admission at
    97 custom templates per Site/owner so all retained templates fit the picker.
+   Reuse removes source group/field IDs through the existing duplication contract.
+   Four-width rendered save/reload/reuse/delete and failure recovery pass;
+   PostgreSQL final-slot races and identical retries at capacity also pass.
 7. The form switcher now uses a debounced server-side search instead of
    filtering only its first 100 loaded forms. Save conflicts now expose a
    reload-server-version action; a side-by-side compare remains future work.

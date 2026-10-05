@@ -67,6 +67,7 @@ try {
     await assertLongTermIntegrity(target);
     await assertMembershipExpiry(target);
     await assertFormTemplateAdmission(target);
+    await assertConcurrentFormTemplateAdmission(target);
     await target.query('BEGIN');
     await target.query("SELECT set_config('app.is_platform_admin', 'true', true)");
     const result = await target.query(`
@@ -132,6 +133,52 @@ async function assertFormTemplateAdmission(client) {
     const rls = await client.query("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid='form_template'::regclass");
     if (!rls.rows[0].relrowsecurity || !rls.rows[0].relforcerowsecurity) throw new Error('Form template RLS is not forced.');
   } finally { await client.query('ROLLBACK'); }
+}
+
+async function assertConcurrentFormTemplateAdmission(client) {
+  const { PostgreSQLFormsRepository } = await import('../src/plugins/forms/repository.ts');
+  const { FormTemplateCapacityError, FormTemplateConflictError } = await import('../src/plugins/forms/errors.ts');
+  const schema = { context_key: 'form', schema_key: 'smoke-template', revision: 'A'.repeat(43), groups: [] };
+  let site, owner;
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin','true',true)");
+    site = (await client.query('SELECT id::TEXT, network_id::TEXT FROM sites ORDER BY id LIMIT 1')).rows[0];
+    owner = (await client.query("INSERT INTO users(email,display_name) VALUES($1,'Concurrent template smoke') RETURNING id::TEXT", [`template-race-${randomUUID()}@example.test`])).rows[0].id;
+    await client.query("SELECT set_config('app.network_id',$1,true),set_config('app.site_id',$2,true),set_config('app.user_id',$3,true)", [site.network_id, site.id, owner]);
+    await client.query(`INSERT INTO form_template(network_id,site_id,owner_user_id,template_key,name,schema)
+      SELECT $1,$2,$3,'user-' || gen_random_uuid()::TEXT,'Template ' || n::TEXT,$4::JSONB FROM generate_series(1,96) n`, [site.network_id, site.id, owner, JSON.stringify(schema)]);
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  const peers = [0, 1].map(() => new pg.Client({ connectionString: acceptanceURL.toString(), connectionTimeoutMillis: 5_000, statement_timeout: 15_000 }));
+  try {
+    await Promise.all(peers.map((peer) => peer.connect()));
+    const repositories = peers.map((peer) => new PostgreSQLFormsRepository({}, async (_context, operation) => {
+      await peer.query('BEGIN');
+      try {
+        await peer.query('SET LOCAL ROLE app_runtime');
+        await peer.query("SELECT set_config('app.is_platform_admin','false',true),set_config('app.network_id',$1,true),set_config('app.site_id',$2,true),set_config('app.user_id',$3,true)", [site.network_id, site.id, owner]);
+        const result = await operation(peer);
+        await peer.query('COMMIT');
+        return result;
+      } catch (error) { await peer.query('ROLLBACK'); throw error; }
+    }));
+    const tenant = { network_id: site.network_id, site_id: site.id };
+    const context = { transactionContext: { networkId: site.network_id, siteId: site.id, userId: owner } };
+    const results = await Promise.allSettled(repositories.map((repo, index) => repo.saveTemplate(tenant, context, { name: `Concurrent ${index}`, description: '', schema })));
+    const accepted = results.filter((result) => result.status === 'fulfilled');
+    const denied = results.filter((result) => result.status === 'rejected');
+    if (accepted.length !== 1 || denied.length !== 1 || !(denied[0].reason instanceof FormTemplateCapacityError)) throw new Error('Concurrent template saves did not enforce the final slot.');
+    const retry = { name: accepted[0].value.label, description: '', schema };
+    const recovered = await Promise.all(repositories.map((repo) => repo.saveTemplate(tenant, context, retry)));
+    if (recovered.some((value) => value.key !== accepted[0].value.key)) throw new Error('Concurrent template retries did not recover the same saved identity at capacity.');
+    let conflict = false;
+    try { await repositories[0].saveTemplate(tenant, context, { ...retry, description: 'Changed' }); }
+    catch (error) { if (!(error instanceof FormTemplateConflictError)) throw error; conflict = true; }
+    if (!conflict) throw new Error('Changed template retry did not conflict.');
+    const count = await repositories[0].listTemplates(tenant, context);
+    if (count.items.length !== 100) throw new Error('Concurrent admission hid or duplicated retained templates.');
+  } finally { await Promise.all(peers.map((peer) => peer.end())); }
 }
 
 async function assertNearestAncestorResolution(client) {

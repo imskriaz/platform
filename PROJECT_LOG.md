@@ -1,33 +1,28 @@
 # Current coordination
 
-## Template recovery correction
+## Verified reusable Form templates
 
-Root owns migration99, Forms repository/errors/template tests, admin error mapping,
-OpenAPI/generated template responses and this log. Identical save retries must
-return the owner-scoped template; changed same-name payloads conflict. Database
-admission serializes concurrent saves and bounds custom templates to the 97
-items exposed beside the three starter templates. Existing data is preserved.
-Audit includes lost replies, retries at capacity, cross-owner/Site isolation,
-concurrency, missing owners and transaction failure. Offline/reconnect remain
-explicit browser retries; no queue, file store or background lifetime is added.
-Respondent attachments remain the next unimplemented capability, not completion.
-Root also owns the template Bangla catalog entries and generated MO: full
-regression exposed a missing PO separator and empty translations from the
-preceding milestone. Migration smoke uses both owner/runtime logins and passes99.
-Root owns the migration-smoke template admission probe for actual PostgreSQL
-capacity, owner isolation, forced RLS and deletion/re-admission acceptance.
-Root owns template service methods/tests: save/delete detached their repository
-receiver and delete omitted await, allowing false success and unhandled failure.
-Focused33, root68 and full workspace regression pass. Final API1185 passes with
-39 existing environment skips; Web427 passes. Root types/lint, refreshed API
-types, OpenAPI226/226 and generated-client drift pass. Migration smoke99 passes
-with actual runtime capacity/RLS/delete-re-admission checks. Isolated client/server
-build passes under ignored output/template-verify; the live dev bundle is untouched.
-Language packaging initially failed on the preceding milestone's malformed PO;
-separator, Bangla translations and generated catalogs are corrected and accepted.
-No UI composition changed; new rendered template save/reload and concurrent
-last-slot acceptance remain open alongside respondent attachments/provider feeds.
-The full Forms goal remains active; these results do not establish its completion.
+Claims are handed back; root owns the remaining Forms inventory. Owner/Site
+JSON snapshots save/reload and create independent drafts. Template creation
+now reuses independentGroups to remove source group/field IDs, fixing the 503
+found by rendered acceptance without changing stored snapshots or field keys.
+Migration99 bounds custom inventory to97 beside three starter templates. Actual
+PostgreSQL races admit one final-slot save, reject the other, recover identical
+retries at capacity and reject changed payloads. Owner isolation, forced RLS,
+delete/re-admission and bounded inventory pass on the disposable smoke database.
+Full workspace regression passes; refreshed API1186 passes with39 existing
+environment skips, Web427 and focused11 pass. API types, OpenAPI226/226 and
+refreshed isolated client/server build pass; prior root types/lint/client gates
+remain unchanged. Rendered16 states at four widths pass save/reload, keyboard,
+conflict, partial-reply retry, offline cancellation, reuse and delete/reload.
+Desktop/mobile inspection confirms readability and no overflow; console/request
+checks pass. Owned notification-free drafts16–20 are archived; private templates
+are removed, contexts closed and no browser auth was saved. Evidence stays under
+ignored output/playwright. Dev launcher owns the single listener and readiness,
+info/login return200. Initial runtime stalls and the reproduced reuse failure
+are retained as evidence; the final acceptance run passes after the source fix.
+Respondent attachments/provider feeds and the broader Forms inventory remain
+open. These results do not establish completion of the full goal.
 
 ## Active stale-draft recovery API claim
 

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import type { PoolClient } from 'pg';
-import { createFieldGroupDefinition } from '@platform/field';
+import { createFieldDefinition, createFieldGroupDefinition } from '@platform/field';
+import { createFormCreationCommandKey } from '@platform/api-client/form-creation-command';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import { FormTemplateCapacityError, FormTemplateConflictError, FormsForbiddenError } from './errors.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
+import type { FormsFieldSchemaStore } from './types.ts';
 
 const tenant = { network_id: '3', site_id: '31' } as TenantContext;
 const context = { transactionContext: { networkId: '3', siteId: '31', userId: '101' } };
@@ -73,4 +75,27 @@ test('database template admission shares the owner lock and bounds the picker in
   assert.match(sql, /network_id=NEW.network_id AND site_id=NEW.site_id AND owner_user_id=NEW.owner_user_id/u);
   assert.match(sql, /LIMIT 97/u);
   assert.doesNotMatch(sql, /DELETE FROM|SECURITY DEFINER/u);
+});
+
+test('custom template creation copies nested groups and fields without reusing persisted identities', async () => {
+  const field = { ...createFieldDefinition({ key: 'name', label: 'Name' }), id: '13' };
+  const nested = { ...createFieldGroupDefinition({ key: 'container', label: 'Container', fields: [field] }), id: '12' };
+  const groups = [{ ...createFieldGroupDefinition({ key: 'page', label: 'Page', groups: [nested] }), id: '11' }];
+  const source = { ...input.schema, groups };
+  const original = structuredClone(source);
+  const reached = new Error('Validated new schema creation boundary');
+  const client = { query: async (sql: string) => ({ rows:
+    sql.includes('FROM form_template') ? [{ description: 'Saved', schema: source }]
+    : sql.includes('now_ms') ? [{ now_ms: String(Date.now()) }]
+    : sql.includes('COUNT(*)') ? [{ total: '0' }] : [] }) } as unknown as PoolClient;
+  const repo = new PostgreSQLFormsRepository({ ...({} as FormsFieldSchemaStore), create: async (_client, _scope, _key, copied) => {
+    assert.equal(copied[0]?.id, undefined);
+    assert.equal(copied[0]?.groups[0]?.id, undefined);
+    assert.equal(copied[0]?.groups[0]?.fields[0]?.id, undefined);
+    assert.equal(copied[0]?.groups[0]?.fields[0]?.key, field.key);
+    assert.deepEqual(copied[0]?.groups[0]?.fields[0]?.input, field.input);
+    assert.deepEqual(source, original);
+    throw reached;
+  } }, async (_context, operation) => operation(client));
+  await assert.rejects(repo.create(tenant, context, { name: 'Reused', command_key: createFormCreationCommandKey(), template_key: 'user-550e8400-e29b-41d4-a716-446655440000' }, async () => {}), (error: unknown) => error === reached);
 });
