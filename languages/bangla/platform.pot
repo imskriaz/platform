@@ -197,6 +197,9 @@ msgstr ""
 msgid "Add translation"
 msgstr ""
 
+msgid "Add your own fields to an empty form."
+msgstr ""
+
 msgid "Add {item}"
 msgstr ""
 
@@ -360,6 +363,9 @@ msgid "Bangla"
 msgstr ""
 
 msgid "Beta"
+msgstr ""
+
+msgid "Blank form"
 msgstr ""
 
 msgid "Block changes saved."
@@ -656,6 +662,15 @@ msgstr ""
 msgid "Collapse navigation"
 msgstr ""
 
+msgid "Collect a name, email address, and message."
+msgstr ""
+
+msgid "Collect a rating and feedback, with an optional email address."
+msgstr ""
+
+msgid "Collect attendee details and registration preferences."
+msgstr ""
+
 msgid "Color mode"
 msgstr ""
 
@@ -723,6 +738,9 @@ msgid "Connections"
 msgstr ""
 
 msgid "Connections unavailable"
+msgstr ""
+
+msgid "Contact form"
 msgstr ""
 
 msgid "Contains"
@@ -1167,6 +1185,9 @@ msgid "Featured media could not be loaded."
 msgstr ""
 
 msgid "Featured media could not be saved. Refresh and try again."
+msgstr ""
+
+msgid "Feedback form"
 msgstr ""
 
 msgid "Field"
@@ -1623,6 +1644,9 @@ msgid "Loading settings…"
 msgstr ""
 
 msgid "Loading task and attempt history…"
+msgstr ""
+
+msgid "Loading templates…"
 msgstr ""
 
 msgid "Loading users…"
@@ -2587,6 +2611,9 @@ msgstr ""
 msgid "Refresh {table}"
 msgstr ""
 
+msgid "Registration form"
+msgstr ""
+
 msgid "Release channel"
 msgstr ""
 
@@ -3199,6 +3226,9 @@ msgstr ""
 msgid "Start another draft?"
 msgstr ""
 
+msgid "Start blank or choose a template. You can edit every field."
+msgstr ""
+
 msgid "Start the block canvas"
 msgstr ""
 
@@ -3320,6 +3350,9 @@ msgid "Technical Plugin details are available from each row."
 msgstr ""
 
 msgid "Template"
+msgstr ""
+
+msgid "Templates could not be loaded. You can create a blank form or retry."
 msgstr ""
 
 msgid "Thank you for creating with {site}."
@@ -3508,6 +3541,9 @@ msgstr ""
 msgid "This creation request expired or its original name does not match. Check the forms list."
 msgstr ""
 
+msgid "This creation request expired or its original name or template does not match. Check the forms list."
+msgstr ""
+
 msgid "This destination does not belong to Network administration."
 msgstr ""
 
@@ -3560,6 +3596,9 @@ msgid "This setting changed. Reload before saving."
 msgstr ""
 
 msgid "This table has no rows."
+msgstr ""
+
+msgid "This template is unavailable. You can still check an accepted creation request."
 msgstr ""
 
 msgid "This translation and its blocks will be deleted. The primary-language fallback will be restored."

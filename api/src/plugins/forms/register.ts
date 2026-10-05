@@ -7,6 +7,7 @@ export const formsOperationIds = Object.freeze({
   public: Object.freeze(['getPublishedForm', 'submitForm', 'saveFormDraft', 'getFormDraft', 'getFormReceipt'] as const),
   admin: Object.freeze([
     'listAdminForms',
+    'listAdminFormTemplates',
     'createAdminForm',
     'getAdminFormCreation',
     'duplicateAdminForm',

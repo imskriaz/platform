@@ -6,11 +6,11 @@ import { FormCreationCapacityError,FormCreationConflictError,FormNotFoundError }
 import { databaseCount,definition,lockedFormById } from './form-records.ts';
 import type { FormDefinition,FormsFieldSchemaStore } from './types.ts';
 
-type CreationIntent={action:'create'|'duplicate';value:string;sourceFormId:string|null};
+type CreationIntent={action:'create'|'duplicate';value:string;sourceFormId:string|null;templateKey?:string};
 type CommandRow={command_action:'create'|'duplicate';request_fingerprint:string;destination_form_id:string};
 
-export function formCreationFingerprint(action:CreationIntent['action'],value:string):string {
-  return createHash('sha256').update(`${action}:${value}`,'utf8').digest('hex');
+export function formCreationFingerprint(action:CreationIntent['action'],value:string,templateKey?:string):string {
+  return createHash('sha256').update(templateKey === undefined ? `${action}:${value}` : `${action}-template:${JSON.stringify([value,templateKey])}`,'utf8').digest('hex');
 }
 
 export async function runFormCreationCommand(client:PoolClient,tenant:TenantContext,requester:string,key:string,intent:CreationIntent,schemas:FormsFieldSchemaStore,authorize:(client:PoolClient)=>Promise<void>,effect:()=>Promise<FormDefinition>):Promise<FormDefinition> {
@@ -19,7 +19,7 @@ export async function runFormCreationCommand(client:PoolClient,tenant:TenantCont
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`form-create-owner:${tenant.network_id}:${tenant.site_id}:${requester}`]);
   const expires=await liveFormCreationDeadline(client,key);
   const scope=[tenant.network_id,tenant.site_id,requester];
-  const fingerprint=formCreationFingerprint(intent.action,intent.value);
+  const fingerprint=formCreationFingerprint(intent.action,intent.value,intent.templateKey);
   const prior=await ownedCommand(client,tenant,requester,key);
   if(prior){
     if(prior.command_action!==intent.action||prior.request_fingerprint!==fingerprint)throw new FormCreationConflictError();

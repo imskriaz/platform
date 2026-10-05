@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormReceipt, submitForm } from './api';
+import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormReceipt, submitForm, listFormTemplates } from './api';
+
+test('template inventory is bounded, read-only and rejects partial or duplicate replies', async () => {
+  const original = globalThis.fetch;
+  const item = { key: 'contact-v1', label: 'Contact', description: 'Collect inquiries.', field_count: 3 };
+  let response: unknown = { items: [item] };
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), '/api/v1/admin/forms/templates');
+    assert.equal(init?.method ?? 'GET', 'GET');
+    return new Response(JSON.stringify(response), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    assert.deepEqual(await listFormTemplates(), response);
+    for (const invalid of [null, {}, { items: [item, item] }, { items: [null] }, { items: [{ ...item, key: '../contact' }] }, { items: [{ ...item, key: 'unknown-v1' }] },
+      { items: [{ ...item, field_count: -1 }] }, { items: [{ ...item, description: undefined }] }]) {
+      response = invalid;
+      await assert.rejects(listFormTemplates(), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
+    }
+  } finally { globalThis.fetch = original; }
+});
 
 test('receipt transport is owner lookup only, preserves identity and rejects incomplete or unsafe confirmations', async () => {
   const original = globalThis.fetch;

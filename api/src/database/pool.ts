@@ -100,22 +100,34 @@ async function runTransaction<T>(
   const client = await databasePool().connect();
   let transactionStarted = false;
   let discard = false;
-  try {
+  let operationFailed = false;
+  let connectionFailure: Error | undefined;
+  const onClientError = (error: Error) => {
+    connectionFailure ??= error;
+    discard = true;
+  };
+  const assertActive = () => {
     assertTransactionActive(context);
+    if (connectionFailure) throw connectionFailure;
+  };
+  client.on('error', onClientError);
+  try {
+    assertActive();
     transactionStarted = true;
     await client.query('BEGIN');
-    assertTransactionActive(context);
+    assertActive();
     if (readOnly) await client.query('SET TRANSACTION READ ONLY');
-    assertTransactionActive(context);
+    assertActive();
     await setTransactionContext(client, context);
-    assertTransactionActive(context);
+    assertActive();
     const result = await operation(client);
-    assertTransactionActive(context);
+    assertActive();
     await client.query('COMMIT');
     transactionStarted = false;
-    assertTransactionActive(context);
+    assertActive();
     return result;
   } catch (error) {
+    operationFailed = true;
     if (transactionStarted) {
       try {
         await client.query('ROLLBACK');
@@ -126,7 +138,13 @@ async function runTransaction<T>(
     }
     throw error;
   } finally {
-    client.release(discard);
+    // Release reinstalls the pool's idle error listener before ours is removed.
+    try { client.release(discard); }
+    catch (error) {
+      if (!operationFailed) throw error;
+      console.error('PostgreSQL transaction release failed.');
+    }
+    finally { client.removeListener('error', onClientError); }
   }
 }
 

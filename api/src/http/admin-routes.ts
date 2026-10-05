@@ -132,7 +132,7 @@ type AdminOperation =
   | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
-  | 'listAdminForms' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'getAdminFormSubmission'
+  | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'getAdminFormSubmission'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
@@ -424,12 +424,15 @@ export async function routeAdminOperation(
       }
       case 'listAdminForms':
         return jsonResponse(await runtime.forms.list(tenant, formsActor(principal), formsListQuery(request)));
+      case 'listAdminFormTemplates':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.listTemplates(tenant, formsActor(principal)));
       case 'createAdminForm':
         assertNoQuery(request);
         return jsonResponse(await runtime.forms.create(
           tenant,
           formsActor(principal),
-          await readBody(request, ['name','command_key'],4096),
+          await readBody(request, ['name','command_key','template_key'],4096),
         ), 201);
       case 'getAdminFormCreation':
         assertNoQuery(request);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
 import type { Pool } from 'pg';
 import { assertTransactionContext, databasePool, withTransaction, withReadOnlyTransaction } from './pool.ts';
 
@@ -13,7 +14,8 @@ test('transaction context rejects malformed and orphaned tenant identifiers befo
 });
 
 async function fixture(execute: (events: string[], releases: boolean[]) => Promise<void>, hooks: Readonly<{
-  connected?: () => void; query?: (statement: string) => void | Promise<void>;
+  connected?: () => void; query?: (statement: string, client: EventEmitter) => void | Promise<void>;
+  acquired?: (client: EventEmitter) => void; released?: (client: EventEmitter) => void;
 }> = {}): Promise<void> {
   const state = globalThis as PoolState;
   const previous = state.platformDatabasePool;
@@ -21,10 +23,13 @@ async function fixture(execute: (events: string[], releases: boolean[]) => Promi
   const releases: boolean[] = [];
   state.platformDatabasePool = { connect: async () => {
     events.push('CONNECT'); hooks.connected?.();
-    return { query: async (sql: string) => {
+    const client = new EventEmitter();
+    Object.assign(client, { query: async (sql: string) => {
       const statement = sql.trim().startsWith('SELECT set_config') ? 'CONTEXT' : sql;
-      events.push(statement); await hooks.query?.(statement); return { rows: [] };
-    }, release: (discard?: boolean) => { releases.push(discard === true); } };
+      events.push(statement); await hooks.query?.(statement, client); return { rows: [] };
+    }, release: (discard?: boolean) => { releases.push(discard === true); hooks.released?.(client); } });
+    hooks.acquired?.(client);
+    return client;
   } } as unknown as Pool;
   try { await execute(events, releases); }
   finally { if (previous === undefined) delete state.platformDatabasePool; else state.platformDatabasePool = previous; }
@@ -41,6 +46,80 @@ test('transaction commit and read-only behavior keep existing context and releas
     assert.deepEqual(events, ['CONNECT', 'BEGIN', 'SET TRANSACTION READ ONLY', 'CONTEXT', 'COMMIT']);
     assert.deepEqual(releases, [false]);
   });
+});
+
+test('checked-out connection failure keeps callback ownership until settlement and permits a fresh transaction', async () => {
+  let acquired: EventEmitter | undefined;
+  const error = new Error('protected_connection_failure');
+  let settle!: () => void;
+  const settled = new Promise<void>((resolve) => { settle = resolve; });
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => { entered = resolve; });
+  let releasedClient: EventEmitter | undefined;
+  await fixture(async (events, releases) => {
+    const operation = withTransaction({}, async () => { entered(); await settled; return 'uncommitted'; });
+    await started;
+    acquired!.emit('error', error);
+    acquired!.emit('error', new Error('later_connection_failure'));
+    assert.deepEqual(releases, []);
+    const rejection = assert.rejects(operation, (failure) => failure === error);
+    settle(); await rejection;
+    assert.equal(events.includes('COMMIT'), false);
+    assert.equal(events.at(-1), 'ROLLBACK'); assert.deepEqual(releases, [true]);
+    assert.equal(acquired!.listenerCount('error'), 0);
+    assert.equal(await withTransaction({}, async () => 'fresh'), 'fresh');
+    assert.deepEqual(releases, [true, false]);
+    assert.equal(releasedClient!.listenerCount('error'), 0);
+  }, { acquired: (client) => { acquired = client; }, released: (client) => { releasedClient = client; assert.equal(client.listenerCount('error'), 1); } });
+});
+
+test('connection errors fence setup and report COMMIT uncertainty without pretending to roll it back', async () => {
+  for (const phase of ['BEGIN', 'SET TRANSACTION READ ONLY', 'CONTEXT', 'COMMIT']) {
+    const error = new Error(`connection failed during ${phase}`);
+    let invoked = false;
+    await fixture(async (events, releases) => {
+      await assert.rejects(withReadOnlyTransaction({}, async () => { invoked = true; return 'result'; }), (failure) => failure === error);
+      assert.equal(invoked, phase === 'COMMIT');
+      assert.equal(events.includes('ROLLBACK'), phase !== 'COMMIT');
+      assert.deepEqual(releases, [true]);
+    }, { query: (statement, client) => { if (statement === phase) client.emit('error', error); } });
+  }
+});
+
+test('cancellation plus connection failure preserves cancellation and listener handoff during release', async () => {
+  const controller = new AbortController(); const cancelled = new Error('cancelled');
+  let client: EventEmitter | undefined;
+  const idleListener = () => {};
+  await fixture(async (_events, releases) => {
+    await assert.rejects(withTransaction({ signal: controller.signal }, async () => { controller.abort(cancelled); client!.emit('error', new Error('connection lost')); }), (error) => error === cancelled);
+    assert.deepEqual(releases, [true]); assert.equal(client!.listenerCount('error'), 1);
+    assert.doesNotThrow(() => client!.emit('error', new Error('idle failure')));
+    client!.removeListener('error', idleListener);
+  }, { acquired: (value) => { client = value; }, released: (value) => { value.on('error', idleListener); value.emit('error', new Error('release failure')); } });
+});
+
+test('acquisition failure never admits a transaction and rollback/release errors preserve its original failure', async () => {
+  const error = new Error('original failure');
+  await fixture(async (events, releases) => {
+    await assert.rejects(withTransaction({}, async () => 'not admitted'), (failure) => failure === error);
+    assert.deepEqual(events, ['CONNECT']); assert.deepEqual(releases, []);
+  }, { connected: () => { throw error; } });
+  const previousError = console.error; const diagnostics: unknown[][] = [];
+  console.error = (...values: unknown[]) => { diagnostics.push(values); };
+  let client: EventEmitter | undefined;
+  try {
+    await fixture(async (events, releases) => {
+      await assert.rejects(withTransaction({}, async () => { throw error; }), (failure) => failure === error);
+      assert.equal(events.at(-1), 'ROLLBACK'); assert.deepEqual(releases, [true]);
+      assert.equal(client!.listenerCount('error'), 0);
+      assert.equal(diagnostics.length, 2);
+      assert.equal(diagnostics.flat().some((value) => value instanceof Error), false);
+    }, { acquired: (value) => { client = value; }, query: (statement, value) => { if (statement === 'ROLLBACK') { value.emit('error', new Error('rollback connection failure')); throw new Error('rollback query failed'); } }, released: () => { throw new Error('release handler failed'); } });
+  } finally { console.error = previousError; }
+  await fixture(async (_events, releases) => {
+    await assert.rejects(withTransaction({}, async () => 'committed'), /release handler failed/u);
+    assert.deepEqual(releases, [false]);
+  }, { released: () => { throw new Error('release handler failed'); } });
 });
 
 test('pre-aborted transactions do not acquire a connection; cancellation during acquisition does not issue BEGIN', async () => {

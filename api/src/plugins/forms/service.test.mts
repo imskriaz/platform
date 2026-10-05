@@ -138,6 +138,17 @@ test('creates a draft with required command identity and owning create/view gate
   assert.deepEqual(actions, ['create','view']);
 });
 
+test('starter inventory and creation require active plugin and create/view authority', async () => {
+  const allowed = service(repository());
+  assert.equal((await allowed.instance.listTemplates(tenant, actor)).items.length, 3);
+  assert.deepEqual(allowed.actions, ['create', 'view']);
+  await assert.rejects(service(repository(), { allowed: false }).instance.listTemplates(tenant, actor), FormsForbiddenError);
+  let received: unknown;
+  const command_key = createFormCreationCommandKey();
+  await service(repository({ create: async (_tenant, _request, input) => { received = input; return form; } })).instance.create(tenant, actor, { name: 'Contact', command_key, template_key: 'contact-v1' });
+  assert.deepEqual(received, { name: 'Contact', command_key, template_key: 'contact-v1' });
+});
+
 test('authorizes publish separately from ordinary edits', async () => {
   const { instance, actions } = service(repository());
   await instance.replace(tenant, actor, '7', {

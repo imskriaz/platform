@@ -33,7 +33,9 @@ test('keeps the default Forms collection compact and complete', () => {
   assert.match(list, /Duplicate selected/);
   assert.match(list, /duplicateSelected/);
   assert.match(list, /<FormCreationDialog/);
-  assert.match(creation, /Name the form now\. Fields and settings come next\./);
+  assert.match(creation, /Start blank or choose a template\. You can edit every field\./);
+  assert.match(creation, /listFormTemplates/);
+  assert.match(creation, /template_key: selectedTemplate\.key/);
   assert.match(list, /forms-bulk-action-top/);
   assert.match(list, /forms-bulk-action-bottom/);
   assert.match(list, /header: 'Form Title'[\s\S]*header: 'Create Date'[\s\S]*header: 'Views'[\s\S]*header: 'Entries'[\s\S]*header: 'Status'/);

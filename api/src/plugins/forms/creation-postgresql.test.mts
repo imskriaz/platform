@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { Client,type PoolClient } from 'pg';
 import { createFormCreationCommandKey,formCreationCommandExpiry,formCreationCommandPolicy } from '@platform/api-client/form-creation-command';
+import { formStarterTemplateKeys, formStarterTemplate } from './starter-templates.ts';
+import { flattenFields } from '@platform/field';
 import { SiteFieldSchemaRepository } from '../../core/field/schema-repository.ts';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
@@ -49,6 +51,26 @@ test('PostgreSQL fresh Forms creation is atomic, owner bound and shares durable 
     await assert.rejects(repo.create(tenant,request,{name:'First Form',command_key:copyKey},permit),FormCreationConflictError);assert.equal((await repo.getCreation(tenant,request,copyKey,permit)).id,copied.id);
     await transact(context,connection=>connection.query("UPDATE form SET name='Edited destination',status='archived' WHERE id=$1",[created.id]));
     const replay=await repo.create(tenant,request,input,permit);assert.equal(replay.name,'Edited destination');assert.equal(replay.status,'archived');assert.equal((await repo.getCreation(tenant,request,key,permit)).name,'Edited destination');
+    const starterSchemas = new Set<string>();
+    for (const template_key of formStarterTemplateKeys) {
+      const templateInput = { name: 'Starter', command_key: createFormCreationCommandKey(), template_key };
+      const starter = await repo.create(tenant, request, templateInput, permit);
+      assert.equal(starter.status, 'draft'); assert.deepEqual(starter.notifications, []);
+      assert.ok(!starterSchemas.has(starter.schema.schema_key)); starterSchemas.add(starter.schema.schema_key);
+      assert.equal(starter.description, formStarterTemplate(template_key).description);
+      assert.deepEqual(flattenFields(starter.schema.groups).map((field) => field.key), flattenFields(formStarterTemplate(template_key).groups).map((field) => field.key));
+      assert.equal((await repo.create(tenant, request, templateInput, permit)).id, starter.id);
+      assert.equal((await repo.getCreation(tenant, request, templateInput.command_key, permit)).id, starter.id);
+      const independent = await repo.create(tenant, request, { ...templateInput, command_key: createFormCreationCommandKey() }, permit);
+      assert.notEqual(independent.id, starter.id); assert.notEqual(independent.schema.schema_key, starter.schema.schema_key);
+      await repo.replace(tenant, request, starter.id, { ...starter, schema: { ...starter.schema, groups: starter.schema.groups.map((group) => ({ ...group, fields: group.fields.map((field, index) => index === 0 ? { ...field, general: { ...field.general, label: 'Edited starter field' } } : field) })) } });
+      assert.notEqual(flattenFields((await repo.get(tenant, request, independent.id)).schema.groups)[0]!.general.label, 'Edited starter field');
+      const priorCounts = await counts();
+      await assert.rejects(repo.create(tenant, request, { ...templateInput, template_key: template_key === 'contact-v1' ? 'feedback-v1' : 'contact-v1' }, permit), FormCreationConflictError);
+      await assert.rejects(repo.create(tenant, request, { name: templateInput.name, command_key: templateInput.command_key }, permit), FormCreationConflictError);
+      await assert.rejects(repo.create(tenant, request, { name: JSON.stringify([templateInput.name, template_key]), command_key: templateInput.command_key }, permit), FormCreationConflictError);
+      assert.deepEqual(await counts(), priorCounts);
+    }
     const unknown=createFormCreationCommandKey();const beforeMissing=await counts();await assert.rejects(repo.getCreation(tenant,request,unknown,permit),FormNotFoundError);assert.deepEqual(await counts(),beforeMissing);
     const foreign={...request,actor:{...request.actor!,userId:other},transactionContext:{...context,userId:other}};
     await assert.rejects(repo.getCreation(tenant,foreign,key,permit),FormNotFoundError);await assert.rejects(repo.create(tenant,foreign,input,permit),FormCreationConflictError);assert.deepEqual(await counts(),beforeMissing);
@@ -58,8 +80,15 @@ test('PostgreSQL fresh Forms creation is atomic, owner bound and shares durable 
     const failureBefore=await counts();
     const failingSchemas:FormsFieldSchemaStore={lockForRead:(...args)=>schemas.lockForRead(...args),lockForWrite:(...args)=>schemas.lockForWrite(...args),read:(...args)=>schemas.read(...args),replace:(...args)=>schemas.replace(...args),create:async(...args)=>{await schemas.create(...args);throw new Error('Schema dependency failed');}};
     const schemaKey=createFormCreationCommandKey();await assert.rejects(new PostgreSQLFormsRepository(failingSchemas,transact).create(tenant,request,{name:'Retry schema',command_key:schemaKey},permit),/Schema dependency failed/u);assert.deepEqual(await counts(),failureBefore);
-    const storageRetries:{name:string;command_key:string}[]=[];
+    const storageRetries:import('./types.ts').CreateFormInput[]=[];
     for(const fault of ['metadata','receipt'] as const){const failedKey=createFormCreationCommandKey();await assert.rejects(new PostgreSQLFormsRepository(schemas,transaction(fault)).create(tenant,request,{name:'Retry storage',command_key:failedKey},permit),(error:unknown)=>(error as {code?:string}).code==='53100');assert.deepEqual(await counts(),failureBefore);await assert.rejects(repo.getCreation(tenant,request,failedKey,permit),FormNotFoundError);storageRetries.push({name:'Retry storage',command_key:failedKey});}
+    for (const fault of ['metadata', 'receipt'] as const) {
+      const retry = { name: 'Retry starter storage', command_key: createFormCreationCommandKey(), template_key: 'registration-v1' as const };
+      await assert.rejects(new PostgreSQLFormsRepository(schemas, transaction(fault)).create(tenant, request, retry, permit), (error: unknown) => (error as { code?: string }).code === '53100');
+      assert.deepEqual(await counts(), failureBefore);
+      await assert.rejects(repo.getCreation(tenant, request, retry.command_key, permit), FormNotFoundError);
+      storageRetries.push(retry);
+    }
     const revokedKey=createFormCreationCommandKey();let permissions=0;await assert.rejects(repo.create(tenant,request,{name:'Revoked',command_key:revokedKey},async()=>{if(++permissions===2)throw new FormsForbiddenError();}),FormsForbiddenError);assert.deepEqual(await counts(),failureBefore);
     await assert.rejects(repo.getCreation(tenant,request,key,async()=>{throw new FormsForbiddenError();}),FormsForbiddenError);
     const timeoutKey=createFormCreationCommandKey();const timeoutSchemas:FormsFieldSchemaStore={...failingSchemas,create:async(...args)=>{const result=await schemas.create(...args);await args[0].query('SELECT pg_sleep(6)');return result;}};

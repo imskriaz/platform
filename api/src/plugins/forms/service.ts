@@ -39,6 +39,7 @@ import {
   updateFormInput,
 } from './validation.ts';
 import { createFormsHooks, type FormsHooks } from './hooks.ts';
+import { listFormStarterTemplates } from './starter-templates.ts';
 
 const noHooks = createFormsHooks();
 
@@ -74,6 +75,13 @@ export class FormsService {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.definitions', 'view');
     return this.#repository.list(tenant, adminRequestContext(tenant, actor), formsListInput(input));
+  }
+
+  async listTemplates(tenant: TenantContext, actor: FormsActor) {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.definitions', 'create');
+    await this.#require(tenant, actor, 'forms.definitions', 'view');
+    return listFormStarterTemplates();
   }
 
   async get(

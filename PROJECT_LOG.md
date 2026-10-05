@@ -1,5 +1,41 @@
 # Current coordination
 
+## Verified starter templates and database recovery
+
+All claims are handed back; root owns publication and remaining Forms inventory.
+Outcome: choose blank/contact/feedback/registration before creation; accepted
+template fields and form metadata commit in the existing single transaction,
+survive reload, publish, respond and Entries. One Plugin catalog supplies the UI.
+Template identity is versioned and locked with name for safe identical retry;
+URL recovery retains only command/template identity, never names or answers.
+Audit: malformed/unknown catalog or key, stale/partial response, offline,
+reconnect, cancellation/deadline and lost response preserve read/explicit retry;
+changed intent conflicts before writes. Existing owner/tenant permissions,
+24h expiry, admission capacity and transaction rollback cover duplicate,
+concurrent, storage-full and dependency failures. No queue or new durable store.
+Required gates: focused API/recovery checks, full regression/types/lint/build,
+OpenAPI/client/catalog drift, actual PostgreSQL and four-width browser creation,
+retry/reload, publish/respond/Entries plus overflow, keyboard and console.
+Custom reusable user presets remain a separate open inventory item.
+Runtime startup exposed an unhandled checked-out pg Client error after an idle
+transaction timeout. The shared pool now captures connection errors, waits for
+callback settlement, discards failed clients and preserves commit uncertainty.
+Focused API43/Web12 and actual PostgreSQL2 pass. Root68 and full workspace pass:
+API1164 (37 environment skips), Web445 and shared/extension gates. PostgreSQL1205
+passes without skips; migration smoke, query plans, OpenAPI220/220, generated
+client drift, types/lint/build and catalog gates pass. Worker16 passes alone;
+full workspace passes without overlapping heavy gates or changed test limits.
+Rendered56 states pass at four widths: each starter creates, reloads, publishes,
+accepts a response and appears in Entries. Partial accepted replies recover by
+GET without POST; unaccepted retries retain template identity. Changed template
+conflicts and malformed catalogs allow blank fallback/explicit retry. Keyboard,
+overflow and console/request checks pass. Owned fixtures287,352–356 are archived;
+accepted responses remain, notifications stayed empty and no auth was saved.
+Performance400 requests all200 passes; ready/info/login return200. Evidence is
+ignored under output/starter-* and output/playwright; runtime uses the pool fix.
+The next inventory audit confirms scheduling and total limits are absent;
+public RLS counts are owner-filtered and cannot enforce a global response cap.
+
 Read the documentation index, then the owning guide. Root owns final acceptance
 and publication. Prior milestone ownership is handed back; active claims below
 own further edits. Completed history remains in Git.

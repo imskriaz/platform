@@ -144,6 +144,7 @@ export type FormConfirmationRule = Schemas['FormConfirmationRule'];
 export type FormNotification = Schemas['FormNotification'];
 export type FormPage = Schemas['FormPage'];
 export type CreateFormInput = Schemas['CreateForm'];
+export type FormTemplatePage = Schemas['FormTemplatePage'];
 export type UpdateFormInput = Schemas['UpdateForm'];
 export type FormAnswer = Schemas['FormAnswer'];
 export type SubmitFormInput = Schemas['SubmitForm'];

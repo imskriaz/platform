@@ -4,6 +4,7 @@ import { InvalidFormInputError } from './errors.ts';
 import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import { formCreationCommandExpiry } from '@platform/api-client/form-creation-command';
 import { compileFormText } from './text-templates.ts';
+import { isFormStarterTemplateKey } from './starter-templates.ts';
 import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 
 const MAXIMUM_INPUT_BYTES = 1_000_000;
@@ -30,10 +31,13 @@ const OCCURRENCE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 export function createFormInput(value: unknown): CreateFormInput {
   assertPayloadSize(value);
   const input = object(value);
-  exactKeys(input, ['name','command_key']);
+  exactKeys(input, ['name','command_key','template_key']);
+  const templateKey = input.template_key;
+  if (templateKey !== undefined && !isFormStarterTemplateKey(templateKey)) invalid();
   return {
     name: boundedTrimmedString(typeof input.name==='string'?input.name.trim():input.name, 200),
     command_key: formCreationCommandKey(input.command_key),
+    ...(templateKey === undefined ? {} : { template_key: templateKey }),
   };
 }
 

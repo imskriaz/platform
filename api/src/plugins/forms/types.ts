@@ -71,6 +71,7 @@ export type FormPage = {
 export type CreateFormInput = {
   command_key: string;
   name: string;
+  template_key?: import('./starter-templates.ts').FormStarterTemplateKey;
 };
 
 export type UpdateFormInput = {

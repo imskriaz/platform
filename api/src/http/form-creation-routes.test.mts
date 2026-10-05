@@ -28,3 +28,25 @@ test('creation and owner recovery HTTP are authenticated, strict and never cache
   assert.equal((await routeAdminOperation('getAdminFormCreation',get('?owner=other'),tenant,{commandKey:command_key},runtime)).status,400);
   assert.equal(creates+reads,before);
 });
+
+test('starter inventory is authenticated, strict and uncached; creation forwards selected key', async () => {
+  const tenant = { network_id: '1', site_id: '2', url: 'http://localhost', scope: 'site', status: 'public' } as Parameters<typeof routeAdminOperation>[2];
+  let authenticated = true; let listings = 0; let forbidden = false;
+  const command_key = createFormCreationCommandKey();
+  const runtime = { authentication: { session: async () => authenticated ? { authenticated: true, user: { id: '7', platform_admin: false, network_member: true } } : { authenticated: false } }, forms: {
+    listTemplates: async () => { listings++; if (forbidden) throw new FormsForbiddenError(); return { items: [] }; },
+    create: async (_tenant: unknown, _actor: unknown, input: unknown) => { assert.deepEqual(input, { name: 'Starter', command_key, template_key: 'contact-v1' }); return { id: '10' }; },
+  } } as unknown as Parameters<typeof routeAdminOperation>[4];
+  const request = () => new Request('http://localhost/api/v1/admin/forms/templates');
+  assert.equal(isAdminOperation('listAdminFormTemplates'), true);
+  authenticated = false;
+  assert.equal((await routeAdminOperation('listAdminFormTemplates', request(), tenant, {}, runtime)).status, 401);
+  assert.equal(listings, 0); authenticated = true;
+  const response = await routeAdminOperation('listAdminFormTemplates', request(), tenant, {}, runtime);
+  assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal((await routeAdminOperation('listAdminFormTemplates', new Request(`${request().url}?unexpected=1`), tenant, {}, runtime)).status, 400);
+  assert.equal(listings, 1); forbidden = true;
+  assert.equal((await routeAdminOperation('listAdminFormTemplates', request(), tenant, {}, runtime)).status, 403);
+  const post = new Request('http://localhost/api/v1/admin/forms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Starter', command_key, template_key: 'contact-v1' }) });
+  assert.equal((await routeAdminOperation('createAdminForm', post, tenant, {}, runtime)).status, 201);
+});

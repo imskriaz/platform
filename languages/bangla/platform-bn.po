@@ -4205,3 +4205,42 @@ msgstr "তৈরি হওয়া নিশ্চিত নয়। এক�
 
 msgid "The form may already exist. Check again or retry with the original name."
 msgstr "ফর্মটি ইতিমধ্যে তৈরি হয়ে থাকতে পারে। আবার দেখুন অথবা মূল নাম দিয়ে আবার চেষ্টা করুন।"
+
+msgid "Start blank or choose a template. You can edit every field."
+msgstr "খালি ফর্ম দিয়ে শুরু করুন বা একটি টেমপ্লেট বেছে নিন। প্রতিটি ফিল্ড সম্পাদনা করতে পারবেন।"
+
+msgid "Blank form"
+msgstr "খালি ফর্ম"
+
+msgid "Loading templates…"
+msgstr "টেমপ্লেট লোড হচ্ছে…"
+
+msgid "This template is unavailable. You can still check an accepted creation request."
+msgstr "এই টেমপ্লেটটি পাওয়া যাচ্ছে না। গৃহীত ফর্ম তৈরির অনুরোধটি এখনও যাচাই করতে পারবেন।"
+
+msgid "Add your own fields to an empty form."
+msgstr "খালি ফর্মে আপনার প্রয়োজনীয় ফিল্ড যোগ করুন।"
+
+msgid "Templates could not be loaded. You can create a blank form or retry."
+msgstr "টেমপ্লেট লোড করা যায়নি। খালি ফর্ম তৈরি করুন বা আবার চেষ্টা করুন।"
+
+msgid "Contact form"
+msgstr "যোগাযোগের ফর্ম"
+
+msgid "Feedback form"
+msgstr "মতামতের ফর্ম"
+
+msgid "Registration form"
+msgstr "নিবন্ধন ফর্ম"
+
+msgid "Collect a name, email address, and message."
+msgstr "নাম, ইমেইল ঠিকানা এবং বার্তা সংগ্রহ করুন।"
+
+msgid "Collect a rating and feedback, with an optional email address."
+msgstr "রেটিং ও মতামত সংগ্রহ করুন; ইমেইল ঠিকানা ঐচ্ছিক।"
+
+msgid "Collect attendee details and registration preferences."
+msgstr "অংশগ্রহণকারীর তথ্য ও নিবন্ধনের পছন্দ সংগ্রহ করুন।"
+
+msgid "This creation request expired or its original name or template does not match. Check the forms list."
+msgstr "এই ফর্ম তৈরির অনুরোধের মেয়াদ শেষ হয়েছে অথবা মূল নাম বা টেমপ্লেট মিলছে না। ফর্মের তালিকা দেখুন।"

@@ -74,8 +74,14 @@ Current behavior and remaining gaps:
    stores only identity in the fragment and performs a read; an unconfirmed
    lookup keeps the request for explicit retry with the original name.
    Browser-safe Core validation rejects partial replies; Unicode definition
-   import survives save/reload. Retention/deletion, audit history, and templates
-   remain open.
+   import survives save/reload. Starter templates use the Plugin-owned versioned
+   catalog and the existing atomic creation transaction; template identity joins
+   the original name in command replay validation and reload recovery.
+   Contact, Feedback and Registration pass creation/reload, publishing, responses
+   and Entries at four widths. Lost/partial replies recover without automatic
+   writes; unavailable catalogs retain blank-form creation and explicit retry.
+   Retention/deletion, audit history and user-defined
+   reusable presets remain open.
 7. The form switcher now uses a debounced server-side search instead of
    filtering only its first 100 loaded forms. Save conflicts now expose a
    reload-server-version action; a side-by-side compare remains future work.
@@ -204,6 +210,13 @@ authority.
 Owner: Forms Plugin. Add response detail, filters, search, export, retention,
 deletion, audit history, form duplication, definition import/export, templates,
 and restore/revision workflows.
+
+Scheduling and total response limits remain open. Admission must check the
+database clock and serialize the final response slot across owners, counting
+empty-answer receipts and historical responses once. Respondent RLS counts
+cannot enforce a global cap. Accepted receipt replay stays ahead of current
+availability; drafts reserve no slots. Save/revision, copy/import/export, public
+availability and recovery must change together without exposing other owners.
 
 ### Slice 5 — Extension and add-on capabilities
 

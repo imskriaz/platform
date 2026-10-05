@@ -64,3 +64,12 @@ test('database deadline is checked after slow dependencies and final permission 
   const revoked=storage();let checks=0;await assert.rejects(runFormCreationCommand(revoked.client,tenant,'101',key,{action:'create',value:'Example',sourceFormId:null},schemas,async()=>{if(++checks===2)throw new FormsForbiddenError();},revoked.effect),FormsForbiddenError);
   const expired=storage({clocks:[now+formCreationCommandPolicy.lifetimeMs]});await assert.rejects(getFormCreationCommand(expired.client,tenant,'101',key,schemas,authorize),FormCreationConflictError);assert.equal(expired.counts().reads,0);
 });
+
+test('starter replay recovers without effects and template changes conflict before writes', async () => {
+  const key = createFormCreationCommandKey();
+  const fixture = storage({ prior: { command_action: 'create', request_fingerprint: formCreationFingerprint('create', 'Example', 'contact-v1'), destination_form_id: '7' } });
+  const intent = { action: 'create' as const, value: 'Example', sourceFormId: null, templateKey: 'contact-v1' };
+  assert.equal((await runFormCreationCommand(fixture.client, tenant, '101', key, intent, schemas, authorize, fixture.effect)).id, '7');
+  for (const templateKey of [undefined, 'feedback-v1']) await assert.rejects(runFormCreationCommand(fixture.client, tenant, '101', key, { ...intent, templateKey }, schemas, authorize, fixture.effect), FormCreationConflictError);
+  assert.equal(fixture.counts().effects, 0);
+});

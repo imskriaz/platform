@@ -35,6 +35,7 @@ import { storeSubmission } from './submission-persistence.ts';
 import { submissionSummaries } from './submission-summaries.ts';
 import { duplicateSavedForm } from './duplication.ts';
 import { getFormCreationCommand,runFormCreationCommand } from './creation-commands.ts';
+import { formStarterTemplate } from './starter-templates.ts';
 import { submissionConfirmation } from './submission-confirmation.ts';
 import { assertNoHistoricalSubmission, reserveReceipt, storedReceipt } from './submission-receipts.ts';
 import { queueFormNotifications } from './submission-notifications.ts';
@@ -156,12 +157,13 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
   ): Promise<FormDefinition> {
     const requester=context.actor?.userId??context.transactionContext.userId;
     if(!requester)return Promise.reject(new FormsForbiddenError());
-    return this.#runTransaction(context.transactionContext, async (client) => runFormCreationCommand(client,tenant,requester,input.command_key,{action:'create',value:input.name,sourceFormId:null},this.#schemas,authorize,async()=>{
+    return this.#runTransaction(context.transactionContext, async (client) => runFormCreationCommand(client,tenant,requester,input.command_key,{action:'create',value:input.name,sourceFormId:null,...(input.template_key ? { templateKey: input.template_key } : {})},this.#schemas,authorize,async()=>{
+      const template = input.template_key ? formStarterTemplate(input.template_key) : undefined;
       const stored = await this.#schemas.create(
         client,
         { networkId: tenant.network_id, siteId: tenant.site_id },
         `form-${randomUUID()}`,
-        [{
+        template?.groups ?? [{
           ...createFieldGroupDefinition({ key: 'page_1', label: 'Page 1' }),
           step: { key: 'page_1_step', label: 'Page 1', sort_order: 0 },
         }],
@@ -182,7 +184,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       ]);
       const formId = result.rows[0]?.id;
       if (!formId) throw new Error('PostgreSQL did not return the created Form.');
-      await replaceFormMeta(client, tenant, formId, defaultFormMeta());
+      await replaceFormMeta(client, tenant, formId, { ...defaultFormMeta(), ...(template ? { description: template.description } : {}) });
       const row = await formById(client, tenant, formId);
       if (!row) throw new Error('PostgreSQL did not return the created Form.');
       return definition(row, stored.schema);

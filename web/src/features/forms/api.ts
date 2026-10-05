@@ -9,8 +9,10 @@ import type {
   SubmitFormResult,
   UpdateFormInput,
 } from './types';
-import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt } from '@platform/api-client';
+import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt, type FormTemplatePage } from '@platform/api-client';
 import { validateFormDefinitionContent } from './definitionFile';
+
+const templateKeys = { 'contact-v1': true, 'feedback-v1': true, 'registration-v1': true } satisfies Record<NonNullable<CreateFormInput['template_key']>, true>;
 
 export class FormApiError extends ApiError {
   constructor(
@@ -35,6 +37,16 @@ export function listForms(query: FormListQuery, signal?: AbortSignal): Promise<F
 
 export async function createForm(input: CreateFormInput, signal?: AbortSignal): Promise<FormDefinition> {
   return checkedFormDefinition(await request<FormDefinition>('/api/v1/admin/forms', { ...jsonRequest('POST', input), signal }));
+}
+
+export async function listFormTemplates(signal?: AbortSignal): Promise<FormTemplatePage> {
+  const page = await request<FormTemplatePage>('/api/v1/admin/forms/templates', { signal });
+  if (!page || !Array.isArray(page.items) || page.items.length > 3 || new Set(page.items.map(item => item?.key)).size !== page.items.length
+    || page.items.some(item => !item || typeof item.key !== 'string' || !Object.hasOwn(templateKeys, item.key)
+      || typeof item.label !== 'string' || !item.label || item.label.length > 100
+      || typeof item.description !== 'string' || item.description.length > 500
+      || !Number.isSafeInteger(item.field_count) || item.field_count < 0 || item.field_count > 500)) throw new FormApiError(0, 'invalid_response');
+  return page;
 }
 
 export async function getAdminFormCreation(commandKey: string, signal?: AbortSignal): Promise<FormDefinition> {
