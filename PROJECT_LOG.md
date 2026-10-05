@@ -4,6 +4,28 @@ Read the documentation index, then the owning guide. Root owns final acceptance
 and publication. Prior milestone ownership is handed back; active claims below
 own further edits. Completed history remains in Git.
 
+## Active compact Forms composition slice
+
+Root claims FieldSchemaBuilder.tsx pageAction sizing, FormWorkspaceHeader.tsx
+responsive header/control sizing, FormEditorWorkspace.tsx settings navigation
+and Add page sizing, FormSubmissionsWorkspace.tsx shared Save sizing, plus this
+log and docs/29-FORM_BUILDER_PLAN.md status.
+Rendered review extends root's claim to AdminShell.tsx style composition: existing
+public Site info supplies the typed design system but the shell never maps
+its variables. Reuse useApiInfo/siteDesignSystemStyle before Admin Theme aliases;
+the public read also covers administrators without Settings permission and uses
+the existing bounded query/reconnect/cache policy. Missing reads preserve fallback.
+cover shared dashboard/list/settings parity and loading/failure behavior too.
+Outcome: square page settings controls, usable full-width mobile page tabs,
+content-sized settings navigation and shared header parity with Entries.
+Acceptance: empty/nested/multi-page Builder, Entries, all four settings sections,
+picker and inspector at four required viewports; keyboard, overflow, page moves,
+save/reload and existing focused/full regression gates. No new data contracts,
+requests or copy. Offline/stale/partial/reconnect/retry/auth/conflict behavior
+continues through existing contracts; sizing never dispatches or changes state.
+No new queues/storage/timeouts/expiry/dependencies; native layout needs no
+resource cleanup. Long labels, empty/missing pages and narrow content are audited.
+
 ## Verified creation recovery slice
 
 All claims handed back; root owns publication and the remaining Forms goal.

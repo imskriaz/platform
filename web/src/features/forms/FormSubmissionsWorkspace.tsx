@@ -181,7 +181,7 @@ function FormEntriesHeader({ formId, form }: { formId: string; form?: FormDefini
     actions={<>
       <SettingsMenu section="edit" onSelect={(section) => navigate(siteHref(`${editHref}?section=${section}`))} />
       <span className={toolbarItemClass(true)} aria-current="page">{__('Entries')}</span>
-      <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled>{__('Save form')}</Button>
+      <Button size="sm" className="min-h-11 rounded-[2px] px-3 sm:min-h-8" disabled>{__('Save form')}</Button>
     </>}
   />;
 }

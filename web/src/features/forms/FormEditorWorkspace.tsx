@@ -177,7 +177,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
           actions={<>
             <SettingsMenu section={section} onSelect={setSection} />
             <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>{__('Entries')}</Link>
-            <div className="inline-flex shrink-0 items-center gap-1"><Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
+            <div className="inline-flex shrink-0 items-center gap-1"><Button size="sm" className="min-h-11 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
             <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} hasPublishIssues={publishIssues.length > 0} onReload={() => { if (query.data) setDraft(query.data); resetUpdate(); }} /></div>
           </>}
         />
@@ -219,10 +219,10 @@ function SettingsScreen({ section, draft, onSectionChange, onChange, onPreviewPd
     { key: 'notifications', label: 'Notifications' },
     { key: 'pdf', label: 'PDF and export' },
   ];
-  return <section className="mt-2 grid min-h-[calc(100dvh-8rem)] overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] md:grid-cols-[190px_minmax(0,1fr)]" aria-labelledby="form-settings-sections-heading">
-    <nav className="flex gap-1 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-2)] p-2 md:block md:border-b-0 md:border-r" aria-label={__('Form settings sections')}>
+  return <section className="mt-2 grid min-w-0 items-start overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] md:grid-cols-[var(--admin-navigation-width)_minmax(0,1fr)]" aria-labelledby="form-settings-sections-heading">
+    <nav className="flex min-w-0 flex-wrap gap-1 border-b border-[var(--border)] bg-[var(--surface-2)] p-2 md:block md:self-stretch md:border-b-0 md:border-r" aria-label={__('Form settings sections')}>
       <h2 id="form-settings-sections-heading" className="sr-only">{__('Form settings')}</h2>
-      {items.map((item) => <button key={item.key} type="button" className={`${settingsMenuItemClass(section === item.key)} md:mb-1 md:min-h-10`} aria-current={section === item.key ? 'page' : undefined} onClick={() => onSectionChange(item.key)}>{__(item.label)}</button>)}
+      {items.map((item) => <button key={item.key} type="button" className={settingsMenuItemClass(section === item.key, 'sections')} aria-current={section === item.key ? 'page' : undefined} onClick={() => onSectionChange(item.key)}>{__(item.label)}</button>)}
     </nav>
     <div className="min-w-0 overflow-y-auto p-3 sm:p-5">
       {section === 'settings' && <FormSettings draft={draft} onChange={onChange} />}
@@ -248,7 +248,7 @@ function PageToolbar({ activePageKey, active, groups, onAdd, onSelect, onReorder
           {group.label || __('Page {number}', { number: group.sort_order + 1 })}
         </button>
       ))}
-      <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center rounded-[2px] text-[var(--link)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label={__('Add page')} title={__('Add page')} onClick={onAdd}>
+      <button type="button" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-[2px] text-[var(--link)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label={__('Add page')} title={__('Add page')} onClick={onAdd}>
         <Plus className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
@@ -463,11 +463,11 @@ function SaveStateIcon({ error, saved, dirty, saving, blocked, hasPublishIssues,
   const Icon = state.icon;
   const conflict = error instanceof FormApiError && error.status === 409;
   return conflict ? (
-    <button type="button" className={`inline-flex min-h-10 shrink-0 items-center gap-1 px-2 text-xs font-medium sm:min-h-8 ${state.className}`} role="alert" aria-label={__('Reload server version')} title={__(state.message)} onClick={onReload}>
+    <button type="button" className={`inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-xs font-medium sm:min-h-8 ${state.className}`} role="alert" aria-label={__('Reload server version')} title={__(state.message)} onClick={onReload}>
       <Icon className="h-4 w-4" aria-hidden="true" /> {__('Reload')}
     </button>
   ) : (
-    <span className={`grid min-h-10 min-w-10 shrink-0 place-items-center sm:min-h-8 sm:min-w-8 ${state.className}`} role={error ? 'alert' : 'status'} aria-label={__(state.message)} title={__(state.message)}>
+    <span className={`grid min-h-11 min-w-11 shrink-0 place-items-center sm:min-h-8 sm:min-w-8 ${state.className}`} role={error ? 'alert' : 'status'} aria-label={__(state.message)} title={__(state.message)}>
       <Icon className={`h-4 w-4 ${saving ? 'animate-spin' : ''}`} aria-hidden="true" />
     </span>
   );

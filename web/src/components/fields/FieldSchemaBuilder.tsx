@@ -513,7 +513,7 @@ export function FieldSchemaBuilder({
                     group={group}
                     structuralEditing={mode === 'definition'}
                     isPage
-                    pageAction={!showPageNavigation && activePageKey && group.key === activePageKey && <button type="button" className="grid min-h-11 min-w-11 shrink-0 place-items-center border border-[var(--border-strong)] bg-white text-[var(--text-secondary)] shadow-sm hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
+                    pageAction={!showPageNavigation && activePageKey && group.key === activePageKey && <button type="button" className="grid h-11 w-11 shrink-0 self-start place-items-center border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:h-8 sm:w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
                     draggedFieldKey={draggedFieldKey}
                     draggedPaletteField={draggedPaletteField}
                     draggedGroupKey={draggedGroupKey}

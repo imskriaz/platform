@@ -10,6 +10,7 @@ import {
   useLanguageCatalog,
   useLogout,
   useSiteSettings,
+  useApiInfo,
 } from '@platform/api-client';
 import {
   Activity,
@@ -74,6 +75,7 @@ import { useAdminLanguageSelection } from './adminLanguageContext';
 import { usePluginApplications } from '@/extensions/application-api';
 import { AdminLocalizationProvider, adminTranslator } from './adminLocalization';
 import { useOwnerCatalogs } from '@/extensions/owner-localization';
+import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
@@ -142,6 +144,7 @@ export function AdminShell({
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const activeLanguages = useActiveLanguages({ retry: false });
   const siteSettings = useSiteSettings({ retry: false });
+  const siteInfo = useApiInfo();
   const postTypes = useAdminPostTypes({ retry: false });
   const pendingComments = useAdminComments(
     { status: 'pending', limit: 1, offset: 0 },
@@ -530,7 +533,7 @@ export function AdminShell({
     <div lang={adminLocale}
       className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]"
       data-admin-theme={adminTheme.key}
-      style={adminThemeStyle(adminTheme.tokens)}
+      style={{ ...siteDesignSystemStyle(siteInfo.data?.design_system), ...adminThemeStyle(adminTheme.tokens) }}
     >
       <ThemeRegion
         context={{
