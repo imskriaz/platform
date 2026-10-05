@@ -449,7 +449,7 @@ export async function routeAdminOperation(
           tenant,
           formsActor(principal),
           pathParameters.formId ?? '',
-          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema', 'opens_at', 'closes_at', 'response_limit', 'retention_days'], 1_000_000),
+          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'spam_protection', 'schema', 'opens_at', 'closes_at', 'response_limit', 'retention_days'], 1_000_000),
         ));
       case 'listAdminFormSubmissions':
         return jsonResponse(await runtime.forms.listSubmissions(

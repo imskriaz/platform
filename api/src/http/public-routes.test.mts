@@ -372,6 +372,7 @@ test('routes authenticated published Forms and keeps idempotency outside the JSO
       body: JSON.stringify({
         revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
         answers: [{ field_key: 'name', value: 'Member' }],
+        honeypot: '',
       }),
     }),
     tenant,

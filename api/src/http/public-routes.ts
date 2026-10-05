@@ -291,7 +291,7 @@ export async function routePublicOperation(
       case 'submitForm': {
         assertNoQuery(request);
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
-        const body = await readStrictJSONObject(request, ['revision', 'answers'], ['revision', 'answers'], 300_000);
+        const body = await readStrictJSONObject(request, ['revision', 'answers', 'honeypot'], ['revision', 'answers'], 300_000);
         const receipt = await services.forms.submit(
           tenant,
           formsActor(principal),

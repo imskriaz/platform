@@ -4,6 +4,13 @@ import test from 'node:test';
 
 import { adminCommentQuery, adminTermQuery } from './admin-routes.ts';
 
+test('form replacement transports the persisted spam protection settings', async () => {
+  const source = await readFile(new URL('./admin-routes.ts', import.meta.url), 'utf8');
+  const begin = source.indexOf("case 'updateAdminForm':");
+  const end = source.indexOf('case ', begin + 6);
+  assert.match(source.slice(begin, end), /'spam_protection'/u);
+});
+
 test('admin comment lists omit absent optional query values', () => {
   assert.deepEqual(
     adminCommentQuery(new Request('http://localhost/admin/comments?limit=20&offset=0')),
