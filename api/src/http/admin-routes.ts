@@ -132,7 +132,7 @@ type AdminOperation =
   | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
-  | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'listAdminFormDrafts' | 'deleteAdminFormDraft' | 'getAdminFormSubmission' | 'deleteAdminFormSubmission' | 'getAdminFormSubmissionAudit'
+  | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminFormTemplate' | 'deleteAdminFormTemplate' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'listAdminFormDrafts' | 'deleteAdminFormDraft' | 'getAdminFormSubmission' | 'deleteAdminFormSubmission' | 'getAdminFormSubmissionAudit'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
@@ -427,6 +427,12 @@ export async function routeAdminOperation(
       case 'listAdminFormTemplates':
         assertNoQuery(request);
         return jsonResponse(await runtime.forms.listTemplates(tenant, formsActor(principal)));
+      case 'createAdminFormTemplate':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.saveTemplate(tenant, formsActor(principal), await readBody(request, ['name', 'description', 'schema'], 1_000_000)), 201);
+      case 'deleteAdminFormTemplate':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.deleteTemplate(tenant, formsActor(principal), pathParameters.templateKey ?? ''));
       case 'createAdminForm':
         assertNoQuery(request);
         return jsonResponse(await runtime.forms.create(

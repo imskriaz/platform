@@ -15,7 +15,7 @@ test('partial-entry summaries reject incomplete and duplicate replies', async ()
     }
   } finally { globalThis.fetch = original; }
 });
-import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm } from './api';
+import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm, saveFormTemplate } from './api';
 
 test('template inventory is bounded, read-only and rejects partial or duplicate replies', async () => {
   const original = globalThis.fetch;
@@ -33,6 +33,20 @@ test('template inventory is bounded, read-only and rejects partial or duplicate 
       response = invalid;
       await assert.rejects(listFormTemplates(), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
     }
+  } finally { globalThis.fetch = original; }
+});
+
+test('template transport accepts owner templates and preserves the validated schema', async () => {
+  const original = globalThis.fetch;
+  const key = 'user-550e8400-e29b-41d4-a716-446655440000';
+  const response = { key, label: 'Saved', description: 'Reusable', field_count: 1, custom: true };
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), '/api/v1/admin/forms/templates');
+    assert.equal(init?.method, 'POST');
+    return new Response(JSON.stringify(response), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    assert.deepEqual(await saveFormTemplate({ name: 'Saved', description: 'Reusable', schema: { context_key: 'form', schema_key: 'saved', revision: 'A'.repeat(43), groups: [] } }), response);
   } finally { globalThis.fetch = original; }
 });
 

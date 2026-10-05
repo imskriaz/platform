@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { formDraftPolicy } from '@platform/api-client/form-draft-policy';
-import { createFieldGroupDefinition, fieldSubmissionProvenance, processFieldSubmission, type FieldSchemaDefinition } from '@platform/field';
+import { createFieldGroupDefinition, fieldSubmissionProvenance, flattenFields, processFieldSubmission, type FieldGroupDefinition, type FieldSchemaDefinition } from '@platform/field';
 import { answerInput } from './submission-values.ts';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
@@ -37,7 +37,7 @@ import { storeSubmission } from './submission-persistence.ts';
 import { submissionSummaries } from './submission-summaries.ts';
 import { duplicateSavedForm } from './duplication.ts';
 import { getFormCreationCommand,runFormCreationCommand } from './creation-commands.ts';
-import { formStarterTemplate } from './starter-templates.ts';
+import { formStarterTemplate, listFormStarterTemplates } from './starter-templates.ts';
 import { submissionConfirmation } from './submission-confirmation.ts';
 import { assertNoHistoricalSubmission, reserveReceipt, storedReceipt } from './submission-receipts.ts';
 import { queueFormNotifications } from './submission-notifications.ts';
@@ -59,9 +59,12 @@ import type {
   FormsRepositoryContract,
   FormsRequestContext,
   FormsTransactionRunner,
+  FormTemplatePage,
+  FormTemplateSummary,
+  SaveFormTemplateInput,
   UpdateFormInput,
 } from './types.ts';
-import { assertStoredFormSchema } from './validation.ts';
+import { assertStoredFormSchema, formTemplateKey } from './validation.ts';
 
 type CountRow = { total: string };
 
@@ -86,6 +89,10 @@ type SubmissionAnswerRow = {
   submitted_at: Date;
 };
 
+function templateSummary(input: { key: string; label: string; description: string; schema: FieldSchemaDefinition; custom: boolean }): FormTemplateSummary {
+  return { key: input.key, label: input.label, description: input.description, field_count: flattenFields(input.schema.groups).filter((field) => !field.input.remove_field).length, custom: input.custom };
+}
+
 export class PostgreSQLFormsRepository implements FormsRepositoryContract {
   readonly #schemas: FormsFieldSchemaStore;
   readonly #runTransaction: FormsTransactionRunner;
@@ -99,6 +106,43 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     this.#schemas = schemas;
     this.#runTransaction = runTransaction;
     this.#queueNotifications = queueNotifications;
+  }
+
+  listTemplates(tenant: TenantContext, context: FormsRequestContext): Promise<FormTemplatePage> {
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      const rows = await client.query<{ template_key: string; name: string; description: string; schema: FieldSchemaDefinition }>(`
+        SELECT template_key, name, description, schema
+        FROM form_template
+        WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND owner_user_id=$3::BIGINT
+        ORDER BY updated_at DESC, id DESC LIMIT 97
+      `, [tenant.network_id, tenant.site_id, context.actor?.userId ?? context.transactionContext.userId]);
+      return { items: [...listFormStarterTemplates().items, ...rows.rows.map((row) => templateSummary({ key: row.template_key, label: row.name, description: row.description, schema: row.schema, custom: true }))] };
+    });
+  }
+
+  saveTemplate(tenant: TenantContext, context: FormsRequestContext, input: SaveFormTemplateInput): Promise<FormTemplateSummary> {
+    const owner = context.actor?.userId ?? context.transactionContext.userId;
+    if (!owner) return Promise.reject(new FormsForbiddenError());
+    const key = `user-${randomUUID()}`;
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      const result = await client.query<{ template_key: string; name: string; description: string }>(`
+        INSERT INTO form_template (network_id, site_id, owner_user_id, template_key, name, description, schema)
+        VALUES ($1::BIGINT,$2::BIGINT,$3::BIGINT,$4,$5,$6,$7::JSONB)
+        RETURNING template_key, name, description
+      `, [tenant.network_id, tenant.site_id, owner, key, input.name, input.description, JSON.stringify(input.schema)]);
+      const row = result.rows[0];
+      if (!row) throw new Error('PostgreSQL did not return the saved Form template.');
+      return templateSummary({ key: row.template_key, label: row.name, description: row.description, schema: input.schema, custom: true });
+    });
+  }
+
+  deleteTemplate(tenant: TenantContext, context: FormsRequestContext, rawKey: string): Promise<boolean> {
+    const key = formTemplateKey(rawKey);
+    if (!key.startsWith('user-')) return Promise.resolve(false);
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      const result = await client.query(`DELETE FROM form_template WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND owner_user_id=$3::BIGINT AND template_key=$4`, [tenant.network_id, tenant.site_id, context.actor?.userId ?? context.transactionContext.userId, key]);
+      return result.rowCount === 1;
+    });
   }
 
   list(
@@ -164,7 +208,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     const requester=context.actor?.userId??context.transactionContext.userId;
     if(!requester)return Promise.reject(new FormsForbiddenError());
     return this.#runTransaction(context.transactionContext, async (client) => runFormCreationCommand(client,tenant,requester,input.command_key,{action:'create',value:input.name,sourceFormId:null,...(input.template_key ? { templateKey: input.template_key } : {})},this.#schemas,authorize,async()=>{
-      const template = input.template_key ? formStarterTemplate(input.template_key) : undefined;
+      const template = input.template_key ? await this.#template(client, tenant, context, input.template_key) : undefined;
       const stored = await this.#schemas.create(
         client,
         { networkId: tenant.network_id, siteId: tenant.site_id },
@@ -367,6 +411,16 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       const rows = await client.query<{ id: string; owner_user_id: string; draft_revision: string; answer_count: string; expires_at: Date; updated_at: Date }>(`SELECT id::TEXT, owner_user_id::TEXT, draft_revision, jsonb_array_length(draft_answers)::TEXT AS answer_count, expires_at, updated_at FROM form_draft WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND form_id=$3::BIGINT AND expires_at > clock_timestamp() AND ($4::TEXT IS NULL OR owner_user_id::TEXT ILIKE $4) ORDER BY updated_at DESC, id DESC LIMIT $5::INTEGER OFFSET $6::INTEGER`, [tenant.network_id, tenant.site_id, formId, search, page.limit, page.offset]);
       return { items: rows.rows.map((row) => ({ id: row.id, owner_user_id: row.owner_user_id, revision: row.draft_revision, answer_count: databaseCount(row.answer_count), expires_at: databaseTimestamp(row.expires_at), updated_at: databaseTimestamp(row.updated_at) })), page: { limit: page.limit, offset: page.offset, total: databaseCount(count.rows[0]?.total) } };
     });
+  }
+
+  async #template(client: PoolClient, tenant: TenantContext, context: FormsRequestContext, key: string): Promise<{ groups: FieldGroupDefinition[]; description: string } | undefined> {
+    if (!key.startsWith('user-')) return formStarterTemplate(key as Parameters<typeof formStarterTemplate>[0]);
+    const owner = context.actor?.userId ?? context.transactionContext.userId;
+    const result = await client.query<{ description: string; schema: FieldSchemaDefinition }>(`SELECT description, schema FROM form_template WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND owner_user_id=$3::BIGINT AND template_key=$4`, [tenant.network_id, tenant.site_id, owner, key]);
+    const row = result.rows[0];
+    if (!row) throw new InvalidFormInputError();
+    assertStoredFormSchema(row.schema);
+    return { groups: row.schema.groups as FieldGroupDefinition[], description: row.description };
   }
 
   deleteDraft(tenant: TenantContext, context: FormsRequestContext, formId: string, draftId: string): Promise<boolean> {

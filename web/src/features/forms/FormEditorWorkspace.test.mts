@@ -33,6 +33,8 @@ test('uses the compact Gutenberg-style form work surface with connected views', 
   assert.match(source, /form-confirmation-message/);
   assert.match(source, /__\('Export definition'\)/);
   assert.match(source, /__\('Import definition'\)/);
+  assert.match(source, /__\('Save as template'\)/);
+  assert.match(source, /SaveTemplateDialog/);
   assert.match(source, /Add conditional confirmation/);
   assert.match(source, /All conditions/);
   assert.match(source, /Any condition/);

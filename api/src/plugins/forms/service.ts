@@ -10,6 +10,7 @@ import {
   InvalidFormInputError,
   FormCreationConflictError,
   FormSubmissionNotFoundError,
+  FormNotFoundError,
 } from './errors.ts';
 import type {
   FormDefinition,
@@ -21,6 +22,8 @@ import type {
   FormSubmissionReceipt,
   FormDraft,
   FormDraftReceipt,
+  FormTemplatePage,
+  FormTemplateSummary,
   FormsActivationGate,
   FormsActor,
   FormsAudienceResolver,
@@ -42,6 +45,8 @@ import {
   submitFormInput,
   draftToken,
   updateFormInput,
+  formTemplateKey,
+  saveFormTemplateInput,
 } from './validation.ts';
 import { createFormsHooks, type FormsHooks } from './hooks.ts';
 import { listFormStarterTemplates } from './starter-templates.ts';
@@ -82,11 +87,29 @@ export class FormsService {
     return this.#repository.list(tenant, adminRequestContext(tenant, actor), formsListInput(input));
   }
 
-  async listTemplates(tenant: TenantContext, actor: FormsActor) {
+  async listTemplates(tenant: TenantContext, actor: FormsActor): Promise<FormTemplatePage> {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.definitions', 'create');
     await this.#require(tenant, actor, 'forms.definitions', 'view');
-    return listFormStarterTemplates();
+    return this.#repository.listTemplates
+      ? this.#repository.listTemplates(tenant, adminRequestContext(tenant, actor))
+      : listFormStarterTemplates();
+  }
+
+  async saveTemplate(tenant: TenantContext, actor: FormsActor, rawInput: unknown): Promise<FormTemplateSummary> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.definitions', 'create');
+    const save = this.#repository.saveTemplate;
+    if (!save) throw new FormsForbiddenError();
+    return save(tenant, adminRequestContext(tenant, actor), saveFormTemplateInput(rawInput));
+  }
+
+  async deleteTemplate(tenant: TenantContext, actor: FormsActor, rawKey: unknown): Promise<{ deleted: true }> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.definitions', 'create');
+    const remove = this.#repository.deleteTemplate;
+    if (!remove || !remove(tenant, adminRequestContext(tenant, actor), formTemplateKey(rawKey))) throw new FormNotFoundError();
+    return { deleted: true };
   }
 
   async get(

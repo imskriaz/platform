@@ -70,6 +70,16 @@ export type FormDefinition = FormSummary & {
   schema: FieldSchemaDefinition;
 };
 
+export type FormTemplateSummary = {
+  key: string;
+  label: string;
+  description: string;
+  field_count: number;
+  custom?: boolean;
+};
+export type FormTemplatePage = { items: FormTemplateSummary[] };
+export type SaveFormTemplateInput = { name: string; description: string; schema: FieldSchemaDefinition };
+
 export type FormPage = {
   items: FormSummary[];
   page: { limit: number; offset: number; total: number };
@@ -78,7 +88,7 @@ export type FormPage = {
 export type CreateFormInput = {
   command_key: string;
   name: string;
-  template_key?: import('./starter-templates.ts').FormStarterTemplateKey;
+  template_key?: string;
 };
 
 export type UpdateFormInput = {
@@ -262,6 +272,9 @@ export interface FormsAuthorizer {
 }
 
 export interface FormsRepositoryContract {
+  listTemplates?(tenant: TenantContext, context: FormsRequestContext): Promise<FormTemplatePage>;
+  saveTemplate?(tenant: TenantContext, context: FormsRequestContext, input: SaveFormTemplateInput): Promise<FormTemplateSummary>;
+  deleteTemplate?(tenant: TenantContext, context: FormsRequestContext, key: string): Promise<boolean>;
   list(
     tenant: TenantContext,
     context: FormsRequestContext,

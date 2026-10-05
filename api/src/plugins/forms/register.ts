@@ -8,6 +8,8 @@ export const formsOperationIds = Object.freeze({
   admin: Object.freeze([
     'listAdminForms',
     'listAdminFormTemplates',
+    'createAdminFormTemplate',
+    'deleteAdminFormTemplate',
     'createAdminForm',
     'getAdminFormCreation',
     'duplicateAdminForm',

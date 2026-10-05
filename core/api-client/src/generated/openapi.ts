@@ -878,7 +878,7 @@ export interface paths {
         };
         get: operations["listAdminFormTemplates"];
         put?: never;
-        post?: never;
+        post: operations["createAdminFormTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -960,6 +960,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/forms/templates/{templateKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteAdminFormTemplate"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4197,12 +4213,23 @@ export interface components {
         /** @enum {string} */
         FormStarterTemplateKey: "contact-v1" | "feedback-v1" | "registration-v1";
         FormTemplatePage: {
-            items: {
-                key: components["schemas"]["FormStarterTemplateKey"];
-                label: string;
-                description: string;
-                field_count: number;
-            }[];
+            items: components["schemas"]["FormTemplate"][];
+        };
+        FormTemplate: {
+            key: string;
+            label: string;
+            description: string;
+            field_count: number;
+            custom?: boolean;
+        };
+        FormTemplateDeleteResult: {
+            /** @enum {boolean} */
+            deleted: true;
+        };
+        SaveFormTemplate: {
+            name: string;
+            description: string;
+            schema: components["schemas"]["FormFieldSchema"];
         };
         CreateForm: {
             /**
@@ -4212,7 +4239,7 @@ export interface components {
             command_key: string;
             /** @description Trimmed before validation and command fingerprinting. */
             name: string;
-            template_key?: components["schemas"]["FormStarterTemplateKey"];
+            template_key?: string;
         };
         UpdateForm: {
             revision: string;
@@ -7989,13 +8016,42 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Versioned starter templates available to authorized Form creators. */
+            /** @description Versioned starter and owner-created templates available to authorized Form creators. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["FormTemplatePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createAdminFormTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFormTemplate"];
+            };
+        };
+        responses: {
+            /** @description Owner-bound reusable Form template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormTemplate"];
                 };
             };
             400: components["responses"]["Error"];
@@ -8178,6 +8234,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormDraftPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAdminFormTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner-bound template deletion result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormTemplateDeleteResult"];
                 };
             };
             400: components["responses"]["Error"];

@@ -5016,3 +5016,30 @@ msgstr ""
 
 msgid "{visible}/{total} loaded"
 msgstr ""
+
+msgid "Save as template"
+msgstr ""
+
+msgid "Save as reusable template"
+msgstr ""
+
+msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
+msgstr ""
+
+msgid "Template name"
+msgstr ""
+
+msgid "Save template"
+msgstr ""
+
+msgid "The template could not be saved. Try again."
+msgstr ""
+
+msgid "Delete this reusable template?"
+msgstr ""
+
+msgid "Deleting template…"
+msgstr ""
+
+msgid "Delete saved template"
+msgstr ""

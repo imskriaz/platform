@@ -11,10 +11,19 @@ import {
   submissionKey,
   submitFormInput,
   updateFormInput,
+  saveFormTemplateInput,
 } from './validation.ts';
 
 const revision = 'A'.repeat(43);
 const occurrence = '550e8400-e29b-41d4-a716-446655440000';
+
+test('accepts owner template keys and validates reusable schema payloads', () => {
+  const schema = { context_key: 'form', schema_key: 'template', revision, groups: [] };
+  assert.equal(createFormInput({ name: 'Saved', command_key: createFormCreationCommandKey(), template_key: 'user-550e8400-e29b-41d4-a716-446655440000' }).template_key, 'user-550e8400-e29b-41d4-a716-446655440000');
+  assert.deepEqual(saveFormTemplateInput({ name: ' Saved ', description: 'Reusable', schema }).name, 'Saved');
+  assert.throws(() => createFormInput({ name: 'Saved', command_key: createFormCreationCommandKey(), template_key: 'user-other' }), InvalidFormInputError);
+  assert.throws(() => saveFormTemplateInput({ name: '', description: '', schema }), InvalidFormInputError);
+});
 
 test('validates merge tags against surviving fields in every message surface', () => {
   const base = { opens_at: null, closes_at: null, response_limit: null,  name: 'Survey', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: '{{ form.name }}', revision,

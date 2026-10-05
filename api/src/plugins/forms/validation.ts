@@ -4,7 +4,6 @@ import { InvalidFormInputError } from './errors.ts';
 import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import { formCreationCommandExpiry } from '@platform/api-client/form-creation-command';
 import { compileFormText } from './text-templates.ts';
-import { isFormStarterTemplateKey } from './starter-templates.ts';
 import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormSpamProtection, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 
 const MAXIMUM_INPUT_BYTES = 1_000_000;
@@ -27,17 +26,34 @@ const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const POSITIVE_ID_PATTERN = /^[1-9][0-9]{0,18}$/u;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const OCCURRENCE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const FORM_TEMPLATE_KEY_PATTERN = /^(?:contact-v1|feedback-v1|registration-v1|user-[0-9a-f-]{36})$/u;
 
 export function createFormInput(value: unknown): CreateFormInput {
   assertPayloadSize(value);
   const input = object(value);
   exactKeys(input, ['name','command_key','template_key']);
   const templateKey = input.template_key;
-  if (templateKey !== undefined && !isFormStarterTemplateKey(templateKey)) invalid();
+  if (templateKey !== undefined && (typeof templateKey !== 'string' || !FORM_TEMPLATE_KEY_PATTERN.test(templateKey))) invalid();
   return {
     name: boundedTrimmedString(typeof input.name==='string'?input.name.trim():input.name, 200),
     command_key: formCreationCommandKey(input.command_key),
     ...(templateKey === undefined ? {} : { template_key: templateKey }),
+  };
+}
+
+export function formTemplateKey(value: unknown): string {
+  if (typeof value !== 'string' || !FORM_TEMPLATE_KEY_PATTERN.test(value)) invalid();
+  return value;
+}
+
+export function saveFormTemplateInput(value: unknown): import('./types.ts').SaveFormTemplateInput {
+  assertPayloadSize(value);
+  const input = object(value);
+  exactKeys(input, ['name', 'description', 'schema']);
+  return {
+    name: boundedTrimmedString(typeof input.name === 'string' ? input.name.trim() : input.name, 100),
+    description: boundedString(input.description, 500, 0),
+    schema: validateFieldSchemaDefinition(input.schema, { contextKey: 'form' }),
   };
 }
 

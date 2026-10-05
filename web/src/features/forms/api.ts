@@ -11,10 +11,8 @@ import type {
   SubmitFormResult,
   UpdateFormInput,
 } from './types';
-import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt, type FormTemplatePage } from '@platform/api-client';
+import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt, type FormTemplate, type FormTemplatePage, type SaveFormTemplateInput } from '@platform/api-client';
 import { validateFormDefinitionContent, validateFormResponsePolicy } from './definitionFile';
-
-const templateKeys = { 'contact-v1': true, 'feedback-v1': true, 'registration-v1': true } satisfies Record<NonNullable<CreateFormInput['template_key']>, true>;
 
 export class FormApiError extends ApiError {
   constructor(
@@ -43,12 +41,25 @@ export async function createForm(input: CreateFormInput, signal?: AbortSignal): 
 
 export async function listFormTemplates(signal?: AbortSignal): Promise<FormTemplatePage> {
   const page = await request<FormTemplatePage>('/api/v1/admin/forms/templates', { signal });
-  if (!page || !Array.isArray(page.items) || page.items.length > 3 || new Set(page.items.map(item => item?.key)).size !== page.items.length
-    || page.items.some(item => !item || typeof item.key !== 'string' || !Object.hasOwn(templateKeys, item.key)
+  if (!page || !Array.isArray(page.items) || page.items.length > 100 || new Set(page.items.map(item => item?.key)).size !== page.items.length
+    || page.items.some(item => !item || typeof item.key !== 'string' || !/^(?:contact-v1|feedback-v1|registration-v1|user-[0-9a-f-]{36})$/u.test(item.key)
       || typeof item.label !== 'string' || !item.label || item.label.length > 100
       || typeof item.description !== 'string' || item.description.length > 500
-      || !Number.isSafeInteger(item.field_count) || item.field_count < 0 || item.field_count > 500)) throw new FormApiError(0, 'invalid_response');
+      || !Number.isSafeInteger(item.field_count) || item.field_count < 0 || item.field_count > 500
+      || (item.custom !== undefined && typeof item.custom !== 'boolean'))) throw new FormApiError(0, 'invalid_response');
   return page;
+}
+
+export async function saveFormTemplate(input: SaveFormTemplateInput): Promise<FormTemplate> {
+  const result = await request<FormTemplate>('/api/v1/admin/forms/templates', jsonRequest('POST', input));
+  if (!result || typeof result.key !== 'string' || !/^user-[0-9a-f-]{36}$/u.test(result.key)) throw new FormApiError(0, 'invalid_response');
+  return result;
+}
+
+export async function deleteFormTemplate(key: string): Promise<{ deleted: true }> {
+  const result = await request<{ deleted: true }>(`/api/v1/admin/forms/templates/${encodeURIComponent(key)}`, { method: 'DELETE' });
+  if (!result || result.deleted !== true) throw new FormApiError(0, 'invalid_response');
+  return result;
 }
 
 export async function getAdminFormCreation(commandKey: string, signal?: AbortSignal): Promise<FormDefinition> {

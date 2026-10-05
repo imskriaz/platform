@@ -490,3 +490,17 @@ The shared picker now exposes a bounded Recent fields section. Core receives rec
 The Forms picker now supports bounded Favorite fields alongside Recent fields. Favorite keys are controlled by the shared Core builder, persisted only by the Forms Web adapter (maximum20), and exposed with keyboard-accessible star controls; unavailable palette entries remain filtered. Bangla catalogs, Core UI tests/types, Web types, and full Web regression426/426 pass. This remains a browser preference, not form data or a second Core authority.
 
 Malformed Recent or Favorite browser storage is now isolated per preference key, so a corrupt favorite value cannot erase valid recent fields. The editor source regression and full Web suite remain green (426/426).
+
+## Active reusable Form templates slice
+
+Forms now support owner-bound, Site-scoped reusable templates in addition to
+the immutable starter catalog. A validated Core field schema is stored behind
+forced RLS, listed with the creator's starter inventory, selected through the
+existing replay-safe Form creation command, and deleted only by its owner.
+The editor can save its current schema from PDF/export settings; the creation
+dialog can reuse or delete saved templates. OpenAPI/client contracts,
+operation parity, Bangla catalog entries, validation, API transport, and Web
+tests are updated. Full API regression passes 1179 with 39 environment skips;
+OpenAPI parity is 226/226 and full Web regression passes 427/427. Migration
+smoke applies and resets 00098, but its existing managed-channel runtime-role
+probe still fails in this environment before template-specific assertions.

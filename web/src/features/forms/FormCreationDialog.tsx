@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@platform/ui';
 import { createFormCreationCommandKey, formCreationCommandPolicy } from '@platform/api-client/form-creation-command';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { createForm, FormApiError, getAdminFormCreation, listFormTemplates } from './api';
+import { createForm, deleteFormTemplate, FormApiError, getAdminFormCreation, listFormTemplates } from './api';
 import { formQueryKeys } from './hooks';
 import { formCreationFragment, pendingFormCreation, pendingFormTemplate } from './creationRecovery';
 
@@ -24,6 +24,7 @@ export function FormCreationDialog({ open, onOpenChange, onCreated }: {
   const [commandKey, setCommandKey] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [pending, setPending] = useState<'create' | 'lookup' | null>(null);
+  const [deletingTemplate, setDeletingTemplate] = useState(false);
   const [error, setError] = useState<CreationError>('');
   const intent = useRef<{ name: string; templateKey: string } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -117,6 +118,14 @@ export function FormCreationDialog({ open, onOpenChange, onCreated }: {
     if (!commandKey && !invalid) { setName(''); setTemplateKey(''); setError(''); }
   };
   const recovering = !!commandKey || invalid;
+  const selectedCustomTemplate = templates.data?.items.find((item) => item.key === templateKey && item.custom === true);
+  const removeTemplate = async () => {
+    if (!selectedCustomTemplate || deletingTemplate || !window.confirm(__('Delete this reusable template?'))) return;
+    setDeletingTemplate(true);
+    try { await deleteFormTemplate(selectedCustomTemplate.key); setTemplateKey(''); await queryClient.invalidateQueries({ queryKey: ['forms', 'admin', 'templates'] }); }
+    catch { setError('uncertain'); }
+    finally { setDeletingTemplate(false); }
+  };
   return <Dialog open={open} onOpenChange={(next) => next ? onOpenChange(true) : close()}>
     <DialogContent closeDisabled={!!pending}>
       <DialogHeader><DialogTitle>{__(recovering ? 'Recover form creation' : 'Create form')}</DialogTitle><DialogDescription>{__(recovering
@@ -135,6 +144,7 @@ export function FormCreationDialog({ open, onOpenChange, onCreated }: {
             {templateKey && !templates.data?.items.some(item => item.key === templateKey) && <option value={templateKey}>{templateKey}</option>}
           </select>
           <p id="create-form-template-description" className="mt-1 text-[13px] text-[var(--text-secondary)]">{templates.isFetching ? __('Loading templates…') : templateKey ? __(templates.data?.items.find(item => item.key === templateKey)?.description ?? 'This template is unavailable. You can still check an accepted creation request.') : __('Add your own fields to an empty form.')}</p>
+          {selectedCustomTemplate && <button type="button" className="mt-2 text-[13px] font-medium text-[var(--danger)] underline" disabled={!!pending || deletingTemplate} onClick={() => void removeTemplate()}>{__(deletingTemplate ? 'Deleting template…' : 'Delete saved template')}</button>}
           {templates.isError && <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]" role="alert"><span>{__('Templates could not be loaded. You can create a blank form or retry.')}</span><Button type="button" variant="outline" size="sm" onClick={() => void templates.refetch()} disabled={!!pending || templates.isFetching}>{__('Retry')}</Button></div>}
           <DialogFooter className="sm:flex-wrap">
             {pending ? <Button type="button" variant="outline" onClick={() => abort.current?.abort()}>{__('Cancel request')}</Button>

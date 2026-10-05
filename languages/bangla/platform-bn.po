@@ -5018,3 +5018,29 @@ msgstr "আংশিক এন্ট্রি মুছতে পারা য�
 
 msgid "This removes the saved answers and resume link. The member can start a new saved response."
 msgstr "এতে সংরক্ষিত উত্তর ও পুনরায় চালুর লিংক মুছে যাবে। সদস্য নতুন সংরক্ষিত উত্তর শুরু করতে পারবেন।"
+msgid "Save as template"
+msgstr ""
+
+msgid "Save as reusable template"
+msgstr ""
+
+msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
+msgstr ""
+
+msgid "Template name"
+msgstr ""
+
+msgid "Save template"
+msgstr ""
+
+msgid "The template could not be saved. Try again."
+msgstr ""
+
+msgid "Delete this reusable template?"
+msgstr ""
+
+msgid "Deleting template…"
+msgstr ""
+
+msgid "Delete saved template"
+msgstr ""

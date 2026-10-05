@@ -50,3 +50,17 @@ test('starter inventory is authenticated, strict and uncached; creation forwards
   const post = new Request('http://localhost/api/v1/admin/forms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Starter', command_key, template_key: 'contact-v1' }) });
   assert.equal((await routeAdminOperation('createAdminForm', post, tenant, {}, runtime)).status, 201);
 });
+
+test('owner template HTTP routes are authenticated, bounded, and uncached', async () => {
+  const tenant = { network_id: '1', site_id: '2', url: 'http://localhost', scope: 'site', status: 'public' } as Parameters<typeof routeAdminOperation>[2];
+  const runtime = { authentication: { session: async () => ({ authenticated: true, user: { id: '7', platform_admin: false, network_member: true } }) }, forms: {
+    saveTemplate: async (_tenant: unknown, _actor: unknown, input: unknown) => { assert.deepEqual(input, { name: 'Saved', description: '', schema: { context_key: 'form' } }); return { key: 'user-550e8400-e29b-41d4-a716-446655440000' }; },
+    deleteTemplate: async (_tenant: unknown, _actor: unknown, key: unknown) => { assert.equal(key, 'user-550e8400-e29b-41d4-a716-446655440000'); return { deleted: true }; },
+  } } as unknown as Parameters<typeof routeAdminOperation>[4];
+  const post = new Request('http://localhost/api/v1/admin/forms/templates', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Saved', description: '', schema: { context_key: 'form' } }) });
+  const created = await routeAdminOperation('createAdminFormTemplate', post, tenant, {}, runtime);
+  assert.equal(created.status, 201); assert.equal(created.headers.get('cache-control'), 'no-store');
+  const deleted = await routeAdminOperation('deleteAdminFormTemplate', new Request('http://localhost/api/v1/admin/forms/templates/user-550e8400-e29b-41d4-a716-446655440000', { method: 'DELETE' }), tenant, { templateKey: 'user-550e8400-e29b-41d4-a716-446655440000' }, runtime);
+  assert.equal(deleted.status, 200); assert.equal(deleted.headers.get('cache-control'), 'no-store');
+  assert.equal((await routeAdminOperation('createAdminFormTemplate', new Request(`${post.url}?unexpected=1`, { method: 'POST', headers: post.headers, body: JSON.stringify({ name: 'Saved', description: '', schema: { context_key: 'form' } }) }), tenant, {}, runtime)).status, 400);
+});

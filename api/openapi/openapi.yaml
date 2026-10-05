@@ -946,10 +946,29 @@ paths:
       security: [{sessionCookie: []}, {bearerAuth: []}]
       responses:
         '200':
-          description: Versioned starter templates available to authorized Form creators.
+          description: Versioned starter and owner-created templates available to authorized Form creators.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FormTemplatePage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createAdminFormTemplate
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SaveFormTemplate'}
+      responses:
+        '201':
+          description: Owner-bound reusable Form template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormTemplate'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -1081,6 +1100,26 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FormDraftPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/templates/{templateKey}:
+    delete:
+      operationId: deleteAdminFormTemplate
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: templateKey
+          in: path
+          required: true
+          schema: {type: string, pattern: '^user-[0-9a-f-]{36}$'}
+      responses:
+        '200':
+          description: Owner-bound template deletion result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormTemplateDeleteResult'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -5320,16 +5359,32 @@ components:
       properties:
         items:
           type: array
-          maxItems: 3
-          items:
-            type: object
-            additionalProperties: false
-            required: [key, label, description, field_count]
-            properties:
-              key: {$ref: '#/components/schemas/FormStarterTemplateKey'}
-              label: {type: string, minLength: 1, maxLength: 100}
-              description: {type: string, maxLength: 500}
-              field_count: {type: integer, minimum: 0, maximum: 500}
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FormTemplate'}
+    FormTemplate:
+      type: object
+      additionalProperties: false
+      required: [key, label, description, field_count]
+      properties:
+        key: {type: string, pattern: '^(contact-v1|feedback-v1|registration-v1|user-[0-9a-f-]{36})$'}
+        label: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 500}
+        field_count: {type: integer, minimum: 0, maximum: 500}
+        custom: {type: boolean}
+    FormTemplateDeleteResult:
+      type: object
+      additionalProperties: false
+      required: [deleted]
+      properties:
+        deleted: {type: boolean, enum: [true]}
+    SaveFormTemplate:
+      type: object
+      additionalProperties: false
+      required: [name, description, schema]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 500}
+        schema: {$ref: '#/components/schemas/FormFieldSchema'}
     CreateForm:
       type: object
       additionalProperties: false
@@ -5341,7 +5396,7 @@ components:
           pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'
           description: 'Owner-bound UUIDv7 identity with an immutable 24-hour deadline. Retry the same key and normalized name to recover the accepted Form; changing intent conflicts.'
         name: {type: string, minLength: 1, maxLength: 200, description: 'Trimmed before validation and command fingerprinting.'}
-        template_key: {$ref: '#/components/schemas/FormStarterTemplateKey'}
+        template_key: {type: string, pattern: '^(contact-v1|feedback-v1|registration-v1|user-[0-9a-f-]{36})$'}
     UpdateForm:
       type: object
       additionalProperties: false

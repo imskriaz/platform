@@ -200,6 +200,8 @@ export const getFormDraftOperation = Object.freeze({ operationId: 'getFormDraft'
 export const listAdminFormsOperation = Object.freeze({ operationId: 'listAdminForms', method: 'GET', path: '/admin/forms' } satisfies OperationContract);
 export const createAdminFormOperation = Object.freeze({ operationId: 'createAdminForm', method: 'POST', path: '/admin/forms' } satisfies OperationContract);
 export const listAdminFormTemplatesOperation = Object.freeze({ operationId: 'listAdminFormTemplates', method: 'GET', path: '/admin/forms/templates' } satisfies OperationContract);
+export const createAdminFormTemplateOperation = Object.freeze({ operationId: 'createAdminFormTemplate', method: 'POST', path: '/admin/forms/templates' } satisfies OperationContract);
+export const deleteAdminFormTemplateOperation = Object.freeze({ operationId: 'deleteAdminFormTemplate', method: 'DELETE', path: '/admin/forms/templates/{templateKey}' } satisfies OperationContract);
 export const getAdminFormCreationOperation = Object.freeze({ operationId: 'getAdminFormCreation', method: 'GET', path: '/admin/forms/creations/{commandKey}' } satisfies OperationContract);
 export const duplicateAdminFormOperation = Object.freeze({ operationId: 'duplicateAdminForm', method: 'POST', path: '/admin/forms/{formId}/duplicate' } satisfies OperationContract);
 export const getAdminFormOperation = Object.freeze({ operationId: 'getAdminForm', method: 'GET', path: '/admin/forms/{formId}' } satisfies OperationContract);
@@ -410,6 +412,8 @@ export const implementedOperationContracts = Object.freeze([
   listAdminFormsOperation,
   createAdminFormOperation,
   listAdminFormTemplatesOperation,
+  createAdminFormTemplateOperation,
+  deleteAdminFormTemplateOperation,
   getAdminFormCreationOperation,
   duplicateAdminFormOperation,
   getAdminFormOperation,

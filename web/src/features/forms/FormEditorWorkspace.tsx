@@ -36,7 +36,7 @@ import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { FIELD_CARD_DRAG_TYPE, FIELD_GROUP_DRAG_TYPE, FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder, readFieldPaletteDrag } from '@platform/ui';
 import { addFieldPreset, addPage, findField, findGroup, moveFieldToGroup, moveGroupToParent } from '@platform/field';
-import { FormApiError } from './api';
+import { FormApiError, saveFormTemplate } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
 import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, UpdateFormInput } from './types';
 import { PdfExportPreview } from './PdfExportPreview';
@@ -463,6 +463,7 @@ function FormPdfSettings({ draft, onPreview, onImport }: { draft: FormDefinition
   const __ = useAdminTranslations();
   const [importError, setImportError] = useState(false);
   const [importPending, setImportPending] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const importGeneration = useRef(0);
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
@@ -499,11 +500,40 @@ function FormPdfSettings({ draft, onPreview, onImport }: { draft: FormDefinition
         <FileDown size={15} aria-hidden="true" /> {__('Preview and export PDF')}
       </Button>
         <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] sm:min-h-9" onClick={() => downloadFormDefinition(draft)}>{__('Export definition')}</Button>
+        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] sm:min-h-9" onClick={() => setTemplateOpen(true)}>{__('Save as template')}</Button>
         <label className="inline-flex min-h-11 cursor-pointer items-center rounded-[2px] border border-[var(--border-strong)] px-3 text-[13px] font-medium hover:bg-[var(--surface-2)] focus-within:ring-2 focus-within:ring-[var(--focus)] sm:min-h-9">{__('Import definition')}<input type="file" accept="application/json,.json" className="sr-only" disabled={importPending} aria-busy={importPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importDefinition(file); event.currentTarget.value = ''; }} /></label>
       </div>
       {importError && <p className="mt-2 text-[13px] text-[var(--danger)]" role="alert">{__('Invalid form definition file')}</p>}
+      <SaveTemplateDialog open={templateOpen} draft={draft} onOpenChange={setTemplateOpen} />
     </section>
   );
+}
+
+function SaveTemplateDialog({ open, draft, onOpenChange }: { open: boolean; draft: FormDefinition; onOpenChange: (open: boolean) => void }) {
+  const __ = useAdminTranslations();
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => { if (open) { setName(draft.name); setDescription(draft.description); setError(false); } }, [draft, open]);
+  const submit = async () => {
+    if (!name.trim() || pending) return;
+    setPending(true); setError(false);
+    try { await saveFormTemplate({ name: name.trim(), description: description.trim(), schema: draft.schema }); onOpenChange(false); }
+    catch { setError(true); }
+    finally { setPending(false); }
+  };
+  return <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
+    <DialogContent closeDisabled={pending}>
+      <DialogHeader><DialogTitle>{__('Save as reusable template')}</DialogTitle><DialogDescription>{__('Save this validated field layout for your future forms. It is private to your account on this Site.')}</DialogDescription></DialogHeader>
+      <DialogBody className="space-y-3">
+        <div><label htmlFor="form-template-name" className="text-[13px] font-semibold">{__('Template name')}</label><Input id="form-template-name" className="mt-1 min-h-11 rounded-[2px]" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></div>
+        <div><label htmlFor="form-template-description" className="text-[13px] font-semibold">{__('Description')}</label><textarea id="form-template-description" className="mt-1 min-h-20 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></div>
+        {error && <p className="text-[13px] text-[var(--danger)]" role="alert">{__('The template could not be saved. Try again.')}</p>}
+      </DialogBody>
+      <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Cancel')}</Button><Button type="button" disabled={pending || !name.trim()} onClick={() => void submit()}>{__(pending ? 'Saving…' : 'Save template')}</Button></DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }
 
 function downloadFormDefinition(draft: FormDefinition): void {
