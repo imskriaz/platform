@@ -15,10 +15,10 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissionAudit, useFormSubmissions, useRedactFormSubmission } from './hooks';
+import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissionAudit, useFormSubmissions, useFormDrafts, useRedactFormSubmission } from './hooks';
 import { getFormSubmission, listFormSubmissions } from './api';
 import { formatSubmissionTime } from './model';
-import type { FormDefinition, FormSubmissionDetail, FormSubmissionSummary } from './types';
+import type { FormDefinition, FormSubmissionDetail, FormSubmissionSummary, FormDraftSummary } from './types';
 
 import { FormWorkspaceHeader, FormSwitcher, SettingsMenu, toolbarItemClass } from './FormWorkspaceHeader';
 
@@ -63,6 +63,14 @@ function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: 
   },
 ]; }
 
+function draftColumns(__: ReturnType<typeof useAdminTranslations>): AdminListColumn<FormDraftSummary>[] { return [
+  { key: 'updated', header: 'Last saved', primary: true, render: (draft) => formatSubmissionTime(draft.updated_at) },
+  { key: 'owner', header: 'Member', render: (draft) => draft.owner_user_id },
+  { key: 'answers', header: 'Saved answers', render: (draft) => draft.answer_count },
+  { key: 'expires', header: 'Expires', render: (draft) => formatSubmissionTime(draft.expires_at) },
+  { key: 'state', header: 'State', render: () => <span className="text-[var(--text-secondary)]">{__('In progress')}</span> },
+]; }
+
 export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
   return <FormResponses key={formId} formId={formId} />;
 }
@@ -72,6 +80,7 @@ function FormResponses({ formId }: { formId: string }) {
   const [offset, setOffset] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedKey = searchParams.get('response') ?? '';
+  const showingDrafts = searchParams.get('view') === 'drafts';
   const setSelectedKey = (key: string) => setSearchParams((current) => {
     const next = new URLSearchParams(current);
     if (key) next.set('response', key);
@@ -83,7 +92,9 @@ function FormResponses({ formId }: { formId: string }) {
   const [exportError, setExportError] = useState(false);
   const exportAbort = useRef<AbortController | undefined>(undefined);
   const form = useAdminForm(formId);
-  const submissions = useFormSubmissions(formId, { limit: pageSize, offset, search: search.trim() || undefined });
+  const submissions = useFormSubmissions(formId, { limit: pageSize, offset, search: search.trim() || undefined }, !showingDrafts);
+  const drafts = useFormDrafts(formId, { limit: pageSize, offset, search: search.trim() || undefined }, showingDrafts);
+  useEffect(() => { setOffset(0); setSearch(''); }, [showingDrafts]);
   const detail = useFormSubmission(formId, selectedKey);
   const redact = useRedactFormSubmission();
   const [redactTarget, setRedactTarget] = useState('');
@@ -157,14 +168,19 @@ function FormResponses({ formId }: { formId: string }) {
       hidePageHeader
       header={<FormEntriesHeader formId={formId} form={form.data} />}
       action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:min-h-8">{__('Edit form')}</Link>}
-      listControls={<div className="flex flex-wrap items-center gap-2"><AdminListToolbar label="Responses" total={submissions.data?.page.total} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__('Search responses')} aria-label={__('Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} /><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.page.total || exportPending} onClick={() => void exportResponses()}><Download size={15} aria-hidden="true" /> {__(exportPending ? 'Exporting…' : 'Export all')}</Button>{exportPending && <Button type="button" size="sm" variant="ghost" className="rounded-[2px]" onClick={() => exportAbort.current?.abort()}>{__('Cancel')}</Button>}</div>}
+      listControls={<div className="flex flex-wrap items-center gap-2"><Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(!showingDrafts)}>{__('Responses')}</Link><Link href={`/admin/forms/${formId}/submissions?view=drafts`} className={toolbarItemClass(showingDrafts)}>{__('Partial entries')}</Link><AdminListToolbar label={showingDrafts ? 'Partial entries' : 'Responses'} total={(showingDrafts ? drafts.data?.page.total : submissions.data?.page.total)} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__(showingDrafts ? 'Search member IDs' : 'Search responses')} aria-label={__(showingDrafts ? 'Search member IDs' : 'Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} />{!showingDrafts && <><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.page.total || exportPending} onClick={() => void exportResponses()}><Download size={15} aria-hidden="true" /> {__(exportPending ? 'Exporting…' : 'Export all')}</Button>{exportPending && <Button type="button" size="sm" variant="ghost" className="rounded-[2px]" onClick={() => exportAbort.current?.abort()}>{__('Cancel')}</Button>}</>}</div>}
     >
       {exportError && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__('The response export could not be completed. Try again or narrow the search.')}</p>}
       {form.error ? (
         <ErrorState title={__('Form unavailable')} onRetry={() => form.refetch()} />
-      ) : submissions.isLoading || form.isLoading ? (
+      ) : (showingDrafts ? drafts.isLoading : submissions.isLoading) || form.isLoading ? (
         <p className="border border-[var(--border-strong)] bg-[var(--surface)] py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading responses…')}</p>
-      ) : submissions.error ? (
+      ) : showingDrafts ? drafts.error ? (
+        <ErrorState title={__('Partial entries unavailable')} onRetry={() => drafts.refetch()} />
+      ) : drafts.data?.items.length === 0 ? (
+        <AdminListEmpty title="No partial entries" description="Saved responses appear here while members continue a form." />
+      ) : <><AdminListTable listId="form-drafts" caption={__('Partial entries for {name}', { name: form.data?.name ?? __('this form') })} items={drafts.data?.items ?? []} getRowKey={(draft) => draft.id} columns={draftColumns(__)} className="min-w-[620px]" /><AdminListBottomControls><AdminListPagination embedded label="Partial entries" limit={pageSize} offset={offset} total={drafts.data?.page.total ?? 0} onOffsetChange={setOffset} /></AdminListBottomControls></>
+      : submissions.error ? (
         <ErrorState title={__('Responses unavailable')} onRetry={() => submissions.refetch()} />
       ) : submissions.data?.items.length === 0 ? (
         <AdminListEmpty title="No responses yet" description="Responses will appear here after members submit this form." />
@@ -185,7 +201,7 @@ function FormResponses({ formId }: { formId: string }) {
           )}
         </>
       )}
-      {selectedKey && <SubmissionDetailPanel key={selectedKey} formId={formId} submissionKey={selectedKey} detail={detail.data} loading={detail.isLoading} error={detail.error} redactPending={redact.isPending} onRetry={() => detail.refetch()} onClose={() => setSelectedKey('')} onRedact={() => setRedactTarget(selectedKey)} />}
+      {!showingDrafts && selectedKey && <SubmissionDetailPanel key={selectedKey} formId={formId} submissionKey={selectedKey} detail={detail.data} loading={detail.isLoading} error={detail.error} redactPending={redact.isPending} onRetry={() => detail.refetch()} onClose={() => setSelectedKey('')} onRedact={() => setRedactTarget(selectedKey)} />}
       <Dialog open={redactTarget !== '' && redactTarget === selectedKey} onOpenChange={(next) => !next && !redact.isPending && setRedactTarget('')}>
         <DialogContent closeDisabled={redact.isPending}>
           <DialogHeader><DialogTitle>{__('Redact this response?')}</DialogTitle><DialogDescription>{__('This permanently removes the stored answers and marks the response as redacted. The action cannot be undone.')}</DialogDescription></DialogHeader>

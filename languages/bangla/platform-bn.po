@@ -4967,3 +4967,30 @@ msgstr "হানিপট স্প্যাম সুরক্ষা চাল
 
 msgid "Adds a hidden website field and rejects automated responses that fill it."
 msgstr "একটি গোপন ওয়েবসাইট ক্ষেত্র যোগ করে এবং স্বয়ংক্রিয়ভাবে পূরণ করা উত্তর প্রত্যাখ্যান করে।"
+
+msgid "Partial entries"
+msgstr "আংশিক এন্ট্রি"
+
+msgid "Search member IDs"
+msgstr "সদস্য আইডি খুঁজুন"
+
+msgid "Partial entries unavailable"
+msgstr "আংশিক এন্ট্রি পাওয়া যাচ্ছে না"
+
+msgid "No partial entries"
+msgstr "কোনো আংশিক এন্ট্রি নেই"
+
+msgid "Saved responses appear here while members continue a form."
+msgstr "সদস্যরা ফর্ম পূরণ চালিয়ে যাওয়ার সময় সংরক্ষিত উত্তর এখানে দেখা যায়।"
+
+msgid "Partial entries for {name}"
+msgstr "{name}-এর আংশিক এন্ট্রি"
+
+msgid "Last saved"
+msgstr "সর্বশেষ সংরক্ষণ"
+
+msgid "Saved answers"
+msgstr "সংরক্ষিত উত্তর"
+
+msgid "In progress"
+msgstr "চলমান"

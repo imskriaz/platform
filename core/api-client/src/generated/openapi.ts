@@ -949,6 +949,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/forms/{formId}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminFormDrafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/forms/{formId}/submissions/{submissionKey}": {
         parameters: {
             query?: never;
@@ -4275,6 +4291,19 @@ export interface components {
         };
         FormSubmissionPage: {
             items: components["schemas"]["FormSubmissionSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        FormDraftPage: {
+            items: {
+                id: string;
+                owner_user_id: string;
+                revision: string;
+                answer_count: number;
+                /** Format: date-time */
+                expires_at: string;
+                /** Format: date-time */
+                updated_at: string;
+            }[];
             page: components["schemas"]["PageInfo"];
         };
         FormSubmissionAnswer: {
@@ -8102,6 +8131,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormSubmissionPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAdminFormDrafts: {
+        parameters: {
+            query?: {
+                search?: components["parameters"]["Search"];
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded, answer-redacted partial response summaries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDraftPage"];
                 };
             };
             400: components["responses"]["Error"];

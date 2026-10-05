@@ -15,6 +15,7 @@ import type {
   FormDefinition,
   FormPage,
   FormSubmissionPage,
+  FormDraftPage,
   FormSubmissionDetail,
   FormSubmissionAuditPage,
   FormSubmissionReceipt,
@@ -332,6 +333,12 @@ export class FormsService {
       formId(rawFormId),
       formsPageInput(page.limit, page.offset, page.search),
     );
+  }
+
+  async listDrafts(tenant: TenantContext, actor: FormsActor, rawFormId: string, page: FormsPageInput = { limit: 20, offset: 0 }): Promise<FormDraftPage> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.submissions', 'view');
+    return this.#repository.listDrafts(tenant, adminRequestContext(tenant, actor), formId(rawFormId), formsPageInput(page.limit, page.offset, page.search));
   }
 
   async getSubmission(

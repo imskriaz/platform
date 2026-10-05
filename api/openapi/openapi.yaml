@@ -1064,6 +1064,28 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/{formId}/drafts:
+    get:
+      operationId: listAdminFormDrafts
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - {$ref: '#/components/parameters/Search'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Bounded, answer-redacted partial response summaries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDraftPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/forms/{formId}/submissions/{submissionKey}:
     get:
       operationId: getAdminFormSubmission
@@ -5427,6 +5449,26 @@ components:
           type: array
           maxItems: 100
           items: {$ref: '#/components/schemas/FormSubmissionSummary'}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    FormDraftPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, owner_user_id, revision, answer_count, expires_at, updated_at]
+            properties:
+              id: {type: string, pattern: '^[1-9][0-9]*$'}
+              owner_user_id: {type: string}
+              revision: {type: string}
+              answer_count: {type: integer, minimum: 0, maximum: 500}
+              expires_at: {type: string, format: date-time}
+              updated_at: {type: string, format: date-time}
         page: {$ref: '#/components/schemas/PageInfo'}
     FormSubmissionAnswer:
       type: object

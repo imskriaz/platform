@@ -47,6 +47,7 @@ import type {
   FormDefinition,
   FormPage,
   FormSubmissionPage,
+  FormDraftPage,
   FormSubmissionDetailRecord,
   FormSubmissionAuditPage,
   FormSubmissionReceipt,
@@ -355,6 +356,16 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         })),
         page: { limit: page.limit, offset: page.offset, total: databaseCount(count.rows[0]?.total) },
       };
+    });
+  }
+
+  listDrafts(tenant: TenantContext, context: FormsRequestContext, formId: string, page: FormsPageInput): Promise<FormDraftPage> {
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      if (!await formById(client, tenant, formId)) throw new FormNotFoundError();
+      const search = page.search ? `%${escapedSearch(page.search)}%` : null;
+      const count = await client.query<CountRow>(`SELECT COUNT(*)::TEXT AS total FROM form_draft WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND form_id=$3::BIGINT AND expires_at > clock_timestamp() AND ($4::TEXT IS NULL OR owner_user_id::TEXT ILIKE $4)`, [tenant.network_id, tenant.site_id, formId, search]);
+      const rows = await client.query<{ id: string; owner_user_id: string; draft_revision: string; answer_count: string; expires_at: Date; updated_at: Date }>(`SELECT id::TEXT, owner_user_id::TEXT, draft_revision, jsonb_array_length(draft_answers)::TEXT AS answer_count, expires_at, updated_at FROM form_draft WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND form_id=$3::BIGINT AND expires_at > clock_timestamp() AND ($4::TEXT IS NULL OR owner_user_id::TEXT ILIKE $4) ORDER BY updated_at DESC, id DESC LIMIT $5::INTEGER OFFSET $6::INTEGER`, [tenant.network_id, tenant.site_id, formId, search, page.limit, page.offset]);
+      return { items: rows.rows.map((row) => ({ id: row.id, owner_user_id: row.owner_user_id, revision: row.draft_revision, answer_count: databaseCount(row.answer_count), expires_at: databaseTimestamp(row.expires_at), updated_at: databaseTimestamp(row.updated_at) })), page: { limit: page.limit, offset: page.offset, total: databaseCount(count.rows[0]?.total) } };
     });
   }
 

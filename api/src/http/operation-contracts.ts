@@ -205,6 +205,7 @@ export const duplicateAdminFormOperation = Object.freeze({ operationId: 'duplica
 export const getAdminFormOperation = Object.freeze({ operationId: 'getAdminForm', method: 'GET', path: '/admin/forms/{formId}' } satisfies OperationContract);
 export const updateAdminFormOperation = Object.freeze({ operationId: 'updateAdminForm', method: 'PUT', path: '/admin/forms/{formId}' } satisfies OperationContract);
 export const listAdminFormSubmissionsOperation = Object.freeze({ operationId: 'listAdminFormSubmissions', method: 'GET', path: '/admin/forms/{formId}/submissions' } satisfies OperationContract);
+export const listAdminFormDraftsOperation = Object.freeze({ operationId: 'listAdminFormDrafts', method: 'GET', path: '/admin/forms/{formId}/drafts' } satisfies OperationContract);
 export const getAdminFormSubmissionOperation = Object.freeze({ operationId: 'getAdminFormSubmission', method: 'GET', path: '/admin/forms/{formId}/submissions/{submissionKey}' } satisfies OperationContract);
 export const deleteAdminFormSubmissionOperation = Object.freeze({ operationId: 'deleteAdminFormSubmission', method: 'DELETE', path: '/admin/forms/{formId}/submissions/{submissionKey}' } satisfies OperationContract);
 export const getAdminFormSubmissionAuditOperation = Object.freeze({ operationId: 'getAdminFormSubmissionAudit', method: 'GET', path: '/admin/forms/{formId}/submissions/{submissionKey}/audit' } satisfies OperationContract);
@@ -413,6 +414,7 @@ export const implementedOperationContracts = Object.freeze([
   getAdminFormOperation,
   updateAdminFormOperation,
   listAdminFormSubmissionsOperation,
+  listAdminFormDraftsOperation,
   getAdminFormSubmissionOperation,
   deleteAdminFormSubmissionOperation,
   getAdminFormSubmissionAuditOperation,

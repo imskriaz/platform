@@ -164,6 +164,8 @@ export type FormSubmissionPage = {
   items: FormSubmissionSummary[];
   page: { limit: number; offset: number; total: number };
 };
+export type FormDraftSummary = { id: string; owner_user_id: string; revision: string; answer_count: number; expires_at: string; updated_at: string };
+export type FormDraftPage = { items: FormDraftSummary[]; page: { limit: number; offset: number; total: number } };
 export type FormSubmissionAnswer = {
   field_key: string;
   occurrence_path: string[];
@@ -349,6 +351,7 @@ export interface FormsRepositoryContract {
     formId: string,
     page: FormsPageInput,
   ): Promise<FormSubmissionPage>;
+  listDrafts(tenant: TenantContext, context: FormsRequestContext, formId: string, page: FormsPageInput): Promise<FormDraftPage>;
   getSubmission(
     tenant: TenantContext,
     context: FormsRequestContext,

@@ -48,6 +48,7 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
     }),
     getReceipt: async (_tenant,_context,_id,key) => ({form_id:'7',submission_key:key,submitted_at:'2026-08-22T00:00:00.000Z',replayed:true,confirmation:{type:'message',message:'Received.'}}),
     listSubmissions: async () => ({ items: [], page: { limit: 20, offset: 0, total: 0 } }),
+    listDrafts: async () => ({ items: [], page: { limit: 20, offset: 0, total: 0 } }),
     getSubmission: async (_tenant, _context, _formId, key) => ({
       form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z',
       submitted_by_user_id: '101', answer_count: 0, state: 'active', answers: [],

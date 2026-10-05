@@ -4,6 +4,7 @@ import type {
   FormListQuery,
   FormPage,
   FormSubmissionPage,
+  FormDraftPage,
   FormSubmissionDetail,
   FormSubmissionAuditPage,
   SubmitFormInput,
@@ -101,6 +102,16 @@ export function listFormSubmissions(
 
 export function getFormSubmission(formId: string, submissionKey: string, signal?: AbortSignal): Promise<FormSubmissionDetail> {
   return request<FormSubmissionDetail>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionKey)}`, { signal });
+}
+
+export async function listFormDrafts(formId: string, page: { limit: number; offset: number; search?: string }, signal?: AbortSignal): Promise<FormDraftPage> {
+  const parameters = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset) });
+  if (page.search) parameters.set('search', page.search);
+  const result = await request<FormDraftPage>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/drafts?${parameters}`, { signal });
+  if (!result || !Array.isArray(result.items) || result.items.length > page.limit || result.page?.limit !== page.limit || result.page?.offset !== page.offset || !Number.isSafeInteger(result.page?.total) || result.page.total < 0
+    || new Set(result.items.map(item => item?.id)).size !== result.items.length
+    || result.items.some(item => !item || !/^[1-9][0-9]{0,18}$/u.test(item.id) || !/^[1-9][0-9]{0,18}$/u.test(item.owner_user_id) || !/^[A-Za-z0-9_-]{43}$/u.test(item.revision) || !Number.isSafeInteger(item.answer_count) || item.answer_count < 0 || item.answer_count > 500 || !Number.isFinite(Date.parse(item.expires_at)) || !Number.isFinite(Date.parse(item.updated_at)))) throw new FormApiError(0, 'invalid_response');
+  return result;
 }
 
 export async function redactFormSubmission(formId: string, submissionKey: string, signal?: AbortSignal): Promise<{ state: 'redacted' }> {

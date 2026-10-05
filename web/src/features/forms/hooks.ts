@@ -11,6 +11,7 @@ import {
   getPublicForm,
   listForms,
   listFormSubmissions,
+  listFormDrafts,
   getFormSubmission,
   redactFormSubmission,
   getFormSubmissionAudit,
@@ -21,6 +22,7 @@ import type {
   FormDefinition,
   FormListQuery,
   FormSubmissionPage,
+  FormDraftPage,
   FormSubmissionDetail,
   SubmitFormInput,
   SubmitFormResult,
@@ -34,6 +36,7 @@ export const formQueryKeys = {
   adminDetail: (formId: string) => ['forms', 'admin', 'detail', formId] as const,
   submissions: (formId: string, limit: number, offset: number, search: string) =>
     ['forms', 'admin', formId, 'submissions', limit, offset, search] as const,
+  drafts: (formId: string, limit: number, offset: number, search: string) => ['forms', 'admin', formId, 'drafts', limit, offset, search] as const,
   submission: (formId: string, submissionKey: string) => ['forms', 'admin', formId, 'submission', submissionKey] as const,
   submissionAudit: (formId: string, submissionKey: string) => ['forms', 'admin', formId, 'submission-audit', submissionKey] as const,
   publicDetail: (formId: string) => ['forms', 'public', formId] as const,
@@ -70,12 +73,16 @@ export function useUpdateForm(
   });
 }
 
-export function useFormSubmissions(formId: string, page: { limit: number; offset: number; search?: string }) {
+export function useFormSubmissions(formId: string, page: { limit: number; offset: number; search?: string }, enabled = true) {
   return useQuery<FormSubmissionPage, Error>({
     queryKey: formQueryKeys.submissions(formId, page.limit, page.offset, page.search ?? ''),
     queryFn: ({ signal }) => listFormSubmissions(formId, page, signal),
-    enabled: formId !== '',
+    enabled: enabled && formId !== '',
   });
+}
+
+export function useFormDrafts(formId: string, page: { limit: number; offset: number; search?: string }, enabled = true) {
+  return useQuery<FormDraftPage, Error>({ queryKey: formQueryKeys.drafts(formId, page.limit, page.offset, page.search ?? ''), queryFn: ({ signal }) => listFormDrafts(formId, page, signal), enabled: enabled && formId !== '' });
 }
 
 export function useFormSubmission(formId: string, submissionKey: string) {

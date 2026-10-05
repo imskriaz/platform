@@ -1658,6 +1658,9 @@ msgstr ""
 msgid "In a few words, explain what this Site is about."
 msgstr ""
 
+msgid "In progress"
+msgstr ""
+
 msgid "Inactive"
 msgstr ""
 
@@ -1821,6 +1824,9 @@ msgid "Last heartbeat"
 msgstr ""
 
 msgid "Last modified"
+msgstr ""
+
+msgid "Last saved"
 msgstr ""
 
 msgid "Latest block version loaded."
@@ -2453,6 +2459,9 @@ msgstr ""
 msgid "No other Sites are available."
 msgstr ""
 
+msgid "No partial entries"
+msgstr ""
+
 msgid "No posts found"
 msgstr ""
 
@@ -2726,6 +2735,15 @@ msgid "Parent Network"
 msgstr ""
 
 msgid "Parent category"
+msgstr ""
+
+msgid "Partial entries"
+msgstr ""
+
+msgid "Partial entries for {name}"
+msgstr ""
+
+msgid "Partial entries unavailable"
 msgstr ""
 
 msgid "Password"
@@ -3439,7 +3457,13 @@ msgstr ""
 msgid "Save this content as a draft before adding featured media."
 msgstr ""
 
+msgid "Saved answers"
+msgstr ""
+
 msgid "Saved for this Site"
+msgstr ""
+
+msgid "Saved responses appear here while members continue a form."
 msgstr ""
 
 msgid "Saved translation"
@@ -3497,6 +3521,9 @@ msgid "Search loaded rows"
 msgstr ""
 
 msgid "Search loaded rows…"
+msgstr ""
+
+msgid "Search member IDs"
 msgstr ""
 
 msgid "Search members"

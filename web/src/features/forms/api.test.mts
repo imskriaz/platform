@@ -1,5 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { listFormDrafts } from './api';
+
+test('partial-entry summaries reject incomplete and duplicate replies', async () => {
+  const original = globalThis.fetch;
+  const item = { id: '9', owner_user_id: '101', revision: 'A'.repeat(43), answer_count: 2, expires_at: '2026-10-31T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' };
+  let response: unknown = { items: [item], page: { limit: 20, offset: 0, total: 1 } };
+  globalThis.fetch = async () => new Response(JSON.stringify(response), { headers: { 'Content-Type': 'application/json' } });
+  try {
+    assert.deepEqual(await listFormDrafts('7', { limit: 20, offset: 0 }), response);
+    for (const invalid of [null, {}, { items: [item], page: {} }, { items: [item, item], page: { limit: 20, offset: 0, total: 2 } }, { items: [{ ...item, answer_count: 501 }], page: { limit: 20, offset: 0, total: 1 } }]) {
+      response = invalid;
+      await assert.rejects(listFormDrafts('7', { limit: 20, offset: 0 }), FormApiError);
+    }
+  } finally { globalThis.fetch = original; }
+});
 import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm } from './api';
 
 test('template inventory is bounded, read-only and rejects partial or duplicate replies', async () => {

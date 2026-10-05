@@ -418,3 +418,16 @@ The HTTP cutover now admits the persisted `spam_protection` admin setting and
 the respondent `honeypot` value through the strict request boundaries. Focused
 public/admin route checks and the full API regression pass; the long-running
 dev server must be restarted before browser smoke can observe the route change.
+
+## Active partial-entry administration
+
+Root owns migration96, Forms draft summary repository/service/contracts,
+HTTP registration/OpenAPI/client, Entries view/hooks/transport, translations and
+acceptance. Outcome: authorized exact-Site, live draft summaries with bounded
+pagination/member search and stable `?view=drafts` navigation. Resume secrets and
+answers are omitted; expiry/cleanup/completion remain existing draft authorities.
+The read-only listing adds no writes, delivery, queue or storage lifetime.
+Audit covers revoked access, cross-Site/owner reads, expired and completed drafts,
+malformed/partial responses, stale pagination, offline/reconnect/read retry,
+missing forms, dependency errors and cancellation. No admin mutation is accepted
+yet. Database RLS, rendered four-width acceptance and full gates remain open.
