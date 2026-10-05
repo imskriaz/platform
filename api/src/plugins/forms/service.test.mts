@@ -66,7 +66,7 @@ function service(
     allowed?: boolean;
     allowedActions?: readonly string[];
     assertSupported?: (schema: FieldSchemaDefinition) => Promise<void>;
-    hook?: () => Promise<void>;
+    hook?: (event?: unknown) => Promise<void>;
     filter?: (input: import('./types.ts').SubmitFormInput) => import('./types.ts').SubmitFormInput | Promise<import('./types.ts').SubmitFormInput>;
     audience?: { context: FieldAudienceContext; networkMember: boolean };
     validatedAnswers?: (answers: readonly import('./types.ts').FormAnswerInput[]) => void;
@@ -446,6 +446,18 @@ test('response detail projects exact redaction capability and denial never mutat
   assert.equal((await editor.instance.getSubmission(tenant, actor, '7', key)).can_redact, true);
   assert.deepEqual(await editor.instance.redactSubmission(tenant, actor, '7', key), { state: 'redacted' });
   assert.equal(writes, 1);
+});
+
+test('post-commit hook receives the normalized answer snapshot for trusted providers', async () => {
+  let received: unknown;
+  const { instance } = service(repository({ submit: async (_tenant, _context, _formId, key, _revision, _fingerprint, _assertActive, prepare) => {
+    await prepare(schema, {} as never);
+    return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', confirmation: { type: 'message', message: 'Received.' }, replayed: false };
+  } }), { hook: async (event) => { received = event; } });
+  await instance.submit(tenant, actor, '7', '550e8400-e29b-41d4-a716-446655440000', { revision: form.revision, answers: [] });
+  assert.equal((received as { formId: string }).formId, '7');
+  assert.equal(Array.isArray((received as { answers: unknown[] }).answers), true);
+  assert.equal((received as { answers: unknown[] }).answers.length, 1);
 });
 
 test('partial-entry deletion reuses the redaction capability and rejects malformed identities before writes', async () => {

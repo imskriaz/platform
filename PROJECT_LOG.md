@@ -460,3 +460,10 @@ the guarded migration helper with `MIGRATION_DATABASE_URL` and the checked-in
 seed. Authenticated Core builder browser acceptance then passed 32 rendered
 states across the required four widths with no reported page errors. Browser
 authentication is the authoritative fixture health probe.
+Forms provider extension hooks now receive a cloned normalized answer snapshot
+in the post-commit `forms.submission.created` event, alongside Form and receipt
+identity. The snapshot stays inside the trusted Plugin hook boundary; public
+definitions, receipts, and Entries contracts do not expose it. Hook failures
+remain isolated after the immutable transaction, and replay still emits no
+second event. Focused Forms hook/service tests pass 27/27; durable provider
+delivery and external webhook retries remain open.

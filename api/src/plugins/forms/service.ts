@@ -29,6 +29,7 @@ import type {
   FormsListInput,
   FormsPageInput,
   FormsRepositoryContract,
+  NormalizedFormAnswer,
 } from './types.ts';
 import {
   createFormInput,
@@ -199,6 +200,7 @@ export class FormsService {
     const id = formId(rawFormId);
     const input = submitFormInput(rawInput);
     const requestFingerprint = submissionRequestFingerprint(input);
+    let normalizedAnswers: readonly NormalizedFormAnswer[] = [];
     const receipt = await this.#repository.submit(
       tenant,
       publicRequestContext(tenant, actor),
@@ -216,13 +218,14 @@ export class FormsService {
         if (rawDraftToken !== undefined) draftToken(rawDraftToken);
         const filtered = submitFormInput(await this.#hooks.applyFilters('forms.submission.beforeValidate', structuredClone(input), { tenant, actor, formId: id }));
         if (filtered.revision !== input.revision) throw new InvalidFormInputError();
-        return this.#values.validate(schema, filtered.answers, audience.context);
+        normalizedAnswers = await this.#values.validate(schema, filtered.answers, audience.context);
+        return normalizedAnswers;
       },
       typeof rawDraftToken === 'string' ? draftHash(rawDraftToken) : undefined,
       typeof rawDraftVersion === 'string' ? rawDraftVersion : undefined,
       input.honeypot,
     );
-    if (!receipt.replayed) await this.#notifySubmission(tenant, actor, receipt);
+    if (!receipt.replayed) await this.#notifySubmission(tenant, actor, receipt, normalizedAnswers);
     return receipt;
   }
 
@@ -432,6 +435,7 @@ export class FormsService {
     tenant: TenantContext,
     actor: FormsActor,
     receipt: FormSubmissionReceipt,
+    answers: readonly NormalizedFormAnswer[],
   ): Promise<void> {
     try {
       await this.#hooks.doAction('forms.submission.created', {
@@ -439,6 +443,7 @@ export class FormsService {
         formId: receipt.form_id,
         submissionKey: receipt.submission_key,
         submittedByUserId: actor.userId,
+        answers: answers.map((answer) => ({ ...answer, occurrencePath: [...answer.occurrencePath] })),
       });
     } catch (error) {
       console.error('Forms submission hook failed after the immutable submission was stored.', error);

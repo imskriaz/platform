@@ -1,13 +1,14 @@
 import type { HookScope } from '../../core/extensions/hooks.ts';
 import { Hooks } from '../../core/extensions/hooks.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
-import type { FormsActor, SubmitFormInput } from './types.ts';
+import type { FormsActor, NormalizedFormAnswer, SubmitFormInput } from './types.ts';
 
 export type FormsSubmissionCreatedEvent = {
   tenant: TenantContext;
   formId: string;
   submissionKey: string;
   submittedByUserId: string | null;
+  answers: readonly NormalizedFormAnswer[];
 };
 
 export type FormsHookContext = {
