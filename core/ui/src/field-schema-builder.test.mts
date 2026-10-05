@@ -20,6 +20,7 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /aria-label=\{translate\('Field library'\)\}/);
   assert.match(source, /translate\('Add fields'\)/);
   assert.match(source, /placeholder=\{translate\('Search fields'\)\}/);
+  assert.match(source, /field\.available !== false/);
   for (const category of ['Basic information', 'Text', 'Numbers', 'Choices', 'Date and time', 'Uploads', 'Advanced']) {
     assert.match(source, new RegExp(`label: '${category}'`));
   }

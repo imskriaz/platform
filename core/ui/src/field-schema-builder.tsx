@@ -106,7 +106,7 @@ type SettingsDraft =
   | { kind: 'field'; value: FieldDefinition }
   | { kind: 'group'; value: FieldGroupDefinition };
 
-type PaletteField = { key: string; type: FieldType; label: string; icon: LucideIcon; preset?: FieldPreset };
+type PaletteField = { key: string; type: FieldType; label: string; icon: LucideIcon; preset?: FieldPreset; available?: boolean };
 type PaletteCategory = { key: string; label: string; fields: readonly PaletteField[] };
 
 export const FIELD_PALETTE_DRAG_TYPE = 'application/x-platform-form-field';
@@ -115,7 +115,7 @@ export const FIELD_GROUP_DRAG_TYPE = 'application/x-platform-form-group-key';
 
 export function readFieldPaletteDrag(data: DataTransfer): PaletteField | undefined {
   const raw = data.getData(FIELD_PALETTE_DRAG_TYPE);
-  const fields = fieldPalette.flatMap((category) => category.fields);
+  const fields = fieldPalette.flatMap((category) => category.fields).filter((field) => field.available !== false);
   if (!raw || raw.length > Math.max(...fields.map((field) => field.key.length))) return undefined;
   return fields.find((field) => field.key === raw);
 }
@@ -138,7 +138,7 @@ const fieldPalette: readonly PaletteCategory[] = [
     fields: [
       { key: 'single-line', type: 'text', label: 'Single line', icon: TextCursorInput },
       { key: 'paragraph', type: 'textarea', label: 'Paragraph', icon: AlignLeft },
-      { key: 'password', type: 'password', label: 'Password', icon: LockKeyhole },
+      { key: 'password', type: 'password', label: 'Password', icon: LockKeyhole, available: false },
     ],
   },
   {
@@ -180,16 +180,16 @@ const fieldPalette: readonly PaletteCategory[] = [
     key: 'uploads',
     label: 'Uploads',
     fields: [
-      { key: 'file-upload', type: 'file', label: 'File upload', icon: FileUp },
-      { key: 'image-upload', type: 'file', label: 'Image upload', icon: ImageIcon, preset: 'image' },
-      { key: 'signature', type: 'file', label: 'Signature', icon: PenTool, preset: 'signature' },
+      { key: 'file-upload', type: 'file', label: 'File upload', icon: FileUp, available: false },
+      { key: 'image-upload', type: 'file', label: 'Image upload', icon: ImageIcon, preset: 'image', available: false },
+      { key: 'signature', type: 'file', label: 'Signature', icon: PenTool, preset: 'signature', available: false },
     ],
   },
   {
     key: 'advanced',
     label: 'Advanced',
     fields: [
-      { key: 'hidden-value', type: 'hidden', label: 'Hidden value', icon: EyeOff },
+      { key: 'hidden-value', type: 'hidden', label: 'Hidden value', icon: EyeOff, available: false },
     ],
   },
 ] as const;
@@ -678,7 +678,7 @@ function ElementPickerPanel({
   const categories = fieldPalette
     .map((category) => ({
       ...category,
-      fields: category.fields.filter((field) => `${staticLabel(category.label, translate)} ${staticLabel(field.label, translate)}`.toLowerCase().includes(normalizedSearch)),
+      fields: category.fields.filter((field) => field.available !== false && `${staticLabel(category.label, translate)} ${staticLabel(field.label, translate)}`.toLowerCase().includes(normalizedSearch)),
     }))
     .filter((category) => category.fields.length > 0);
   return (
