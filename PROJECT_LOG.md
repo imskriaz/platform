@@ -431,3 +431,6 @@ Audit covers revoked access, cross-Site/owner reads, expired and completed draft
 malformed/partial responses, stale pagination, offline/reconnect/read retry,
 missing forms, dependency errors and cancellation. No admin mutation is accepted
 yet. Database RLS, rendered four-width acceptance and full gates remain open.
+Migration smoke applied 00096 in a disposable PostgreSQL database and reset it
+cleanly. Draft-summary SQL, service, API transport, focused Web tests and Web
+types pass; full API regression remains 1175 passed with 39 environment skips.
