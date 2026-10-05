@@ -41,12 +41,14 @@ import { formStarterTemplate } from './starter-templates.ts';
 import { submissionConfirmation } from './submission-confirmation.ts';
 import { assertNoHistoricalSubmission, reserveReceipt, storedReceipt } from './submission-receipts.ts';
 import { queueFormNotifications } from './submission-notifications.ts';
+import { recordAcceptedSubmission, redactSubmission } from './lifecycle.ts';
 import type {
   CreateFormInput,
   FormDefinition,
   FormPage,
   FormSubmissionPage,
-  FormSubmissionDetail,
+  FormSubmissionDetailRecord,
+  FormSubmissionAuditPage,
   FormSubmissionReceipt,
   FormAnswerInput,
   FormsFieldSchemaStore,
@@ -67,6 +69,7 @@ type SubmissionSummaryRow = {
   submitted_by_user_id: string | null;
   submitted_at: Date;
   answer_count: string;
+  state: 'active' | 'redacted';
 };
 type SubmissionAnswerRow = {
   field_key: string;
@@ -290,6 +293,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         if (failure.code === 'P0001' && failure.constraint === 'form_submission_availability' && ['not_open', 'closed', 'limit_reached'].includes(failure.detail ?? '')) throw new FormUnavailableError(failure.detail as FormUnavailableError['reason']);
         throw error;
       }
+      await recordAcceptedSubmission(client, tenant, formId, submissionKey, submitterId);
       await storeSubmission(client, tenant, row.id, submissionKey, submitterId, answers);
       await this.#queueNotifications(client, tenant, current, receipt, answers);
       if (completedDraftHash && !receipt.replayed) await client.query(`
@@ -332,7 +336,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         WHERE ($4::TEXT IS NULL OR submission_key::TEXT ILIKE $4 OR COALESCE(submitted_by_user_id, '') ILIKE $4)
       `, [tenant.network_id, tenant.site_id, formId, search]);
       const rows = await client.query<SubmissionSummaryRow>(`
-        SELECT submission_key::TEXT, submitted_by_user_id, submitted_at, answer_count
+        SELECT submission_key::TEXT, submitted_by_user_id, submitted_at, answer_count, state
         FROM (${submissionSummaries()}) AS submissions
         WHERE ($4::TEXT IS NULL OR submission_key::TEXT ILIKE $4 OR COALESCE(submitted_by_user_id, '') ILIKE $4)
         ORDER BY submitted_at DESC, submission_key DESC
@@ -344,6 +348,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
           submitted_by_user_id: row.submitted_by_user_id,
           submitted_at: databaseTimestamp(row.submitted_at),
           answer_count: databaseCount(row.answer_count),
+          state: row.state,
         })),
         page: { limit: page.limit, offset: page.offset, total: databaseCount(count.rows[0]?.total) },
       };
@@ -355,11 +360,15 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     context: FormsRequestContext,
     formId: string,
     submissionKey: string,
-  ): Promise<FormSubmissionDetail> {
+  ): Promise<FormSubmissionDetailRecord> {
     return this.#runTransaction(context.transactionContext, async (client) => {
       if (!await formById(client, tenant, formId)) throw new FormNotFoundError();
+      // Keep the header and answer reads consistent with concurrent redaction.
+      await client.query(`
+        SELECT lock_form_submission($1::BIGINT, $2::BIGINT, $3::BIGINT, $4::UUID)
+      `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
       const header = await client.query<SubmissionSummaryRow>(`
-        SELECT submission_key::TEXT, submitted_by_user_id, submitted_at, answer_count
+        SELECT submission_key::TEXT, submitted_by_user_id, submitted_at, answer_count, state
         FROM (${submissionSummaries(undefined, undefined, undefined, '$4::UUID')}) AS submissions
       `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
       const first = header.rows[0];
@@ -380,12 +389,55 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         submitted_by_user_id: first.submitted_by_user_id,
         submitted_at: databaseTimestamp(first.submitted_at),
         answer_count: databaseCount(first.answer_count),
+        state: first.state,
         answers: result.rows.map((row) => ({
           field_key: row.field_key,
           occurrence_path: row.occurrence_path,
           value_kind: row.value_kind,
           value: storedAnswerValue(row),
         })),
+      };
+    });
+  }
+
+  redactSubmission(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    submissionKey: string,
+    reason: 'manual' | 'retention',
+  ): Promise<'redacted' | 'not_found'> {
+    return this.#runTransaction(context.transactionContext, (client) => redactSubmission(
+      client, tenant, formId, submissionKey, context.actor?.userId ?? null, reason,
+    ));
+  }
+
+  listSubmissionAudit(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    submissionKey: string,
+    page: FormsPageInput,
+  ): Promise<FormSubmissionAuditPage> {
+    return this.#runTransaction(context.transactionContext, async (client) => {
+      if (!await formById(client, tenant, formId)) throw new FormNotFoundError();
+      const header = await client.query(`
+        SELECT submission_key FROM (${submissionSummaries(undefined, undefined, undefined, '$4::UUID')}) AS submissions
+      `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
+      if (!header.rows.length) throw new FormSubmissionNotFoundError();
+      const count = await client.query<CountRow>(`
+        SELECT COUNT(*)::TEXT AS total FROM form_submission_audit
+        WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT AND submission_key = $4::UUID
+      `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
+      const rows = await client.query<{ id: string; event_type: 'submitted' | 'redacted' | 'exported'; actor_user_id: string | null; reason: string | null; metadata: unknown; event_at: Date }>(`
+        SELECT id::TEXT, event_type, actor_user_id::TEXT, reason, metadata, event_at
+        FROM form_submission_audit
+        WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT AND submission_key = $4::UUID
+        ORDER BY event_at DESC, id DESC LIMIT $5::INTEGER OFFSET $6::INTEGER
+      `, [tenant.network_id, tenant.site_id, formId, submissionKey, page.limit, page.offset]);
+      return {
+        items: rows.rows.map((row) => ({ id: row.id, event_type: row.event_type, actor_user_id: row.actor_user_id, reason: row.reason, metadata: auditMetadata(row.metadata), event_at: databaseTimestamp(row.event_at) })),
+        page: { limit: page.limit, offset: page.offset, total: databaseCount(count.rows[0]?.total) },
       };
     });
   }
@@ -505,6 +557,10 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     assertStoredFormSchema(schema);
     return definition(row, schema);
   }
+}
+
+function auditMetadata(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 async function submissionAvailability(client: PoolClient, tenant: TenantContext, formId: string): Promise<NonNullable<FormDefinition['availability']>> {

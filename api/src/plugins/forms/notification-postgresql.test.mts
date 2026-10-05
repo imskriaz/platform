@@ -1,9 +1,10 @@
+import { openPostgreSQLTestDatabase } from '../../database/postgresql-test-database.mts';
 import { submissionRequestFingerprint } from './submission-receipts.ts';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Client, type PoolClient } from 'pg';
+import type { Client, PoolClient } from 'pg';
 import { createFieldDefinition, createFieldGroupDefinition } from '@platform/field';
 import { NotificationSendFailedError, type DriverMessage } from '@platform/notification-contracts';
 import { NotificationDeliveryRepository } from '../../core/channels/repository.ts';
@@ -23,14 +24,14 @@ const environment = {
   NOTIFICATION_PAYLOAD_CURRENT_KEY: 'acceptance',
   NOTIFICATION_REQUEST_HASH_KEY: 'h'.repeat(32),
 };
-const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
 test('Forms PostgreSQL submission atomically routes encrypted deliveries, preserves failed drafts and delegates retry to Core', {
   skip: connectionString ? false : 'A PostgreSQL connection is required for composed Forms delivery acceptance.',
   timeout: 45_000,
 }, async () => {
-  const client = new Client({ connectionString, connectionTimeoutMillis: 5_000, statement_timeout: 5_000 });
-  await client.connect();
+  const fixture = await openPostgreSQLTestDatabase();
+  const client = fixture.runtime;
   const db = client as unknown as PoolClient;
   let savepoint = 0;
   const transact: FormsTransactionRunner = async (context, operation) => {
@@ -146,17 +147,17 @@ test('Forms PostgreSQL submission atomically routes encrypted deliveries, preser
       assert.equal((await transaction.query('SELECT id FROM notifications WHERE network_id=$1', [network])).rowCount, 0);
     });
 
-    // Reproduce the old plaintext metadata only inside the outer rollback;
+    // Reproduce old plaintext metadata only in the disposable database;
     // run the actual migration, preserving the envelope and replay hash.
     const migration = (await readFile(new URL('../../../db/migrations/00086_sensitive_notification_subject.sql', import.meta.url), 'utf8')).split('-- +migrate Down')[0]!;
-    await client.query('RESET ROLE');
-    await client.query('ALTER TABLE notifications DROP CONSTRAINT notifications_sensitive_subject_check');
-    await authority(client, { ...deliveryContext, platformAdmin: true });
-    await client.query('UPDATE notifications SET title=$1 WHERE id=$2', ['Private private acceptance answer', stored.rows[0]!.id]);
-    await authority(client, deliveryContext);
-    await client.query(migration);
-    assert.equal((await client.query("SELECT current_setting('app.is_platform_admin') AS setting")).rows[0].setting, 'false');
-    await client.query('SET LOCAL ROLE app_runtime');
+    await fixture.ownerFixture(async ownerClient => {
+      await ownerClient.query('ALTER TABLE notifications DROP CONSTRAINT notifications_sensitive_subject_check');
+      await authority(ownerClient, { ...deliveryContext, platformAdmin: true });
+      await ownerClient.query('UPDATE notifications SET title=$1 WHERE id=$2', ['Private private acceptance answer', stored.rows[0]!.id]);
+      await authority(ownerClient, deliveryContext);
+      await ownerClient.query(migration);
+      assert.equal((await ownerClient.query("SELECT current_setting('app.is_platform_admin') AS setting")).rows[0].setting, 'false');
+    });
     await transact(deliveryContext, async (transaction) => {
       const migrated = (await transaction.query('SELECT title,request_hash FROM notifications WHERE id=$1', [stored.rows[0]!.id])).rows[0];
       assert.equal(migrated.title, 'Sensitive notification');
@@ -230,7 +231,7 @@ test('Forms PostgreSQL submission atomically routes encrypted deliveries, preser
     });
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
+    await fixture.close();
   }
 });
 

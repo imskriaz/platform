@@ -54,6 +54,7 @@ test('creates a draft with one default page and bounded default metadata', async
       metaWrites += 1;
       return rows([]);
     }
+    if (sql.includes('DELETE FROM form_meta')) return rows([]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
     if (sql.includes('clock_timestamp())*1000')) return rows([{now_ms:String(Date.now())}]);
     if (sql.includes('SELECT command_action,request_fingerprint')) return rows([]);
@@ -220,7 +221,9 @@ function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<
   return { query: (sql: string, values: readonly unknown[] = []) => {
     if (sql.includes('SELECT form_submission_availability(')) return Promise.resolve(rows([{reason:'open'}]));
     if (sql.includes('SELECT lock_published_form(')) return Promise.resolve(rows([{locked:true}]));
-    if (sql.includes('SELECT request_fingerprint, confirmation, submitted_at FROM form_submission_receipt')) return Promise.resolve(rows(accepted ? [accepted] : []));
+    if (sql.includes('SELECT receipt.request_fingerprint, receipt.confirmation, receipt.submitted_at')) return Promise.resolve(rows(accepted ? [accepted] : []));
+    if (sql.includes('SELECT state FROM form_submission_lifecycle')) return Promise.resolve(rows([]));
+    if (sql.includes('SELECT record_form_submission(')) return Promise.resolve(rows([]));
     if (sql.includes('INSERT INTO form_submission_receipt')) return Promise.resolve(rows([{submitted_at:timestamp}]));
     if (sql.includes('SELECT id FROM form_data')) return Promise.resolve(rows(historical ? [{id:'1'}] : []));
     return query(sql, values);

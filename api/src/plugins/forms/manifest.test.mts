@@ -16,7 +16,7 @@ test('declares one Site/Network Plugin with valid namespaced capabilities', () =
     ['forms.definitions', 'forms.submissions'],
   );
   const submissions = registry.capabilities('site').find((item) => item.key === 'forms.submissions');
-  assert.deepEqual(submissions?.actions.map((action) => action.key), ['view']);
+  assert.deepEqual(submissions?.actions.map((action) => action.key), ['view', 'redact']);
 });
 
 test('exposes one small deterministic registration entry point', () => {

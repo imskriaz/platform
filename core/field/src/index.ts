@@ -5,3 +5,4 @@ export * from './sources.ts';
 export * from './submission.ts';
 export * from './types.ts';
 export * from './validation.ts';
+export * from './builder-model.ts';

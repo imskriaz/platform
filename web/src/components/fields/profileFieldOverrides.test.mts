@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FieldSchemaDefinition } from '@platform/field';
-import { createField, createGroup } from './fieldBuilderModel.ts';
+import { createField, createGroup } from '@platform/field';
 import { profileFieldOverrides } from './profileFieldOverrides.ts';
 
 function schema(): FieldSchemaDefinition {

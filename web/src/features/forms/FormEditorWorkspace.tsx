@@ -34,8 +34,8 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { FIELD_CARD_DRAG_TYPE, FIELD_GROUP_DRAG_TYPE, FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder, readFieldPaletteDrag } from '@/components/fields/FieldSchemaBuilder';
-import { addFieldPreset, addPage, findField, findGroup, moveFieldToGroup, moveGroupToParent } from '@/components/fields/fieldBuilderModel';
+import { FIELD_CARD_DRAG_TYPE, FIELD_GROUP_DRAG_TYPE, FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder, readFieldPaletteDrag } from '@platform/ui';
+import { addFieldPreset, addPage, findField, findGroup, moveFieldToGroup, moveGroupToParent } from '@platform/field';
 import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
 import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, UpdateFormInput } from './types';
@@ -184,7 +184,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
         />
 
         <TabsContent value="edit" className="mx-auto max-w-[var(--site-content-width)]">
-          <FieldSchemaBuilder
+          <FieldSchemaBuilder translate={__}
             activePageKey={activePageKey}
             definition={draft.schema as FieldSchemaDefinition}
             mode="definition"
@@ -397,8 +397,8 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
         values={formSettingsValues(draft)}
         onValuesChange={(values) => onChange(formFromSettingsValues(draft, values))}
       />
-      <fieldset className="mt-4 grid min-w-0 gap-3 sm:grid-cols-3">
-        <legend className="mb-2 text-sm font-semibold">{__('Response availability')}</legend>
+      <fieldset className="mt-4 grid min-w-0 gap-3 sm:grid-cols-4">
+        <legend className="mb-2 text-sm font-semibold">{__('Response availability and privacy')}</legend>
         {(['opens_at', 'closes_at'] as const).map((key) => <div key={key} className="min-w-0">
           <adminFormAdapter.Label controlId={`form-settings-${key}`} id={`form-settings-${key}-label`} hidden={false} required={false}>{key === 'opens_at' ? __('Opens at (UTC)') : __('Closes at (UTC)')}</adminFormAdapter.Label>
           <Input id={`form-settings-${key}`} className={adminFormAdapter.controlClassName} type="datetime-local" step="any" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999" value={draft[key]?.replace(/(?::00)?\.000Z$/u, '').replace(/Z$/u, '') ?? ''} onChange={(event) => {
@@ -414,8 +414,15 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
             else onChange({ ...draft, response_limit: Number(event.currentTarget.value) });
           }} />
         </div>
-        <p className="text-sm text-[var(--text-secondary)] sm:col-span-3">{__('Leave blank for no schedule or limit. Saved answers do not reserve a response slot.')}</p>
-        {!responsePolicyValid(draft) && <p role="alert" className="text-sm text-[var(--danger)] sm:col-span-3">{__('Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000.')}</p>}
+        <div className="min-w-0">
+          <adminFormAdapter.Label controlId="form-settings-retention-days" id="form-settings-retention-days-label" hidden={false} required={false}>{__('Response retention (days)')}</adminFormAdapter.Label>
+          <Input id="form-settings-retention-days" className={adminFormAdapter.controlClassName} type="number" min="1" max="3650" step="1" value={draft.retention_days ?? ''} onChange={(event) => {
+            if (!event.currentTarget.value) onChange({ ...draft, retention_days: null });
+            else onChange({ ...draft, retention_days: Number(event.currentTarget.value) });
+          }} />
+        </div>
+        <p className="text-sm text-[var(--text-secondary)] sm:col-span-4">{__('Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot.')}</p>
+        {!responsePolicyValid(draft) && <p role="alert" className="text-sm text-[var(--danger)] sm:col-span-4">{__('Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000. Retention must be a whole number from 1 to 3,650 days.')}</p>}
       </fieldset>
     </section>
   );
@@ -523,7 +530,8 @@ function saveState(error: Error | null, saved: boolean, dirty: boolean, saving: 
 
 function responsePolicyValid(form: FormDefinition): boolean {
   return (form.opens_at === null || form.closes_at === null || form.closes_at > form.opens_at)
-    && (form.response_limit === null || (Number.isSafeInteger(form.response_limit) && form.response_limit >= 1 && form.response_limit <= 1_000_000));
+    && (form.response_limit === null || (Number.isSafeInteger(form.response_limit) && form.response_limit >= 1 && form.response_limit <= 1_000_000))
+    && (form.retention_days === null || (Number.isSafeInteger(form.retention_days) && form.retention_days >= 1 && form.retention_days <= 3_650));
 }
 
 function updateInput(form: FormDefinition): UpdateFormInput {
@@ -535,6 +543,7 @@ function updateInput(form: FormDefinition): UpdateFormInput {
     opens_at: form.opens_at,
     closes_at: form.closes_at,
     response_limit: form.response_limit,
+    retention_days: form.retention_days ?? null,
     description: form.description.trim(),
     submit_label: form.submit_label.trim(),
     confirmation_message: form.confirmation_message.trim(),

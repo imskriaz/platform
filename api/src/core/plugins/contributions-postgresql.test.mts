@@ -6,7 +6,7 @@ import { Client } from 'pg';
 test('restricted contribution references preserve role decisions and Post cleanup through quarantine and release changes', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is required for contribution acceptance.', timeout: 30_000,
 }, async () => {
-  const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+  const client = new Client({ connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 1000 });
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12); const owner = `contrib-${suffix}`;
   const postType = `${owner}.note`; const roleKey = `${owner}.reviewer`;
@@ -36,7 +36,7 @@ test('restricted contribution references preserve role decisions and Post cleanu
     await reject('UPDATE roles SET plugin_owner=NULL WHERE id=$1::BIGINT',[roleId]);
     const postId = (await client.query<{ id: string }>(`INSERT INTO post(network_id,site_id,author_user_id,post_type,locale,title,slug)
       VALUES($1::BIGINT,$2::BIGINT,$3::BIGINT,$4,'en','Note','note') RETURNING id::TEXT`,[networkId,siteId,userId,postType])).rows[0]!.id;
-    const lifecycle=new Client({connectionString:process.env.MIGRATION_DATABASE_URL??process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:250});
+    const lifecycle=new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:250});
     let lifecycleConnected=false;
     try {
       await lifecycle.connect(); lifecycleConnected=true; await lifecycle.query('BEGIN'); await lifecycle.query('SET LOCAL ROLE app_runtime');

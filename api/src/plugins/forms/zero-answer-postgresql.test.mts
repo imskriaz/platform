@@ -91,7 +91,7 @@ test('PostgreSQL zero-answer responses retain identity, admin entries, draft ato
     assert.deepEqual(await repo.submit(tenant,request,form,key,definition.revision,fingerprint,async()=>undefined,async()=>{throw new Error('Replay must not validate again');}), {...receipt,replayed:true});
     assert.equal(deliveries,1);
     const detail = await repo.getSubmission(tenant,admin,form,key);
-    assert.deepEqual(detail,{submission_key:key,submitted_by_user_id:owner,submitted_at:receipt.submitted_at,answer_count:0,answers:[]});
+    assert.deepEqual(detail,{submission_key:key,submitted_by_user_id:owner,submitted_at:receipt.submitted_at,answer_count:0,state:'active',answers:[]});
     const wrongOwner = {...request,transactionContext:{...context,userId:other},actor:{...request.actor!,userId:other}};
     await assert.rejects(repo.getReceipt(tenant,{...wrongOwner,transactionContext:{...wrongOwner.transactionContext,platformAdmin:true}},form,key,async()=>undefined),FormSubmissionNotFoundError);
     await assert.rejects(transact({...context,userId:other},transaction=>transaction.query("INSERT INTO form_data(network_id,site_id,form_id,submission_key,field_id,submitted_by_user_id,value_kind,value_text) VALUES($1,$2,$3,$4,$5,$6,'text','Foreign')",[network,site,form,key,field,other])),(error:unknown)=>(error as {code?:string;constraint?:string}).code==='23505'&&(error as {constraint?:string}).constraint==='form_data_receipt_owner_unique');

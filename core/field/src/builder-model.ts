@@ -4,14 +4,16 @@ import type {
   FieldSchemaDefinition,
   FieldType,
   FieldValueKind,
-} from '@platform/field';
+} from './types.ts';
 import {
   createFieldDefinition,
   createFieldGroupDefinition,
   defaultRenderTypeForFieldType,
   defaultValueKindForFieldType,
-  fieldSchemaLimits,
-} from '@platform/field';
+  flattenFields,
+  flattenFieldGroups,
+} from './schema.ts';
+import { fieldSchemaLimits } from './validation.ts';
 
 export type FieldSelection =
   | { kind: 'group'; key: string }
@@ -355,13 +357,7 @@ export function findField(schema: FieldSchemaDefinition, key: string): FieldDefi
   return flattenFields(schema.groups).find((field) => field.key === key);
 }
 
-export function flattenGroups(groups: readonly FieldGroupDefinition[]): FieldGroupDefinition[] {
-  return groups.flatMap((group) => [group, ...flattenGroups(group.groups)]);
-}
-
-export function flattenFields(groups: readonly FieldGroupDefinition[]): FieldDefinition[] {
-  return flattenGroups(groups).flatMap((group) => group.fields);
-}
+export const flattenGroups = flattenFieldGroups;
 
 export function storageKindForFieldType(fieldType: FieldType): FieldValueKind {
   return defaultValueKindForFieldType(fieldType);

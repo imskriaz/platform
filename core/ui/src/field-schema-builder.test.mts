@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fieldTypes } from '@platform/field';
 import ts from 'typescript';
 
-const source = await readFile(new URL('./FieldSchemaBuilder.tsx', import.meta.url), 'utf8');
+const source = await readFile(new URL('./field-schema-builder.tsx', import.meta.url), 'utf8');
 
 test('provides the compact shared builder and modal settings contract', () => {
   for (const label of ['General', 'Display', 'Input', 'Suggestions', 'Conditions']) {
@@ -149,6 +149,13 @@ test('keeps raw database access outside the builder contract', () => {
   assert.match(source, /Approved provider/);
   assert.match(source, /raw database access is never accepted here/);
   assert.doesNotMatch(source, /Select Table/);
+});
+
+test('Core builder accepts controlled schema and translation without web or Forms imports', () => {
+  assert.match(source, /definition: FieldSchemaDefinition/u);
+  assert.match(source, /onChange: \(definition: FieldSchemaDefinition\) => void/u);
+  assert.match(source, /translate\?: \(message: string\) => string/u);
+  assert.doesNotMatch(source, /from ['"]@\/|useAdminTranslations|fetch\(|localStorage|sessionStorage/u);
 });
 
 type AudienceRule = {

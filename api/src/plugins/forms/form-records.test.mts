@@ -4,6 +4,19 @@ import test from 'node:test';
 import type { PoolClient } from 'pg';
 import { definition, matchesReplacement, replaceFormMeta, type FormRow } from './form-records.ts';
 
+test('retention persists only bounded typed values and clears the row when disabled', async () => {
+  const writes: Array<{ sql: string; values: unknown[] }> = [];
+  const client = { query: async (sql: string, values: unknown[]) => { writes.push({sql, values}); return {rows: []}; } } as unknown as PoolClient;
+  const input = {description: '', submit_label: 'Submit', confirmation_message: 'Received', retention_days: 30};
+  await replaceFormMeta(client, {network_id: '3', site_id: '31'} as never, '7', input);
+  const write = writes.find((call) => call.sql.includes("'retention_days'"));
+  assert.ok(write?.sql.includes('INSERT INTO form_meta'));
+  assert.equal(write?.values[3], 30);
+  writes.length = 0;
+  await replaceFormMeta(client, {network_id: '3', site_id: '31'} as never, '7', {...input, retention_days: null});
+  assert.ok(writes.find((call) => call.sql.includes("'retention_days'"))?.sql.includes('DELETE FROM form_meta'));
+});
+
 test('conditional confirmation persistence retains the default redirect and ordered rules', async () => {
   let stored = '';
   const client = { query: async (sql: string, values: unknown[]) => {

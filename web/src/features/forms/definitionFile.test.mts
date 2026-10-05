@@ -5,7 +5,7 @@ import { exportFormDefinition, importFormDefinition } from './definitionFile';
 import type { FormDefinition } from './types';
 
 const destination: FormDefinition = {
-  id: '9', name: 'Destination', view_count: 0, status: 'draft', description: '', submit_label: 'Submit', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null,
+  id: '9', name: 'Destination', view_count: 0, status: 'draft', description: '', submit_label: 'Submit', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, retention_days: null,
   confirmation_message: 'Received.', submission_count: 0, created_at: '2026-10-04T00:00:00.000Z', updated_at: '2026-10-04T00:00:00.000Z',
   schema: { context_key: 'form', schema_key: 'form-destination', revision: 'A'.repeat(43), groups: [{ key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [], step: { key: 'step_1', label: 'Page 1', sort_order: 0 } }] },
   revision: 'B'.repeat(43),
@@ -36,18 +36,19 @@ test('imports a bounded schema while preserving destination identity and revisio
 });
 
 test('schedule and total cap round trip, canonicalize offsets and reject malformed policies', () => {
-  const source = { ...destination, opens_at: '0004-02-29T02:00:00+02:00', closes_at: '2026-12-01T00:00:00.000Z', response_limit: 1 };
+  const source = { ...destination, opens_at: '0004-02-29T02:00:00+02:00', closes_at: '2026-12-01T00:00:00.000Z', response_limit: 1, retention_days: 30 };
   const file = JSON.parse(exportFormDefinition(source));
   const imported = importFormDefinition(JSON.stringify(file), destination);
   assert.equal(imported.opens_at, '0004-02-29T00:00:00.000Z');
   assert.equal(imported.closes_at, source.closes_at);
   assert.equal(imported.response_limit, 1);
+  assert.equal(imported.retention_days, 30);
   for (const patch of [
-    { version: 1 }, { opens_at: undefined }, { closes_at: undefined }, { response_limit: undefined },
+    { version: 1 }, { opens_at: undefined }, { closes_at: undefined }, { response_limit: undefined }, { retention_days: undefined },
     { opens_at: '2026-02-29T00:00:00Z' }, { opens_at: '0000-01-01T00:00:00Z' },
     { opens_at: '2026-01-01T00:00:00' }, { opens_at: '2026-01-01T00:00:00+24:00' },
     { opens_at: '2026-12-01T00:00:00Z' }, { response_limit: 0 }, { response_limit: 1.5 },
-    { response_limit: '1' }, { response_limit: 1_000_001 },
+    { response_limit: '1' }, { response_limit: 1_000_001 }, { retention_days: 0 }, { retention_days: 3651 }, { retention_days: 1.5 }, { retention_days: '30' },
   ]) assert.throws(() => importFormDefinition(JSON.stringify({ ...file, ...patch }), destination));
   assert.equal(importFormDefinition(exportFormDefinition(destination), destination).response_limit, null);
 });

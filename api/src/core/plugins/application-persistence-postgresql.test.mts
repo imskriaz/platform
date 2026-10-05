@@ -13,7 +13,7 @@ import { PluginApplicationBroker, PluginTaskRetiredError } from './application-b
 test('Plugin-owned PostgreSQL schema enforces tenancy, user scope, translations, replay, capacity and append-only migrations', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is required for Plugin record acceptance.', timeout: 30_000,
 }, async () => {
-  const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+  const client = new Client({ connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5_000, statement_timeout: 5_000, lock_timeout: 1_000 });
   const suffix = randomUUID().replaceAll('-', '').slice(0, 20);
   const owner = `records-${suffix}`;

@@ -1085,6 +1085,58 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAdminFormSubmission
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      description: Redact a stored response and its answers. The operation is idempotent for an already redacted response.
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - name: submissionKey
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Response lifecycle state after redaction.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [state]
+                properties:
+                  state: {type: string, enum: [redacted]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/{formId}/submissions/{submissionKey}/audit:
+    get:
+      operationId: getAdminFormSubmissionAudit
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - name: submissionKey
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - {$ref: '#/components/parameters/Search'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Bounded immutable lifecycle history for one response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormSubmissionAuditPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/comments:
     get:
       operationId: listAdminComments
@@ -5093,12 +5145,13 @@ components:
       allOf:
         - {$ref: '#/components/schemas/FormSummary'}
         - type: object
-          required: [description, submit_label, confirmation_message, schema, opens_at, closes_at, response_limit]
+          required: [description, submit_label, confirmation_message, schema, opens_at, closes_at, response_limit, retention_days]
           properties:
             description: {type: string, maxLength: 4000}
             opens_at: {type: string, format: date-time, nullable: true, description: 'Inclusive opening instant, canonical UTC.'}
             closes_at: {type: string, format: date-time, nullable: true, description: 'Exclusive closing instant, canonical UTC.'}
             response_limit: {type: integer, nullable: true, minimum: 1, maximum: 1000000, description: 'Total accepted responses across all members; null is unlimited.'}
+            retention_days: {type: integer, nullable: true, minimum: 1, maximum: 3650, description: 'Retain response answers for this many days; null disables scheduled expiry.'}
             availability: {type: string, enum: [open, not_open, closed, limit_reached], readOnly: true, description: 'Current public response admission reason; receipt recovery remains available.'}
             submit_label: {type: string, minLength: 1, maxLength: 120}
             save_and_continue: {type: boolean, default: false, description: 'Allow signed-in members to save incomplete answers and resume for up to 30 days.'}
@@ -5239,7 +5292,7 @@ components:
     UpdateForm:
       type: object
       additionalProperties: false
-      required: [revision, name, status, description, submit_label, confirmation_message, schema, opens_at, closes_at, response_limit]
+      required: [revision, name, status, description, submit_label, confirmation_message, schema, opens_at, closes_at, response_limit, retention_days]
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         name: {type: string, minLength: 1, maxLength: 200}
@@ -5247,6 +5300,7 @@ components:
         opens_at: {type: string, format: date-time, nullable: true}
         closes_at: {type: string, format: date-time, nullable: true}
         response_limit: {type: integer, nullable: true, minimum: 1, maximum: 1000000}
+        retention_days: {type: integer, nullable: true, minimum: 1, maximum: 3650}
         description: {type: string, maxLength: 4000}
         submit_label: {type: string, minLength: 1, maxLength: 120}
         save_and_continue: {type: boolean, default: false, description: 'Enable member draft saving and resuming. Disabled by default.'}
@@ -5348,12 +5402,13 @@ components:
     FormSubmissionSummary:
       type: object
       additionalProperties: false
-      required: [submission_key, submitted_by_user_id, submitted_at, answer_count]
+      required: [submission_key, submitted_by_user_id, submitted_at, answer_count, state]
       properties:
         submission_key: {type: string, format: uuid}
         submitted_by_user_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', maxLength: 20}
         submitted_at: {type: string, format: date-time}
-        answer_count: {type: integer, minimum: 1, maximum: 500}
+        answer_count: {type: integer, minimum: 0, maximum: 500}
+        state: {type: string, enum: [active, redacted]}
     FormSubmissionPage:
       type: object
       additionalProperties: false
@@ -5380,12 +5435,34 @@ components:
       allOf:
         - {$ref: '#/components/schemas/FormSubmissionSummary'}
         - type: object
-          required: [answers]
+          required: [answers, can_redact]
           properties:
+            can_redact: {type: boolean}
             answers:
               type: array
               maxItems: 500
               items: {$ref: '#/components/schemas/FormSubmissionAnswer'}
+    FormSubmissionAuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, event_type, actor_user_id, reason, metadata, event_at]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        event_type: {type: string, enum: [submitted, redacted, exported]}
+        actor_user_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        reason: {type: [string, 'null'], maxLength: 80}
+        metadata: {type: object, additionalProperties: true, maxProperties: 64}
+        event_at: {type: string, format: date-time}
+    FormSubmissionAuditPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FormSubmissionAuditEvent'}
+        page: {$ref: '#/components/schemas/PageInfo'}
     Field:
       type: object
       required: [id, field_group_id, field_key, label, field_type, is_required, is_searchable, sort_order]

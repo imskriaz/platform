@@ -1,3 +1,4 @@
+import { openPostgreSQLTestDatabase } from '../../database/postgresql-test-database.mts';
 import assert from 'node:assert/strict';
 import { createHash,randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -12,12 +13,12 @@ import { replaceFormMeta } from './form-records.ts';
 import { FormCreationCapacityError,FormCreationConflictError,FormNotFoundError,FormsForbiddenError } from './errors.ts';
 import type { FormsFieldSchemaStore,FormsRequestContext,FormsTransactionRunner } from './types.ts';
 
-const connectionString=process.env.MIGRATION_DATABASE_URL??process.env.DATABASE_URL;
+const connectionString=process.env.DATABASE_URL;
 test('PostgreSQL duplication is atomic, independently configured, owner bound and recoverable for24hours',{
   skip:connectionString?false:'PostgreSQL is required for atomic Forms duplication acceptance.',timeout:45_000,
 },async()=>{
-  const client=new Client({connectionString,connectionTimeoutMillis:5_000,statement_timeout:5_000});
-  await client.connect();const db=client as unknown as PoolClient;let serial=0;
+  const fixture=await openPostgreSQLTestDatabase();const client=fixture.runtime;
+  const db=client as unknown as PoolClient;let serial=0;
   const transact:FormsTransactionRunner=async(context,operation)=>{
     const point=`duplicate_${++serial}`;await client.query(`SAVEPOINT ${point}`);
     try{await authority(client,context);const result=await operation(db);await client.query(`RELEASE SAVEPOINT ${point}`);return result;}
@@ -66,7 +67,7 @@ test('PostgreSQL duplication is atomic, independently configured, owner bound an
         assert.equal((await transaction.query('SELECT created_by_user_id FROM form WHERE id=$1',[owned.id])).rows[0].created_by_user_id,null);
       });
     }
-    const contender=new Client({connectionString,connectionTimeoutMillis:5_000,statement_timeout:5_000});
+    const contender=new Client({connectionString:fixture.runtimeConnectionString,connectionTimeoutMillis:5_000,statement_timeout:5_000});
     try{await contender.connect();await contender.query('BEGIN');assert.equal((await contender.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS acquired',[`form-create-command:${network}:${site}:${key}`])).rows[0].acquired,false);}
     finally{await contender.query('ROLLBACK').catch(()=>undefined);await contender.end();}
     const counts=()=>transact(context,async transaction=>({forms:(await transaction.query('SELECT id FROM form WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,groups:(await transaction.query('SELECT id FROM field_groups WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,fields:(await transaction.query('SELECT field.id FROM fields AS field JOIN field_groups AS root ON root.id=field.root_group_id WHERE root.network_id=$1 AND root.site_id=$2',[network,site])).rowCount,metadata:(await transaction.query('SELECT id FROM form_meta WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,commands:(await transaction.query('SELECT command_key FROM form_creation_command WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount}));
@@ -123,8 +124,8 @@ test('PostgreSQL duplication is atomic, independently configured, owner bound an
     const forged=createFormCreationCommandKey();const forgedExpiry=new Date(formCreationCommandExpiry(forged)!);
     await assert.rejects(transact(context,transaction=>transaction.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,'duplicate',encode(sha256(convert_to('duplicate:'||($5::BIGINT)::TEXT,'UTF8')),'hex'))`,[network,site,other,forged,source,copied.id,forgedExpiry])),(error:unknown)=>(error as {code?:string}).code==='42501');
     await assert.rejects(transact(context,transaction=>transaction.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,'duplicate',encode(sha256(convert_to('duplicate:'||($5::BIGINT)::TEXT,'UTF8')),'hex'))`,[network,site,owner,forged,source,copied.id,new Date(forgedExpiry.valueOf()+1)])),(error:unknown)=>(error as {code?:string}).code==='23514');
-    // Capacity and expiry fixtures remain within the outer rollback. The owner
-    // connection bypasses RLS solely to seed already-expired immutable records.
+    // Capacity assertions roll back. Expired immutable seeds use the owner
+    // connection solely inside the disposable acceptance database.
     await client.query('SAVEPOINT capacity');await authority(client,context);
     const used=(await counts()).commands!;
     const keys=Array.from({length:formCreationCommandPolicy.maximumPendingPerUserSite-used},()=>createFormCreationCommandKey());
@@ -132,22 +133,22 @@ test('PostgreSQL duplication is atomic, independently configured, owner bound an
     const fullBefore=await counts();await assert.rejects(repo.duplicate(tenant,request,source,createFormCreationCommandKey(),async()=>undefined),FormCreationCapacityError);assert.deepEqual(await counts(),fullBefore);
     await client.query('ROLLBACK TO SAVEPOINT capacity');await client.query('RELEASE SAVEPOINT capacity');
     const expired=createFormCreationCommandKey(Date.now()-formCreationCommandPolicy.lifetimeMs-60_000);
-    await client.query('RESET ROLE');
-    await client.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,'duplicate',encode(sha256(convert_to('duplicate:'||($5::BIGINT)::TEXT,'UTF8')),'hex'))`,[network,site,owner,expired,source,copied.id,new Date(formCreationCommandExpiry(expired,Date.now()-86_400_000)!)]);
-    await client.query('SET LOCAL ROLE app_runtime');await authority(client,context);
+    await fixture.ownerFixture(async ownerClient=>{
+      await ownerClient.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,'duplicate',encode(sha256(convert_to('duplicate:'||($5::BIGINT)::TEXT,'UTF8')),'hex'))`,[network,site,owner,expired,source,copied.id,new Date(formCreationCommandExpiry(expired,Date.now()-86_400_000)!)]);
+    });await authority(client,context);
     const expiredBefore=await counts();await assert.rejects(repo.duplicate(tenant,request,source,expired,async()=>undefined),FormCreationConflictError);assert.deepEqual(await counts(),expiredBefore);
     await transact(context,transaction=>transaction.query('DELETE FROM form_creation_command WHERE command_key=$1',[expired]));
     await assert.rejects(repo.duplicate(tenant,request,source,expired,async()=>undefined),FormCreationConflictError);
     await assert.rejects(repo.duplicate(tenant,request,source,createFormCreationCommandKey(Date.now()+31_000),async()=>undefined),FormCreationConflictError);
     const expiredKeys=Array.from({length:formCreationCommandPolicy.cleanupBatch+1},()=>createFormCreationCommandKey(Date.now()-86_460_000));
-    await client.query('RESET ROLE');
-    await client.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) SELECT $1,$2,$3,key,$4,$5,TIMESTAMPTZ 'epoch'+((('x'||replace(left(key::TEXT,13),'-',''))::BIT(48)::BIGINT+86400000)*INTERVAL '1 millisecond'),'duplicate',encode(sha256(convert_to('duplicate:'||($4::BIGINT)::TEXT,'UTF8')),'hex') FROM unnest($6::UUID[]) key`,[network,site,owner,source,copied.id,expiredKeys]);
-    await client.query('SET LOCAL ROLE app_runtime');await authority(client,context);
+    await fixture.ownerFixture(async ownerClient=>{
+      await ownerClient.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) SELECT $1,$2,$3,key,$4,$5,TIMESTAMPTZ 'epoch'+((('x'||replace(left(key::TEXT,13),'-',''))::BIT(48)::BIGINT+86400000)*INTERVAL '1 millisecond'),'duplicate',encode(sha256(convert_to('duplicate:'||($4::BIGINT)::TEXT,'UTF8')),'hex') FROM unnest($6::UUID[]) key`,[network,site,owner,source,copied.id,expiredKeys]);
+    });await authority(client,context);
     const retainedBefore=await counts();
     await repo.duplicate(tenant,request,source,createFormCreationCommandKey(),async()=>undefined);
     assert.equal((await counts()).commands,retainedBefore.commands!-formCreationCommandPolicy.cleanupBatch+1);
     assert.equal((await client.query('SELECT command_key FROM form_creation_command WHERE expires_at<=clock_timestamp() AND network_id=$1 AND site_id=$2',[network,site])).rowCount,1);
-  }finally{await client.query('ROLLBACK').catch(()=>undefined);await client.end();}
+  }finally{await client.query('ROLLBACK').catch(()=>undefined);await fixture.close();}
 });
 
 async function authority(client:Client,context:TransactionContext){await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.is_network_admin',$2,true),set_config('app.is_site_admin',$3,true),set_config('app.network_id',$4,true),set_config('app.site_id',$5,true),set_config('app.user_id',$6,true),set_config('app.task_worker',$7,true)",[String(context.platformAdmin??false),String(context.networkAdmin??false),String(context.siteAdmin??false),context.networkId??'',context.siteId??'',context.userId??'',String(context.taskWorker??false)]);}

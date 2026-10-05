@@ -9,12 +9,14 @@ import {
   FormsForbiddenError,
   InvalidFormInputError,
   FormCreationConflictError,
+  FormSubmissionNotFoundError,
 } from './errors.ts';
 import type {
   FormDefinition,
   FormPage,
   FormSubmissionPage,
   FormSubmissionDetail,
+  FormSubmissionAuditPage,
   FormSubmissionReceipt,
   FormDraft,
   FormDraftReceipt,
@@ -339,11 +341,57 @@ export class FormsService {
   ): Promise<FormSubmissionDetail> {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.submissions', 'view');
-    return this.#repository.getSubmission(
+    const detail = await this.#repository.getSubmission(
       tenant,
       adminRequestContext(tenant, actor),
       formId(rawFormId),
       submissionKey(rawSubmissionKey),
+    );
+    const can_redact = await this.#authorization.allowed(
+      actor,
+      { scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id },
+      'forms.submissions',
+      'redact',
+      transactionContext(tenant, actor),
+    );
+    return { ...detail, can_redact };
+  }
+
+  async redactSubmission(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawSubmissionKey: unknown,
+    reason: 'manual' | 'retention' = 'manual',
+  ): Promise<{ state: 'redacted' }> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.submissions', 'redact');
+    const result = await this.#repository.redactSubmission(
+      tenant,
+      adminRequestContext(tenant, actor),
+      formId(rawFormId),
+      submissionKey(rawSubmissionKey),
+      reason,
+    );
+    if (result === 'not_found') throw new FormSubmissionNotFoundError();
+    return { state: 'redacted' };
+  }
+
+  async listSubmissionAudit(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawSubmissionKey: unknown,
+    page: FormsPageInput = { limit: 20, offset: 0 },
+  ): Promise<FormSubmissionAuditPage> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.submissions', 'view');
+    return this.#repository.listSubmissionAudit(
+      tenant,
+      adminRequestContext(tenant, actor),
+      formId(rawFormId),
+      submissionKey(rawSubmissionKey),
+      formsPageInput(page.limit, page.offset, page.search),
     );
   }
 
@@ -351,7 +399,7 @@ export class FormsService {
     tenant: TenantContext,
     actor: FormsActor,
     capability: 'forms.definitions' | 'forms.submissions',
-    action: 'view' | 'create' | 'edit' | 'publish' | 'archive',
+    action: 'view' | 'create' | 'edit' | 'publish' | 'archive' | 'redact',
     client?: PoolClient,
   ): Promise<void> {
     if (!await this.#authorization.allowed(

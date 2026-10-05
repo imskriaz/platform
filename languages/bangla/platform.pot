@@ -320,6 +320,9 @@ msgstr ""
 msgid "Attributes"
 msgstr ""
 
+msgid "Audit history"
+msgstr ""
+
 msgid "Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results."
 msgstr ""
 
@@ -654,6 +657,9 @@ msgid "Closes at (UTC)"
 msgstr ""
 
 msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000."
+msgstr ""
+
+msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000. Retention must be a whole number from 1 to 3,650 days."
 msgstr ""
 
 msgid "Code block language"
@@ -1169,6 +1175,9 @@ msgstr ""
 msgid "Export visible rows as CSV"
 msgstr ""
 
+msgid "Exported"
+msgstr ""
+
 msgid "Exporting…"
 msgstr ""
 
@@ -1523,6 +1532,9 @@ msgstr ""
 msgid "Leave blank for no schedule or limit. Saved answers do not reserve a response slot."
 msgstr ""
 
+msgid "Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot."
+msgstr ""
+
 msgid "Light"
 msgstr ""
 
@@ -1749,6 +1761,9 @@ msgid "Manage {type} available to {scope}."
 msgstr ""
 
 msgid "Managed by its owning Network"
+msgstr ""
+
+msgid "Manual redaction"
 msgstr ""
 
 msgid "Mark all read"
@@ -2031,6 +2046,9 @@ msgid "No alternate addresses."
 msgstr ""
 
 msgid "No attempts recorded."
+msgstr ""
+
+msgid "No audit events yet."
 msgstr ""
 
 msgid "No categories yet."
@@ -2605,6 +2623,21 @@ msgstr ""
 msgid "Recover form creation"
 msgstr ""
 
+msgid "Redact"
+msgstr ""
+
+msgid "Redact response"
+msgstr ""
+
+msgid "Redact this response?"
+msgstr ""
+
+msgid "Redacted"
+msgstr ""
+
+msgid "Redacting…"
+msgstr ""
+
 msgid "Redirect"
 msgstr ""
 
@@ -2719,6 +2752,9 @@ msgstr ""
 msgid "Response availability"
 msgstr ""
 
+msgid "Response availability and privacy"
+msgstr ""
+
 msgid "Response details"
 msgstr ""
 
@@ -2726,6 +2762,9 @@ msgid "Response received"
 msgstr ""
 
 msgid "Response recovery"
+msgstr ""
+
+msgid "Response retention (days)"
 msgstr ""
 
 msgid "Response unavailable"
@@ -2747,6 +2786,9 @@ msgid "Result"
 msgstr ""
 
 msgid "Resume link"
+msgstr ""
+
+msgid "Retention policy"
 msgstr ""
 
 msgid "Retry"
@@ -3286,6 +3328,9 @@ msgstr ""
 msgid "Submit button"
 msgstr ""
 
+msgid "Submitted"
+msgstr ""
+
 msgid "Submitting…"
 msgstr ""
 
@@ -3421,6 +3466,9 @@ msgstr ""
 msgid "The active Theme controls the public Site presentation. Preview its details before activation."
 msgstr ""
 
+msgid "The answers were redacted and are no longer available."
+msgstr ""
+
 msgid "The block change is invalid."
 msgstr ""
 
@@ -3503,6 +3551,9 @@ msgid "The request could not be completed."
 msgstr ""
 
 msgid "The request could not be completed. The original recovery command is retained."
+msgstr ""
+
+msgid "The response could not be redacted. Retry to check its current state."
 msgstr ""
 
 msgid "The response export could not be completed. Try again or narrow the search."
@@ -3617,6 +3668,9 @@ msgid "This permanently removes the Site and its configuration. This cannot be u
 msgstr ""
 
 msgid "This permanently removes the selected comment and cannot be undone. Comments with replies must be handled before their parent can be deleted."
+msgstr ""
+
+msgid "This permanently removes the stored answers and marks the response as redacted. The action cannot be undone."
 msgstr ""
 
 msgid "This permanently removes {count} selected comments and cannot be undone. Comments with replies must be handled before their parent can be deleted."

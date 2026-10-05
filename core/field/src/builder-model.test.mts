@@ -24,7 +24,7 @@ import {
   fieldWidthAfterDrag,
   moveSelection,
   storageKindForFieldType,
-} from './fieldBuilderModel.ts';
+} from './builder-model.ts';
 
 const empty: FieldSchemaDefinition = { context_key: 'profile', schema_key: 'profile', revision: 'revision', groups: [] };
 

@@ -18,13 +18,18 @@ export function submissionRequestFingerprint(input: SubmitFormInput): string {
 }
 
 export async function storedReceipt(client: PoolClient, tenant: TenantContext, formId: string, key: string, owner: string): Promise<{ receipt: FormSubmissionReceipt; fingerprint: string } | undefined> {
-  const result = await client.query<{ request_fingerprint: string; confirmation: unknown; submitted_at: Date }>(`
-    SELECT request_fingerprint, confirmation, submitted_at FROM form_submission_receipt
-    WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT
-      AND submission_key = $4::UUID AND owner_user_id = $5::BIGINT
+  const result = await client.query<{ request_fingerprint: string; confirmation: unknown; submitted_at: Date; state: 'active' | 'redacted' | null }>(`
+    SELECT receipt.request_fingerprint, receipt.confirmation, receipt.submitted_at, lifecycle.state
+    FROM form_submission_receipt AS receipt
+    LEFT JOIN form_submission_lifecycle AS lifecycle
+      ON lifecycle.network_id = receipt.network_id AND lifecycle.site_id = receipt.site_id
+     AND lifecycle.form_id = receipt.form_id AND lifecycle.submission_key = receipt.submission_key
+    WHERE receipt.network_id = $1::BIGINT AND receipt.site_id = $2::BIGINT AND receipt.form_id = $3::BIGINT
+      AND receipt.submission_key = $4::UUID AND receipt.owner_user_id = $5::BIGINT
   `, [tenant.network_id, tenant.site_id, formId, key, owner]);
   const row = result.rows[0];
   if (!row) return undefined;
+  if (row.state === 'redacted') throw new FormReceiptUnavailableError();
   let confirmation: FormConfirmation;
   try { confirmation = confirmationSnapshotInput(row.confirmation); }
   catch { throw new InvalidStoredFormError(); }
@@ -32,6 +37,11 @@ export async function storedReceipt(client: PoolClient, tenant: TenantContext, f
 }
 
 export async function assertNoHistoricalSubmission(client: PoolClient, tenant: TenantContext, formId: string, key: string, owner: string): Promise<void> {
+  const lifecycle = await client.query<{ state: 'active' | 'redacted' }>(`
+    SELECT state FROM form_submission_lifecycle
+    WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT AND submission_key = $4::UUID
+  `, [tenant.network_id, tenant.site_id, formId, key]);
+  if (lifecycle.rows[0]?.state === 'redacted') throw new FormReceiptUnavailableError();
   const result = await client.query(`
     SELECT id FROM form_data WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
       AND form_id = $3::BIGINT AND submission_key = $4::UUID AND submitted_by_user_id = $5::BIGINT LIMIT 1
@@ -41,6 +51,11 @@ export async function assertNoHistoricalSubmission(client: PoolClient, tenant: T
 
 export async function reserveReceipt(client: PoolClient, tenant: TenantContext, formId: string, key: string, owner: string, revision: string, fingerprint: string, confirmation: FormConfirmation): Promise<FormSubmissionReceipt> {
   if (!/^[a-f0-9]{64}$/u.test(fingerprint)) throw new InvalidStoredFormError();
+  const lifecycle = await client.query<{ state: 'active' | 'redacted' }>(`
+    SELECT state FROM form_submission_lifecycle
+    WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND form_id = $3::BIGINT AND submission_key = $4::UUID
+  `, [tenant.network_id, tenant.site_id, formId, key]);
+  if (lifecycle.rows[0]?.state === 'redacted') throw new FormReceiptUnavailableError();
   let result;
   try { result = await client.query<{ submitted_at: Date }>(`
     INSERT INTO form_submission_receipt(network_id,site_id,form_id,submission_key,owner_user_id,submitted_revision,request_fingerprint,confirmation)
@@ -48,6 +63,8 @@ export async function reserveReceipt(client: PoolClient, tenant: TenantContext, 
     ON CONFLICT(network_id,site_id,form_id,submission_key) DO NOTHING RETURNING submitted_at
   `, [tenant.network_id, tenant.site_id, formId, key, owner, revision, fingerprint, JSON.stringify(confirmation)]); }
   catch (error) {
+    if ((error as { code?: string }).code === '23505'
+      && (error as { constraint?: string }).constraint === 'form_submission_redacted_key_unique') throw new FormReceiptUnavailableError();
     if ((error as { code?: string; constraint?: string }).code === '23505'
       && (error as { constraint?: string }).constraint === 'form_submission_receipt_historical_key_unique') throw new FormSubmissionConflictError();
     throw error;

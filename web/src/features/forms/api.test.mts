@@ -27,7 +27,7 @@ test('draft recovery transport requires current revision and bounded omission me
   globalThis.fetch = async () => new Response(JSON.stringify(response), { headers: { 'Content-Type': 'application/json' } });
   try {
     assert.equal((await getFormDraft('7', 'draft-token')).current_revision, 'C'.repeat(43));
-    for (const invalid of [{ ...response, current_revision: '' }, { ...response, omitted_answer_count: -1 }, { ...response, omitted_answer_count: 501 }, { ...response, answers: null }]) {
+    for (const invalid of [{ ...(response as Record<string, unknown>), current_revision: '' }, { ...(response as Record<string, unknown>), omitted_answer_count: -1 }, { ...(response as Record<string, unknown>), omitted_answer_count: 501 }, { ...(response as Record<string, unknown>), answers: null }]) {
       response = invalid;
       await assert.rejects(getFormDraft('7', 'draft-token'), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
     }
@@ -36,7 +36,7 @@ test('draft recovery transport requires current revision and bounded omission me
 
 test('public definitions require explicit scheduling policy and a derived availability reason', async () => {
   const original = globalThis.fetch;
-  const form = { id: '8', revision: 'A'.repeat(43), status: 'published', name: 'Form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: true, opens_at: null, closes_at: null, response_limit: 1, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  const form = { id: '8', revision: 'A'.repeat(43), status: 'published', name: 'Form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: true, opens_at: null, closes_at: null, response_limit: 1, retention_days: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
   let reply: unknown;
   globalThis.fetch = async (_url, init) => {
     assert.equal(init?.method ?? 'GET', 'GET');
@@ -86,7 +86,7 @@ test('receipt transport is owner lookup only, preserves identity and rejects inc
 test('atomic copy transport preserves command identity and rejects partial replies', async () => {
   const original = globalThis.fetch;
   const commandKey = '019abcde-0000-7000-8000-000000000000';
-  const form = { id: '8', revision: 'A_-'.repeat(14) + 'A', status: 'draft', name: 'Copy', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  const form = { id: '8', revision: 'A_-'.repeat(14) + 'A', status: 'draft', name: 'Copy', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, retention_days: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
   let reply: unknown = form;
   const controller = new AbortController();
   globalThis.fetch = async (url, init) => {
@@ -108,7 +108,7 @@ test('atomic copy transport preserves command identity and rejects partial repli
 test('creation transport uses one command and read-only recovery, retaining partial replies as uncertain', async () => {
   const original = globalThis.fetch;
   const commandKey = '019abcde-0000-7000-8000-000000000000';
-  const form = { id: '8', revision: 'A'.repeat(43), status: 'draft', name: 'New form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  const form = { id: '8', revision: 'A'.repeat(43), status: 'draft', name: 'New form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, retention_days: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
   let reply: unknown = form;
   const requests: { url: string; method: string; body: unknown }[] = [];
   const controller = new AbortController();

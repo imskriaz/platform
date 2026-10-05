@@ -6,7 +6,7 @@ import { Client } from 'pg';
 test('restricted Plugin queue authority rejects NULL shapes and requester deletion never grants scheduled identity', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL required for Task authority acceptance', timeout:30_000,
 }, async()=>{
-  const client=new Client({connectionString:process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:1000});
+  const client=new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:1000});
   await client.connect();
   try {
     await client.query('BEGIN'); await client.query('SET LOCAL ROLE app_runtime');
@@ -31,7 +31,7 @@ test('restricted Plugin queue authority rejects NULL shapes and requester deleti
     }
     await client.query("UPDATE users SET is_platform_admin=false WHERE id=$1::BIGINT",[user]);
     await client.query("SELECT set_config('app.network_id',$1,true),set_config('app.site_id',$2,true)",[network,site]);
-    const concurrent=new Client({connectionString:process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:3000,lock_timeout:250});
+    const concurrent=new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:3000,lock_timeout:250});
     await concurrent.connect();
     try {
       await concurrent.query('BEGIN');await concurrent.query('SET LOCAL ROLE app_runtime');

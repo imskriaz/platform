@@ -959,6 +959,23 @@ export interface paths {
         get: operations["getAdminFormSubmission"];
         put?: never;
         post?: never;
+        /** @description Redact a stored response and its answers. The operation is idempotent for an already redacted response. */
+        delete: operations["deleteAdminFormSubmission"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/forms/{formId}/submissions/{submissionKey}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminFormSubmissionAudit"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4072,6 +4089,8 @@ export interface components {
             closes_at: string | null;
             /** @description Total accepted responses across all members; null is unlimited. */
             response_limit: number | null;
+            /** @description Retain response answers for this many days; null disables scheduled expiry. */
+            retention_days: number | null;
             /**
              * @description Current public response admission reason; receipt recovery remains available.
              * @enum {string}
@@ -4167,6 +4186,7 @@ export interface components {
             /** Format: date-time */
             closes_at: string | null;
             response_limit: number | null;
+            retention_days: number | null;
             description: string;
             submit_label: string;
             /**
@@ -4242,6 +4262,8 @@ export interface components {
             /** Format: date-time */
             submitted_at: string;
             answer_count: number;
+            /** @enum {string} */
+            state: "active" | "redacted";
         };
         FormSubmissionPage: {
             items: components["schemas"]["FormSubmissionSummary"][];
@@ -4255,7 +4277,24 @@ export interface components {
             value: components["schemas"]["ProfileFieldValue"];
         };
         FormSubmissionDetail: components["schemas"]["FormSubmissionSummary"] & {
+            can_redact: boolean;
             answers: components["schemas"]["FormSubmissionAnswer"][];
+        };
+        FormSubmissionAuditEvent: {
+            id: string;
+            /** @enum {string} */
+            event_type: "submitted" | "redacted" | "exported";
+            actor_user_id: string | null;
+            reason: string | null;
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            event_at: string;
+        };
+        FormSubmissionAuditPage: {
+            items: components["schemas"]["FormSubmissionAuditEvent"][];
+            page: components["schemas"]["PageInfo"];
         };
         Field: {
             id: string;
@@ -8083,6 +8122,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormSubmissionDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAdminFormSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                submissionKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response lifecycle state after redaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        state: "redacted";
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminFormSubmissionAudit: {
+        parameters: {
+            query?: {
+                search?: components["parameters"]["Search"];
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                submissionKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded immutable lifecycle history for one response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionAuditPage"];
                 };
             };
             400: components["responses"]["Error"];

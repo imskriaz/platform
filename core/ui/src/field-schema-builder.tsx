@@ -1,5 +1,7 @@
 'use client';
 
+import * as React from 'react';
+
 import {
   conditionOperators,
   fieldSettingPaths,
@@ -22,6 +24,9 @@ import {
 } from '@platform/field';
 import {
   Button,
+  Input,
+} from './primitives';
+import {
   Dialog,
   DialogBody,
   DialogContent,
@@ -29,12 +34,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
+} from './dialog';
+import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@platform/ui';
+} from './tabs';
 import {
   AlignLeft,
   BadgeDollarSign,
@@ -70,7 +76,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import {
   addFieldPreset,
   addContainer,
@@ -92,7 +97,7 @@ import {
   type FieldSelection,
   updateField,
   updateGroup,
-} from './fieldBuilderModel';
+} from '@platform/field';
 
 type InspectorTab = 'general' | 'display' | 'input' | 'suggestions' | 'conditions';
 type SettingsDraft =
@@ -202,6 +207,7 @@ export function FieldSchemaBuilder({
   activePageKey: controlledActivePageKey,
   onActivePageChange,
   showPageNavigation = true,
+  translate,
 }: {
   definition: FieldSchemaDefinition;
   onChange: (definition: FieldSchemaDefinition) => void;
@@ -210,8 +216,9 @@ export function FieldSchemaBuilder({
   activePageKey?: string;
   onActivePageChange?: (pageKey: string) => void;
   showPageNavigation?: boolean;
+  translate?: (message: string) => string;
 }) {
-  const __ = useAdminTranslations();
+  const __ = translate ?? ((message: string) => message);
   const firstSelection = useMemo(() => definition.groups[0]
     ? { kind: 'group' as const, key: definition.groups[0].key }
     : undefined, [definition.groups]);

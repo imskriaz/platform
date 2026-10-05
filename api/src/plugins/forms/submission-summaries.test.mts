@@ -19,7 +19,7 @@ test('submission headers merge historical answers and receipt-only responses wit
   assert.equal(sql.match(/data.network_id = \$1::BIGINT AND data.site_id = \$2::BIGINT AND data.form_id = \$3::BIGINT/gu)?.length, 2);
   assert.match(sql, /receipt.network_id = \$1::BIGINT AND receipt.site_id = \$2::BIGINT AND receipt.form_id = \$3::BIGINT/u);
   const detail = submissionSummaries(undefined, undefined, undefined, '$4::UUID');
-  assert.equal(detail.match(/submission_key = \$4::UUID/gu)?.length, 3);
+  assert.equal(detail.match(/submission_key = \$4::UUID/gu)?.length, 4);
   assert.ok(formSelect().includes(submissionSummaries('form.network_id', 'form.site_id', 'form.id')));
 });
 
@@ -34,6 +34,7 @@ test('entries count, list and detail share headers, preserving empty existence a
     const rows = sql.includes('SELECT form.id::TEXT') ? [{id:'7'}]
       : sql.includes('COUNT(*)::TEXT AS total') ? [{total:'1'}]
       : sql.includes('AS submissions') ? missing ? [] : [{submission_key:key,submitted_by_user_id:'101',submitted_at:time,answer_count:'0'}]
+      : sql.includes('SELECT lock_form_submission') ? []
       : sql.includes('JOIN fields AS field') ? [] : undefined;
     assert.ok(rows,`Unexpected query ${sql}`);
     return {rows,rowCount:rows.length};
@@ -56,7 +57,8 @@ test('preexisting mixed-owner historical detail retains every answer without att
   const time = new Date('2026-10-05T00:00:00Z');
   const client = {query:async(sql:string,values:readonly unknown[])=>{
     const rows = sql.includes('SELECT form.id::TEXT') ? [{id:'7'}]
-      : sql.includes('AS submissions') ? [{submission_key:key,submitted_by_user_id:null,submitted_at:time,answer_count:'2'}]
+      : sql.includes('AS submissions') ? [{submission_key:key,submitted_by_user_id:null,submitted_at:time,answer_count:'2',state:'active'}]
+      : sql.includes('SELECT lock_form_submission') ? []
       : sql.includes('JOIN fields AS field') ? ['101','102'].map((owner,index)=>({
         field_key:`legacy_${index}`,occurrence_path:[],value_kind:'text',
         value_text:`Answer ${index}`,submitted_by_user_id:owner,submitted_at:time,
@@ -69,7 +71,7 @@ test('preexisting mixed-owner historical detail retains every answer without att
   const repo = new PostgreSQLFormsRepository({} as never,async(_context,operation)=>operation(client));
   const detail = await repo.getSubmission(tenant,{transactionContext:{networkId:'3',siteId:'31',siteAdmin:true}},'7',key);
   assert.deepEqual(detail,{
-    submission_key:key,submitted_by_user_id:null,submitted_at:time.toISOString(),answer_count:2,
+    submission_key:key,submitted_by_user_id:null,submitted_at:time.toISOString(),answer_count:2,state:'active',
     answers:[
       {field_key:'legacy_0',occurrence_path:[],value_kind:'text',value:'Answer 0'},
       {field_key:'legacy_1',occurrence_path:[],value_kind:'text',value:'Answer 1'},

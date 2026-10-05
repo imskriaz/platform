@@ -5,7 +5,7 @@ import test from 'node:test';
 const roots = [
   new URL('../../features/forms/FormEditorWorkspace.tsx', import.meta.url),
   new URL('../notifications/NotificationsPage.tsx', import.meta.url),
-  new URL('../fields/FieldSchemaBuilder.tsx', import.meta.url),
+  new URL('../../../../core/ui/src/field-schema-builder.tsx', import.meta.url),
   new URL('./AssetPickerDialog.tsx', import.meta.url),
   new URL('./DatabaseWorkspace.tsx', import.meta.url),
   new URL('./CustomiserWorkspace.tsx', import.meta.url),

@@ -6,7 +6,7 @@ import { Client } from 'pg';
 test('restricted active Site locks admit ordinary members and Site administrators without widening UPDATE RLS', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is required for active Site lock acceptance.', timeout: 30_000,
 }, async () => {
-  const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+  const client = new Client({ connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 1000 });
   const suffix = randomUUID().replaceAll('-', ''); let connected = false; let point = 0;
   async function scope(network = '', site = '', platform = false, siteAdmin = false) {

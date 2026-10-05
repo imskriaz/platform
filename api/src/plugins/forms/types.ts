@@ -55,6 +55,7 @@ export type FormDefinition = FormSummary & {
   opens_at: string | null;
   closes_at: string | null;
   response_limit: number | null;
+  retention_days?: number | null;
   availability?: 'open' | 'not_open' | 'closed' | 'limit_reached';
   save_and_continue?: boolean;
   description: string;
@@ -82,6 +83,7 @@ export type UpdateFormInput = {
   opens_at: string | null;
   closes_at: string | null;
   response_limit: number | null;
+  retention_days?: number | null;
   save_and_continue?: boolean;
   name: string;
   status: FormStatus;
@@ -151,6 +153,7 @@ export type FormSubmissionSummary = {
   submitted_by_user_id: string | null;
   submitted_at: string;
   answer_count: number;
+  state: 'active' | 'redacted';
 };
 
 export type FormSubmissionPage = {
@@ -163,8 +166,23 @@ export type FormSubmissionAnswer = {
   value_kind: FieldValueKind;
   value: unknown;
 };
-export type FormSubmissionDetail = FormSubmissionSummary & {
+export type FormSubmissionDetailRecord = FormSubmissionSummary & {
   answers: FormSubmissionAnswer[];
+};
+export type FormSubmissionDetail = FormSubmissionDetailRecord & {
+  can_redact: boolean;
+};
+export type FormSubmissionAuditEvent = {
+  id: string;
+  event_type: 'submitted' | 'redacted' | 'exported';
+  actor_user_id: string | null;
+  reason: string | null;
+  metadata: Record<string, unknown>;
+  event_at: string;
+};
+export type FormSubmissionAuditPage = {
+  items: FormSubmissionAuditEvent[];
+  page: { limit: number; offset: number; total: number };
 };
 
 export type FormsPageInput = { limit: number; offset: number; search?: string };
@@ -224,7 +242,7 @@ export interface FormsActivationGate {
 }
 
 export type FormsCapability = 'forms.definitions' | 'forms.submissions';
-export type FormsCapabilityAction = 'view' | 'create' | 'edit' | 'publish' | 'archive';
+export type FormsCapabilityAction = 'view' | 'create' | 'edit' | 'publish' | 'archive' | 'redact';
 
 export interface FormsAuthorizer {
   allowed(
@@ -330,7 +348,21 @@ export interface FormsRepositoryContract {
     context: FormsRequestContext,
     formId: string,
     submissionKey: string,
-  ): Promise<FormSubmissionDetail>;
+  ): Promise<FormSubmissionDetailRecord>;
+  redactSubmission(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    submissionKey: string,
+    reason: 'manual' | 'retention',
+  ): Promise<'redacted' | 'not_found'>;
+  listSubmissionAudit(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    submissionKey: string,
+    page: FormsPageInput,
+  ): Promise<FormSubmissionAuditPage>;
 }
 
 export type FormsTransactionRunner = <T>(

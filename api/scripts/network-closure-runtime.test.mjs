@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import pg from 'pg';
+import { openPostgreSQLTestDatabase } from '../src/database/postgresql-test-database.mts';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
 test('Network closure matches authoritative recursion beyond 64 levels and after reparent', {
-  skip: connectionString ? false : 'DATABASE_URL or MIGRATION_DATABASE_URL is not configured for PostgreSQL integration testing.',
+  skip: connectionString ? false : 'DATABASE_URL is required for runtime-role acceptance.',
 }, async () => {
-  const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 30_000 });
-  await client.connect();
+  const database = await openPostgreSQLTestDatabase();
+  let client = database.owner;
   try {
     await client.query('BEGIN');
     await client.query(`SELECT set_config('app.is_platform_admin', 'true', true)`);
@@ -50,7 +51,12 @@ test('Network closure matches authoritative recursion beyond 64 levels and after
     `, [ids[0], secondRootId]);
     await assertProjectionMatchesAuthority(client, ids);
 
+    await client.query("INSERT INTO sites(network_id,name,url,is_primary,status) SELECT id,'Closure root',$2 || id::TEXT || '.example.test',true,'public' FROM unnest($1::BIGINT[]) id", [ids, `https://closure-${randomUUID()}-`]);
+    await client.query('COMMIT');
+    client = database.runtime;
+    await client.query('BEGIN');
     await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`SELECT set_config('app.is_platform_admin', 'true', true)`);
     const authorizedChain = await client.query(`
       SELECT network_id::TEXT AS network_id, depth
       FROM network_ancestor_chain($1::BIGINT)
@@ -69,6 +75,7 @@ test('Network closure matches authoritative recursion beyond 64 levels and after
       RETURNING id::TEXT AS id
     `, [parentId]);
     const runtimeChildId = runtimeChild.rows[0].id;
+    await client.query("INSERT INTO sites(network_id,name,url,is_primary,status) VALUES($1,'Closure runtime root',$2,true,'public')", [runtimeChildId, `https://closure-${randomUUID()}.example.test`]);
     const insertedChain = await client.query(
       'SELECT COUNT(*)::INTEGER AS count FROM network_ancestor_chain($1::BIGINT)',
       [runtimeChildId],
@@ -78,7 +85,9 @@ test('Network closure matches authoritative recursion beyond 64 levels and after
       'UPDATE networks SET parent_network_id = $2::BIGINT WHERE id = $1::BIGINT',
       [runtimeChildId, secondRootId],
     );
-    await client.query('RESET ROLE');
+    await client.query('COMMIT');
+    client = database.owner;
+    await client.query('BEGIN');
     ids.push(runtimeChildId);
     await assertProjectionMatchesAuthority(client, ids);
 
@@ -107,7 +116,7 @@ test('Network closure matches authoritative recursion beyond 64 levels and after
     );
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
+    await database.close();
   }
 });
 

@@ -48,12 +48,15 @@ export function updateFormInput(value: unknown): UpdateFormInput {
     'name', 'status', 'description', 'submit_label', 'save_and_continue',
     'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'revision', 'schema',
     'opens_at', 'closes_at', 'response_limit',
+    'retention_days',
   ]);
   const opensAt = formScheduleInstant(input.opens_at);
   const closesAt = formScheduleInstant(input.closes_at);
   if (opensAt !== null && closesAt !== null && closesAt <= opensAt) invalid();
   const responseLimit = input.response_limit;
   if (responseLimit !== null && (!Number.isSafeInteger(responseLimit) || (responseLimit as number) < 1 || (responseLimit as number) > 1_000_000)) invalid();
+  const retentionDays = input.retention_days ?? null;
+  if (retentionDays !== null && (!Number.isSafeInteger(retentionDays) || (retentionDays as number) < 1 || (retentionDays as number) > 3_650)) invalid();
   const status = input.status;
   if (input.save_and_continue !== undefined && typeof input.save_and_continue !== 'boolean') invalid();
   if (!formStatuses.includes(status as never)) invalid();
@@ -71,6 +74,7 @@ export function updateFormInput(value: unknown): UpdateFormInput {
     opens_at: opensAt,
     closes_at: closesAt,
     response_limit: responseLimit as number | null,
+    retention_days: retentionDays as number | null,
     name: boundedTrimmedString(input.name, 200),
     status: status as UpdateFormInput['status'],
     save_and_continue: input.save_and_continue === true,

@@ -23,6 +23,7 @@ export function exportFormDefinition(form: FormDefinition): string {
     opens_at: form.opens_at,
     closes_at: form.closes_at,
     response_limit: form.response_limit,
+    retention_days: form.retention_days ?? null,
     confirmation_message: form.confirmation_message,
     confirmation: form.confirmation,
     confirmations: form.confirmations,
@@ -35,7 +36,7 @@ export function exportFormDefinition(form: FormDefinition): string {
 export function importFormDefinition(text: string, destination: FormDefinition): FormDefinition {
   if (new TextEncoder().encode(text).byteLength > maximumDefinitionFileBytes) throw new Error('Invalid definition');
   const file = record(JSON.parse(text));
-  if (file.version !== 2 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'opens_at', 'closes_at', 'response_limit', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
+  if (file.version !== 2 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'opens_at', 'closes_at', 'response_limit', 'retention_days', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
   return validateFormDefinitionContent(file, destination);
 }
 
@@ -70,12 +71,14 @@ export function validateFormDefinitionContent(file: Record<string, unknown>, des
 }
 
 /** Public schemas omit hidden fields; their admission settings remain complete. */
-export function validateFormResponsePolicy(file: Record<string, unknown>): Pick<FormDefinition, 'opens_at' | 'closes_at' | 'response_limit'> {
+export function validateFormResponsePolicy(file: Record<string, unknown>): Pick<FormDefinition, 'opens_at' | 'closes_at' | 'response_limit' | 'retention_days'> {
   const opensAt = scheduleInstant(file.opens_at);
   const closesAt = scheduleInstant(file.closes_at);
   if (opensAt !== null && closesAt !== null && closesAt <= opensAt) throw new Error('Invalid schedule');
   if (file.response_limit !== null && (!Number.isSafeInteger(file.response_limit) || (file.response_limit as number) < 1 || (file.response_limit as number) > 1_000_000)) throw new Error('Invalid response limit');
-  return { opens_at: opensAt, closes_at: closesAt, response_limit: file.response_limit as number | null };
+  const retentionDays = file.retention_days;
+  if (retentionDays !== null && (!Number.isSafeInteger(retentionDays) || (retentionDays as number) < 1 || (retentionDays as number) > 3_650)) throw new Error('Invalid retention');
+  return { opens_at: opensAt, closes_at: closesAt, response_limit: file.response_limit as number | null, retention_days: retentionDays as number | null };
 }
 
 function scheduleInstant(value: unknown): string | null {

@@ -12,6 +12,9 @@ const maintenanceURL = new URL(sourceURL);
 maintenanceURL.pathname = '/postgres';
 const targetURL = new URL(sourceURL);
 targetURL.pathname = `/${databaseName}`;
+// Schema ownership and runtime acceptance use their separate configured logins.
+const acceptanceURL = new URL(process.env.DATABASE_URL || sourceURL);
+acceptanceURL.pathname = `/${databaseName}`;
 const maintenance = new pg.Client({ connectionString: maintenanceURL.toString(), connectionTimeoutMillis: 10_000 });
 const migrationsDirectories = [path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../db/migrations')];
 
@@ -56,13 +59,15 @@ try {
   const expectedTables = await authoritativeTableCount();
   await maintenance.query(`CREATE DATABASE "${databaseName}"`);
   await runMigration('reset');
-  const target = new pg.Client({ connectionString: targetURL.toString(), connectionTimeoutMillis: 10_000 });
+  const target = new pg.Client({ connectionString: acceptanceURL.toString(), connectionTimeoutMillis: 10_000 });
   await target.connect();
   try {
     await assertNearestAncestorResolution(target);
     await assertManagedChannelStateBoundary(target);
     await assertLongTermIntegrity(target);
     await assertMembershipExpiry(target);
+    await target.query('BEGIN');
+    await target.query("SELECT set_config('app.is_platform_admin', 'true', true)");
     const result = await target.query(`
       SELECT
         (SELECT COUNT(*) FROM platform_applied_migration) AS migrations,
@@ -74,6 +79,7 @@ try {
       WHERE namespace.nspname='public'
         AND relation.relkind IN ('r','p')
         AND relation.relname<>'schema_migrations'`);
+    await target.query('COMMIT');
     const row = result.rows[0];
     if (
       expectedTables < 1

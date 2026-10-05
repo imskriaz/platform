@@ -12,7 +12,7 @@ import type { AdminRequestContext } from '../admin-control/types.ts';
 test('restricted Setting source resolution honors signed keys, scope, source precedence, history and release retirement', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is required for Plugin Setting source acceptance.', timeout: 30_000,
 }, async () => {
-  const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+  const client = new Client({ connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 1000, idle_in_transaction_session_timeout: 10_000 });
   const suffix = randomUUID().replaceAll('-', '').slice(0, 20);
   const owner = `settings-read-${suffix}`;

@@ -1,19 +1,19 @@
+import { openPostgreSQLTestDatabase } from '../../database/postgresql-test-database.mts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Client } from 'pg';
 import { createFormCreationCommandKey,formCreationCommandExpiry } from '@platform/api-client/form-creation-command';
 import { formCreationFingerprint } from './creation-commands.ts';
 
-const connectionString=process.env.MIGRATION_DATABASE_URL??process.env.DATABASE_URL;
+const connectionString=process.env.DATABASE_URL;
 test('migration91 preserves legacy copies, owner isolation, immutable deadlines and pending maintenance',{
   skip:connectionString?false:'PostgreSQL is required for Forms creation migration acceptance.',timeout:30_000,
 },async()=>{
-  const client=new Client({connectionString,connectionTimeoutMillis:5_000,statement_timeout:5_000});await client.connect();
+  const fixture=await openPostgreSQLTestDatabase();let client=fixture.owner;
   try{
     await client.query('BEGIN');
-    // Isolated rollback-owned schema runs the original migrations verbatim;
+    // An owned disposable database runs the original migrations verbatim;
     // no live command table is renamed, altered or rewritten by this fixture.
     const namespace=`form_commands_${randomUUID().replaceAll('-','')}`;
     await client.query(`CREATE SCHEMA ${namespace}`);await client.query(`GRANT USAGE ON SCHEMA ${namespace} TO app_runtime`);
@@ -40,6 +40,9 @@ test('migration91 preserves legacy copies, owner isolation, immutable deadlines 
     assert.deepEqual(protection,{relrowsecurity:true,relforcerowsecurity:true,can_read:true,can_insert:true,can_delete:true,can_update:false});
     const attempt=async(sql:string,code:string)=>{await client.query('SAVEPOINT invalid');await assert.rejects(client.query(sql),(error:unknown)=>(error as {code?:string}).code===code);await client.query('ROLLBACK TO SAVEPOINT invalid');await client.query('RELEASE SAVEPOINT invalid');};
     await attempt('UPDATE form_creation_command SET destination_form_id=13','23000');
+    await client.query('COMMIT');
+    client=fixture.runtime;await client.query('BEGIN');
+    await client.query(`SET LOCAL search_path TO ${namespace},public`);
     await client.query('SET LOCAL ROLE app_runtime');
     await client.query("SELECT set_config('app.is_platform_admin','true',true),set_config('app.network_id',$1,true),set_config('app.site_id',$2,true),set_config('app.user_id',$3,true)",[network,site,owner]);
     assert.equal((await client.query('SELECT command_key FROM form_creation_command')).rowCount,1);
@@ -47,5 +50,5 @@ test('migration91 preserves legacy copies, owner isolation, immutable deadlines 
     assert.equal((await client.query('DELETE FROM form_creation_command')).rowCount,0);
     await client.query("SELECT set_config('app.user_id','',true)");assert.equal((await client.query('SELECT command_key FROM form_creation_command')).rowCount,0);
     await client.query("SELECT set_config('app.user_id',$1,true),set_config('app.site_id','',true)",[owner]);assert.equal((await client.query('SELECT command_key FROM form_creation_command')).rowCount,0);
-  }finally{await client.query('ROLLBACK').catch(()=>undefined);await client.end();}
+  }finally{await client.query('ROLLBACK').catch(()=>undefined);await fixture.close();}
 });

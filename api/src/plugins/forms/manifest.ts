@@ -46,6 +46,7 @@ export const formsRoleContribution = Object.freeze({
       scopes: Object.freeze(['site'] as const),
       actions: Object.freeze([
         { key: 'view', name: 'View', order: 0 },
+        { key: 'redact', name: 'Redact', order: 1 },
       ]),
     },
   ]),

@@ -338,3 +338,43 @@ Browser evidence has 40 views, no errors, and only token identity in the resume 
 The first post-restart performance run exceeded public-posts p95 (935.6ms); the
 unchanged immediate recheck passed all400 requests (health14.2ms, ready25.5ms,
 info12.7ms, posts438.2ms). No threshold was changed and both logs are retained.
+
+## Current lifecycle/Core acceptance
+
+Root owns migration94; Forms retention_days, lifecycle/audit/redaction contracts,
+worker, API/OpenAPI/client, settings/Entries, translations and final acceptance.
+Retention is bounded1..3650 days, disabled by absent metadata. Scoped manual or
+worker redaction deletes answers and preserves immutable identity/replay headers
+and audit. Policy recheck,100-row batches, cancellation and consumed-key guards
+cover current and historical submissions; no new queue or live role grants.
+
+Core owns the controlled JSON builder in @platform/ui and pure editing model in
+@platform/field. Forms, Profile and Post Fields import package exports and supply
+host storage/authorization/translation. Web duplicates are removed. Standalone
+JSON validate/render and shared consumer checks pass. Full builder translation,
+month and searchable multiselect remain open reusable features.
+
+Migration94 is applied after safe native PostgreSQL recovery. Receipt/retention
+DB acceptance passes without skips. Focused API43/Web24, workspace (Web422),
+root68, types/lint, isolated client/SSR build, client drift and catalog checks pass.
+Final PostgreSQL regression1213/1213 has no skips; migration94 smoke, query plans
+and OpenAPI222/222 pass. Rendered retention/Entries32 and Core consumer32 views
+cover four widths, dialogs, keyboard, offline retry, reload and overflow, including
+empty Profile page creation and picker/settings cancellation.
+
+Root owns database test helper and exact acceptance-harness cutovers. Runtime
+fixtures use DATABASE_URL; DDL fixtures use MIGRATION_DATABASE_URL. Mixed-authority
+fixtures commit only inside generated disposable databases, with valid primary
+Sites/default member type. Cleanup drains closed connections without terminating
+another login. Fresh creation timeout uses an explicit transaction-local budget.
+Focused harness9/9 and final database gates pass. Maintenance has its own bounded
+30s checkpoint budget; runtime query and test deadlines are unchanged. Performance
+passes all400 requests at unchanged limits (p95 health16ms, ready30.5ms, info11.7ms,
+posts311.4ms). Earlier post-regression runs retained a health907ms miss and one
+readiness503; startup/host contention remains a measured limitation, not hidden
+by changing thresholds. Browser contexts are closed. This coherent milestone is
+ready to commit/push; the broader inventory remains open.
+
+Registration reference inventory/defects and ownership are in docs29; external
+account/OTP and personal lookup mutations were not performed. The quota message
+was withdrawn. The broader Forms/Gravity goal remains active.

@@ -11,7 +11,7 @@ import type { AdminRequestContext } from '../admin-control/types.ts';
 test('PostgreSQL operation receipts share rollback, immutable expiry and requester RLS with effects', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL required for operation receipt acceptance', timeout: 30000,
 }, async () => {
-  const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+  const client = new Client({ connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 1000 });
   await client.connect();
   try {
@@ -60,9 +60,9 @@ test('PostgreSQL operation receipts share rollback, immutable expiry and request
 test('concurrent PostgreSQL retries wait for one committed receipt without admitting a second command', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL required for operation concurrency acceptance', timeout: 30000,
 }, async () => {
-  const options = { connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+  const options = { connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 3000 };
-  const admin = new Client(options), first = new Client(options), retry = new Client(options);
+  const admin = new Client({ ...options, connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL }), first = new Client(options), retry = new Client(options);
   let network: string | undefined, site: string | undefined, user: string | undefined;
   await admin.connect();
   try {

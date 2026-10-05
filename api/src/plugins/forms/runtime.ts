@@ -42,7 +42,7 @@ export function createFormsRegistration(
       actor: FormsActor,
       scope: { scopeType: 'site'; networkId: string; siteId: string },
       capability: 'forms.definitions' | 'forms.submissions',
-      action: 'view' | 'create' | 'edit' | 'publish' | 'archive',
+      action: 'view' | 'create' | 'edit' | 'publish' | 'archive' | 'redact',
       transactionContext: Parameters<RoleAuthorizationService['allowed']>[4],
       client?: Parameters<RoleAuthorizationService['allowed']>[5],
     ) => authorization.allowed(

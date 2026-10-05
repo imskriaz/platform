@@ -22,6 +22,31 @@ Put repeated behavior in one package under `core/` when two or more extensions n
 
 Do not split a shared package merely to shorten a file or mirror a screen. Add a package only when it removes duplication, has an independent authority, and can be versioned and tested independently.
 
+The JSON field builder uses existing shared packages: `@platform/field` owns
+schema editing and validation; `@platform/ui` exports `FieldSchemaBuilder`.
+Consumers provide `definition`, `onChange`, `mode`, `schemaLabel`, and their
+translation function. Forms, Profile and Post Fields own persistence and policy.
+Schema JSON can be validated and reused without a stored Form identity.
+
+A consumer imports the existing package exports and keeps its JSON in host state:
+
+```tsx
+import { FieldSchemaBuilder } from '@platform/ui';
+import { validateFieldSchemaDefinition } from '@platform/field';
+
+<FieldSchemaBuilder
+  definition={schema}
+  onChange={setSchema}
+  mode="definition"
+  schemaLabel="Fields"
+  translate={translate}
+/>
+```
+
+Validate the JSON at the host's save/import boundary. The host owns revision
+handling, authorization, persistence and error recovery; the builder emits the
+same typed schema for field, container, page, order and size changes.
+
 ## Plugins own business capabilities
 
 One Plugin may own a coherent user-facing domain and its records, routes, policies, actions, filters, tasks, UI, and translations. Related screens stay in the same Plugin when they share the same business authority. Current ownership is:

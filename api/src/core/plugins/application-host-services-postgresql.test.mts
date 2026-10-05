@@ -11,7 +11,7 @@ import type {AdminRequestContext} from '../admin-control/types.ts';
 test('restricted SDK notification reservations retain inbox replay identity and atomically roll back encrypted outbox effects',{
   skip:process.env.DATABASE_URL?false:'DATABASE_URL required for Plugin host service acceptance',timeout:30000,
 },async()=>{
-  const client=new Client({connectionString:process.env.MIGRATION_DATABASE_URL??process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:1000});
+  const client=new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:1000});
   const environment={NOTIFICATION_PAYLOAD_CURRENT_KEY:'fixture',NOTIFICATION_PAYLOAD_KEYS:JSON.stringify({fixture:randomBytes(32).toString('base64url')}),NOTIFICATION_OUTBOX_ACTIVE_CAPACITY:'1'};
   const source=structuredClone(applicationManifest) as any;
   source.runtime.services.push('plugin.notifications.enqueue');source.runtime.hostPermissions=[{service:'plugin.notifications.enqueue',capabilityKey:'text-analysis.analysis',action:'analyze'}];

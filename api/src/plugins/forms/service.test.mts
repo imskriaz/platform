@@ -50,8 +50,10 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
     listSubmissions: async () => ({ items: [], page: { limit: 20, offset: 0, total: 0 } }),
     getSubmission: async (_tenant, _context, _formId, key) => ({
       form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z',
-      submitted_by_user_id: '101', answer_count: 0, answers: [],
+      submitted_by_user_id: '101', answer_count: 0, state: 'active', answers: [],
     }),
+    redactSubmission: async () => 'redacted',
+    listSubmissionAudit: async () => ({items: [], page: {limit: 20, offset: 0, total: 0}}),
     ...overrides,
   };
 }
@@ -60,6 +62,7 @@ function service(
   formsRepository: FormsRepositoryContract,
   options: {
     allowed?: boolean;
+    allowedActions?: readonly string[];
     assertSupported?: (schema: FieldSchemaDefinition) => Promise<void>;
     hook?: () => Promise<void>;
     filter?: (input: import('./types.ts').SubmitFormInput) => import('./types.ts').SubmitFormInput | Promise<import('./types.ts').SubmitFormInput>;
@@ -74,7 +77,7 @@ function service(
     { assertActive: async () => undefined },
     { allowed: async (_actor, _scope, _capability, action) => {
       actions.push(action);
-      return options.allowed ?? true;
+      return options.allowedActions?.includes(action) ?? options.allowed ?? true;
     } },
     {
       assertSupported: options.assertSupported ?? (async () => undefined),
@@ -104,11 +107,11 @@ test('response detail validates identity and authorizes before reading answers',
     reads++;
     assert.equal(id, '7');
     assert.equal(selectedKey, key);
-    return { submission_key: key, submitted_at: form.created_at, submitted_by_user_id: '101', answer_count: 0, answers: [] };
+    return { submission_key: key, submitted_at: form.created_at, submitted_by_user_id: '101', answer_count: 0, state: 'active', answers: [] };
   } });
   const { instance, actions } = service(repo);
   assert.equal((await instance.getSubmission(tenant, actor, '7', key)).submission_key, key);
-  assert.deepEqual(actions, ['view']);
+  assert.deepEqual(actions, ['view', 'redact']);
   await assert.rejects(instance.getSubmission(tenant, actor, '7', 'invalid'));
   await assert.rejects(service(repo, { allowed: false }).instance.getSubmission(tenant, actor, '7', key), FormsForbiddenError);
   assert.equal(reads, 1);
@@ -427,4 +430,18 @@ test('creation normalizes intent and rechecks create/view while owner lookup onl
   await assert.rejects(creation.instance.create(tenant,actor,{name:'Example',command_key:'bad'}),(error:unknown)=>error instanceof InvalidFormInputError);
   assert.equal(writes,1);assert.equal(reads,1);
   await assert.rejects(service(repo,{allowed:false}).instance.getCreation(tenant,actor,key),FormsForbiddenError);assert.equal(reads,1);
+});
+
+test('response detail projects exact redaction capability and denial never mutates answers', async () => {
+  let writes = 0;
+  const candidate = repository({ redactSubmission: async () => { writes++; return 'redacted'; } });
+  const key = '550e8400-e29b-41d4-a716-446655440000';
+  const reader = service(candidate, { allowedActions: ['view'] });
+  assert.equal((await reader.instance.getSubmission(tenant, actor, '7', key)).can_redact, false);
+  await assert.rejects(reader.instance.redactSubmission(tenant, actor, '7', key), FormsForbiddenError);
+  assert.equal(writes, 0);
+  const editor = service(candidate, { allowedActions: ['view', 'redact'] });
+  assert.equal((await editor.instance.getSubmission(tenant, actor, '7', key)).can_redact, true);
+  assert.deepEqual(await editor.instance.redactSubmission(tenant, actor, '7', key), { state: 'redacted' });
+  assert.equal(writes, 1);
 });

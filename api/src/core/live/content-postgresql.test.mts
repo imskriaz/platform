@@ -8,7 +8,7 @@ import type { LiveContentScope } from './content-types.ts';
 test('restricted PostgreSQL live projection matches own, inherited and exact distributed Post ownership', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is required for live inheritance acceptance.', timeout: 30_000,
 }, async () => {
-  const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+  const client = new Client({ connectionString: process.env.DATABASE_URL,
     connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 1000 });
   const suffix = randomUUID().replaceAll('-', '');
   await client.connect();

@@ -17,7 +17,7 @@ for (const family of ['plugin', 'theme', 'language'] as const) {
   test(`${family} stages the complete dependency plan or rolls every owner back under restricted PostgreSQL`, {
     skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is required for atomic dependency staging acceptance.', timeout: 30_000,
   }, async () => {
-    const client = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+    const client = new Client({ connectionString: process.env.DATABASE_URL,
       connectionTimeoutMillis: 5000, statement_timeout: 5000, lock_timeout: 3000, idle_in_transaction_session_timeout: 10_000 });
     let connected = false, point = 0;
     const suffix = randomUUID().replaceAll('-', '').slice(0, 20);

@@ -20,3 +20,4 @@ export * from './theme-template';
 export * from './declarative-theme';
 export * from './declarative-site-theme';
 export * from './admin-theme';
+export * from './field-schema-builder';

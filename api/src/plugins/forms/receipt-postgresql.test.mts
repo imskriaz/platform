@@ -7,6 +7,7 @@ import { SiteFieldSchemaRepository } from '../../core/field/schema-repository.ts
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
+import { redactExpiredSubmissions } from './retention-maintenance.ts';
 import { submissionRequestFingerprint } from './submission-receipts.ts';
 import { FormReceiptUnavailableError, FormSubmissionConflictError, FormSubmissionNotFoundError, InvalidStoredFormError } from './errors.ts';
 import type { FormsRequestContext, FormsTransactionRunner, NormalizedFormAnswer } from './types.ts';
@@ -135,6 +136,79 @@ test('PostgreSQL receipts freeze accepted confirmation, survive edits/archive, i
       assert.match(immutable.definition, /BEFORE DELETE OR UPDATE|BEFORE UPDATE OR DELETE/u);
       assert.match(immutable.definition, /reject_form_data_mutation/u);
     });
+    // Redaction keeps both current and historical consumed keys immutable.
+    const adminContext = { ...context, platformAdmin: true };
+    await transact(adminContext, (transaction) => transaction.query("UPDATE form SET status='published' WHERE id=$1", [form]));
+    for (const consumed of [key, historical]) {
+      await assert.rejects(transact(context, (transaction) => transaction.query(
+        "SELECT redact_form_submission($1,$2,$3,$4,$5,'manual')", [network, site, form, consumed, owner])),
+      (error: unknown) => (error as { code?: string }).code === '42501');
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const redacted = await transact(adminContext, (transaction) => transaction.query(
+          "SELECT redact_form_submission($1,$2,$3,$4,$5,'manual') AS state", [network, site, form, consumed, owner]));
+        assert.equal(redacted.rows[0].state, 'redacted');
+      }
+      await transact(adminContext, async (transaction) => {
+        assert.equal((await transaction.query('SELECT id FROM form_data WHERE form_id=$1 AND submission_key=$2', [form, consumed])).rowCount, 0);
+        assert.equal((await transaction.query("SELECT id FROM form_submission_audit WHERE form_id=$1 AND submission_key=$2 AND event_type='redacted'", [form, consumed])).rowCount, 1);
+      });
+      await assert.rejects(repo.getReceipt(tenant, request, form, consumed, async () => undefined), FormReceiptUnavailableError);
+      await assert.rejects(transact(context, (transaction) => transaction.query(
+        "INSERT INTO form_submission_receipt(network_id,site_id,form_id,submission_key,owner_user_id,request_fingerprint,submitted_revision,confirmation) VALUES($1,$2,$3,$4,$5,$6,$7,$8::JSONB)",
+        [network, site, form, consumed, owner, fingerprint, definition.revision, JSON.stringify(receipt.confirmation)])),
+      (error: unknown) => (error as { constraint?: string }).constraint === 'form_submission_redacted_key_unique');
+      await assert.rejects(transact(context, (transaction) => transaction.query(
+        "INSERT INTO form_data(network_id,site_id,form_id,submission_key,field_id,submitted_by_user_id,value_kind,value_text) VALUES($1,$2,$3,$4,$5,$6,'text','Resurrection')", [network, site, form, consumed, field, owner])),
+      (error: unknown) => (error as { constraint?: string }).constraint === 'form_submission_redacted_key_unique');
+    }
+    await assert.rejects(transact({ ...adminContext, siteId: String(BigInt(site) + 1n) }, (transaction) => transaction.query(
+      "SELECT redact_form_submission($1,$2,$3,$4,$5,'manual')", [network, site, form, key, owner])),
+    (error: unknown) => (error as { code?: string }).code === '42501');
+    await assert.rejects(transact(adminContext, (transaction) => transaction.query(
+      "SELECT redact_form_submission($1,$2,$3,$4,$5,'manual')", [network, site, form, key, other])),
+    (error: unknown) => (error as { code?: string }).code === '42501');
+    for (const table of ['form_submission_lifecycle', 'form_submission_audit']) {
+      await assert.rejects(transact(adminContext, (transaction) => transaction.query(`DELETE FROM ${table} WHERE form_id=$1`, [form])),
+      (error: unknown) => (error as { code?: string }).code === '42501');
+    }
+    await assert.rejects(transact(context, (transaction) => redactExpiredSubmissions(transaction, new AbortController().signal)),
+    (error: unknown) => (error as { code?: string }).code === '42501');
+    // Old receipt and answer-only headers share the same bounded retention path.
+    const retainedKeys = Array.from({ length: 101 }, () => randomUUID());
+    await transact(context, async (transaction) => {
+      for (const retained of retainedKeys) await transaction.query(
+        "INSERT INTO form_submission_receipt(network_id,site_id,form_id,submission_key,owner_user_id,request_fingerprint,submitted_revision,confirmation,submitted_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8::JSONB,NOW()-INTERVAL '3 days')",
+        [network, site, form, retained, owner, fingerprint, definition.revision, JSON.stringify(receipt.confirmation)]);
+    });
+    const legacyRetained = randomUUID();
+    await transact(adminContext, (transaction) => transaction.query("UPDATE form SET status='published' WHERE id=$1", [form]));
+    await transact(context, (transaction) => transaction.query(
+      "INSERT INTO form_data(network_id,site_id,form_id,submission_key,field_id,submitted_by_user_id,value_kind,value_text,submitted_at) VALUES($1,$2,$3,$4,$5,$6,'text','Legacy expiry',NOW()-INTERVAL '3 days')", [network, site, form, legacyRetained, field, owner]));
+    const worker = { taskWorker: true };
+    await transact(adminContext, (transaction) => transaction.query(
+      "INSERT INTO form_meta(network_id,site_id,form_id,meta_key,value_kind,value_integer) VALUES($1,$2,$3,'retention_days','integer',30)", [network, site, form]));
+    await transact(worker, async (transaction) => {
+      assert.equal((await transaction.query("SELECT redact_form_submission($1,$2,$3,$4,NULL,'retention') AS state", [network, site, form, legacyRetained])).rows[0].state, 'not_found');
+      assert.equal(await redactExpiredSubmissions(transaction, new AbortController().signal), 0);
+    });
+    await transact(adminContext, (transaction) => transaction.query("UPDATE form_meta SET value_integer=1 WHERE form_id=$1 AND meta_key='retention_days'", [form]));
+    await transact(worker, async (transaction) => {
+      assert.equal(await redactExpiredSubmissions(transaction, new AbortController().signal), 100);
+      assert.equal(await redactExpiredSubmissions(transaction, new AbortController().signal), 2);
+      assert.equal(await redactExpiredSubmissions(transaction, new AbortController().signal), 0);
+      const cancelled = new AbortController(); cancelled.abort(new Error('cancelled retention'));
+      await assert.rejects(redactExpiredSubmissions(transaction, cancelled.signal), /cancelled retention/u);
+    });
+    await transact(adminContext, async (transaction) => {
+      assert.equal((await transaction.query("SELECT COUNT(*)::INTEGER AS count FROM form_submission_audit WHERE form_id=$1 AND reason='retention'", [form])).rows[0].count, 102);
+      assert.equal((await transaction.query('SELECT id FROM form_data WHERE form_id=$1 AND submission_key=$2', [form, legacyRetained])).rowCount, 0);
+      await transaction.query('SET LOCAL enable_seqscan=off');
+      const retentionPlan = await transaction.query("EXPLAIN (FORMAT JSON) SELECT submission_key FROM form_submission_lifecycle WHERE state='active' ORDER BY submitted_at,submission_key LIMIT 100");
+      assert.match(JSON.stringify(retentionPlan.rows), /form_submission_lifecycle_retention_idx/u);
+      for (const table of ['form_submission_lifecycle', 'form_submission_audit']) {
+        assert.equal((await transaction.query('SELECT relforcerowsecurity FROM pg_class WHERE oid=$1::REGCLASS', [table])).rows[0].relforcerowsecurity, true);
+      }
+    });
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
     await client.end();
@@ -142,5 +216,5 @@ test('PostgreSQL receipts freeze accepted confirmation, survive edits/archive, i
 });
 
 async function authority(client: Client, context: TransactionContext) {
-  await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.network_id',$2,true),set_config('app.site_id',$3,true),set_config('app.user_id',$4,true),set_config('app.notification_delivery',$5,true)", [String(context.platformAdmin ?? false), context.networkId ?? '', context.siteId ?? '', context.userId ?? '', String(context.notificationDelivery ?? false)]);
+  await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.network_id',$2,true),set_config('app.site_id',$3,true),set_config('app.user_id',$4,true),set_config('app.notification_delivery',$5,true),set_config('app.task_worker',$6,true)", [String(context.platformAdmin ?? false), context.networkId ?? '', context.siteId ?? '', context.userId ?? '', String(context.notificationDelivery ?? false), String(context.taskWorker ?? false)]);
 }

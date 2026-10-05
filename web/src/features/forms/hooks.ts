@@ -12,6 +12,8 @@ import {
   listForms,
   listFormSubmissions,
   getFormSubmission,
+  redactFormSubmission,
+  getFormSubmissionAudit,
   submitForm,
   updateForm,
 } from './api';
@@ -33,6 +35,7 @@ export const formQueryKeys = {
   submissions: (formId: string, limit: number, offset: number, search: string) =>
     ['forms', 'admin', formId, 'submissions', limit, offset, search] as const,
   submission: (formId: string, submissionKey: string) => ['forms', 'admin', formId, 'submission', submissionKey] as const,
+  submissionAudit: (formId: string, submissionKey: string) => ['forms', 'admin', formId, 'submission-audit', submissionKey] as const,
   publicDetail: (formId: string) => ['forms', 'public', formId] as const,
 };
 
@@ -79,6 +82,29 @@ export function useFormSubmission(formId: string, submissionKey: string) {
   return useQuery<FormSubmissionDetail, Error>({
     queryKey: formQueryKeys.submission(formId, submissionKey),
     queryFn: ({ signal }) => getFormSubmission(formId, submissionKey, signal),
+    enabled: formId !== '' && submissionKey !== '',
+  });
+}
+
+export function useRedactFormSubmission() {
+  const queryClient = useQueryClient();
+  return useMutation<{ state: 'redacted' }, Error, { formId: string; submissionKey: string; signal?: AbortSignal }>({
+    mutationFn: ({ formId, submissionKey, signal }) => redactFormSubmission(formId, submissionKey, signal),
+    networkMode: 'always',
+    retry: false,
+    onSettled: (_result, _error, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['forms', 'admin', variables.formId, 'submissions'] });
+      queryClient.invalidateQueries({ queryKey: formQueryKeys.submission(variables.formId, variables.submissionKey) });
+      queryClient.invalidateQueries({ queryKey: formQueryKeys.submissionAudit(variables.formId, variables.submissionKey) });
+      queryClient.invalidateQueries({ queryKey: formQueryKeys.adminDetail(variables.formId) });
+    },
+  });
+}
+
+export function useFormSubmissionAudit(formId: string, submissionKey: string, offset = 0) {
+  return useQuery({
+    queryKey: [...formQueryKeys.submissionAudit(formId, submissionKey), offset],
+    queryFn: ({ signal }) => getFormSubmissionAudit(formId, submissionKey, { limit: 20, offset }, signal),
     enabled: formId !== '' && submissionKey !== '',
   });
 }

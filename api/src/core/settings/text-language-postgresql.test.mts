@@ -3,7 +3,7 @@ import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 const unavailable = process.env.DATABASE_URL ? false : 'DATABASE_URL is required for Setting language acceptance.';
 const clientOptions = { connectionString, connectionTimeoutMillis: 5000, statement_timeout: 5000,
   lock_timeout: 3000, idle_in_transaction_session_timeout: 10_000 };

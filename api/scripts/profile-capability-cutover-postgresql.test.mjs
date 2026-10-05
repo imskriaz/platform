@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import pg from 'pg';
+import { openPostgreSQLTestDatabase } from '../src/database/postgresql-test-database.mts';
 import { migrationSQL } from './migrate.mjs';
 
 const connectionString = process.env.MIGRATION_DATABASE_URL;
@@ -12,15 +12,12 @@ const source = await readFile(
 const cutover = migrationSQL(source);
 
 test('Profile capability cutover deterministically merges matching rows and rejects conflicts', {
-  skip: connectionString ? false : 'MIGRATION_DATABASE_URL is required for migration-owner acceptance.',
+  skip: connectionString && process.env.DATABASE_URL ? false : 'MIGRATION_DATABASE_URL and DATABASE_URL are required for owner/runtime acceptance.',
   timeout: 30_000,
 }, async () => {
-  const client = new pg.Client({
-    connectionString,
-    connectionTimeoutMillis: 10_000,
-    statement_timeout: 20_000,
-  });
-  await client.connect();
+  const database = await openPostgreSQLTestDatabase();
+  const client = database.owner;
+  const runtime = database.runtime;
   try {
     await client.query('BEGIN');
     const role = await client.query("SELECT id::TEXT FROM roles WHERE role_key='user' ORDER BY id LIMIT 1");
@@ -39,15 +36,18 @@ test('Profile capability cutover deterministically merges matching rows and reje
     `, [roleId]);
 
     await client.query(cutover);
-    await client.query('SET LOCAL ROLE app_runtime');
-    await client.query("SELECT set_config('app.is_platform_admin', 'true', TRUE)");
-    const merged = await client.query(`
+    await client.query('COMMIT');
+    await runtime.query('BEGIN');
+    await runtime.query('SET LOCAL ROLE app_runtime');
+    await runtime.query("SELECT set_config('app.is_platform_admin', 'true', TRUE)");
+    const merged = await runtime.query(`
       SELECT capability_key, effect
       FROM role_capabilities
       WHERE role_id=$1::BIGINT AND capability_action='cutover_same'
     `, [roleId]);
     assert.deepEqual(merged.rows, [{ capability_key: 'profile.profiles', effect: true }]);
-    await client.query('RESET ROLE');
+    await runtime.query('ROLLBACK');
+    await client.query('BEGIN');
 
     await client.query('SAVEPOINT conflicting_cutover');
     await client.query(`
@@ -60,6 +60,7 @@ test('Profile capability cutover deterministically merges matching rows and reje
     await client.query('ROLLBACK TO SAVEPOINT conflicting_cutover');
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
-    await client.end();
+    await runtime.query('ROLLBACK').catch(() => undefined);
+    await database.close();
   }
 });

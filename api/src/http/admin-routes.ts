@@ -72,7 +72,7 @@ import {
   ProfileInactiveError,
 } from '../plugins/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
-import { FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../plugins/forms/index.ts';
+import { FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '../plugins/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 import {
   InvalidNotificationError,
@@ -132,7 +132,7 @@ type AdminOperation =
   | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
-  | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'getAdminFormSubmission'
+  | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'getAdminFormSubmission' | 'deleteAdminFormSubmission' | 'getAdminFormSubmissionAudit'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
@@ -449,7 +449,7 @@ export async function routeAdminOperation(
           tenant,
           formsActor(principal),
           pathParameters.formId ?? '',
-          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema', 'opens_at', 'closes_at', 'response_limit'], 1_000_000),
+          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema', 'opens_at', 'closes_at', 'response_limit', 'retention_days'], 1_000_000),
         ));
       case 'listAdminFormSubmissions':
         return jsonResponse(await runtime.forms.listSubmissions(
@@ -465,6 +465,22 @@ export async function routeAdminOperation(
           formsActor(principal),
           pathParameters.formId ?? '',
           pathParameters.submissionKey ?? '',
+        ));
+      case 'deleteAdminFormSubmission':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.redactSubmission(
+          tenant,
+          formsActor(principal),
+          pathParameters.formId ?? '',
+          pathParameters.submissionKey ?? '',
+        ));
+      case 'getAdminFormSubmissionAudit':
+        return jsonResponse(await runtime.forms.listSubmissionAudit(
+          tenant,
+          formsActor(principal),
+          pathParameters.formId ?? '',
+          pathParameters.submissionKey ?? '',
+          formsPageQuery(request),
         ));
       case 'listAdminComments':
         return jsonResponse(await runtime.comments.adminList(
@@ -928,7 +944,7 @@ export async function routeAdminOperation(
     if (error instanceof ProfileFieldForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof ProfileFieldRevisionConflictError) return apiError(409, 'revision_conflict', 'The field settings changed. Refresh and try again.');
     if (error instanceof ProfileFieldDefinitionConflictError) return apiError(409, 'field_definition_conflict', 'This field change conflicts with saved values or Network settings.');
-    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError) return apiError(404, 'not_found', 'The requested form was not found.');
+    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError || error instanceof FormSubmissionNotFoundError) return apiError(404, 'not_found', 'The requested form or response was not found.');
     if (error instanceof FormsForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof InvalidFormInputError) return apiError(400, 'invalid_request', 'Check the form settings and try again.');
     if (error instanceof InvalidFieldSubmissionError) return apiError(400, 'unsupported_form_fields', 'Review the form fields before publishing.');

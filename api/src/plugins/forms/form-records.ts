@@ -11,6 +11,7 @@ export type FormRow = {
   opens_at: Date | null;
   closes_at: Date | null;
   response_limit: number | null;
+  retention_days?: number | null;
   id: string;
   field_group_id: string;
   name: string;
@@ -100,6 +101,10 @@ export function formSelect(): string {
            form.status,
            form.opens_at, form.closes_at, form.response_limit,
            COALESCE((
+             SELECT meta.value_integer FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'retention_days' AND meta.value_kind = 'integer'
+           ), NULL)::INTEGER AS retention_days,
+           COALESCE((
              SELECT meta.value_boolean FROM form_meta AS meta
              WHERE meta.form_id = form.id AND meta.meta_key = 'save_and_continue' AND meta.value_kind = 'boolean'
            ), FALSE) AS save_and_continue,
@@ -160,6 +165,7 @@ export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDef
     opens_at: row.opens_at === null ? null : databaseTimestamp(row.opens_at),
     closes_at: row.closes_at === null ? null : databaseTimestamp(row.closes_at),
     response_limit: row.response_limit,
+    retention_days: row.retention_days ?? null,
     description: row.description,
     save_and_continue: row.save_and_continue === true,
     submit_label: row.submit_label,
@@ -192,6 +198,7 @@ export function formSummary(row: FormRow): FormSummary {
       opens_at: row.opens_at === null ? null : databaseTimestamp(row.opens_at),
       closes_at: row.closes_at === null ? null : databaseTimestamp(row.closes_at),
       response_limit: row.response_limit,
+      retention_days: row.retention_days ?? null,
       save_and_continue: row.save_and_continue === true,
       submit_label: row.submit_label,
       confirmation_message: row.confirmation_message,
@@ -206,6 +213,7 @@ export function formSummary(row: FormRow): FormSummary {
 export function matchesReplacement(current: FormDefinition, input: UpdateFormInput): boolean {
   return current.name === input.name
     && current.opens_at === input.opens_at && current.closes_at === input.closes_at && current.response_limit === input.response_limit
+    && (current.retention_days ?? null) === (input.retention_days ?? null)
     && current.status === input.status
     && (current.save_and_continue === true) === (input.save_and_continue === true)
     && current.description === input.description
@@ -217,7 +225,7 @@ export function matchesReplacement(current: FormDefinition, input: UpdateFormInp
     && JSON.stringify(current.schema) === JSON.stringify(input.schema);
 }
 
-export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue'> {
+export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue' | 'retention_days'> {
   return {
     description: '',
     save_and_continue: false,
@@ -226,6 +234,7 @@ export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit
     confirmation: { type: 'message', message: 'Your response has been received.' },
     confirmations: [],
     notifications: [],
+    retention_days: null,
   };
 }
 
@@ -233,7 +242,7 @@ export async function replaceFormMeta(
   client: PoolClient,
   tenant: TenantContext,
   formId: string,
-  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue'>,
+  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue' | 'retention_days'>,
 ): Promise<void> {
   await client.query(`
     INSERT INTO form_meta (network_id, site_id, form_id, meta_key, value_kind, value_boolean)
@@ -257,6 +266,16 @@ export async function replaceFormMeta(
                     value_boolean = NULL, value_timestamp = NULL, value_json = NULL
     `, [tenant.network_id, tenant.site_id, formId, key, value]);
   }
+  if (input.retention_days == null) await client.query(`
+    DELETE FROM form_meta WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+      AND form_id = $3::BIGINT AND meta_key = 'retention_days'
+  `, [tenant.network_id, tenant.site_id, formId]);
+  else await client.query(`
+    INSERT INTO form_meta (network_id, site_id, form_id, meta_key, value_kind, value_integer)
+    VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, 'retention_days', 'integer', $4::INTEGER)
+    ON CONFLICT (form_id, meta_key) DO UPDATE SET value_kind = 'integer', value_integer = EXCLUDED.value_integer,
+      value_text = NULL, value_boolean = NULL, value_decimal = NULL, value_timestamp = NULL, value_json = NULL
+  `, [tenant.network_id, tenant.site_id, formId, input.retention_days]);
   {
     const confirmation = {
       ...(input.confirmation ?? { type: 'message' as const, message: input.confirmation_message }),

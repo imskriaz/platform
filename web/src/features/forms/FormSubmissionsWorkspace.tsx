@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, ErrorState, Input } from '@platform/ui';
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Input } from '@platform/ui';
 import { Download } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -15,7 +15,7 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissions } from './hooks';
+import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissionAudit, useFormSubmissions, useRedactFormSubmission } from './hooks';
 import { getFormSubmission, listFormSubmissions } from './api';
 import { formatSubmissionTime } from './model';
 import type { FormDefinition, FormSubmissionDetail, FormSubmissionSummary } from './types';
@@ -51,12 +51,23 @@ function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: 
     render: (submission) => submission.answer_count,
   },
   {
+    key: 'state',
+    header: 'State',
+    headerClassName: 'w-[18%] px-3 py-2',
+    className: 'px-3 py-3 text-[var(--text-secondary)]',
+    render: (submission) => <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${submission.state === 'redacted' ? 'border-[var(--danger-border)] text-[var(--danger)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)]'}`}>{__(submission.state === 'redacted' ? 'Redacted' : 'Active')}</span>,
+  },
+  {
     key: 'actions', header: 'Actions', kind: 'actions', align: 'end',
     render: (submission) => <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={() => onView(submission.submission_key)}>{__('View')}</Button>,
   },
 ]; }
 
 export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
+  return <FormResponses key={formId} formId={formId} />;
+}
+
+function FormResponses({ formId }: { formId: string }) {
   const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -74,8 +85,23 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
   const form = useAdminForm(formId);
   const submissions = useFormSubmissions(formId, { limit: pageSize, offset, search: search.trim() || undefined });
   const detail = useFormSubmission(formId, selectedKey);
+  const redact = useRedactFormSubmission();
+  const [redactTarget, setRedactTarget] = useState('');
+  const redactAbort = useRef<AbortController | undefined>(undefined);
+  const resetRedact = redact.reset;
+  useEffect(() => {
+    resetRedact();
+    setRedactTarget('');
+    return () => {
+      redactAbort.current?.abort();
+      redactAbort.current = undefined;
+    };
+  }, [selectedKey, resetRedact]);
   const title = form.data ? __('{name} responses', { name: form.data.name }) : __('Form responses');
-  useEffect(() => () => exportAbort.current?.abort(), [formId]);
+  useEffect(() => () => {
+    exportAbort.current?.abort();
+    exportAbort.current = undefined;
+  }, []);
   const exportResponses = async () => {
     if (!submissions.data?.page.total || exportAbort.current) return;
     const controller = new AbortController();
@@ -113,7 +139,7 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      if (!controller.signal.aborted || timedOut) setExportError(true);
+      if (exportAbort.current === controller && (!controller.signal.aborted || timedOut)) setExportError(true);
     } finally {
       window.clearTimeout(deadline);
       if (exportAbort.current === controller) {
@@ -159,7 +185,22 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
           )}
         </>
       )}
-      {selectedKey && <SubmissionDetailPanel detail={detail.data} loading={detail.isLoading} error={detail.error} onRetry={() => detail.refetch()} onClose={() => setSelectedKey('')} />}
+      {selectedKey && <SubmissionDetailPanel key={selectedKey} formId={formId} submissionKey={selectedKey} detail={detail.data} loading={detail.isLoading} error={detail.error} redactPending={redact.isPending} onRetry={() => detail.refetch()} onClose={() => setSelectedKey('')} onRedact={() => setRedactTarget(selectedKey)} />}
+      <Dialog open={redactTarget !== '' && redactTarget === selectedKey} onOpenChange={(next) => !next && !redact.isPending && setRedactTarget('')}>
+        <DialogContent closeDisabled={redact.isPending}>
+          <DialogHeader><DialogTitle>{__('Redact this response?')}</DialogTitle><DialogDescription>{__('This permanently removes the stored answers and marks the response as redacted. The action cannot be undone.')}</DialogDescription></DialogHeader>
+          <DialogBody><p className="text-sm text-[var(--text-secondary)]">{selectedKey}</p></DialogBody>
+          {redact.error && <p role="alert" className="px-4 text-sm text-[var(--danger)]">{__('The response could not be redacted. Retry to check its current state.')}</p>}
+          <DialogFooter><Button type="button" variant="outline" disabled={redact.isPending} onClick={() => setRedactTarget('')}>{__('Cancel')}</Button><Button type="button" variant="outline" className="text-[var(--danger)]" disabled={redact.isPending || !selectedKey || !detail.data?.can_redact || detail.data.state !== 'active'} onClick={() => {
+            const controller = new AbortController();
+            redactAbort.current = controller;
+            redact.mutate({ formId, submissionKey: selectedKey, signal: controller.signal }, {
+              onSuccess: () => { if (redactAbort.current === controller) setRedactTarget(''); },
+              onSettled: () => { if (redactAbort.current === controller) redactAbort.current = undefined; },
+            });
+          }}>{__(redact.isPending ? 'Redacting…' : 'Redact response')}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminWorkspace>
   );
 }
@@ -186,11 +227,27 @@ function FormEntriesHeader({ formId, form }: { formId: string; form?: FormDefini
   />;
 }
 
-function SubmissionDetailPanel({ detail, loading, error, onRetry, onClose }: { detail?: FormSubmissionDetail; loading: boolean; error: Error | null; onRetry: () => void; onClose: () => void }) {
+function SubmissionDetailPanel({ formId, submissionKey, detail, loading, error, redactPending, onRetry, onClose, onRedact }: { formId: string; submissionKey: string; detail?: FormSubmissionDetail; loading: boolean; error: Error | null; redactPending: boolean; onRetry: () => void; onClose: () => void; onRedact: () => void }) {
   const __ = useAdminTranslations();
+  const [auditOffset, setAuditOffset] = useState(0);
+  const audit = useFormSubmissionAudit(formId, submissionKey, auditOffset);
   return <section className="mt-3 border border-[var(--border-strong)] bg-[var(--surface)] p-4" aria-labelledby="submission-detail-heading">
-    <div className="flex items-center justify-between gap-2"><h2 id="submission-detail-heading" className="text-base font-semibold">{__('Response details')}</h2><Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={onClose}>{__('Close')}</Button></div>
-    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? detail.answers.length === 0 ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('This response has no answers.')}</p> : <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{formatAnswer(answer.value)}</dd></div>)}</dl> : null}
+    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><h2 id="submission-detail-heading" className="text-base font-semibold">{__('Response details')}</h2>{detail && <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${detail.state === 'redacted' ? 'border-[var(--danger-border)] text-[var(--danger)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)]'}`}>{__(detail.state === 'redacted' ? 'Redacted' : 'Active')}</span>}</div><div className="flex items-center gap-2">{detail?.can_redact && detail.state === 'active' && <Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" disabled={redactPending} onClick={onRedact}>{__('Redact')}</Button>}<Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={onClose}>{__('Close')}</Button></div></div>
+    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? detail.state === 'redacted' ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('The answers were redacted and are no longer available.')}</p> : detail.answers.length === 0 ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('This response has no answers.')}</p> : <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{formatAnswer(answer.value)}</dd></div>)}</dl> : null}
+    <div className="mt-4 border-t border-[var(--border)] pt-3" aria-labelledby="submission-audit-heading">
+      <h3 id="submission-audit-heading" className="text-sm font-semibold">{__('Audit history')}</h3>
+      {audit.isLoading ? <p className="mt-2 text-sm text-[var(--text-secondary)]" role="status">{__('Loading {label}…', { label: __('Audit history') })}</p>
+        : audit.error ? <ErrorState title={__('Details unavailable')} onRetry={() => audit.refetch()} />
+        : audit.data && <>
+          {audit.data.items.length === 0 ? <p className="mt-2 text-sm text-[var(--text-secondary)]">{__('No audit events yet.')}</p>
+            : <ul className="mt-2 grid gap-1 text-xs text-[var(--text-secondary)]">{audit.data.items.map((event) => <li key={event.id} className="flex flex-wrap gap-x-2">
+              <span>{__(event.event_type === 'submitted' ? 'Submitted' : event.event_type === 'redacted' ? 'Redacted' : 'Exported')}</span>
+              <time dateTime={event.event_at}>{formatSubmissionTime(event.event_at)}</time>
+              {event.reason && <span>{__(event.reason === 'manual' ? 'Manual redaction' : event.reason === 'retention' ? 'Retention policy' : 'Unavailable')}</span>}
+            </li>)}</ul>}
+          {audit.data.page.total > pageSize && <AdminListPagination label="Audit history" embedded limit={pageSize} offset={auditOffset} total={audit.data.page.total} onOffsetChange={setAuditOffset} />}
+        </>}
+    </div>
   </section>;
 }
 
@@ -202,8 +259,8 @@ function formatAnswer(value: unknown): string {
 
 export function submissionCsv(items: readonly FormSubmissionSummary[]): string {
   const rows = [
-    ['Submission key', 'Submitted at', 'Submitted by', 'Answers'],
-    ...items.map((item) => [item.submission_key, item.submitted_at, item.submitted_by_user_id ?? '', String(item.answer_count)]),
+    ['Submission key', 'Submitted at', 'Submitted by', 'Answers', 'State'],
+    ...items.map((item) => [item.submission_key, item.submitted_at, item.submitted_by_user_id ?? '', String(item.answer_count), item.state]),
   ];
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }

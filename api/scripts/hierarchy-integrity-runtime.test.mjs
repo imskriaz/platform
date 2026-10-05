@@ -1,31 +1,47 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import test, { after } from 'node:test';
+import test, { after, before } from 'node:test';
 import pg from 'pg';
+import { openPostgreSQLTestDatabase } from '../src/database/postgresql-test-database.mts';
 import { PostgreSQLUserMembershipRepository } from '../src/plugins/memberships/repository.ts';
 import { PostgreSQLProfileEligibilityReader } from '../src/plugins/profile/eligibility.ts';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
-  test('hierarchy integrity runtime coverage', { skip: 'DATABASE_URL or MIGRATION_DATABASE_URL is not configured.' }, () => {});
+  test('hierarchy integrity runtime coverage', { skip: 'DATABASE_URL is required for runtime-role acceptance.' }, () => {});
 } else {
-  const pool = new pg.Pool({
-    connectionString,
-    max: 6,
-    connectionTimeoutMillis: 5_000,
-    idleTimeoutMillis: 5_000,
+  let database;
+  let pool;
+  let runtimePool;
+  before(async () => {
+    database = await openPostgreSQLTestDatabase();
+    await database.owner.query(`INSERT INTO member_types (
+      scope_type, member_type_key, definition_state, singular_name, plural_name,
+      description, status, is_default, allow_self_selection,
+      directory_visibility, directory_filterable, sort_order
+    ) VALUES ('platform', 'acceptance-member', 'defined', 'Member', 'Members',
+      '', 'active', TRUE, FALSE, 'visible', FALSE, 0)`);
+    const ownerURL = new URL(process.env.MIGRATION_DATABASE_URL ?? connectionString);
+    ownerURL.pathname = new URL(database.runtimeConnectionString).pathname;
+    const options = { max: 6, connectionTimeoutMillis: 5_000, idleTimeoutMillis: 5_000 };
+    pool = new pg.Pool({ ...options, connectionString: ownerURL.toString() });
+    runtimePool = new pg.Pool({ ...options, connectionString: database.runtimeConnectionString });
   });
-
-  after(async () => pool.end());
+  after(async () => {
+    const results = await Promise.allSettled([pool?.end(), runtimePool?.end()]);
+    await database?.close();
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+  });
 
   // Fixture DDL is migration-owner work. Each acceptance branch below calls
   // setRuntimeRole before exercising RLS; no owner connection is used as
   // evidence for runtime authorization.
 
   test('global member slugs identify one user across sibling Networks', { concurrency: false }, async () => {
-    await withRollback(pool, async (client) => {
+    await withRollback(pool, runtimePool, async (client) => {
       const suffix = uniqueSuffix();
       const parentId = await insertNetwork(client, `Slug parent ${suffix}`);
       const leftId = await insertNetwork(client, `Slug left ${suffix}`, parentId);
@@ -72,9 +88,10 @@ if (!connectionString) {
 
     const suffix = uniqueSuffix();
     const fixture = await createMemberTypeRaceFixture(pool, suffix);
-    const definitionClient = await pool.connect();
-    const assignmentClient = await pool.connect();
+    const definitionClient = await runtimePool.connect();
+    let assignmentClient;
     try {
+      assignmentClient = await runtimePool.connect();
       await beginRuntimeTransaction(definitionClient, fixture.networkId, fixture.userId);
       await beginRuntimeTransaction(assignmentClient, fixture.networkId, fixture.userId);
       const assignmentBackend = await assignmentClient.query('SELECT pg_backend_pid() AS pid');
@@ -120,15 +137,15 @@ if (!connectionString) {
       );
     } finally {
       await safeRollback(definitionClient);
-      await safeRollback(assignmentClient);
+      if (assignmentClient) await safeRollback(assignmentClient);
       definitionClient.release();
-      assignmentClient.release();
-      await removeMemberTypeRaceFixture(pool, fixture);
+      assignmentClient?.release();
+      // The disposable database owns committed race fixtures and their cleanup.
     }
   });
 
   test('role deletion inspection sees descendant dependencies hidden by runtime RLS', { concurrency: false }, async () => {
-    await withRollback(pool, async (client) => {
+    await withRollback(pool, runtimePool, async (client) => {
       const suffix = uniqueSuffix();
       const rootId = await insertNetwork(client, `Role root ${suffix}`);
       const childId = await insertNetwork(client, `Role child ${suffix}`, rootId);
@@ -184,7 +201,7 @@ if (!connectionString) {
   });
 
   test('reparent rejects a dependency inherited from the old ancestor', { concurrency: false }, async () => {
-    await withRollback(pool, async (client) => {
+    await withRollback(pool, runtimePool, async (client) => {
       const suffix = uniqueSuffix();
       const oldParentId = await insertNetwork(client, `Old parent ${suffix}`);
       const movingId = await insertNetwork(client, `Moving ${suffix}`, oldParentId);
@@ -209,7 +226,7 @@ if (!connectionString) {
   });
 
   test('child Network admin lifecycle uses the active inherited member and Profile audience', { concurrency: false }, async () => {
-    await withRollback(pool, async (client) => {
+    await withRollback(pool, runtimePool, async (client) => {
       const suffix = uniqueSuffix();
       const parentId = await insertNetwork(client, `Lifecycle parent ${suffix}`);
       const childId = await insertNetwork(client, `Lifecycle child ${suffix}`, parentId);
@@ -303,17 +320,33 @@ if (!connectionString) {
     });
   });
 }
-
-async function withRollback(pool, operation) {
-  const client = await pool.connect();
+async function withRollback(pool, runtimePool, operation) {
+  const owner = await pool.connect();
+  let runtime;
+  let current = owner;
+  const client = {
+    query: (...args) => current.query(...args),
+    async enterRuntime() {
+      if (runtime) return;
+      runtime = await runtimePool.connect();
+      // The runtime login cannot see another connection's uncommitted fixtures.
+      // Committed setup stays inside this suite's disposable database.
+      await owner.query('COMMIT');
+      await runtime.query('BEGIN');
+      await runtime.query("SET LOCAL statement_timeout = '5s'");
+      await runtime.query("SET LOCAL lock_timeout = '2s'");
+      current = runtime;
+    },
+  };
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL statement_timeout = '5s'");
     await client.query("SET LOCAL lock_timeout = '2s'");
     return await operation(client);
   } finally {
-    await safeRollback(client);
-    client.release();
+    await safeRollback(owner);
+    if (runtime) { await safeRollback(runtime); runtime.release(); }
+    owner.release();
   }
 }
 
@@ -325,6 +358,7 @@ async function beginRuntimeTransaction(client, networkId, userId) {
 }
 
 async function setRuntimeRole(client, context) {
+  await client.enterRuntime?.();
   await client.query('SET LOCAL ROLE app_runtime');
   await setRuntimeContext(client, context);
 }
@@ -348,7 +382,9 @@ async function insertNetwork(client, name, parentNetworkId = null) {
     VALUES ($1, $2::BIGINT, '', 'active')
     RETURNING id::TEXT
   `, [name, parentNetworkId]);
-  return requiredRow(result).id;
+  const id = requiredRow(result).id;
+  await client.query("INSERT INTO sites(network_id,name,url,is_primary,status) VALUES($1,$2,$3,true,'public')", [id, name, `https://integrity-${randomUUID()}.example.test`]);
+  return id;
 }
 
 async function insertUser(client, email) {
@@ -430,10 +466,7 @@ async function createMemberTypeRaceFixture(pool, suffix) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const network = await client.query(`
-      SELECT id::TEXT FROM networks WHERE status = 'active' ORDER BY id LIMIT 1
-    `);
-    const networkId = requiredRow(network).id;
+    const networkId = await insertNetwork(client, `Race network ${suffix}`);
     const userId = await insertUser(client, `race-user-${suffix}@example.test`);
     const memberTypeKey = `race-${suffix}`;
     const memberTypeId = await insertMemberType(client, networkId, memberTypeKey);
@@ -446,11 +479,6 @@ async function createMemberTypeRaceFixture(pool, suffix) {
   } finally {
     client.release();
   }
-}
-
-async function removeMemberTypeRaceFixture(pool, fixture) {
-  await pool.query('DELETE FROM users WHERE id = $1::BIGINT', [fixture.userId]);
-  await pool.query('DELETE FROM member_types WHERE id = $1::BIGINT', [fixture.memberTypeId]);
 }
 
 async function waitUntilBlocked(pool, backendPid) {

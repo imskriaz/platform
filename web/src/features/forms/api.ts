@@ -5,6 +5,7 @@ import type {
   FormPage,
   FormSubmissionPage,
   FormSubmissionDetail,
+  FormSubmissionAuditPage,
   SubmitFormInput,
   SubmitFormResult,
   UpdateFormInput,
@@ -100,6 +101,17 @@ export function listFormSubmissions(
 
 export function getFormSubmission(formId: string, submissionKey: string, signal?: AbortSignal): Promise<FormSubmissionDetail> {
   return request<FormSubmissionDetail>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionKey)}`, { signal });
+}
+
+export async function redactFormSubmission(formId: string, submissionKey: string, signal?: AbortSignal): Promise<{ state: 'redacted' }> {
+  const result = await request<{ state: 'redacted' }>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionKey)}`, { method: 'DELETE', signal });
+  if (!result || result.state !== 'redacted') throw new FormApiError(0, 'invalid_response');
+  return result;
+}
+
+export function getFormSubmissionAudit(formId: string, submissionKey: string, page: { limit: number; offset: number }, signal?: AbortSignal): Promise<FormSubmissionAuditPage> {
+  const parameters = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset) });
+  return request<FormSubmissionAuditPage>(`/api/v1/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionKey)}/audit?${parameters}`, { signal });
 }
 
 export async function getPublicForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {

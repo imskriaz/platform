@@ -4292,3 +4292,57 @@ msgstr "আপনার উত্তর সংরক্ষণের পর ফ�
 
 msgid "Your compatible answers are restored. Review the form, then save your answers before submitting."
 msgstr "সামঞ্জস্যপূর্ণ উত্তরগুলো পুনরুদ্ধার করা হয়েছে। ফর্ম পর্যালোচনা করে জমা দেওয়ার আগে উত্তর সংরক্ষণ করুন।"
+
+msgid "Audit history"
+msgstr "অডিট ইতিহাস"
+
+msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000. Retention must be a whole number from 1 to 3,650 days."
+msgstr "শেষের সময় শুরুর পরে হতে হবে। প্রতিক্রিয়ার সীমা ১ থেকে ১০,০০,০০০ এবং সংরক্ষণকাল ১ থেকে ৩,৬৫০ দিনের মধ্যে পূর্ণসংখ্যা হতে হবে।"
+
+msgid "Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot."
+msgstr "সময়সূচি, সীমা বা স্বয়ংক্রিয় প্রতিক্রিয়া মেয়াদ না চাইলে ফাঁকা রাখুন। সংরক্ষিত উত্তর প্রতিক্রিয়ার স্লট দখল করে না।"
+
+msgid "Redact"
+msgstr "মুছে দিন"
+
+msgid "Redact response"
+msgstr "প্রতিক্রিয়া মুছে দিন"
+
+msgid "Redact this response?"
+msgstr "এই প্রতিক্রিয়া মুছে দেবেন?"
+
+msgid "Redacted"
+msgstr "মুছে দেওয়া হয়েছে"
+
+msgid "Redacting…"
+msgstr "মুছে দেওয়া হচ্ছে…"
+
+msgid "Response availability and privacy"
+msgstr "প্রতিক্রিয়ার প্রাপ্যতা ও গোপনীয়তা"
+
+msgid "Response retention (days)"
+msgstr "প্রতিক্রিয়া সংরক্ষণকাল (দিন)"
+
+msgid "The answers were redacted and are no longer available."
+msgstr "উত্তরগুলো মুছে দেওয়া হয়েছে এবং আর উপলভ্য নয়।"
+
+msgid "This permanently removes the stored answers and marks the response as redacted. The action cannot be undone."
+msgstr "এটি সংরক্ষিত উত্তর স্থায়ীভাবে মুছে দিয়ে প্রতিক্রিয়াটিকে মুছে দেওয়া হিসেবে চিহ্নিত করবে। এই কাজ ফিরিয়ে নেওয়া যাবে না।"
+
+msgid "The response could not be redacted. Retry to check its current state."
+msgstr "প্রতিক্রিয়া মুছে দেওয়া যায়নি। বর্তমান অবস্থা যাচাই করতে আবার চেষ্টা করুন।"
+
+msgid "Submitted"
+msgstr "জমা দেওয়া হয়েছে"
+
+msgid "Exported"
+msgstr "রপ্তানি করা হয়েছে"
+
+msgid "Manual redaction"
+msgstr "ম্যানুয়াল অপসারণ"
+
+msgid "Retention policy"
+msgstr "সংরক্ষণ নীতি"
+
+msgid "No audit events yet."
+msgstr "এখনও কোনো নিরীক্ষা ঘটনা নেই।"

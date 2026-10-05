@@ -33,6 +33,7 @@ import { ManagedConnectionTaskService } from '../core/channels/connection-tasks.
 import { CONNECTION_TASK_QUEUE } from '../core/channels/connection-task-configuration.ts';
 import { formDraftCleanupSchedule, formDraftCleanupTask } from '../plugins/forms/draft-maintenance.ts';
 import { formCreationCleanupSchedule, formCreationCleanupTask } from '../plugins/forms/creation-maintenance.ts';
+import { formSubmissionRetentionSchedule, formSubmissionRetentionTask } from '../plugins/forms/retention-maintenance.ts';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
 const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
@@ -99,6 +100,7 @@ export async function runNotificationDeliveryWorkerProcess(
     registry.register(assetTask.definition);
     registry.register(formDraftCleanupTask);
     registry.register(formCreationCleanupTask);
+    registry.register(formSubmissionRetentionTask);
     registry.register(new PluginApplicationRemovalService().task());
     let authorization = new RoleAuthorizationService(new RoleCapabilityRegistry(catalog.roleContributions()), new PostgreSQLRolePolicyStore());
     const pluginTasks = new PluginApplicationTaskService(() => catalog, environment, undefined, () => languageCatalog.manifests(), {
@@ -141,6 +143,7 @@ export async function runNotificationDeliveryWorkerProcess(
     const schedules = [
       formDraftCleanupSchedule,
       formCreationCleanupSchedule,
+      formSubmissionRetentionSchedule,
       assetTask.schedule,
       pluginTasks.schedule(),
       { key: 'notifications.delivery', taskType: 'notifications.deliver', queueKey: TASK_QUEUE_KEY, intervalMs: configuration.pollMs, maxAttempts: 5 },

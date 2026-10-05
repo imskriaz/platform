@@ -12,15 +12,14 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 test('durable Post creation serializes duplicate clients and recovers rollback, quota and deleted results', {
   skip: process.env.DATABASE_URL ? false : 'DATABASE_URL required for Post creation acceptance', timeout: 60_000,
 }, async () => {
-  const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+  const connectionString = process.env.DATABASE_URL;
   const options = { connectionString, connectionTimeoutMillis: 5_000, statement_timeout: 10_000, lock_timeout: 5_000 };
-  const owner = new Client(options);
+  const owner = new Client({ ...options, connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL });
   await owner.connect();
   const suffix = randomUUID().replaceAll('-', '');
   let network = '', user = '';
   try {
     await owner.query('BEGIN');
-    await owner.query('SET LOCAL ROLE app_runtime');
     await owner.query("SELECT set_config('app.is_platform_admin','true',true)");
     user = (await owner.query<{ id: string }>("INSERT INTO users(email,display_name) VALUES ($1,'Creation recovery') RETURNING id::TEXT", [`creation-${suffix}@example.test`])).rows[0]!.id;
     network = (await owner.query<{ id: string }>("INSERT INTO networks(name) VALUES ('Creation recovery') RETURNING id::TEXT")).rows[0]!.id;
@@ -72,9 +71,9 @@ test('durable Post creation serializes duplicate clients and recovers rollback, 
     await assert.rejects(repository.create(tenant, user, first, authorize), AdminContentNotFoundError);
     assert.equal((await owner.query('SELECT id FROM post WHERE network_id=$1 AND slug=$2', [network, first.slug])).rows.length, 0);
     await assert.rejects(repository.create(tenant, user, { ...first, command_key: createPostCommandKey(Date.now() - postCreationCommandPolicy.lifetimeMs - 1) }, authorize), AdminContentConflictError);
-    await owner.query('BEGIN'); await owner.query('SET LOCAL ROLE app_runtime');
+    await owner.query('BEGIN');
     await owner.query("SELECT set_config('app.network_id',$1,true),set_config('app.site_id',$2,true),set_config('app.user_id',$3,true)", [network, site, user]);
-    const used = Number((await owner.query<{ total: string }>('SELECT count(*)::TEXT AS total FROM post_creation_command')).rows[0]!.total);
+    const used = Number((await owner.query<{ total: string }>('SELECT count(*)::TEXT AS total FROM post_creation_command WHERE network_id=$1 AND site_id=$2 AND requester_user_id=$3', [network, site, user])).rows[0]!.total);
     const keys = Array.from({ length: postCreationCommandPolicy.maximumPendingPerUserSite - used }, () => createPostCommandKey());
     await owner.query(`INSERT INTO post_creation_command(network_id,site_id,requester_user_id,command_key,request_hash,expires_at)
       SELECT $1,$2,$3,key,$4,NOW()+INTERVAL '1 day' FROM unnest($5::UUID[]) key`, [network, site, user, 'a'.repeat(64), keys]);

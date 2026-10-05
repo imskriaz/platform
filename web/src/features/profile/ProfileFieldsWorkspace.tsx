@@ -26,18 +26,20 @@ import {
   TabsTrigger,
 } from '@platform/ui';
 import { useEffect, useMemo, useState } from 'react';
-import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
-import { flattenFields, flattenGroups } from '@/components/fields/fieldBuilderModel';
+import { FieldSchemaBuilder } from '@platform/ui';
+import { flattenFields, flattenGroups } from '@platform/field';
 import { profileFieldOverrides } from '@/components/fields/profileFieldOverrides';
 import { AdminPageHeader } from '@/components/admin-v2/AdminPageHeader';
 import { AdminScreenMeta } from '@/components/admin-v2/AdminScreenMeta';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
+import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 
 export function ProfileFieldsWorkspace({ area }: { area: 'platform' | 'network' }) {
   return area === 'platform' ? <PlatformProfileFields /> : <NetworkProfileFields />;
 }
 
 function PlatformProfileFields() {
+  const translate = useAdminTranslations();
   const query = usePlatformProfileFields();
   const update = useUpdatePlatformProfileFields();
   const [draft, setDraft] = useState<ProfileFieldSchema>();
@@ -71,7 +73,7 @@ function PlatformProfileFields() {
     >
       {draft && <>
         <StatusNotice mutation={update} dirty={dirty} />
-        <FieldSchemaBuilder definition={draft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Profile" />
+        <FieldSchemaBuilder translate={translate} definition={draft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Profile" />
         <ReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} definition={draft} pending={update.isPending} onPublish={publish} />
       </>}
     </ProfileWorkspaceFrame>
@@ -79,6 +81,7 @@ function PlatformProfileFields() {
 }
 
 function NetworkProfileFields() {
+  const translate = useAdminTranslations();
   const query = useNetworkProfileFields();
   const update = useUpdateNetworkProfileFields();
   const [source, setSource] = useState<NetworkProfileFieldSchema>();
@@ -148,8 +151,8 @@ function NetworkProfileFields() {
             <TabsTrigger value="owned">This Network’s fields</TabsTrigger>
           </TabsList>
         <StatusNotice mutation={update} dirty={dirty} />
-          <TabsContent value="inherited"><FieldSchemaBuilder definition={overrideDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOverrideDraft(next as ProfileFieldSchema); }} mode="override" schemaLabel="Inherited Profile" /></TabsContent>
-          <TabsContent value="owned"><FieldSchemaBuilder definition={ownedDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOwnedDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Network Profile" /></TabsContent>
+          <TabsContent value="inherited"><FieldSchemaBuilder translate={translate} definition={overrideDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOverrideDraft(next as ProfileFieldSchema); }} mode="override" schemaLabel="Inherited Profile" /></TabsContent>
+          <TabsContent value="owned"><FieldSchemaBuilder translate={translate} definition={ownedDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOwnedDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Network Profile" /></TabsContent>
         </Tabs>
         <ReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} definition={overrideDraft} pending={update.isPending} onPublish={publish} network />
       </>}

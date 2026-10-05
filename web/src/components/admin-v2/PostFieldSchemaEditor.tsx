@@ -5,10 +5,12 @@ import { createFieldGroupDefinition, type FieldSchemaDefinition } from '@platfor
 import { Button, ErrorState } from '@platform/ui';
 import { Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
+import { FieldSchemaBuilder } from '@platform/ui';
 import { useUnsavedChanges } from './useUnsavedChanges';
+import { useAdminTranslations } from './adminLocalization';
 
 export function PostFieldSchemaEditor({ postType, schemaLabel }: { postType: string; schemaLabel: string }) {
+  const translate = useAdminTranslations();
   const fields = useSitePostFields(postType, { retry: false, enabled: Boolean(postType) });
   const update = useUpdateSitePostFields();
   const [draft, setDraft] = useState<PostFieldSchema>();
@@ -36,7 +38,7 @@ export function PostFieldSchemaEditor({ postType, schemaLabel }: { postType: str
         <Save className="size-4" aria-hidden="true" />{update.isPending ? 'Publishing…' : 'Publish Fields'}
       </Button>
     </div>
-    <FieldSchemaBuilder definition={builderDefinition(draft)} onChange={(next) => { update.reset(); setDraft(next as PostFieldSchema); }} mode="definition" schemaLabel={schemaLabel} />
+    <FieldSchemaBuilder translate={translate} definition={builderDefinition(draft)} onChange={(next) => { update.reset(); setDraft(next as PostFieldSchema); }} mode="definition" schemaLabel={schemaLabel} />
   </div>;
 }
 

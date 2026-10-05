@@ -80,8 +80,10 @@ Current behavior and remaining gaps:
    Contact, Feedback and Registration pass creation/reload, publishing, responses
    and Entries at four widths. Lost/partial replies recover without automatic
    writes; unavailable catalogs retain blank-form creation and explicit retry.
-   Retention/deletion, audit history and user-defined
-   reusable presets remain open.
+   Retention, scoped answer redaction and append-only audit history are
+   accepted through migration94, with scoped deletion, immutable headers, replay
+   protection, bounded retention batches and rendered recovery checks.
+   User-defined reusable presets remain open.
 7. The form switcher now uses a debounced server-side search instead of
    filtering only its first 100 loaded forms. Save conflicts now expose a
    reload-server-version action; a side-by-side compare remains future work.
@@ -344,8 +346,13 @@ environment skips), types/lint/build, client drift, catalog1091+52, OpenAPI216,
 migration85 smoke and query-plan gates pass.
 
 Remaining product gates: conditional persisted delivery and respondent-confirmation
-replay acceptance; partial entries, spam controls, attachments, retention and
-audit history, templates and Plugin-owned provider/add-on capabilities.
+replay acceptance; partial entries, spam controls, attachments, templates and
+Plugin-owned provider/add-on capabilities. Response retention and append-only
+audit history use migration94, scoped redaction, and a bounded worker. Focused
+database/security and four-width rendered acceptance pass. Final PostgreSQL
+regression1213/1213 without skips, migration94 smoke, query plans, OpenAPI222,
+workspace/types/lint/build and stable performance400 requests pass. The earlier
+post-regression latency/readiness misses are retained in the acceptance evidence.
 Delivery acceptance must first fix plaintext sensitive subject metadata through
 shared Core, preserving actual subject/body only in the encrypted payload, then
 prove the composed Forms/outbox transaction under replay, capacity, failure,
@@ -361,3 +368,32 @@ types/lint/build, client drift, catalog1091+52, OpenAPI216, migration86 smoke
 and query-plan gates pass. Edited-definition confirmation replay/reload remains
 open; physical disk exhaustion was represented by an injected SQL failure.
 This interaction milestone does not close the broader Gravity-style goal.
+
+The canvas builder is a shared Core UI contract: @platform/ui exports the controlled JSON FieldSchemaBuilder, while @platform/field exports its pure schema editing model. Forms, Profile, and Post Fields supply storage, authorization, and translation adapters, so another package can consume the same builder without importing Forms business logic.
+
+## Registration reference acceptance
+
+The live my.atebd.com/register/ reference is a separate WordPress/BuddyBoss/AMS
+application. Read-only Chromium inspection covers four required viewports and
+Alumni/Student, employment/education/business, donor/job availability, roll finder,
+and legal panels. This is feature evidence, not local backend acceptance.
+
+Observed defects: empty Terms/Privacy bodies, roll-finder Escape failure, unused
+desktop half-width, missing meaningful control/icon labels and malformed select
+ARIA identity. Initial load also produced an intermittent undefined.toLowerCase
+exception and a blocked campus stylesheet; exact causes require owning source.
+
+| Required reuse | Owner and acceptance |
+| --- | --- |
+| Month values and searchable multiselect | Core field types/validation/rendering/builder; portable JSON and reload |
+| Dependent campus/course/batch/department options and roll lookup | Core bounded provider contract; Plugin-owned data/authorization and adapters; stale/offline/cancellation and result bounds |
+| Map/address selection | Core field/delegate integration; Plugin/provider geocoding policy; keyboard, no-permission and offline fallback |
+| Per-field visibility | Profile-owned persisted authorized privacy; Core shared controls; reload and recipient visibility |
+| Alumni/Student and professional/donor groups | Shared Core conditions/pages/repeats; Plugin-owned domain mapping; hidden-answer omission and normalized submission |
+| Password/confirmation/account/OTP | Core Auth-owned credentials and verification; registration Plugin orchestration, idempotency, duplicate identity and delivery failure recovery |
+| Terms/Privacy | Authoritative published content and accessible dialogs; empty/missing content blocks acceptance |
+
+The existing registration-v1 starter is attendee intake, not account creation.
+Passwords must never be enabled as ordinary stored Form answers. No external
+account, OTP, personal roll lookup or submission was performed. Browser evidence
+and detailed limitations remain under ignored output/playwright/registration-reference/.

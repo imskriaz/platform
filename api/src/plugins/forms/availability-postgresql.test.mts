@@ -12,7 +12,7 @@ import { FormUnavailableError } from './errors.ts';
 import { replaceFormMeta, defaultFormMeta } from './form-records.ts';
 import type { FormsRequestContext, FormsTransactionRunner } from './types.ts';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 test('PostgreSQL schedules and total limits serialize all-owner empty responses and preserve accepted replay', {
   skip: connectionString ? false : 'PostgreSQL is required for response admission acceptance.', timeout: 45_000,
 }, async (context) => {
