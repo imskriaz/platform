@@ -215,6 +215,8 @@ function FieldSchemaBuilderContent({
   activePageKey: controlledActivePageKey,
   onActivePageChange,
   showPageNavigation = true,
+  recentFieldKeys,
+  onRecentFieldKey,
 }: {
   definition: FieldSchemaDefinition;
   onChange: (definition: FieldSchemaDefinition) => void;
@@ -223,6 +225,8 @@ function FieldSchemaBuilderContent({
   activePageKey?: string;
   onActivePageChange?: (pageKey: string) => void;
   showPageNavigation?: boolean;
+  recentFieldKeys?: readonly string[];
+  onRecentFieldKey?: (key: string) => void;
   translate?: (message: string) => string;
 }) {
   const translate = useFieldTranslation();
@@ -521,7 +525,7 @@ function FieldSchemaBuilderContent({
                 </TabsList>
                 {activePageKey && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label={translate('Page settings')} title={translate('Page settings')} onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
               </div>}
-              {definition.groups.map((group) => (
+            {definition.groups.map((group) => (
                   <TabsContent key={group.key} value={group.key} className={`relative w-full border border-[var(--border)] bg-[var(--surface)] p-1 ${showPageNavigation ? 'border-t-0' : ''}`}>
                   <PreviewGroup
                     group={group}
@@ -588,7 +592,7 @@ function FieldSchemaBuilderContent({
             <DialogDescription className="sr-only">{translate('Choose one element for the current page.')}</DialogDescription>
           </DialogHeader>
           <DialogBody className="min-h-0 overflow-y-auto p-0">
-            <ElementPickerPanel presentation="dialog" onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
+            <ElementPickerPanel presentation="dialog" recentFieldKeys={recentFieldKeys} onRecentFieldKey={onRecentFieldKey} onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); onRecentFieldKey?.(field.key); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
           </DialogBody>
         </DialogContent>
       </Dialog>
@@ -663,18 +667,27 @@ function ElementPickerPanel({
   onAddContainer,
   onPaletteDragStart,
   onPaletteDragEnd,
+  recentFieldKeys = [],
+  onRecentFieldKey,
   presentation = 'sidebar',
 }: {
   onAddField: (fieldType: FieldType, label: string, preset?: FieldPreset) => void;
   onAddContainer: () => void;
   onPaletteDragStart: (field: PaletteField) => void;
   onPaletteDragEnd: () => void;
+  recentFieldKeys?: readonly string[];
+  onRecentFieldKey?: (key: string) => void;
   presentation?: 'sidebar' | 'dialog';
 }) {
   const translate = useFieldTranslation();
   const [search, setSearch] = useState('');
   const [expandedCategories, setExpandedCategories] = useState<ReadonlySet<string>>(() => new Set(['basic-information']));
   const normalizedSearch = search.trim().toLowerCase();
+  const recentFields = recentFieldKeys.slice(0, 5)
+    .map((key) => fieldPalette.flatMap((category) => category.fields).find((field) => field.key === key))
+    .filter((field): field is PaletteField => Boolean(field && field.available !== false));
+  const remember = (field: PaletteField) => onRecentFieldKey?.(field.key);
+  const addField = (field: PaletteField) => { remember(field); onAddField(field.type, field.label, field.preset); };
   const categories = fieldPalette
     .map((category) => ({
       ...category,
@@ -693,6 +706,12 @@ function ElementPickerPanel({
       </div>
 
       <div className="space-y-1 p-2">
+        {normalizedSearch === '' && recentFields.length > 0 && <section aria-labelledby="field-library-recent">
+          <h4 id="field-library-recent" className="mb-2 text-xs font-semibold">{translate('Recent fields')}</h4>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {recentFields.map((field) => <PaletteButton key={field.key} label={staticLabel(field.label, translate)} icon={field.icon} onClick={() => addField(field)} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(FIELD_PALETTE_DRAG_TYPE, field.key); remember(field); onPaletteDragStart(field); }} onDragEnd={onPaletteDragEnd} />)}
+          </div>
+        </section>}
         {normalizedSearch === '' && (
           <section aria-labelledby="field-library-layout">
             <h4 id="field-library-layout" className="mb-2 text-xs font-semibold">{translate('Layout')}</h4>
@@ -724,7 +743,7 @@ function ElementPickerPanel({
                 </button>
               </h4>
               {expanded && <div id={`field-library-${category.key}-fields`} className="grid grid-cols-2 gap-1.5 pb-2 sm:grid-cols-3">
-                {category.fields.map((field) => <PaletteButton key={field.key} label={staticLabel(field.label, translate)} icon={field.icon} onClick={() => onAddField(field.type, field.label, field.preset)} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(FIELD_PALETTE_DRAG_TYPE, field.key); onPaletteDragStart(field); }} onDragEnd={onPaletteDragEnd} />)}
+                {category.fields.map((field) => <PaletteButton key={field.key} label={staticLabel(field.label, translate)} icon={field.icon} onClick={() => addField(field)} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(FIELD_PALETTE_DRAG_TYPE, field.key); remember(field); onPaletteDragStart(field); }} onDragEnd={onPaletteDragEnd} />)}
               </div>}
             </section>
           );

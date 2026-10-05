@@ -209,6 +209,9 @@ msgstr ""
 msgid "Add fields"
 msgstr ""
 
+msgid "Recent fields"
+msgstr ""
+
 msgid "Add from Marketplace"
 msgstr ""
 
@@ -5007,4 +5010,3 @@ msgstr ""
 
 msgid "{visible}/{total} loaded"
 msgstr ""
-

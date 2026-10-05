@@ -4398,6 +4398,9 @@ msgstr "এই পৃষ্ঠায় ফিল্ড যোগ করুন"
 msgid "Add fields"
 msgstr "ফিল্ড যোগ করুন"
 
+msgid "Recent fields"
+msgstr "সাম্প্রতিক ফিল্ড"
+
 msgid "Add query filter"
 msgstr "কুয়েরি ফিল্টার যোগ করুন"
 

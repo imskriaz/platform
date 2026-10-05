@@ -19,6 +19,9 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.doesNotMatch(source, /role="tablist"/);
   assert.match(source, /aria-label=\{translate\('Field library'\)\}/);
   assert.match(source, /translate\('Add fields'\)/);
+  assert.match(source, /translate\('Recent fields'\)/);
+  assert.match(source, /recentFieldKeys/);
+  assert.match(source, /onRecentFieldKey/);
   assert.match(source, /placeholder=\{translate\('Search fields'\)\}/);
   assert.match(source, /field\.available !== false/);
   for (const category of ['Basic information', 'Text', 'Numbers', 'Choices', 'Date and time', 'Uploads', 'Advanced']) {
@@ -175,7 +178,7 @@ test('static builder copy is extracted as translation literals and preserves aut
   assert.match(source, /FieldTranslationContext\.Provider value=\{props\.translate \?\? inheritedTranslate\}/u);
   assert.match(source, /\$\{staticLabel\(category\.label, translate\)\} \$\{staticLabel\(field\.label, translate\)\}/u);
   assert.doesNotMatch(source, /translate\((?:field\.general|group\.|option\.label|entry\.label)/u);
-  assert.match(source, /onClick=\{\(\) => onAddField\(field\.type, field\.label, field\.preset\)\}/u);
+  assert.match(source, /onClick=\{\(\) => addField\(field\)\}/u);
   assert.match(source, /field\.type, field\.label, field\.preset\);/u);
 });
 

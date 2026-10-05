@@ -70,11 +70,23 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [section, setSectionState] = useState<EditorSection>(() => editorSectionFromSearch(searchParams));
   const [reviewOpen, setReviewOpen] = useState(false);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+  const [recentFieldKeys, setRecentFieldKeys] = useState<string[]>([]);
   const requestedPageKey = searchParams.get('page') ?? undefined;
   const [activePageKey, setActivePageKey] = useState<string | undefined>(requestedPageKey);
   const latestDraft = useRef(draft);
   const saveInFlight = useRef(false);
   latestDraft.current = draft;
+  useEffect(() => {
+    try {
+      const value = JSON.parse(window.localStorage.getItem('platform.form-builder.recent-fields') ?? '[]');
+      if (Array.isArray(value)) setRecentFieldKeys(value.filter((key): key is string => typeof key === 'string').slice(0, 5));
+    } catch { setRecentFieldKeys([]); }
+  }, []);
+  const rememberRecentField = (key: string) => setRecentFieldKeys((current) => {
+    const next = [key, ...current.filter((item) => item !== key)].slice(0, 5);
+    try { window.localStorage.setItem('platform.form-builder.recent-fields', JSON.stringify(next)); } catch { /* optional browser preference */ }
+    return next;
+  });
   const resetUpdate = () => { if (!saveInFlight.current) update.reset(); };
 
   useEffect(() => {
@@ -185,6 +197,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
         <TabsContent value="edit" className="mx-auto max-w-[var(--site-content-width)]">
           <FieldSchemaBuilder translate={__}
+            recentFieldKeys={recentFieldKeys}
+            onRecentFieldKey={rememberRecentField}
             activePageKey={activePageKey}
             definition={draft.schema as FieldSchemaDefinition}
             mode="definition"
