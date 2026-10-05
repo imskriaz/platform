@@ -1,5 +1,28 @@
 # Current coordination
 
+## Verified upload ingress
+
+Claims are handed back; root owns the remaining Forms inventory. Live acceptance
+reproduced uploadAdminAsset returning404 despite its registered contract; the
+main dispatcher now reaches authorized asset storage. Shared multipart ingress
+bounds bytes/parts before native parsing, preserves binary/Unicode data and
+valid MIME parameters, rejects duplicate/unknown/missing fields and false
+lengths, and cancels interrupted/aborted reads before mutation. Existing Core
+storage/MIME/tenancy and durable recovery stay authoritative. Server request
+deadlines bound stalls; storage-full/reboot/retry use the unchanged lifecycle.
+No queue, durable state, UI composition, query or migration is added; rendered
+composition and database/query-plan gates do not apply to this HTTP-only slice.
+Focused28 and root68 pass. Final full workspace passes API1198 with39 existing
+environment skips and Web427; OpenAPI226/226, generated-client drift, refreshed
+workspace types, lint and isolated client/server build pass. An initial Web live
+test timed out; the final rerun passes with its timeout unchanged. Live upload,
+content read, invalid-field rejection and Trash/purge pass; owned asset1 is
+removed and its content returns404. Ready/info/login return200; auth context
+is disposed without saved credentials. Evidence stays under ignored
+output/upload-ingress-*. Private respondent storage, submission claims, file
+publishing/provider feeds and the wider Forms goal remain open. Public assets
+cannot substitute for private attachments.
+
 ## Verified reusable Form templates
 
 Claims are handed back; root owns the remaining Forms inventory. Owner/Site

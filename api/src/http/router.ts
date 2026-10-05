@@ -270,6 +270,7 @@ export function isAdminOperation(operationId: string): boolean {
     || operationId.startsWith('createNetwork')
     || operationId.startsWith('deleteNetwork')
     || operationId.startsWith('createAdmin')
+    || operationId.startsWith('uploadAdmin')
     || operationId.startsWith('duplicateAdmin')
     || operationId.startsWith('updateAdmin')
     || operationId.startsWith('deleteAdmin')

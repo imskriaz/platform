@@ -101,11 +101,12 @@ test('returns the structured contract error for an unsupported method', async ()
   });
 });
 
-test('routes every scoped administration list through the admin runtime', () => {
+test('routes scoped administrative lists and uploads through the admin runtime', () => {
   assert.equal(isAdminOperation('listAdminPosts'), true);
   assert.equal(isAdminOperation('listPlatformUsers'), true);
   assert.equal(isAdminOperation('listNetworkAdminUsers'), true);
   assert.equal(isAdminOperation('listSiteAdminUsers'), true);
+  assert.equal(isAdminOperation('uploadAdminAsset'), true);
   assert.equal(isAdminOperation('listMembers'), false);
 });
 

@@ -187,6 +187,22 @@ into Core.
 
 ## Ordered implementation slices
 
+Respondent file uploads must use private Forms metadata and the existing Core
+object store under a private root, with owner/Site/field/occurrence validation
+and atomic response claims. The public assets service is not a private download
+authority; its recovery scanner also cannot own Forms attachments. Shared
+multipart ingress now bounds bytes and parts before native parsing, rejects
+duplicate/unknown/missing fields and stops canceled reads before mutation.
+The main dispatcher now includes the registered administrative upload operation.
+Private storage, draft/receipt ownership, expiry/redaction cleanup, downloads
+and the runtime picker remain required before enabling file publication.
+File capability must stay opt-in to a host with a private upload/validation
+adapter; enabling Forms uploads must not enable unsupported Profile/Post
+persistence through the shared field validator. Upload ingress passes focused28,
+full API1198 (39 existing environment skips)/Web427, root68, types/lint,
+OpenAPI/client drift, isolated build and live upload/read/purge acceptance.
+The owned asset is removed; no UI composition or database query was changed.
+
 ### Slice 0 — Capability contract and publish review
 
 Owner: Core field + Forms Plugin. Define a field capability matrix and expose

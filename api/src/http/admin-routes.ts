@@ -49,7 +49,7 @@ import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { AdminContentCapacityError, InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
 import { InvalidSettingsError, NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
-import { readStrictJSONObject, InvalidRequestError } from './input.ts';
+import { readStrictJSONObject, readStrictMultipart, InvalidRequestError, RequestBodyTooLargeError } from './input.ts';
 import { assertNoQuery, InvalidQueryError, MAXIMUM_OFFSET } from './query.ts';
 import { readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
@@ -782,14 +782,19 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.assets');
         return jsonResponse(await runtime.assets.list(tenant, { ...assetActor(principal), siteAdmin: true }, assetQuery(request)));
       case 'uploadAdminAsset': {
+        assertNoQuery(request);
         await requireAssetCapability(runtime, actor, tenant, principal, 'upload');
-        const form = await request.formData();
-        for (const [key] of (form as FormData & { entries(): IterableIterator<[string, FormDataEntryValue]> }).entries()) if (key !== 'file' && key !== 'alt_text') throw new InvalidAssetInputError('Unknown upload field.');
+        let form: FormData;
+        try { form = await readStrictMultipart(request, ['file', 'alt_text'], ['file'], MAX_ASSET_BYTES + 16 * 1024); }
+        catch (error) { if (error instanceof RequestBodyTooLargeError) throw new AssetTooLargeError('The file is too large.'); throw error; }
         const file = form.get('file');
-        if (!(file instanceof File) || !file.name || file.size > MAX_ASSET_BYTES) throw new InvalidAssetInputError('The upload is invalid.');
+        if (!(file instanceof File) || !file.name || file.size === 0) throw new InvalidAssetInputError('The upload is invalid.');
+        if (file.size > MAX_ASSET_BYTES) throw new AssetTooLargeError('The file is too large.');
         const altText = form.get('alt_text');
         if (altText !== null && typeof altText !== 'string') throw new InvalidAssetInputError('Alternative text is invalid.');
-        const value = await runtime.assets.upload(tenant, { ...assetActor(principal), siteAdmin: true }, { file_name: file.name, declared_type: file.type, alt_text: altText ?? '', content: Buffer.from(await file.arrayBuffer()) });
+        const content = Buffer.from(await file.arrayBuffer());
+        request.signal.throwIfAborted();
+        const value = await runtime.assets.upload(tenant, { ...assetActor(principal), siteAdmin: true }, { file_name: file.name, declared_type: file.type, alt_text: altText ?? '', content });
         return jsonResponse(publicAsset(value), 201);
       }
       case 'updateAdminAssetState':
