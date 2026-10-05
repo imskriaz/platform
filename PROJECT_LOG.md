@@ -439,3 +439,10 @@ The delete route validates the numeric draft identity, removes only the exact
 Site/Form row, and returns a safe not-found result without reading answers or
 resume tokens. Full API regression remains 1175 passed with 39 skips; focused
 Web cleanup flow and generated OpenAPI operation pass.
+
+The shared field picker now marks unsupported password, file, signature, image,
+and hidden-value entries unavailable and filters them from click and drag
+insertion. Imported definitions remain inspectable so publish review can report
+their field-keyed capability errors. Core UI 61/61 and full Web 426/426 pass.
+Respondent attachments, durable provider delivery, and user-owned templates
+remain open contracts requiring storage, authorization, and recovery work.
