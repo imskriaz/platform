@@ -447,3 +447,16 @@ test('response detail projects exact redaction capability and denial never mutat
   assert.deepEqual(await editor.instance.redactSubmission(tenant, actor, '7', key), { state: 'redacted' });
   assert.equal(writes, 1);
 });
+
+test('partial-entry deletion reuses the redaction capability and rejects malformed identities before writes', async () => {
+  let writes = 0;
+  const candidate = repository({ deleteDraft: async () => { writes++; return true; } });
+  const reader = service(candidate, { allowedActions: ['view'] });
+  await assert.rejects(reader.instance.deleteDraft(tenant, actor, '7', '9'), FormsForbiddenError);
+  assert.equal(writes, 0);
+  const editor = service(candidate, { allowedActions: ['view', 'redact'] });
+  await assert.rejects(editor.instance.deleteDraft(tenant, actor, '7', 'bad'), InvalidFormInputError);
+  assert.equal(writes, 0);
+  assert.deepEqual(await editor.instance.deleteDraft(tenant, actor, '7', '9'), { deleted: true });
+  assert.equal(writes, 1);
+});
