@@ -4994,3 +4994,6 @@ msgstr "সংরক্ষিত উত্তর"
 
 msgid "In progress"
 msgstr "চলমান"
+
+msgid "Responses"
+msgstr "উত্তরসমূহ"

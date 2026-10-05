@@ -3286,6 +3286,9 @@ msgstr ""
 msgid "Response unavailable"
 msgstr ""
 
+msgid "Responses"
+msgstr ""
+
 msgid "Responses received by {name}"
 msgstr ""
 
