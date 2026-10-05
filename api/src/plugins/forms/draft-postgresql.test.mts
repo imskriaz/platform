@@ -7,7 +7,7 @@ import {createFieldDefinition,createFieldGroupDefinition} from '@platform/field'
 import {SiteFieldSchemaRepository} from '../../core/field/schema-repository.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
-import { FormDraftConflictError,FormDraftExpiredError } from './errors.ts';
+import { FormDraftConflictError,FormDraftExpiredError,FormNotFoundError } from './errors.ts';
 import type { NormalizedFormAnswer } from './types.ts';
 
 const connectionString = process.env.DATABASE_URL;
@@ -82,7 +82,47 @@ test('PostgreSQL draft writes survive uncertain replay, reject stale updates and
     assert.equal((await repo.submit(scope,request,form,submittedKey,definition.revision,submissionRequestFingerprint({revision:definition.revision,answers:[{field_key:'name',occurrence_path:[],value:changed.valueText}]}),async()=>undefined,async()=>[changed],hash,completion.version)).replayed,true);
     assert.equal((await repo.getDraft(scope,request,form,hash,async()=>undefined,async()=>undefined)).version,later.version);
     assert.equal((await client.query('SELECT submission_key FROM form_data WHERE form_id=$1',[form])).rowCount,1);
+    // Admin policies grant exact-Site summary reads and cleanup, never owner
+    // writes. Each role deletes inside a savepoint so later roles see the same
+    // data, including a draft with answers and an expired draft.
+    const laterId=(await client.query<{id:string}>('SELECT id::TEXT FROM form_draft WHERE draft_key_hash=$1',[hash])).rows[0]!.id;
+    await client.query("UPDATE form_draft SET expires_at=NOW()-INTERVAL '1 second' WHERE id=(SELECT id FROM form_draft WHERE form_id=$1 AND id<>$2 ORDER BY id LIMIT 1)",[form,laterId]);
+    for(const role of [{admin:true},{networkAdmin:true},{siteAdmin:true}]) {
+      await client.query('SAVEPOINT admin_drafts');
+      await authority(client,{...role,network,site,user:other});
+      const summaries=await repo.listDrafts(scope,request,form,{limit:1,offset:0});
+      assert.equal(summaries.page.total,99);
+      assert.equal(summaries.items.length,1);
+      assert.deepEqual(Object.keys(summaries.items[0]!).sort(),['answer_count','expires_at','id','owner_user_id','revision','updated_at']);
+      assert.equal(summaries.items[0]!.owner_user_id,owner);
+      const remaining=await repo.listDrafts(scope,request,form,{limit:100,offset:1,search:owner});
+      assert.equal(remaining.page.total,99); assert.equal(remaining.items.length,98);
+      assert.ok(!remaining.items.some(item=>item.id===summaries.items[0]!.id));
+      assert.equal((await repo.listDrafts(scope,request,form,{limit:1,offset:100})).items.length,0);
+      assert.equal((await repo.listDrafts(scope,request,form,{limit:100,offset:0,search:'%'})).page.total,0);
+      assert.equal((await client.query("UPDATE form_draft SET draft_answers='[]'::JSONB WHERE id=$1",[laterId])).rowCount,0);
+      for(const mismatch of (role.admin ? [] : [{network,site:userSiteMismatch(site)},{network:userSiteMismatch(network),site},{network,site:''},{network:'',site}, {network:'',site:''}])) {
+        await authority(client,{...role,...mismatch,user:other});
+        assert.equal((await client.query('SELECT id FROM form_draft WHERE id=$1',[laterId])).rowCount,0,JSON.stringify(mismatch));
+        assert.equal((await client.query('DELETE FROM form_draft WHERE id=$1',[laterId])).rowCount,0);
+      }
+      await authority(client,{network,site,user:other});
+      assert.equal((await client.query('SELECT id FROM form_draft WHERE id=$1',[laterId])).rowCount,0);
+      assert.equal((await client.query('DELETE FROM form_draft WHERE id=$1',[laterId])).rowCount,0);
+      await authority(client,{...role,network,site,user:other});
+      await assert.rejects(repo.listDrafts(scope,request,userSiteMismatch(form),{limit:1,offset:0}),FormNotFoundError);
+      assert.equal(await repo.deleteDraft(scope,request,form,laterId),true);
+      assert.equal(await repo.deleteDraft(scope,request,form,laterId),false);
+      assert.equal((await repo.listDrafts(scope,request,form,{limit:100,offset:0})).page.total,98);
+      await client.query('ROLLBACK TO SAVEPOINT admin_drafts');
+      await client.query('RELEASE SAVEPOINT admin_drafts');
+    }
+    await authority(client,{admin:true,network,site,user:other});
     await client.query('SET LOCAL enable_seqscan = off');
+    const adminPlan=await client.query('EXPLAIN (FORMAT JSON) SELECT id FROM form_draft WHERE network_id=$1 AND site_id=$2 AND form_id=$3 AND expires_at>clock_timestamp() ORDER BY updated_at DESC,id DESC LIMIT 100',[network,site,form]);
+    assert.match(JSON.stringify(adminPlan.rows),/form_draft_(?:form_updated|owner)_idx/u);
+    assert.equal((await client.query("SELECT 1 FROM pg_indexes WHERE tablename='form_draft' AND indexname='form_draft_form_updated_idx'")).rowCount,1);
+    await authority(client,{network,site,user:owner});
     const ownerPlan=await client.query('EXPLAIN (FORMAT JSON) SELECT id FROM form_draft WHERE network_id=$1 AND site_id=$2 AND owner_user_id=$3 ORDER BY updated_at DESC LIMIT 100',[network,site,owner]);
     assert.match(JSON.stringify(ownerPlan.rows),/form_draft_owner_idx/u);
     const expiryPlan=await client.query('EXPLAIN (FORMAT JSON) SELECT id FROM form_draft WHERE expires_at <= NOW() ORDER BY expires_at LIMIT 100');
@@ -99,6 +139,6 @@ test('PostgreSQL draft writes survive uncertain replay, reject stale updates and
 });
 
 function userSiteMismatch(site:string) { return (BigInt(site)+1n).toString(); }
-async function authority(client:Client,scope:{admin?:boolean;worker?:boolean;network?:string;site?:string;user?:string}) {
-  await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.network_id',$2,true),set_config('app.site_id',$3,true),set_config('app.user_id',$4,true),set_config('app.task_worker',$5,true)",[String(scope.admin??false),scope.network??'',scope.site??'',scope.user??'',String(scope.worker??false)]);
+async function authority(client:Client,scope:{admin?:boolean;networkAdmin?:boolean;siteAdmin?:boolean;worker?:boolean;network?:string;site?:string;user?:string}) {
+  await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.network_id',$2,true),set_config('app.site_id',$3,true),set_config('app.user_id',$4,true),set_config('app.task_worker',$5,true),set_config('app.is_network_admin',$6,true),set_config('app.is_site_admin',$7,true)",[String(scope.admin??false),scope.network??'',scope.site??'',scope.user??'',String(scope.worker??false),String(scope.networkAdmin??false),String(scope.siteAdmin??false)]);
 }

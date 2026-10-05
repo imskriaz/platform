@@ -467,3 +467,12 @@ definitions, receipts, and Entries contracts do not expose it. Hook failures
 remain isolated after the immutable transaction, and replay still emits no
 second event. Focused Forms hook/service tests pass 27/27; durable provider
 delivery and external webhook retries remain open.
+
+Root owns the admin acceptance hunk in `draft-postgresql.test.mts` and its
+authority helper. This closes the database proof for migrations96/97 without
+changing live grants or data: transaction-local fixtures, three admin scopes,
+revoked/missing/cross-tenant authority, expired filtering, bounded pagination,
+summary privacy, delete replay and index selection. Existing service/browser
+policies own offline/retry behavior; this gate introduces no queue or storage
+mutation outside the rollback-only fixture. Full regression and rendered
+partial-entry acceptance remain separate open gates.
