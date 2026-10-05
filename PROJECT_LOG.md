@@ -476,3 +476,5 @@ summary privacy, delete replay and index selection. Existing service/browser
 policies own offline/retry behavior; this gate introduces no queue or storage
 mutation outside the rollback-only fixture. Full regression and rendered
 partial-entry acceptance remain separate open gates.
+
+The compact editor page drop handler now reads the native drag payload rather than relying on React state having committed before drop; this preserves same-page reorder, cross-page field/container moves, and fast page drags. Web type and lint gates pass; rendered four-width drag acceptance remains open.
