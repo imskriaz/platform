@@ -455,3 +455,8 @@ explicitly; offline reads/recovery retain the existing query lifecycle.
 Latest Core browser inspection passes32 states; partial-entry rendered acceptance
 is still open. Prior unscoped runtime user counts were RLS-filtered and did not
 prove the database was empty; use authenticated or scoped owner evidence.
+The exact local development database `alumnicommons_platform` was reset through
+the guarded migration helper with `MIGRATION_DATABASE_URL` and the checked-in
+seed. Authenticated Core builder browser acceptance then passed 32 rendered
+states across the required four widths with no reported page errors. Browser
+authentication is the authoritative fixture health probe.
