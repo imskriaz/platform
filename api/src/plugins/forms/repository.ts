@@ -251,9 +251,11 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     prepare: (
       schema: FieldSchemaDefinition,
       client: PoolClient,
+      current?: FormDefinition,
     ) => Promise<readonly NormalizedFormAnswer[]>,
     completedDraftHash?: Buffer,
     completedDraftVersion?: string,
+    honeypot?: string,
   ): Promise<FormSubmissionReceipt> {
     return this.#runTransaction({ ...context.transactionContext, notificationDelivery: true }, async (client) => {
       await assertActive(client);
@@ -275,7 +277,8 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       assertStoredFormSchema(schema);
       const current = definition(row, schema);
       if (current.revision !== expectedRevision) throw new FormRevisionConflictError();
-      const answers = await prepare(schema, client);
+      if (current.spam_protection?.honeypot === true && (honeypot ?? '').trim() !== '') throw new InvalidFormInputError();
+      const answers = await prepare(schema, client, current);
       const confirmation = submissionConfirmation(current, answers);
       if (completedDraftHash) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${submitterId}`]);

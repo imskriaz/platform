@@ -3,9 +3,9 @@ import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { InvalidStoredFormError } from './errors.ts';
-import { confirmationInput, confirmationsInput, notificationsInput } from './validation.ts';
+import { confirmationInput, confirmationsInput, notificationsInput, spamProtectionInput } from './validation.ts';
 import { submissionSummaries } from './submission-summaries.ts';
-import type { FormConfirmation, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
+import type { FormConfirmation, FormConfirmationRule, FormDefinition, FormNotification, FormSpamProtection, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
 
 export type FormRow = {
   opens_at: Date | null;
@@ -23,6 +23,7 @@ export type FormRow = {
   confirmation_message: string;
   confirmation_config: string | null;
   notifications_config: string | null;
+  spam_protection_config?: string | null;
   submission_count: string;
   schema_updated_at: Date;
   created_at: Date;
@@ -128,6 +129,10 @@ export function formSelect(): string {
              SELECT meta.value_text FROM form_meta AS meta
              WHERE meta.form_id = form.id AND meta.meta_key = 'notifications_config' AND meta.value_kind = 'text'
            ) AS notifications_config,
+           (
+             SELECT meta.value_text FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'spam_protection_config' AND meta.value_kind = 'text'
+           ) AS spam_protection_config,
            (SELECT COUNT(*)::TEXT FROM (
              ${submissionSummaries('form.network_id', 'form.site_id', 'form.id')}
            ) AS submissions) AS submission_count,
@@ -173,6 +178,7 @@ export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDef
     ...(parseConfirmation(row.confirmation_config) ? { confirmation: parseConfirmation(row.confirmation_config) } : {}),
     ...(parseConfirmations(row.confirmation_config) ? { confirmations: parseConfirmations(row.confirmation_config) } : {}),
     ...(parseNotifications(row.notifications_config) ? { notifications: parseNotifications(row.notifications_config) } : {}),
+    ...(parseSpamProtection(row.spam_protection_config) ? { spam_protection: parseSpamProtection(row.spam_protection_config) } : {}),
   };
   return { ...summary, ...metadata, schema, revision: revisionFor({ ...stable, ...metadata, schema }) };
 }
@@ -205,6 +211,7 @@ export function formSummary(row: FormRow): FormSummary {
       ...(parseConfirmation(row.confirmation_config) ? { confirmation: parseConfirmation(row.confirmation_config) } : {}),
       ...(parseConfirmations(row.confirmation_config) ? { confirmations: parseConfirmations(row.confirmation_config) } : {}),
       ...(parseNotifications(row.notifications_config) ? { notifications: parseNotifications(row.notifications_config) } : {}),
+      ...(parseSpamProtection(row.spam_protection_config) ? { spam_protection: parseSpamProtection(row.spam_protection_config) } : {}),
       schema_updated_at: databaseTimestamp(row.schema_updated_at),
     }),
   };
@@ -222,10 +229,11 @@ export function matchesReplacement(current: FormDefinition, input: UpdateFormInp
     && JSON.stringify(current.confirmation ?? null) === JSON.stringify(input.confirmation ?? null)
     && JSON.stringify(current.confirmations ?? null) === JSON.stringify(input.confirmations ?? null)
     && JSON.stringify(current.notifications ?? null) === JSON.stringify(input.notifications ?? null)
+    && JSON.stringify(current.spam_protection ?? null) === JSON.stringify(input.spam_protection ?? null)
     && JSON.stringify(current.schema) === JSON.stringify(input.schema);
 }
 
-export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue' | 'retention_days'> {
+export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'spam_protection' | 'save_and_continue' | 'retention_days'> {
   return {
     description: '',
     save_and_continue: false,
@@ -234,6 +242,7 @@ export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit
     confirmation: { type: 'message', message: 'Your response has been received.' },
     confirmations: [],
     notifications: [],
+    spam_protection: { honeypot: false },
     retention_days: null,
   };
 }
@@ -242,7 +251,7 @@ export async function replaceFormMeta(
   client: PoolClient,
   tenant: TenantContext,
   formId: string,
-  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'save_and_continue' | 'retention_days'>,
+  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message' | 'confirmation' | 'confirmations' | 'notifications' | 'spam_protection' | 'save_and_continue' | 'retention_days'>,
 ): Promise<void> {
   await client.query(`
     INSERT INTO form_meta (network_id, site_id, form_id, meta_key, value_kind, value_boolean)
@@ -296,6 +305,20 @@ export async function replaceFormMeta(
         value_integer = NULL, value_decimal = NULL, value_boolean = NULL, value_timestamp = NULL, value_json = NULL
     `, [tenant.network_id, tenant.site_id, formId, JSON.stringify(input.notifications ?? [])]);
   }
+  {
+    await client.query(`
+      INSERT INTO form_meta (network_id, site_id, form_id, meta_key, value_kind, value_text)
+      VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, 'spam_protection_config', 'text', $4)
+      ON CONFLICT (form_id, meta_key) DO UPDATE SET value_kind = 'text', value_text = EXCLUDED.value_text,
+        value_integer = NULL, value_decimal = NULL, value_boolean = NULL, value_timestamp = NULL, value_json = NULL
+    `, [tenant.network_id, tenant.site_id, formId, JSON.stringify(input.spam_protection ?? { honeypot: false })]);
+  }
+}
+
+function parseSpamProtection(value: string | null | undefined): FormSpamProtection | undefined {
+  if (value === null || value === undefined) return undefined;
+  try { return spamProtectionInput(JSON.parse(value)); }
+  catch { throw new InvalidStoredFormError(); }
 }
 
 function parseConfirmation(value: string | null): FormConfirmation | undefined {

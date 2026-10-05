@@ -35,6 +35,13 @@ test('imports a bounded schema while preserving destination identity and revisio
   assert.equal(imported.schema.schema_key, destination.schema.schema_key);
 });
 
+test('portable definitions preserve honeypot spam protection', () => {
+  const source = { ...destination, spam_protection: { honeypot: true } };
+  const imported = importFormDefinition(exportFormDefinition(source), destination);
+  assert.deepEqual(imported.spam_protection, { honeypot: true });
+  assert.throws(() => importFormDefinition(JSON.stringify({ ...JSON.parse(exportFormDefinition(source)), spam_protection: { honeypot: 'yes' } }), destination));
+});
+
 test('schedule and total cap round trip, canonicalize offsets and reject malformed policies', () => {
   const source = { ...destination, opens_at: '0004-02-29T02:00:00+02:00', closes_at: '2026-12-01T00:00:00.000Z', response_limit: 1, retention_days: 30 };
   const file = JSON.parse(exportFormDefinition(source));

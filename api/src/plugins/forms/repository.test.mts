@@ -70,7 +70,7 @@ test('creates a draft with one default page and bounded default metadata', async
     key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [],
     step: { key: 'page_1_step', label: 'Page 1', sort_order: 0 },
   }]);
-  assert.equal(metaWrites, 6);
+  assert.equal(metaWrites, 7);
   assert.equal(created.status, 'draft');
 });
 

@@ -4961,3 +4961,9 @@ msgstr "{label}-এর পৃষ্ঠা"
 
 msgid "Not provided"
 msgstr "দেওয়া হয়নি"
+
+msgid "Enable honeypot spam protection"
+msgstr "হানিপট স্প্যাম সুরক্ষা চালু করুন"
+
+msgid "Adds a hidden website field and rejects automated responses that fill it."
+msgstr "একটি গোপন ওয়েবসাইট ক্ষেত্র যোগ করে এবং স্বয়ংক্রিয়ভাবে পূরণ করা উত্তর প্রত্যাখ্যান করে।"

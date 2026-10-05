@@ -422,6 +422,11 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
           }} />
         </div>
         <p className="text-sm text-[var(--text-secondary)] sm:col-span-4">{__('Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot.')}</p>
+        <label className="flex min-h-11 items-center gap-2 text-[13px] font-semibold sm:col-span-4">
+          <input type="checkbox" checked={draft.spam_protection?.honeypot === true} onChange={(event) => onChange({ ...draft, spam_protection: { honeypot: event.target.checked } })} />
+          {__('Enable honeypot spam protection')}
+        </label>
+        <p className="text-sm text-[var(--text-secondary)] sm:col-span-4">{__('Adds a hidden website field and rejects automated responses that fill it.')}</p>
         {!responsePolicyValid(draft) && <p role="alert" className="text-sm text-[var(--danger)] sm:col-span-4">{__('Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000. Retention must be a whole number from 1 to 3,650 days.')}</p>}
       </fieldset>
     </section>

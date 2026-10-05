@@ -398,3 +398,18 @@ placeholder settings are hidden. Search error descriptions reach the focused
 input. Empty static choice sets cannot publish; editable drafts remain allowed.
 No new providers/queue/storage or credentials. Finish the whole slice and audit
 failure paths before focused then full tests; no gate is accepted yet.
+
+## Active form spam protection slice
+
+Forms now persist an optional `spam_protection.honeypot` setting in typed form
+metadata, expose it in General settings and portable definition import/export,
+and send a bounded hidden website value from the respondent renderer. The
+repository checks the trap after reading the locked published definition and
+before validation, receipt reservation, answer persistence, audit, or
+notification delivery. OpenAPI/client contracts, Bangla catalog entries,
+Core/API/Web tests, and PostgreSQL acceptance cover the setting, malformed input,
+and zero-write rejection.
+
+Partial-entry administration, uploads/attachments, provider/add-on feeds and
+user-owned templates remain separate open slices; no process-local rate limiter
+or external provider was introduced.

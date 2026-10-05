@@ -5169,7 +5169,14 @@ components:
               type: array
               maxItems: 20
               items: {$ref: '#/components/schemas/FormNotification'}
+            spam_protection: {$ref: '#/components/schemas/FormSpamProtection'}
             schema: {$ref: '#/components/schemas/FormFieldSchema'}
+    FormSpamProtection:
+      type: object
+      additionalProperties: false
+      required: [honeypot]
+      properties:
+        honeypot: {type: boolean, description: 'Reject non-empty hidden website fields before creating a receipt or delivery.'}
     FormConfirmation:
       type: object
       additionalProperties: false
@@ -5318,6 +5325,7 @@ components:
           type: array
           maxItems: 20
           items: {$ref: '#/components/schemas/FormNotification'}
+        spam_protection: {$ref: '#/components/schemas/FormSpamProtection'}
         schema: {$ref: '#/components/schemas/FormFieldSchema'}
     FormAnswer:
       type: object
@@ -5346,6 +5354,7 @@ components:
       required: [revision, answers]
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        honeypot: {type: string, maxLength: 200, description: 'Hidden website field used by the optional honeypot spam control.'}
         answers:
           type: array
           minItems: 0

@@ -55,7 +55,10 @@ Current behavior and remaining gaps:
    response transaction, and replay does not enqueue again. Private delivery
    configuration is omitted from respondent definitions. Subjects and bodies
    support form/field merge tags from normalized answers. Attachments,
-   partial entries and spam controls remain open. Respondent preview now uses
+   partial entries remain open. Spam protection now supports a persisted,
+   opt-in honeypot trap that rejects filled hidden fields before receipt,
+   answer, audit, or notification writes; definition import/export preserves
+   the setting. Respondent preview now uses
    the shared renderer and field validation without durable submission/delivery.
 6. Responses now have an authorized detail view, bounded server-side search,
    pagination, and visible CSV export. The editor also supports bounded JSON

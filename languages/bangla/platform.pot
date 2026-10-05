@@ -272,6 +272,9 @@ msgstr ""
 msgid "Address {number}"
 msgstr ""
 
+msgid "Adds a hidden website field and rejects automated responses that fill it."
+msgstr ""
+
 msgid "Administration"
 msgstr ""
 
@@ -1335,6 +1338,9 @@ msgid "Enable a Site language before choosing categories."
 msgstr ""
 
 msgid "Enable auto-updates"
+msgstr ""
+
+msgid "Enable honeypot spam protection"
 msgstr ""
 
 msgid "Enable suggestions"

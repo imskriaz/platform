@@ -4107,7 +4107,12 @@ export interface components {
             confirmation?: components["schemas"]["FormConfirmation"];
             confirmations?: components["schemas"]["FormConfirmationRule"][];
             notifications?: components["schemas"]["FormNotification"][];
+            spam_protection?: components["schemas"]["FormSpamProtection"];
             schema: components["schemas"]["FormFieldSchema"];
+        };
+        FormSpamProtection: {
+            /** @description Reject non-empty hidden website fields before creating a receipt or delivery. */
+            honeypot: boolean;
         };
         FormConfirmation: {
             /** @enum {string} */
@@ -4199,6 +4204,7 @@ export interface components {
             confirmation?: components["schemas"]["FormConfirmation"];
             confirmations?: components["schemas"]["FormConfirmationRule"][];
             notifications?: components["schemas"]["FormNotification"][];
+            spam_protection?: components["schemas"]["FormSpamProtection"];
             schema: components["schemas"]["FormFieldSchema"];
         };
         FormAnswer: {
@@ -4215,6 +4221,8 @@ export interface components {
         };
         SubmitForm: {
             revision: string;
+            /** @description Hidden website field used by the optional honeypot spam control. */
+            honeypot?: string;
             answers: components["schemas"]["FormAnswer"][];
         };
         SaveFormDraft: {

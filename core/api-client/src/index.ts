@@ -142,6 +142,7 @@ export type FormConfirmation = Schemas['FormConfirmation'];
 export type FormConfirmationCondition = Schemas['FormConfirmationCondition'];
 export type FormConfirmationRule = Schemas['FormConfirmationRule'];
 export type FormNotification = Schemas['FormNotification'];
+export type FormSpamProtection = Schemas['FormSpamProtection'];
 export type FormPage = Schemas['FormPage'];
 export type CreateFormInput = Schemas['CreateForm'];
 export type FormTemplatePage = Schemas['FormTemplatePage'];

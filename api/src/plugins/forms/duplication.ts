@@ -20,6 +20,7 @@ export async function duplicateSavedForm(client:PoolClient, tenant:TenantContext
     opens_at: original.opens_at, closes_at: original.closes_at, response_limit: original.response_limit,
     save_and_continue:original.save_and_continue===true,description:original.description,
     retention_days:original.retention_days ?? null,
+    spam_protection: original.spam_protection ?? { honeypot: false },
     submit_label:original.submit_label,confirmation_message:original.confirmation_message,
     confirmation:original.confirmation,confirmations:original.confirmations,notifications:original.notifications,
     schema:{...original.schema,groups:independentGroups(original.schema.groups)},

@@ -219,6 +219,7 @@ export class FormsService {
       },
       typeof rawDraftToken === 'string' ? draftHash(rawDraftToken) : undefined,
       typeof rawDraftVersion === 'string' ? rawDraftVersion : undefined,
+      input.honeypot,
     );
     if (!receipt.replayed) await this.#notifySubmission(tenant, actor, receipt);
     return receipt;

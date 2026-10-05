@@ -50,6 +50,7 @@ export type FormNotification = {
   subject: string;
   body: string;
 };
+export type FormSpamProtection = { honeypot: boolean };
 
 export type FormDefinition = FormSummary & {
   opens_at: string | null;
@@ -65,6 +66,7 @@ export type FormDefinition = FormSummary & {
   confirmation?: FormConfirmation;
   confirmations?: FormConfirmationRule[];
   notifications?: FormNotification[];
+  spam_protection?: FormSpamProtection;
   schema: FieldSchemaDefinition;
 };
 
@@ -93,6 +95,7 @@ export type UpdateFormInput = {
   confirmation?: FormConfirmation;
   confirmations?: FormConfirmationRule[];
   notifications?: FormNotification[];
+  spam_protection?: FormSpamProtection;
   schema: FieldSchemaDefinition;
   revision: string;
 };
@@ -106,6 +109,7 @@ export type FormAnswerInput = {
 export type SubmitFormInput = {
   revision: string;
   answers: FormAnswerInput[];
+  honeypot?: string;
 };
 export type SaveFormDraftInput = SubmitFormInput;
 
@@ -307,9 +311,11 @@ export interface FormsRepositoryContract {
     prepare: (
       schema: FieldSchemaDefinition,
       client: PoolClient,
+      current?: FormDefinition,
     ) => Promise<readonly NormalizedFormAnswer[]>,
     completedDraftHash?: Buffer,
     completedDraftVersion?: string,
+    honeypot?: string,
   ): Promise<FormSubmissionReceipt>;
   saveDraft(
     tenant: TenantContext,

@@ -57,6 +57,7 @@ function RespondentForm({ formId }: { formId: string }) {
   const submissionAbort = useRef<AbortController | undefined>(undefined);
   const submissionBusy = useRef(false);
   const pendingSubmission = useRef<{ input: SubmitFormInput; idempotencyKey: string; draftToken?: string; draftVersion?: string; attempts: number } | undefined>(undefined);
+  const honeypot = useRef<HTMLInputElement>(null);
   const acceptReceipt = useCallback((receipt: SubmitFormResult, fromLookup: boolean) => {
     if (!mounted.current || receipt.submission_key !== receiptKey.current) return;
     receiptAbort.current?.abort();
@@ -424,7 +425,7 @@ function RespondentForm({ formId }: { formId: string }) {
             {submit.isPending
               ? __('Submitting…')
               : query.data.submit_label || __("Submit")}
-          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={unavailable || submit.isPending || draftPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}{submit.isPending && <Button type="button" variant="outline" onClick={() => submissionAbort.current?.abort()}>{__('Cancel')}</Button>}</>
+          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={unavailable || submit.isPending || draftPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}{submit.isPending && <Button type="button" variant="outline" onClick={() => submissionAbort.current?.abort()}>{__('Cancel')}</Button>}<input ref={honeypot} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden" /></>
         }
         onValuesChange={(nextValues) => {
           if (unavailable || submissionBusy.current || receiptPhase !== 'idle') return;
@@ -440,6 +441,7 @@ function RespondentForm({ formId }: { formId: string }) {
           const input = {
             revision: query.data!.revision,
             answers: prepared.answers,
+            ...(query.data!.spam_protection?.honeypot ? { honeypot: honeypot.current?.value ?? '' } : {}),
           };
           const fingerprint = JSON.stringify(input);
           if (!idempotency.current || idempotency.current.fingerprint !== fingerprint) idempotency.current = { fingerprint, key: crypto.randomUUID() };

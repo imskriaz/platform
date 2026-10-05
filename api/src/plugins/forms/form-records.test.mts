@@ -17,6 +17,14 @@ test('retention persists only bounded typed values and clears the row when disab
   assert.ok(writes.find((call) => call.sql.includes("'retention_days'"))?.sql.includes('DELETE FROM form_meta'));
 });
 
+test('honeypot protection persists as typed form metadata', async () => {
+  const writes: Array<{ sql: string; values: unknown[] }> = [];
+  const client = { query: async (sql: string, values: unknown[]) => { writes.push({ sql, values }); return { rows: [] }; } } as unknown as PoolClient;
+  await replaceFormMeta(client, { network_id: '3', site_id: '31' } as never, '7', { description: '', submit_label: 'Submit', confirmation_message: 'Received', spam_protection: { honeypot: true } });
+  const write = writes.find((call) => call.sql.includes("'spam_protection_config'"));
+  assert.equal(write?.values[3], JSON.stringify({ honeypot: true }));
+});
+
 test('conditional confirmation persistence retains the default redirect and ordered rules', async () => {
   let stored = '';
   const client = { query: async (sql: string, values: unknown[]) => {

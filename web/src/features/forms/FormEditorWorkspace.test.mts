@@ -37,6 +37,8 @@ test('uses the compact Gutenberg-style form work surface with connected views', 
   assert.match(source, /All conditions/);
   assert.match(source, /Any condition/);
   assert.match(source, /SettingsScreen/);
+  assert.match(source, /Enable honeypot spam protection/);
+  assert.match(source, /spam_protection: \{ honeypot: event\.target\.checked \}/);
   assert.match(source, /downloadFormDefinition/);
   assert.doesNotMatch(source, /value="build">Build/);
   assert.doesNotMatch(source, />Preview</);

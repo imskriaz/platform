@@ -5,7 +5,7 @@ import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
 import { formCreationCommandExpiry } from '@platform/api-client/form-creation-command';
 import { compileFormText } from './text-templates.ts';
 import { isFormStarterTemplateKey } from './starter-templates.ts';
-import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
+import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormSpamProtection, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 
 const MAXIMUM_INPUT_BYTES = 1_000_000;
 const MAXIMUM_ANSWERS = 500;
@@ -46,7 +46,7 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   const input = object(value);
   exactKeys(input, [
     'name', 'status', 'description', 'submit_label', 'save_and_continue',
-    'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'revision', 'schema',
+    'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'spam_protection', 'revision', 'schema',
     'opens_at', 'closes_at', 'response_limit',
     'retention_days',
   ]);
@@ -68,6 +68,7 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   const fields = new Set(flattenFields(schema.groups).filter((field) => !field.input.remove_field).map((field) => field.key));
   if (confirmations?.some((rule) => rule.conditions.some((condition) => !fields.has(condition.field_key)))) invalid();
   const notifications = input.notifications === undefined ? undefined : notificationsInput(input.notifications, fields);
+  const spamProtection = input.spam_protection === undefined ? undefined : spamProtectionInput(input.spam_protection);
   const confirmationMessage = boundedString(input.confirmation_message, 4_000, 1);
   for (const message of [confirmationMessage, ...(confirmation ? [confirmation.message] : []), ...(confirmations ?? []).map((rule) => rule.confirmation.message)]) validateFormText(message, fields);
   return {
@@ -84,9 +85,17 @@ export function updateFormInput(value: unknown): UpdateFormInput {
     ...(confirmation ? { confirmation } : {}),
     ...(confirmations ? { confirmations } : {}),
     ...(notifications ? { notifications } : {}),
+    ...(spamProtection ? { spam_protection: spamProtection } : {}),
     revision,
     schema,
   };
+}
+
+export function spamProtectionInput(value: unknown): FormSpamProtection {
+  const input = object(value);
+  exactKeys(input, ['honeypot']);
+  if (typeof input.honeypot !== 'boolean') invalid();
+  return { honeypot: input.honeypot };
 }
 
 export function formScheduleInstant(value: unknown): string | null {
@@ -199,7 +208,7 @@ function safeRedirectUrl(value: string): boolean {
 export function submitFormInput(value: unknown): SubmitFormInput {
   assertPayloadSize(value);
   const input = object(value);
-  exactKeys(input, ['revision', 'answers']);
+  exactKeys(input, ['revision', 'answers', 'honeypot']);
   const revision = boundedString(input.revision, 43, 43);
   if (!REVISION_PATTERN.test(revision)) invalid();
   if (!Array.isArray(input.answers) || input.answers.length > MAXIMUM_ANSWERS) invalid();
@@ -219,7 +228,8 @@ export function submitFormInput(value: unknown): SubmitFormInput {
     seen.add(identity);
     return { field_key: fieldKey, occurrence_path: occurrencePath, value: answer.value };
   });
-  return { revision, answers };
+  if (input.honeypot !== undefined && (typeof input.honeypot !== 'string' || input.honeypot.length > 200)) invalid();
+  return { revision, answers, ...(input.honeypot === undefined ? {} : { honeypot: input.honeypot }) };
 }
 
 export function submissionKey(value: unknown): string {

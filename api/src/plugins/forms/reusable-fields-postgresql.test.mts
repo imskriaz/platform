@@ -8,7 +8,7 @@ import { SiteFieldSchemaRepository } from '../../core/field/schema-repository.ts
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import type { TransactionContext } from '../../database/pool.ts';
 import { openPostgreSQLTestDatabase } from '../../database/postgresql-test-database.mts';
-import { FormDraftNotFoundError, FormNotFoundError, FormSubmissionConflictError, FormSubmissionNotFoundError } from './errors.ts';
+import { FormDraftNotFoundError, FormNotFoundError, FormSubmissionConflictError, FormSubmissionNotFoundError, InvalidFormInputError } from './errors.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import { submissionRequestFingerprint } from './submission-receipts.ts';
 import type { FormAnswerInput, FormsRequestContext, FormsTransactionRunner, NormalizedFormAnswer } from './types.ts';
@@ -54,7 +54,7 @@ test('PostgreSQL reusable month and searchable choices persist through schema, d
     const created = await repo.create(tenant, admin, { name: 'Reusable fields', command_key: createFormCreationCommandKey() }, permit);
     const month = createFieldDefinition({ key: 'started', label: 'Started', field_type: 'month', input: { required: true }, default: { type: 'custom', value: '0001-01' } });
     const choices = createFieldDefinition({ key: 'topics', label: 'Topics', field_type: 'checkbox', render_type: 'searchable_multiselect', options: { type: 'entries', entries: [{ value: 'work', label: 'Work' }, { value: 'study', label: 'Study' }] } });
-    const saved = await repo.replace(tenant, admin, created.id, { ...created, status: 'published', save_and_continue: true, schema: { ...created.schema, groups: [{ ...created.schema.groups[0]!, fields: [month, choices] }] } });
+    const saved = await repo.replace(tenant, admin, created.id, { ...created, status: 'published', save_and_continue: true, spam_protection: { honeypot: true }, schema: { ...created.schema, groups: [{ ...created.schema.groups[0]!, fields: [month, choices] }] } });
     const restored = await repo.get(tenant, admin, created.id);
     assert.deepEqual(restored.schema, saved.schema);
     const fields = flattenFields(restored.schema.groups);
@@ -83,6 +83,8 @@ test('PostgreSQL reusable month and searchable choices persist through schema, d
       audit: (await connection.query('SELECT id FROM form_submission_audit WHERE form_id=$1', [saved.id])).rowCount,
     }));
     const initial = await counts();
+    await assert.rejects(repo.submit(tenant, request, saved.id, randomUUID(), definition.revision, fingerprintFor(definition.revision, answers), permit, prepare, undefined, undefined, 'filled-by-bot'), InvalidFormInputError);
+    assert.deepEqual(await counts(), initial);
     for (const invalid of ['2024-13', '0000-01', '10000-01', '2024-01-01', ['unknown'], ['work', 'work']]) {
       const badAnswers = typeof invalid === 'string' ? [{ ...answers[0]!, value: invalid }, answers[1]!] : [answers[0]!, { ...answers[1]!, value: invalid }];
       const badPrepare = async (schema: FieldSchemaDefinition) => { processFieldSubmission(schema, badAnswers); return stored; };
@@ -119,4 +121,8 @@ test('PostgreSQL reusable month and searchable choices persist through schema, d
 
 async function authority(client: Client, context: TransactionContext) {
   await client.query("SELECT set_config('app.is_platform_admin',$1,true),set_config('app.is_network_admin',$2,true),set_config('app.is_site_admin',$3,true),set_config('app.network_id',$4,true),set_config('app.site_id',$5,true),set_config('app.user_id',$6,true),set_config('app.task_worker',$7,true)", [String(context.platformAdmin ?? false), String(context.networkAdmin ?? false), String(context.siteAdmin ?? false), context.networkId ?? '', context.siteId ?? '', context.userId ?? '', String(context.taskWorker ?? false)]);
+}
+
+function fingerprintFor(revision: string, answers: FormAnswerInput[]): string {
+  return submissionRequestFingerprint({ revision, answers });
 }

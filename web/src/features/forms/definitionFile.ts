@@ -1,5 +1,5 @@
 import { flattenFields, validateFieldSchemaDefinition, type FieldGroupDefinition } from '@platform/field';
-import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification } from './types';
+import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification, FormSpamProtection } from './types';
 import { compileFormTextTemplate } from './templateModel';
 import { normalizeMailRecipient, validateNotificationText } from '@platform/extensions/notification-validation';
 
@@ -28,6 +28,7 @@ export function exportFormDefinition(form: FormDefinition): string {
     confirmation: form.confirmation,
     confirmations: form.confirmations,
     notifications: form.notifications,
+    spam_protection: form.spam_protection,
     schema: { ...form.schema, groups: portableGroups(form.schema.groups as FieldGroupDefinition[]) },
   }, null, 2);
 }
@@ -36,7 +37,7 @@ export function exportFormDefinition(form: FormDefinition): string {
 export function importFormDefinition(text: string, destination: FormDefinition): FormDefinition {
   if (new TextEncoder().encode(text).byteLength > maximumDefinitionFileBytes) throw new Error('Invalid definition');
   const file = record(JSON.parse(text));
-  if (file.version !== 2 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'opens_at', 'closes_at', 'response_limit', 'retention_days', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
+  if (file.version !== 2 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'opens_at', 'closes_at', 'response_limit', 'retention_days', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'spam_protection', 'schema'].includes(key))) throw new Error('Invalid definition');
   return validateFormDefinitionContent(file, destination);
 }
 
@@ -46,6 +47,7 @@ export function validateFormDefinitionContent(file: Record<string, unknown>, des
   if (file.save_and_continue !== undefined && typeof file.save_and_continue !== 'boolean') throw new Error('Invalid definition');
   const schema = validateFieldSchemaDefinition(file.schema, { contextKey: 'form' });
   const notifications = file.notifications === undefined ? [] : notificationDefinitions(file.notifications);
+  const spamProtection = file.spam_protection === undefined ? { honeypot: false } : spamProtectionDefinition(file.spam_protection);
   const confirmationMessage = string(file.confirmation_message, 4_000, 1);
   const confirmation = file.confirmation === undefined
     ? { type: 'message' as const, message: confirmationMessage }
@@ -66,8 +68,15 @@ export function validateFormDefinitionContent(file: Record<string, unknown>, des
     confirmation,
     confirmations,
     notifications,
+    spam_protection: spamProtection,
     schema: { ...destination.schema, groups: portableGroups(schema.groups) },
   };
+}
+
+function spamProtectionDefinition(value: unknown): FormSpamProtection {
+  const item = record(value);
+  if (Object.keys(item).some((key) => key !== 'honeypot') || typeof item.honeypot !== 'boolean') throw new Error('Invalid spam protection');
+  return { honeypot: item.honeypot };
 }
 
 /** Public schemas omit hidden fields; their admission settings remain complete. */

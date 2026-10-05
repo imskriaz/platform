@@ -32,6 +32,14 @@ test('validates merge tags against surviving fields in every message surface', (
   assert.throws(() => updateFormInput({ ...base, confirmation_message: '{{ field("name") }}', schema: { ...base.schema, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [createFieldDefinition({ key: 'name', label: 'Name', input: { remove_field: true } })] })] } }), InvalidFormInputError);
 });
 
+test('validates the bounded honeypot setting and submission trap value', () => {
+  const base = { opens_at: null, closes_at: null, response_limit: null, name: 'Spam', status: 'draft', description: '', submit_label: 'Submit', confirmation_message: 'Received.', revision, schema: { context_key: 'form', schema_key: 'spam', revision, groups: [] } };
+  assert.deepEqual(updateFormInput({ ...base, spam_protection: { honeypot: true } }).spam_protection, { honeypot: true });
+  assert.throws(() => updateFormInput({ ...base, spam_protection: { honeypot: 'yes' } }), InvalidFormInputError);
+  assert.deepEqual(submitFormInput({ revision, answers: [], honeypot: 'bot' }).honeypot, 'bot');
+  assert.throws(() => submitFormInput({ revision, answers: [], honeypot: 'x'.repeat(201) }), InvalidFormInputError);
+});
+
 test('creates a Form from a required native command and normalized bounded name', () => {
   const command_key=createFormCreationCommandKey();
   assert.deepEqual(createFormInput({ name: 'Event registration',command_key }), {
