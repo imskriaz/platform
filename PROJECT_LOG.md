@@ -413,3 +413,8 @@ and zero-write rejection.
 Partial-entry administration, uploads/attachments, provider/add-on feeds and
 user-owned templates remain separate open slices; no process-local rate limiter
 or external provider was introduced.
+
+The HTTP cutover now admits the persisted `spam_protection` admin setting and
+the respondent `honeypot` value through the strict request boundaries. Focused
+public/admin route checks and the full API regression pass; the long-running
+dev server must be restarted before browser smoke can observe the route change.
