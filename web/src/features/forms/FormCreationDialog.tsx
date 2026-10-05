@@ -1,0 +1,151 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@platform/ui';
+import { createFormCreationCommandKey, formCreationCommandPolicy } from '@platform/api-client/form-creation-command';
+import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
+import { createForm, FormApiError, getAdminFormCreation } from './api';
+import { formQueryKeys } from './hooks';
+import { formCreationFragment, pendingFormCreation } from './creationRecovery';
+
+type CreationError = '' | 'storage' | 'clear' | 'forbidden' | 'conflict' | 'capacity' | 'unconfirmed' | 'uncertain';
+
+export function FormCreationDialog({ open, onOpenChange, onCreated }: {
+  open: boolean; onOpenChange: (open: boolean) => void; onCreated: (formId: string) => void | Promise<void>;
+}) {
+  const __ = useAdminTranslations();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState('');
+  const [commandKey, setCommandKey] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const [pending, setPending] = useState<'create' | 'lookup' | null>(null);
+  const [error, setError] = useState<CreationError>('');
+  const intent = useRef<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+  const callbacks = useRef({ onOpenChange, onCreated });
+  callbacks.current = { onOpenChange, onCreated };
+  const restoreLookup = useRef<(key: string) => Promise<void>>(async () => {});
+
+  const preserve = (key: string | null) => {
+    const url = new URL(window.location.href);
+    url.hash = formCreationFragment(url.hash, key);
+    window.history.replaceState(window.history.state, '', url);
+    setCommandKey(key);
+    setInvalid(false);
+  };
+  const run = async (kind: 'create' | 'lookup', existingKey: string | null) => {
+    if (abort.current || (kind === 'create' && invalid)) return;
+    const normalizedName = intent.current ?? name.trim();
+    if (kind === 'create' && !normalizedName) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    setPending(kind);
+    setError('');
+    let dispatched = false;
+    let key: string | null = existingKey;
+    const deadline = window.setTimeout(() => controller.abort(), formCreationCommandPolicy.requestTimeoutMs);
+    try {
+      key ??= createFormCreationCommandKey();
+      if (kind === 'create') preserve(key);
+      else if (pendingFormCreation(window.location.hash) !== key) return;
+      dispatched = true;
+      if (kind === 'create') { intent.current = normalizedName; setName(normalizedName); }
+      const form = kind === 'create'
+        ? await createForm({ command_key: key, name: normalizedName }, controller.signal)
+        : await getAdminFormCreation(key, controller.signal);
+      if (!mounted.current || abort.current !== controller || controller.signal.aborted || pendingFormCreation(window.location.hash) !== key) return;
+      queryClient.setQueryData(formQueryKeys.adminDetail(form.id), form);
+      void queryClient.invalidateQueries({ queryKey: formQueryKeys.adminLists });
+      await callbacks.current.onCreated(form.id);
+      if (mounted.current) callbacks.current.onOpenChange(false);
+    } catch (failure) {
+      if (!mounted.current || abort.current !== controller || (dispatched && pendingFormCreation(window.location.hash) !== key)) return;
+      setError(!dispatched ? 'storage'
+        : failure instanceof FormApiError && failure.status === 403 ? 'forbidden'
+        : failure instanceof FormApiError && failure.status === 409 ? 'conflict'
+        : failure instanceof FormApiError && failure.status === 429 ? 'capacity'
+        : kind === 'lookup' && failure instanceof FormApiError && failure.status === 404 ? 'unconfirmed' : 'uncertain');
+    } finally {
+      window.clearTimeout(deadline);
+      if (abort.current === controller) {
+        abort.current = null;
+        if (mounted.current) setPending(null);
+      }
+    }
+  };
+  restoreLookup.current = (key) => run('lookup', key);
+  useEffect(() => {
+    mounted.current = true;
+    const restore = () => {
+      abort.current?.abort();
+      abort.current = null;
+      setPending(null);
+      setError('');
+      intent.current = null;
+      setName('');
+      const key = pendingFormCreation(window.location.hash);
+      const malformed = !key && new URLSearchParams(window.location.hash.slice(1)).has('form-create');
+      setCommandKey(key);
+      setInvalid(malformed);
+      if (key || malformed) callbacks.current.onOpenChange(true);
+      if (key) void restoreLookup.current(key);
+    };
+    restore();
+    window.addEventListener('popstate', restore);
+    window.addEventListener('hashchange', restore);
+    return () => {
+      mounted.current = false;
+      abort.current?.abort();
+      abort.current = null;
+      window.removeEventListener('popstate', restore);
+      window.removeEventListener('hashchange', restore);
+    };
+  }, [location.key]);
+  const close = () => {
+    if (pending) return;
+    onOpenChange(false);
+    if (!commandKey && !invalid) { setName(''); setError(''); }
+  };
+  const recovering = !!commandKey || invalid;
+  return <Dialog open={open} onOpenChange={(next) => next ? onOpenChange(true) : close()}>
+    <DialogContent closeDisabled={!!pending}>
+      <DialogHeader><DialogTitle>{__(recovering ? 'Recover form creation' : 'Create form')}</DialogTitle><DialogDescription>{__(recovering
+        ? 'Check whether the form was created, or retry with its original name. Dismissing this request can leave a form in the list.'
+        : 'Name the form now. Fields and settings come next.')}</DialogDescription></DialogHeader>
+      <DialogBody>
+        {invalid && <p role="alert" className="mb-4">{__('The creation recovery address is invalid. Check the forms list before starting another form.')}</p>}
+        {error && <p className="mb-4 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{creationErrorMessage(error, __)}</p>}
+        <form onSubmit={(event) => { event.preventDefault(); void run('create', commandKey); }}>
+          <label htmlFor="create-form-name" className="block text-[13px] font-semibold text-[var(--text-primary)]">{__(recovering ? 'Original name' : 'Name')} <span aria-hidden="true">*</span></label>
+          <Input id="create-form-name" autoFocus required maxLength={200} value={name} readOnly={intent.current !== null} disabled={!!pending || invalid} className="mt-1 h-11 rounded-[2px] sm:h-10" onChange={(event) => setName(event.target.value)} />
+          <DialogFooter className="sm:flex-wrap">
+            {pending ? <Button type="button" variant="outline" onClick={() => abort.current?.abort()}>{__('Cancel request')}</Button>
+              : <Button type="button" variant="outline" onClick={close}>{__('Close')}</Button>}
+            {recovering && <Button type="button" variant="outline" disabled={!!pending} onClick={() => {
+              try { preserve(null); intent.current = null; setName(''); setError(''); onOpenChange(false); }
+              catch { setError('clear'); }
+            }}>{__('Dismiss request')}</Button>}
+            {recovering && <Button type="button" variant="outline" disabled={!!pending || invalid} onClick={() => { if (commandKey) void run('lookup', commandKey); }}>{__('Check again')}</Button>}
+            <Button type="submit" disabled={!!pending || invalid || !name.trim()}>{__(pending === 'lookup' ? 'Checking…' : pending === 'create' ? 'Creating…' : recovering ? 'Retry creation' : 'Create form')}</Button>
+          </DialogFooter>
+        </form>
+      </DialogBody>
+    </DialogContent>
+  </Dialog>;
+}
+
+function creationErrorMessage(error: CreationError, __: ReturnType<typeof useAdminTranslations>): string {
+  switch (error) {
+    case 'storage': return __('The recovery address could not be saved. No form was requested.');
+    case 'clear': return __('The recovery address could not be cleared.');
+    case 'forbidden': return __('Your access changed before the form could be recovered.');
+    case 'conflict': return __('This creation request expired or its original name does not match. Check the forms list.');
+    case 'capacity': return __('Too many recent forms. Retry this request later.');
+    case 'unconfirmed': return __('Creation is not confirmed. Retry with the original name to recover the same request.');
+    default: return __('The form may already exist. Check again or retry with the original name.');
+  }
+}

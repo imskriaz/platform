@@ -2,7 +2,7 @@ import { normalizeNotification } from '../../core/channels/validation.ts';
 import { flattenFields, validateFieldSchemaDefinition, type FieldSchemaDefinition } from '@platform/field';
 import { InvalidFormInputError } from './errors.ts';
 import { formDraftExpiry } from '@platform/api-client/form-draft-policy';
-import { formDuplicationCommandExpiry } from '@platform/api-client/form-duplication-command';
+import { formCreationCommandExpiry } from '@platform/api-client/form-creation-command';
 import { compileFormText } from './text-templates.ts';
 import { formConfirmationConditionOperators, formConfirmationTypes, formStatuses, type CreateFormInput, type FormConfirmation, type FormConfirmationCondition, type FormConfirmationRule, type FormNotification, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 
@@ -13,11 +13,14 @@ export function duplicateFormInput(value: unknown): {command_key:string} {
   assertPayloadSize(value);
   const input = object(value);
   exactKeys(input,['command_key']);
-  const key = input.command_key;
+  return {command_key:formCreationCommandKey(input.command_key)};
+}
+
+export function formCreationCommandKey(key:unknown):string {
   // Validate syntax here; the transaction's database clock rejects expired or
   // future commands with409, including after recovery metadata was pruned.
-  if (typeof key !== 'string' || formDuplicationCommandExpiry(key,Number.parseInt(key.slice(0,13).replace('-',''),16)) === null) invalid();
-  return {command_key:key};
+  if (typeof key !== 'string' || formCreationCommandExpiry(key,Number.parseInt(key.slice(0,13).replace('-',''),16)) === null) invalid();
+  return key;
 }
 const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const POSITIVE_ID_PATTERN = /^[1-9][0-9]{0,18}$/u;
@@ -27,9 +30,10 @@ const OCCURRENCE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 export function createFormInput(value: unknown): CreateFormInput {
   assertPayloadSize(value);
   const input = object(value);
-  exactKeys(input, ['name']);
+  exactKeys(input, ['name','command_key']);
   return {
-    name: boundedTrimmedString(input.name, 200),
+    name: boundedTrimmedString(typeof input.name==='string'?input.name.trim():input.name, 200),
+    command_key: formCreationCommandKey(input.command_key),
   };
 }
 

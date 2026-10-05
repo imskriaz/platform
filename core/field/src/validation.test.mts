@@ -38,6 +38,17 @@ test('accepts a direct custom default without unrelated option entries', () => {
   assert.deepEqual(validateFieldSchemaDefinition(definition), definition);
 });
 
+test('browser validation enforces UTF8 payload bounds without Node globals', () => {
+  const original = globalThis.Buffer;
+  try {
+    Object.defineProperty(globalThis, 'Buffer', { configurable: true, writable: true, value: undefined });
+    const definition = schema([]);
+    assert.deepEqual(validateFieldSchemaDefinition(definition), definition);
+    assert.throws(() => validateFieldSchemaDefinition({ ...definition, oversized: '😀'.repeat(250_001) }), /payload is invalid/u);
+    assert.throws(() => validateFieldSchemaDefinition(undefined), InvalidFieldSchemaError);
+  } finally { globalThis.Buffer = original; }
+});
+
 test('rejects inert conditions and missing field references', () => {
   assert.throws(() => validateFieldSchemaDefinition(schema([field('name', {
     conditions: [{ key: 'invalid', match: 'all', rules: [], impacts: [] }],

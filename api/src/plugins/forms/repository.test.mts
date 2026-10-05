@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createFormCreationCommandKey } from '@platform/api-client/form-creation-command';
 import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient, QueryResult } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
@@ -53,11 +54,17 @@ test('creates a draft with one default page and bounded default metadata', async
       metaWrites += 1;
       return rows([]);
     }
+    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+    if (sql.includes('clock_timestamp())*1000')) return rows([{now_ms:String(Date.now())}]);
+    if (sql.includes('SELECT command_action,request_fingerprint')) return rows([]);
+    if (sql.includes('DELETE FROM form_creation_command')) return rows([]);
+    if (sql.includes('COUNT(*)::TEXT AS total FROM form_creation_command')) return rows([{total:'0'}]);
+    if (sql.includes('INSERT INTO form_creation_command')) return rows([{command_key:'accepted'}]);
     if (sql.includes('FROM form')) return rows([{ ...formRow, status: 'draft' }]);
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const repository = new PostgreSQLFormsRepository(store, runner(client));
-  const created = await repository.create(tenant, context, { name: 'Example' });
+  const created = await repository.create(tenant, context, { name: 'Example',command_key:createFormCreationCommandKey() },async()=>undefined);
   assert.deepEqual(groups, [{
     key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [],
     step: { key: 'page_1_step', label: 'Page 1', sort_order: 0 },

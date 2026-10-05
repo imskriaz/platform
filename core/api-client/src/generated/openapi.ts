@@ -869,6 +869,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/forms/creations/{commandKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminFormCreation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/forms/{formId}/duplicate": {
         parameters: {
             query?: never;
@@ -4090,6 +4106,12 @@ export interface components {
             page: components["schemas"]["PageInfo"];
         };
         CreateForm: {
+            /**
+             * Format: uuid
+             * @description Owner-bound UUIDv7 identity with an immutable 24-hour deadline. Retry the same key and normalized name to recover the accepted Form; changing intent conflicts.
+             */
+            command_key: string;
+            /** @description Trimmed before validation and command fingerprinting. */
             name: string;
         };
         UpdateForm: {
@@ -7795,8 +7817,37 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Draft Form created. */
+            /** @description Draft Form created atomically or the current authorized destination recovered for the same owner command and normalized name. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDefinition"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminFormCreation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commandKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized destination of an accepted owner-bound creation command; no creation occurs during lookup. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,4 +1,5 @@
 import { notificationsInput } from './validation.ts';
+import { createFormCreationCommandKey } from '@platform/api-client/form-creation-command';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFieldDefinition, createFieldGroupDefinition } from '@platform/field';
@@ -31,12 +32,15 @@ test('validates merge tags against surviving fields in every message surface', (
   assert.throws(() => updateFormInput({ ...base, confirmation_message: '{{ field("name") }}', schema: { ...base.schema, groups: [createFieldGroupDefinition({ key: 'page', label: 'Page', fields: [createFieldDefinition({ key: 'name', label: 'Name', input: { remove_field: true } })] })] } }), InvalidFormInputError);
 });
 
-test('creates a Form from only its bounded name', () => {
-  assert.deepEqual(createFormInput({ name: 'Event registration' }), {
+test('creates a Form from a required native command and normalized bounded name', () => {
+  const command_key=createFormCreationCommandKey();
+  assert.deepEqual(createFormInput({ name: 'Event registration',command_key }), {
     name: 'Event registration',
+    command_key,
   });
-  assert.throws(() => createFormInput({ name: ' Event registration' }), InvalidFormInputError);
-  assert.throws(() => createFormInput({ name: 'Event registration', form_type: 'pdf' }), InvalidFormInputError);
+  assert.deepEqual(createFormInput({name:' Event registration ',command_key}),{name:'Event registration',command_key});
+  assert.throws(()=>createFormInput({name:'Event registration'}),InvalidFormInputError);
+  assert.throws(() => createFormInput({ name: 'Event registration',command_key, form_type: 'pdf' }), InvalidFormInputError);
 });
 
 test('validates the complete revisioned Form replacement contract', () => {

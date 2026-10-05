@@ -929,7 +929,32 @@ paths:
             schema: {$ref: '#/components/schemas/CreateForm'}
       responses:
         '201':
-          description: Draft Form created.
+          description: Draft Form created atomically or the current authorized destination recovered for the same owner command and normalized name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDefinition'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/creations/{commandKey}:
+    get:
+      operationId: getAdminFormCreation
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: commandKey
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'
+      responses:
+        '200':
+          description: Current authorized destination of an accepted owner-bound creation command; no creation occurs during lookup.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FormDefinition'}
@@ -5163,9 +5188,14 @@ components:
     CreateForm:
       type: object
       additionalProperties: false
-      required: [name]
+      required: [command_key, name]
       properties:
-        name: {type: string, minLength: 1, maxLength: 200}
+        command_key:
+          type: string
+          format: uuid
+          pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'
+          description: 'Owner-bound UUIDv7 identity with an immutable 24-hour deadline. Retry the same key and normalized name to recover the accepted Form; changing intent conflicts.'
+        name: {type: string, minLength: 1, maxLength: 200, description: 'Trimmed before validation and command fingerprinting.'}
     UpdateForm:
       type: object
       additionalProperties: false

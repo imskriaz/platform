@@ -428,6 +428,9 @@ msgstr ""
 msgid "Cancel change"
 msgstr ""
 
+msgid "Cancel request"
+msgstr ""
+
 msgid "Cancelled"
 msgstr ""
 
@@ -512,6 +515,9 @@ msgstr ""
 msgid "Check the settings and try again."
 msgstr ""
 
+msgid "Check whether the form was created, or retry with its original name. Dismissing this request can leave a form in the list."
+msgstr ""
+
 msgid "Check your fields and confirmation settings, then try again."
 msgstr ""
 
@@ -519,6 +525,9 @@ msgid "Checking available languages"
 msgstr ""
 
 msgid "Checking your response…"
+msgstr ""
+
+msgid "Checking…"
 msgstr ""
 
 msgid "Choose"
@@ -804,6 +813,9 @@ msgid "Creating draft…"
 msgstr ""
 
 msgid "Creating…"
+msgstr ""
+
+msgid "Creation is not confirmed. Retry with the original name to recover the same request."
 msgstr ""
 
 msgid "Credential action"
@@ -2185,6 +2197,9 @@ msgstr ""
 msgid "Original assets are stored once. Fixed thumbnail sizes are unavailable until an image-derivative provider is active."
 msgstr ""
 
+msgid "Original name"
+msgstr ""
+
 msgid "Overview"
 msgstr ""
 
@@ -2545,6 +2560,9 @@ msgstr ""
 msgid "Recover form copy"
 msgstr ""
 
+msgid "Recover form creation"
+msgstr ""
+
 msgid "Redirect"
 msgstr ""
 
@@ -2690,6 +2708,9 @@ msgid "Retry continues a failed task. Replay creates a new task from the origina
 msgstr ""
 
 msgid "Retry copy"
+msgstr ""
+
+msgid "Retry creation"
 msgstr ""
 
 msgid "Retry original request"
@@ -3349,6 +3370,9 @@ msgstr ""
 msgid "The copy recovery address is invalid. Check the forms list before starting another copy."
 msgstr ""
 
+msgid "The creation recovery address is invalid. Check the forms list before starting another form."
+msgstr ""
+
 msgid "The current Site Icon is also used as this Site’s favicon. A Network’s icon is derived from its root Site Icon. Change it from this Site’s Settings and Media Library."
 msgstr ""
 
@@ -3368,6 +3392,9 @@ msgid "The extension screen could not be loaded."
 msgstr ""
 
 msgid "The form could not be duplicated. Try again."
+msgstr ""
+
+msgid "The form may already exist. Check again or retry with the original name."
 msgstr ""
 
 msgid "The form will accept responses wherever it is embedded."
@@ -3401,6 +3428,9 @@ msgid "The recovery address could not be cleared."
 msgstr ""
 
 msgid "The recovery address could not be saved. No copy was requested."
+msgstr ""
+
+msgid "The recovery address could not be saved. No form was requested."
 msgstr ""
 
 msgid "The recovery command has expired."
@@ -3473,6 +3503,9 @@ msgid "This comment changed elsewhere or could not be saved. Copy your draft, re
 msgstr ""
 
 msgid "This copy request expired or conflicts with an earlier request."
+msgstr ""
+
+msgid "This creation request expired or its original name does not match. Check the forms list."
 msgstr ""
 
 msgid "This destination does not belong to Network administration."
@@ -3548,6 +3581,9 @@ msgid "Title"
 msgstr ""
 
 msgid "Too many recent copies. Retry this request later."
+msgstr ""
+
+msgid "Too many recent forms. Retry this request later."
 msgstr ""
 
 msgid "Top level"
@@ -3878,6 +3914,9 @@ msgid "Your Site administration access changed before these settings could be sa
 msgstr ""
 
 msgid "Your access changed before the copy could be recovered."
+msgstr ""
+
+msgid "Your access changed before the form could be recovered."
 msgstr ""
 
 msgid "Your access changed before these settings could be saved."

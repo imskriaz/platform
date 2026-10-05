@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { duplicateForm, FormApiError, getFormReceipt, submitForm } from './api';
+import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormReceipt, submitForm } from './api';
 
 test('receipt transport is owner lookup only, preserves identity and rejects incomplete or unsafe confirmations', async () => {
   const original = globalThis.fetch;
@@ -32,7 +32,7 @@ test('receipt transport is owner lookup only, preserves identity and rejects inc
 test('atomic copy transport preserves command identity and rejects partial replies', async () => {
   const original = globalThis.fetch;
   const commandKey = '019abcde-0000-7000-8000-000000000000';
-  const form = { id: '8', revision: 'A_-'.repeat(14) + 'A', status: 'draft', name: 'Copy', schema: { groups: [] } };
+  const form = { id: '8', revision: 'A_-'.repeat(14) + 'A', status: 'draft', name: 'Copy', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
   let reply: unknown = form;
   const controller = new AbortController();
   globalThis.fetch = async (url, init) => {
@@ -44,9 +44,36 @@ test('atomic copy transport preserves command identity and rejects partial repli
   };
   try {
     assert.deepEqual(await duplicateForm('7', commandKey, controller.signal), form);
-    for (const invalid of [null, {}, { ...form, id: '7' }, { ...form, revision: undefined }, { ...form, schema: null }]) {
+    for (const invalid of [null, {}, { ...form, id: '7' }, { ...form, revision: undefined }, { ...form, schema: null }, { ...form, submit_label: undefined }, { ...form, confirmation_message: undefined }]) {
       reply = invalid;
       await assert.rejects(duplicateForm('7', commandKey, controller.signal), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
+    }
+  } finally { globalThis.fetch = original; }
+});
+
+test('creation transport uses one command and read-only recovery, retaining partial replies as uncertain', async () => {
+  const original = globalThis.fetch;
+  const commandKey = '019abcde-0000-7000-8000-000000000000';
+  const form = { id: '8', revision: 'A'.repeat(43), status: 'draft', name: 'New form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form', schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  let reply: unknown = form;
+  const requests: { url: string; method: string; body: unknown }[] = [];
+  const controller = new AbortController();
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null });
+    assert.ok(init?.signal);
+    return new Response(JSON.stringify(reply), { status: init?.method === 'POST' ? 201 : 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    assert.deepEqual(await createForm({ command_key: commandKey, name: 'New form' }, controller.signal), form);
+    assert.deepEqual(await getAdminFormCreation(commandKey, controller.signal), form);
+    assert.deepEqual(requests, [
+      { url: '/api/v1/admin/forms', method: 'POST', body: { command_key: commandKey, name: 'New form' } },
+      { url: `/api/v1/admin/forms/creations/${commandKey}`, method: 'GET', body: null },
+    ]);
+    for (const invalid of [null, {}, { ...form, id: '0' }, { ...form, revision: '' }, { ...form, schema: {} }, { ...form, description: undefined }, { ...form, confirmations: [{ key: 'bad' }] }, { ...form, notifications: [{}] }, { ...form, schema: { ...form.schema, groups: [{}] } }]) {
+      reply = invalid;
+      await assert.rejects(createForm({ command_key: commandKey, name: 'New form' }, controller.signal), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
+      await assert.rejects(getAdminFormCreation(commandKey, controller.signal), (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
     }
   } finally { globalThis.fetch = original; }
 });

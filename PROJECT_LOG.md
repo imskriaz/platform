@@ -4,6 +4,30 @@ Read the documentation index, then the owning guide. Root owns final acceptance
 and publication. Prior milestone ownership is handed back; active claims below
 own further edits. Completed history remains in Git.
 
+## Verified creation recovery slice
+
+All claims handed back; root owns publication and the remaining Forms goal.
+Migration91 preserves accepted duplication receipts and unifies create/copy
+commands, owner admission, immutable24h expiry and bounded pruning. Ordinary
+POST requires command/name; owner GET rechecks current access without writing.
+Names remain transient; reload/Back fence stale reads, and uncertain lookup,
+offline, partial reply, cancellation and deadline retain the original identity.
+History failure prevents dispatch; reconnect never writes. Schema/metadata/
+receipt/permission failures roll back together, and deleted destinations cannot
+recreate. Full editor content and Core schema validation reject partial replies.
+Core payload sizing uses TextEncoder, fixing browser recovery and definition
+import. Unicode import survives save/reload while preserving form identity.
+Focused84, composed PostgreSQL7 and full PostgreSQL1195 pass without skips.
+Root68, workspace API1155 (36 environment skips) and Web443 pass. Types/lint/build,
+client drift, catalog coverage, migration91 smoke, query plans and OpenAPI219/219
+pass. Creation9, copy7 and import/save/reload browser flows pass;24 inspected views
+cover four widths, keyboard and overflow, with no unexpected runtime errors.
+Ignored evidence remains under output/playwright; owned zero-response forms
+200–213 are archived. No saved browser auth or accepted-response deletion.
+Performance400 requests all200 and /ready,/api/v1/info,/login all200.
+Remaining: compact page/settings navigation polish and the broader inventory in
+29-FORM_BUILDER_PLAN.md; the goal remains active.
+
 ## Verified duplication recovery slice
 
 All agent claims handed back; root owns acceptance and publication. Atomic copies
@@ -25,7 +49,7 @@ deadline/cancel, malformed identity, history failure and no duplicate creation.
 No unexpected runtime errors or document overflow. Evidence stays ignored under
 output/playwright; owned forms108/109/124/125 are archived with zero responses.
 Performance400 requests all200 and all three readiness probes pass.
-Ordinary blank-form creation recovery and the broader Forms inventory remain open.
+The broader Forms inventory remains open.
 
 ## Verified empty-response slice
 

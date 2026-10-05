@@ -7,7 +7,6 @@ import {
   type UseMutationOptions,
 } from '@tanstack/react-query';
 import {
-  createForm,
   getAdminForm,
   getPublicForm,
   listForms,
@@ -17,7 +16,6 @@ import {
   updateForm,
 } from './api';
 import type {
-  CreateFormInput,
   FormDefinition,
   FormListQuery,
   FormSubmissionPage,
@@ -43,21 +41,6 @@ export function useAdminForms(query: FormListQuery, options: { enabled?: boolean
     queryKey: formQueryKeys.adminList(query),
     queryFn: ({ signal }) => listForms(query, signal),
     enabled: options.enabled,
-  });
-}
-
-export function useCreateForm(
-  options: Pick<UseMutationOptions<FormDefinition, Error, CreateFormInput>, 'onSuccess'> = {},
-) {
-  const queryClient = useQueryClient();
-  return useMutation<FormDefinition, Error, CreateFormInput>({
-    mutationFn: createForm,
-    ...options,
-    onSuccess: (data, variables, context, mutation) => {
-      queryClient.setQueryData(formQueryKeys.adminDetail(data.id), data);
-      queryClient.invalidateQueries({ queryKey: formQueryKeys.adminLists });
-      options.onSuccess?.(data, variables, context, mutation);
-    },
   });
 }
 

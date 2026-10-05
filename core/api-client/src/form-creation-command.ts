@@ -1,5 +1,5 @@
-/** Shared admission and immutable replay bounds for Form duplication. */
-export const formDuplicationCommandPolicy = Object.freeze({
+/** Shared admission and immutable replay bounds for Form creation and duplication. */
+export const formCreationCommandPolicy = Object.freeze({
   lifetimeMs: 24 * 60 * 60 * 1_000,
   futureSkewMs: 30_000,
   maximumPendingPerUserSite: 256,
@@ -9,15 +9,15 @@ export const formDuplicationCommandPolicy = Object.freeze({
 
 const keyPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u;
 
-/** UUIDv7 time survives pruning, so expired commands cannot become new copies. */
-export function formDuplicationCommandExpiry(key: unknown, now = Date.now()): number | null {
+/** UUIDv7 time survives pruning, so expired commands cannot create another Form. */
+export function formCreationCommandExpiry(key: unknown, now = Date.now()): number | null {
   if (typeof key !== 'string' || !keyPattern.test(key) || !validTime(now)) return null;
   const created = Number.parseInt(key.slice(0, 13).replace('-', ''), 16);
-  const expires = created + formDuplicationCommandPolicy.lifetimeMs;
-  return created > now + formDuplicationCommandPolicy.futureSkewMs || expires <= now ? null : expires;
+  const expires = created + formCreationCommandPolicy.lifetimeMs;
+  return created > now + formCreationCommandPolicy.futureSkewMs || expires <= now ? null : expires;
 }
 
-export function createFormDuplicationCommandKey(now = Date.now()): string {
+export function createFormCreationCommandKey(now = Date.now()): string {
   if (!validTime(now)) throw new Error('Invalid command time.');
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const time = now.toString(16).padStart(12, '0');

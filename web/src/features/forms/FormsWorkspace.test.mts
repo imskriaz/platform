@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const [list, editor, submissions] = await Promise.all([
+const [list, editor, submissions, creation] = await Promise.all([
   readFile(new URL('./FormsWorkspace.tsx', import.meta.url), 'utf8'),
   readFile(new URL('./FormEditorWorkspace.tsx', import.meta.url), 'utf8'),
   readFile(new URL('./FormSubmissionsWorkspace.tsx', import.meta.url), 'utf8'),
+  readFile(new URL('./FormCreationDialog.tsx', import.meta.url), 'utf8'),
 ]);
 
 test('keeps the default Forms collection compact and complete', () => {
@@ -31,7 +32,8 @@ test('keeps the default Forms collection compact and complete', () => {
   assert.match(list, /Export selected/);
   assert.match(list, /Duplicate selected/);
   assert.match(list, /duplicateSelected/);
-  assert.match(list, /Name the form now\. Fields and settings come next\./);
+  assert.match(list, /<FormCreationDialog/);
+  assert.match(creation, /Name the form now\. Fields and settings come next\./);
   assert.match(list, /forms-bulk-action-top/);
   assert.match(list, /forms-bulk-action-bottom/);
   assert.match(list, /header: 'Form Title'[\s\S]*header: 'Create Date'[\s\S]*header: 'Views'[\s\S]*header: 'Entries'[\s\S]*header: 'Status'/);

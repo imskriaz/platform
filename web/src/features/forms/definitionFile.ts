@@ -33,6 +33,11 @@ export function importFormDefinition(text: string, destination: FormDefinition):
   if (new TextEncoder().encode(text).byteLength > maximumDefinitionFileBytes) throw new Error('Invalid definition');
   const file = record(JSON.parse(text));
   if (file.version !== 1 || Object.keys(file).some((key) => !['version', 'name', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'schema'].includes(key))) throw new Error('Invalid definition');
+  return validateFormDefinitionContent(file, destination);
+}
+
+/** Imports and recovery replies must satisfy the same editor content contract. */
+export function validateFormDefinitionContent(file: Record<string, unknown>, destination: FormDefinition): FormDefinition {
   if (file.save_and_continue !== undefined && typeof file.save_and_continue !== 'boolean') throw new Error('Invalid definition');
   const schema = validateFieldSchemaDefinition(file.schema, { contextKey: 'form' });
   const notifications = file.notifications === undefined ? [] : notificationDefinitions(file.notifications);

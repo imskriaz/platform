@@ -1,21 +1,10 @@
 'use client';
 
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  ErrorState,
-  Input,
-} from '@platform/ui';
+import { Button, ErrorState } from '@platform/ui';
 import { FileText, Plus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
-import { useEffect, useRef, useState } from 'react';
-import { createFormDuplicationCommandKey, formDuplicationCommandPolicy } from '@platform/api-client/form-duplication-command';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createFormCreationCommandKey, formCreationCommandPolicy } from '@platform/api-client/form-creation-command';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { buildCSV } from '../../lib/csv.ts';
 import { formatMediumDate } from '../../lib/dateFormat.ts';
@@ -36,8 +25,9 @@ import {
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { duplicateForm, FormApiError } from './api';
-import { useAdminForms, useCreateForm } from './hooks';
+import { useAdminForms } from './hooks';
 import { formStatusLabel } from './model';
+import { FormCreationDialog } from './FormCreationDialog';
 import { formCopyFragment, pendingFormCopy, type PendingFormCopy } from './duplicationRecovery';
 import type { FormStatus, FormSummary } from './types';
 
@@ -57,6 +47,7 @@ export function FormsWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const onCreated = useCallback((formId: string) => navigate(siteHref(`/admin/forms/${encodeURIComponent(formId)}`)), [navigate, siteHref]);
   const [duplicatePending, setDuplicatePending] = useState(false);
   const [duplicateError, setDuplicateError] = useState<CopyError>('');
   const [copyCommand, setCopyCommand] = useState<PendingFormCopy | null>(null);
@@ -102,9 +93,9 @@ export function FormsWorkspace() {
     setDuplicateError('');
     let dispatched = false;
     let activeCommand: PendingFormCopy | null = null;
-    const deadline = window.setTimeout(() => controller.abort(), formDuplicationCommandPolicy.requestTimeoutMs);
+    const deadline = window.setTimeout(() => controller.abort(), formCreationCommandPolicy.requestTimeoutMs);
     try {
-      const command = existing ?? { sourceId: selectedIds[0]!, commandKey: createFormDuplicationCommandKey() };
+      const command = existing ?? { sourceId: selectedIds[0]!, commandKey: createFormCreationCommandKey() };
       preserveCopy(command);
       activeCommand = command;
       dispatched = true;
@@ -190,10 +181,10 @@ export function FormsWorkspace() {
           )}
         </>
       )}
-      <CreateFormDialog
+      <FormCreationDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={(formId) => navigate(siteHref(`/admin/forms/${encodeURIComponent(formId)}`))}
+        onCreated={onCreated}
       />
     </AdminWorkspace>
   );
@@ -304,38 +295,6 @@ function exportForms(items: FormSummary[], ids: string[], __: ReturnType<typeof 
   URL.revokeObjectURL(url);
 }
 
-function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (formId: string) => void }) {
-  const __ = useAdminTranslations();
-  const [name, setName] = useState('');
-  const create = useCreateForm({ onSuccess: (form) => { onOpenChange(false); onCreated(form.id); } });
-  const close = () => {
-    if (create.isPending) return;
-    onOpenChange(false);
-    create.reset();
-    setName('');
-  };
-  return (
-    <Dialog open={open} onOpenChange={(next) => next ? onOpenChange(true) : close()}>
-      <DialogContent closeDisabled={create.isPending}>
-        <DialogHeader><DialogTitle>{__('Create form')}</DialogTitle><DialogDescription>{__('Name the form now. Fields and settings come next.')}</DialogDescription></DialogHeader>
-        <DialogBody>
-          {create.error && <p className="mb-4 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(createError(create.error))}</p>}
-          <form onSubmit={(event) => {
-            event.preventDefault();
-            const normalizedName = name.trim();
-            if (!normalizedName) return;
-            create.mutate({ name: normalizedName });
-          }}>
-            <label htmlFor="create-form-name" className="block text-[13px] font-semibold text-[var(--text-primary)]">{__('Name')} <span aria-hidden="true">*</span></label>
-            <Input id="create-form-name" autoFocus required maxLength={200} value={name} className="mt-1 h-11 rounded-[2px] sm:h-10" onChange={(event) => setName(event.target.value)} />
-            <DialogFooter><Button type="button" variant="outline" disabled={create.isPending} onClick={close}>{__('Cancel')}</Button><Button type="submit" disabled={create.isPending}>{__(create.isPending ? 'Creating…' : 'Create form')}</Button></DialogFooter>
-          </form>
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function StatusBadge({ status }: { status: FormStatus }) {
   const __ = useAdminTranslations();
   const tone = status === 'published' ? 'success' : status === 'archived' ? 'neutral' : 'warning';
@@ -348,11 +307,6 @@ function emptyTitle(status: StatusFilter, search: string, __: ReturnType<typeof 
   return __('Create your first form');
 }
 
-function createError(error: Error): string {
-  if (error instanceof FormApiError && error.status === 403) return 'Your access changed before the form could be created.';
-  return 'The form could not be created. Check the details and try again.';
-}
-
 function copyErrorMessage(error: CopyError, __: ReturnType<typeof useAdminTranslations>): string {
   switch (error) {
     case 'storage': return __('The recovery address could not be saved. No copy was requested.');
@@ -360,7 +314,7 @@ function copyErrorMessage(error: CopyError, __: ReturnType<typeof useAdminTransl
     case 'forbidden': return __('Your access changed before the copy could be recovered.');
     case 'missing': return __('The original form or its copy is unavailable.');
     case 'conflict': return __('This copy request expired or conflicts with an earlier request.');
-    case 'capacity': return __('Too many recent copies. Retry this request later.');
+    case 'capacity': return __('Too many recent forms. Retry this request later.');
     default: return __('The copy may already exist. Retry to recover it.');
   }
 }

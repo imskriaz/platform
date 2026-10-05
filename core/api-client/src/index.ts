@@ -2964,7 +2964,7 @@ export function useUpdateLanguageUpdatePolicy() {
   });
 }
 
-export { createFormDuplicationCommandKey, formDuplicationCommandExpiry, formDuplicationCommandPolicy } from './form-duplication-command.ts';
+export { createFormCreationCommandKey, formCreationCommandExpiry, formCreationCommandPolicy } from './form-creation-command.ts';
 
 function catalogSearch(
   query: PluginMarketplaceListQuery | ThemeMarketplaceListQuery | LanguageMarketplaceListQuery,

@@ -3,13 +3,13 @@ import { createHash,randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { Client,type PoolClient } from 'pg';
 import { createFieldDefinition,createFieldGroupDefinition,flattenFields } from '@platform/field';
-import { createFormDuplicationCommandKey,formDuplicationCommandExpiry,formDuplicationCommandPolicy } from '@platform/api-client/form-duplication-command';
+import { createFormCreationCommandKey,formCreationCommandExpiry,formCreationCommandPolicy } from '@platform/api-client/form-creation-command';
 import { SiteFieldSchemaRepository } from '../../core/field/schema-repository.ts';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import { replaceFormMeta } from './form-records.ts';
-import { FormDuplicationCapacityError,FormDuplicationConflictError,FormNotFoundError,FormsForbiddenError } from './errors.ts';
+import { FormCreationCapacityError,FormCreationConflictError,FormNotFoundError,FormsForbiddenError } from './errors.ts';
 import type { FormsFieldSchemaStore,FormsRequestContext,FormsTransactionRunner } from './types.ts';
 
 const connectionString=process.env.MIGRATION_DATABASE_URL??process.env.DATABASE_URL;
@@ -47,7 +47,7 @@ test('PostgreSQL duplication is atomic, independently configured, owner bound an
     const saved=await repo.get(tenant,request,source);
     const draftHash=createHash('sha256').update(randomUUID()).digest();
     await repo.saveDraft(tenant,request,source,draftHash,saved.revision,'',new Date(Date.now()+86_400_000),async()=>[],async()=>undefined);
-    const key=createFormDuplicationCommandKey();
+    const key=createFormCreationCommandKey();
     const copied=await repo.duplicate(tenant,request,source,key,async()=>undefined);
     assert.notEqual(copied.id,source);assert.equal(copied.status,'draft');assert.equal(copied.name,'Saved source (copy)');assert.equal(copied.view_count,0);assert.equal(copied.submission_count,0);
     for(const property of ['description','submit_label','save_and_continue','confirmation_message','confirmation','confirmations','notifications'] as const)assert.deepEqual(copied[property],saved[property]);
@@ -57,40 +57,40 @@ test('PostgreSQL duplication is atomic, independently configured, owner bound an
     assert.equal((await client.query('SELECT id FROM form_data WHERE form_id=$1',[copied.id])).rowCount,0);
     assert.equal((await repo.duplicate(tenant,request,source,key,async()=>undefined)).id,copied.id);
     for(const flag of ['platformAdmin','networkAdmin'] as const){
-      const adminKey=createFormDuplicationCommandKey();
+      const adminKey=createFormCreationCommandKey();
       const adminRequest={...request,actor:{...request.actor!,userId:administrator,networkMember:false,[flag]:true},transactionContext:{...context,userId:administrator,[flag]:true}};
       const owned=await repo.duplicate(tenant,adminRequest,source,adminKey,async()=>undefined);
       assert.equal((await repo.duplicate(tenant,adminRequest,source,adminKey,async()=>undefined)).id,owned.id);
       await transact(adminRequest.transactionContext,async transaction=>{
-        assert.equal((await transaction.query('SELECT requester_user_id::TEXT FROM form_duplication_command WHERE command_key=$1',[adminKey])).rows[0].requester_user_id,administrator);
+        assert.equal((await transaction.query('SELECT requester_user_id::TEXT FROM form_creation_command WHERE command_key=$1',[adminKey])).rows[0].requester_user_id,administrator);
         assert.equal((await transaction.query('SELECT created_by_user_id FROM form WHERE id=$1',[owned.id])).rows[0].created_by_user_id,null);
       });
     }
     const contender=new Client({connectionString,connectionTimeoutMillis:5_000,statement_timeout:5_000});
-    try{await contender.connect();await contender.query('BEGIN');assert.equal((await contender.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS acquired',[`form-duplicate:${network}:${site}:${key}`])).rows[0].acquired,false);}
+    try{await contender.connect();await contender.query('BEGIN');assert.equal((await contender.query('SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS acquired',[`form-create-command:${network}:${site}:${key}`])).rows[0].acquired,false);}
     finally{await contender.query('ROLLBACK').catch(()=>undefined);await contender.end();}
-    const counts=()=>transact(context,async transaction=>({forms:(await transaction.query('SELECT id FROM form WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,groups:(await transaction.query('SELECT id FROM field_groups WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,fields:(await transaction.query('SELECT field.id FROM fields AS field JOIN field_groups AS root ON root.id=field.root_group_id WHERE root.network_id=$1 AND root.site_id=$2',[network,site])).rowCount,metadata:(await transaction.query('SELECT id FROM form_meta WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,commands:(await transaction.query('SELECT command_key FROM form_duplication_command WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount}));
+    const counts=()=>transact(context,async transaction=>({forms:(await transaction.query('SELECT id FROM form WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,groups:(await transaction.query('SELECT id FROM field_groups WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,fields:(await transaction.query('SELECT field.id FROM fields AS field JOIN field_groups AS root ON root.id=field.root_group_id WHERE root.network_id=$1 AND root.site_id=$2',[network,site])).rowCount,metadata:(await transaction.query('SELECT id FROM form_meta WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount,commands:(await transaction.query('SELECT command_key FROM form_creation_command WHERE network_id=$1 AND site_id=$2',[network,site])).rowCount}));
     const before=await counts();
     const failingSchemas:FormsFieldSchemaStore={lockForRead:(...args)=>schemas.lockForRead(...args),lockForWrite:(...args)=>schemas.lockForWrite(...args),read:(...args)=>schemas.read(...args),replace:(...args)=>schemas.replace(...args),create:async(...args)=>{const result=await schemas.create(...args);await args[0].query('SELECT 1 / 0');return result;}};
-    const failedKey=createFormDuplicationCommandKey();
+    const failedKey=createFormCreationCommandKey();
     await assert.rejects(new PostgreSQLFormsRepository(failingSchemas,transact).duplicate(tenant,request,source,failedKey,async()=>undefined),(error:unknown)=>(error as {code?:string}).code==='22012');
     assert.deepEqual(await counts(),before);
     let checks=0;
-    await assert.rejects(repo.duplicate(tenant,request,source,createFormDuplicationCommandKey(),async()=>{if(++checks===2)throw new FormsForbiddenError();}),FormsForbiddenError);
+    await assert.rejects(repo.duplicate(tenant,request,source,createFormCreationCommandKey(),async()=>{if(++checks===2)throw new FormsForbiddenError();}),FormsForbiddenError);
     assert.deepEqual(await counts(),before);
     const recovered=await repo.duplicate(tenant,request,source,failedKey,async()=>undefined);assert.notEqual(recovered.id,copied.id);
     const otherRequest={...request,actor:{...request.actor!,userId:other},transactionContext:{...context,userId:other}};
     const beforeForeign=await counts();
-    await assert.rejects(repo.duplicate(tenant,otherRequest,source,key,async()=>undefined),FormDuplicationConflictError);assert.deepEqual(await counts(),beforeForeign);
+    await assert.rejects(repo.duplicate(tenant,otherRequest,source,key,async()=>undefined),FormCreationConflictError);assert.deepEqual(await counts(),beforeForeign);
     await transact(context,async transaction=>{
       await transaction.query("UPDATE form SET name='Changed source',status='archived' WHERE id=$1",[source]);
       await transaction.query("UPDATE form_meta SET value_text='Changed description' WHERE form_id=$1 AND meta_key='description'",[source]);
       await transaction.query("UPDATE form SET name='Edited destination',status='archived' WHERE id=$1",[copied.id]);
     });
     const replay=await repo.duplicate(tenant,request,source,key,async()=>undefined);assert.equal(replay.id,copied.id);assert.equal(replay.name,'Edited destination');assert.equal(replay.status,'archived');assert.equal(replay.description,'Saved description');
-    await assert.rejects(repo.duplicate(tenant,request,recovered.id,key,async()=>undefined),FormDuplicationConflictError);
+    await assert.rejects(repo.duplicate(tenant,request,recovered.id,key,async()=>undefined),FormCreationConflictError);
     await assert.rejects(repo.duplicate(tenant,request,source,key,async()=>{throw new FormsForbiddenError();}),FormsForbiddenError);
-    const deletable=await repo.create(tenant,request,{name:'Deletable source'});const deletionKey=createFormDuplicationCommandKey();
+    const deletable=await repo.create(tenant,request,{name:'Deletable source',command_key:createFormCreationCommandKey()},async()=>undefined);const deletionKey=createFormCreationCommandKey();
     const destination=await repo.duplicate(tenant,request,deletable.id,deletionKey,async()=>undefined);
     await transact(context,transaction=>transaction.query('DELETE FROM form WHERE id=$1',[deletable.id]));
     assert.equal((await repo.duplicate(tenant,request,deletable.id,deletionKey,async()=>undefined)).id,destination.id);
@@ -99,13 +99,13 @@ test('PostgreSQL duplication is atomic, independently configured, owner bound an
     for(const scope of [{site_id:otherSite},{network_id:String(BigInt(network)+100000n)}]){
       const wrong={...tenant,...scope};await assert.rejects(repo.duplicate(wrong,{...request,transactionContext:{...context,networkId:wrong.network_id,siteId:wrong.site_id}},source,key,async()=>undefined),FormNotFoundError);
     }
-    await transact({...context,userId:other,platformAdmin:true},async transaction=>assert.equal((await transaction.query('SELECT command_key FROM form_duplication_command WHERE command_key=$1',[key])).rowCount,0));
+    await transact({...context,userId:other,platformAdmin:true},async transaction=>assert.equal((await transaction.query('SELECT command_key FROM form_creation_command WHERE command_key=$1',[key])).rowCount,0));
     await transact(context,async transaction=>{
-      const privileges=(await transaction.query("SELECT has_table_privilege('app_runtime','form_duplication_command','SELECT') AS read,has_table_privilege('app_runtime','form_duplication_command','INSERT') AS insert,has_table_privilege('app_runtime','form_duplication_command','UPDATE') AS update,has_table_privilege('app_runtime','form_duplication_command','DELETE') AS delete")).rows[0];assert.deepEqual(privileges,{read:true,insert:true,update:false,delete:true});
-      assert.equal((await transaction.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='form_duplication_command'::regclass")).rows[0].relforcerowsecurity,true);
+      const privileges=(await transaction.query("SELECT has_table_privilege('app_runtime','form_creation_command','SELECT') AS read,has_table_privilege('app_runtime','form_creation_command','INSERT') AS insert,has_table_privilege('app_runtime','form_creation_command','UPDATE') AS update,has_table_privilege('app_runtime','form_creation_command','DELETE') AS delete")).rows[0];assert.deepEqual(privileges,{read:true,insert:true,update:false,delete:true});
+      assert.equal((await transaction.query("SELECT relforcerowsecurity FROM pg_class WHERE oid='form_creation_command'::regclass")).rows[0].relforcerowsecurity,true);
       await transaction.query('SET LOCAL enable_seqscan=off');
       const report=(await transaction.query(`EXPLAIN (FORMAT JSON)
-        SELECT source_form_id::TEXT,destination_form_id::TEXT FROM form_duplication_command
+        SELECT command_action,request_fingerprint,destination_form_id::TEXT FROM form_creation_command
         WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND requester_user_id=$3::BIGINT AND command_key=$4::UUID
       `,[network,site,owner,key])).rows[0]?.['QUERY PLAN']?.[0];
       assert.ok(report?.Plan,'Owner-scoped replay must return a query plan.');
@@ -113,40 +113,40 @@ test('PostgreSQL duplication is atomic, independently configured, owner bound an
       const visit=(node:Record<string,unknown>):void=>{nodes.push(node);if(Array.isArray(node.Plans))for(const child of node.Plans)visit(child);};
       visit(report.Plan);
       assert.ok(nodes.some(node=>/^(?:Index(?: Only)? Scan|Bitmap Index Scan)$/u.test(String(node['Node Type']))
-        && String(node['Index Name']).startsWith('form_duplication_command_')
+        && String(node['Index Name']).startsWith('form_creation_command_')
         && ['network_id','site_id','command_key'].every(column=>String(node['Index Cond']).includes(column))),
       'Owner-scoped replay must constrain the tenant, Site and command key through an index.');
-      assert.ok(!nodes.some(node=>node['Node Type']==='Seq Scan'&&node['Relation Name']==='form_duplication_command'));
+      assert.ok(!nodes.some(node=>node['Node Type']==='Seq Scan'&&node['Relation Name']==='form_creation_command'));
     });
-    assert.equal((await transact(context,transaction=>transaction.query('DELETE FROM form_duplication_command WHERE command_key=$1',[key]))).rowCount,0);
-    await assert.rejects(transact(context,transaction=>transaction.query('UPDATE form_duplication_command SET destination_form_id=destination_form_id WHERE command_key=$1',[key])),(error:unknown)=>(error as {code?:string}).code==='42501');
-    const forged=createFormDuplicationCommandKey();const forgedExpiry=new Date(formDuplicationCommandExpiry(forged)!);
-    await assert.rejects(transact(context,transaction=>transaction.query('INSERT INTO form_duplication_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7)',[network,site,other,forged,source,copied.id,forgedExpiry])),(error:unknown)=>(error as {code?:string}).code==='42501');
-    await assert.rejects(transact(context,transaction=>transaction.query('INSERT INTO form_duplication_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7)',[network,site,owner,forged,source,copied.id,new Date(forgedExpiry.valueOf()+1)])),(error:unknown)=>(error as {code?:string}).code==='23514');
+    assert.equal((await transact(context,transaction=>transaction.query('DELETE FROM form_creation_command WHERE command_key=$1',[key]))).rowCount,0);
+    await assert.rejects(transact(context,transaction=>transaction.query('UPDATE form_creation_command SET destination_form_id=destination_form_id WHERE command_key=$1',[key])),(error:unknown)=>(error as {code?:string}).code==='42501');
+    const forged=createFormCreationCommandKey();const forgedExpiry=new Date(formCreationCommandExpiry(forged)!);
+    await assert.rejects(transact(context,transaction=>transaction.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,'duplicate',encode(sha256(convert_to('duplicate:'||($5::BIGINT)::TEXT,'UTF8')),'hex'))`,[network,site,other,forged,source,copied.id,forgedExpiry])),(error:unknown)=>(error as {code?:string}).code==='42501');
+    await assert.rejects(transact(context,transaction=>transaction.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,'duplicate',encode(sha256(convert_to('duplicate:'||($5::BIGINT)::TEXT,'UTF8')),'hex'))`,[network,site,owner,forged,source,copied.id,new Date(forgedExpiry.valueOf()+1)])),(error:unknown)=>(error as {code?:string}).code==='23514');
     // Capacity and expiry fixtures remain within the outer rollback. The owner
     // connection bypasses RLS solely to seed already-expired immutable records.
     await client.query('SAVEPOINT capacity');await authority(client,context);
     const used=(await counts()).commands!;
-    const keys=Array.from({length:formDuplicationCommandPolicy.maximumPendingPerUserSite-used},()=>createFormDuplicationCommandKey());
-    await client.query(`INSERT INTO form_duplication_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at) SELECT $1,$2,$3,key,$4,$5,TIMESTAMPTZ 'epoch'+((('x'||replace(left(key::TEXT,13),'-',''))::BIT(48)::BIGINT+86400000)*INTERVAL '1 millisecond') FROM unnest($6::UUID[]) key`,[network,site,owner,source,copied.id,keys]);
-    const fullBefore=await counts();await assert.rejects(repo.duplicate(tenant,request,source,createFormDuplicationCommandKey(),async()=>undefined),FormDuplicationCapacityError);assert.deepEqual(await counts(),fullBefore);
+    const keys=Array.from({length:formCreationCommandPolicy.maximumPendingPerUserSite-used},()=>createFormCreationCommandKey());
+    await client.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) SELECT $1,$2,$3,key,$4,$5,TIMESTAMPTZ 'epoch'+((('x'||replace(left(key::TEXT,13),'-',''))::BIT(48)::BIGINT+86400000)*INTERVAL '1 millisecond'),'duplicate',encode(sha256(convert_to('duplicate:'||($4::BIGINT)::TEXT,'UTF8')),'hex') FROM unnest($6::UUID[]) key`,[network,site,owner,source,copied.id,keys]);
+    const fullBefore=await counts();await assert.rejects(repo.duplicate(tenant,request,source,createFormCreationCommandKey(),async()=>undefined),FormCreationCapacityError);assert.deepEqual(await counts(),fullBefore);
     await client.query('ROLLBACK TO SAVEPOINT capacity');await client.query('RELEASE SAVEPOINT capacity');
-    const expired=createFormDuplicationCommandKey(Date.now()-formDuplicationCommandPolicy.lifetimeMs-60_000);
+    const expired=createFormCreationCommandKey(Date.now()-formCreationCommandPolicy.lifetimeMs-60_000);
     await client.query('RESET ROLE');
-    await client.query('INSERT INTO form_duplication_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7)',[network,site,owner,expired,source,copied.id,new Date(formDuplicationCommandExpiry(expired,Date.now()-86_400_000)!)]);
+    await client.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,'duplicate',encode(sha256(convert_to('duplicate:'||($5::BIGINT)::TEXT,'UTF8')),'hex'))`,[network,site,owner,expired,source,copied.id,new Date(formCreationCommandExpiry(expired,Date.now()-86_400_000)!)]);
     await client.query('SET LOCAL ROLE app_runtime');await authority(client,context);
-    const expiredBefore=await counts();await assert.rejects(repo.duplicate(tenant,request,source,expired,async()=>undefined),FormDuplicationConflictError);assert.deepEqual(await counts(),expiredBefore);
-    await transact(context,transaction=>transaction.query('DELETE FROM form_duplication_command WHERE command_key=$1',[expired]));
-    await assert.rejects(repo.duplicate(tenant,request,source,expired,async()=>undefined),FormDuplicationConflictError);
-    await assert.rejects(repo.duplicate(tenant,request,source,createFormDuplicationCommandKey(Date.now()+31_000),async()=>undefined),FormDuplicationConflictError);
-    const expiredKeys=Array.from({length:formDuplicationCommandPolicy.cleanupBatch+1},()=>createFormDuplicationCommandKey(Date.now()-86_460_000));
+    const expiredBefore=await counts();await assert.rejects(repo.duplicate(tenant,request,source,expired,async()=>undefined),FormCreationConflictError);assert.deepEqual(await counts(),expiredBefore);
+    await transact(context,transaction=>transaction.query('DELETE FROM form_creation_command WHERE command_key=$1',[expired]));
+    await assert.rejects(repo.duplicate(tenant,request,source,expired,async()=>undefined),FormCreationConflictError);
+    await assert.rejects(repo.duplicate(tenant,request,source,createFormCreationCommandKey(Date.now()+31_000),async()=>undefined),FormCreationConflictError);
+    const expiredKeys=Array.from({length:formCreationCommandPolicy.cleanupBatch+1},()=>createFormCreationCommandKey(Date.now()-86_460_000));
     await client.query('RESET ROLE');
-    await client.query(`INSERT INTO form_duplication_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at) SELECT $1,$2,$3,key,$4,$5,TIMESTAMPTZ 'epoch'+((('x'||replace(left(key::TEXT,13),'-',''))::BIT(48)::BIGINT+86400000)*INTERVAL '1 millisecond') FROM unnest($6::UUID[]) key`,[network,site,owner,source,copied.id,expiredKeys]);
+    await client.query(`INSERT INTO form_creation_command(network_id,site_id,requester_user_id,command_key,source_form_id,destination_form_id,expires_at,command_action,request_fingerprint) SELECT $1,$2,$3,key,$4,$5,TIMESTAMPTZ 'epoch'+((('x'||replace(left(key::TEXT,13),'-',''))::BIT(48)::BIGINT+86400000)*INTERVAL '1 millisecond'),'duplicate',encode(sha256(convert_to('duplicate:'||($4::BIGINT)::TEXT,'UTF8')),'hex') FROM unnest($6::UUID[]) key`,[network,site,owner,source,copied.id,expiredKeys]);
     await client.query('SET LOCAL ROLE app_runtime');await authority(client,context);
     const retainedBefore=await counts();
-    await repo.duplicate(tenant,request,source,createFormDuplicationCommandKey(),async()=>undefined);
-    assert.equal((await counts()).commands,retainedBefore.commands!-formDuplicationCommandPolicy.cleanupBatch+1);
-    assert.equal((await client.query('SELECT command_key FROM form_duplication_command WHERE expires_at<=clock_timestamp() AND network_id=$1 AND site_id=$2',[network,site])).rowCount,1);
+    await repo.duplicate(tenant,request,source,createFormCreationCommandKey(),async()=>undefined);
+    assert.equal((await counts()).commands,retainedBefore.commands!-formCreationCommandPolicy.cleanupBatch+1);
+    assert.equal((await client.query('SELECT command_key FROM form_creation_command WHERE expires_at<=clock_timestamp() AND network_id=$1 AND site_id=$2',[network,site])).rowCount,1);
   }finally{await client.query('ROLLBACK').catch(()=>undefined);await client.end();}
 });
 

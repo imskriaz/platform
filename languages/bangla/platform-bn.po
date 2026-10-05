@@ -4166,3 +4166,42 @@ msgstr "অনুলিপি ইতিমধ্যে তৈরি হয়ে
 
 msgid "Too many recent copies. Retry this request later."
 msgstr "সম্প্রতি অনেক অনুলিপি করা হয়েছে। এই অনুরোধটি পরে আবার চেষ্টা করুন।"
+
+msgid "Recover form creation"
+msgstr "ফর্ম তৈরি পুনরুদ্ধার করুন"
+
+msgid "Check whether the form was created, or retry with its original name. Dismissing this request can leave a form in the list."
+msgstr "ফর্মটি তৈরি হয়েছে কি না দেখুন, অথবা মূল নাম দিয়ে আবার চেষ্টা করুন। এই অনুরোধ বাদ দিলে তালিকায় একটি ফর্ম থেকে যেতে পারে।"
+
+msgid "The creation recovery address is invalid. Check the forms list before starting another form."
+msgstr "ফর্ম পুনরুদ্ধারের ঠিকানা সঠিক নয়। আরেকটি ফর্ম শুরুর আগে ফর্মের তালিকা দেখুন।"
+
+msgid "Original name"
+msgstr "মূল নাম"
+
+msgid "Cancel request"
+msgstr "অনুরোধ বাতিল করুন"
+
+msgid "Checking…"
+msgstr "দেখা হচ্ছে…"
+
+msgid "Retry creation"
+msgstr "তৈরি করার অনুরোধ আবার পাঠান"
+
+msgid "The recovery address could not be saved. No form was requested."
+msgstr "পুনরুদ্ধারের ঠিকানা সংরক্ষণ করা যায়নি। ফর্ম তৈরি করার অনুরোধ পাঠানো হয়নি।"
+
+msgid "Your access changed before the form could be recovered."
+msgstr "ফর্ম পুনরুদ্ধারের আগে আপনার প্রবেশাধিকার বদলে গেছে।"
+
+msgid "This creation request expired or its original name does not match. Check the forms list."
+msgstr "তৈরি করার অনুরোধের মেয়াদ শেষ হয়েছে অথবা মূল নাম মিলছে না। ফর্মের তালিকা দেখুন।"
+
+msgid "Too many recent forms. Retry this request later."
+msgstr "সম্প্রতি অনেক ফর্ম তৈরি করা হয়েছে। এই অনুরোধটি পরে আবার চেষ্টা করুন।"
+
+msgid "Creation is not confirmed. Retry with the original name to recover the same request."
+msgstr "তৈরি হওয়া নিশ্চিত নয়। একই অনুরোধ পুনরুদ্ধার করতে মূল নাম দিয়ে আবার চেষ্টা করুন।"
+
+msgid "The form may already exist. Check again or retry with the original name."
+msgstr "ফর্মটি ইতিমধ্যে তৈরি হয়ে থাকতে পারে। আবার দেখুন অথবা মূল নাম দিয়ে আবার চেষ্টা করুন।"

@@ -10,6 +10,7 @@ import type {
   UpdateFormInput,
 } from './types';
 import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt } from '@platform/api-client';
+import { validateFormDefinitionContent } from './definitionFile';
 
 export class FormApiError extends ApiError {
   constructor(
@@ -32,8 +33,12 @@ export function listForms(query: FormListQuery, signal?: AbortSignal): Promise<F
   return request<FormPage>(`/api/v1/admin/forms?${parameters}`, { signal });
 }
 
-export function createForm(input: CreateFormInput): Promise<FormDefinition> {
-  return request<FormDefinition>('/api/v1/admin/forms', jsonRequest('POST', input));
+export async function createForm(input: CreateFormInput, signal?: AbortSignal): Promise<FormDefinition> {
+  return checkedFormDefinition(await request<FormDefinition>('/api/v1/admin/forms', { ...jsonRequest('POST', input), signal }));
+}
+
+export async function getAdminFormCreation(commandKey: string, signal?: AbortSignal): Promise<FormDefinition> {
+  return checkedFormDefinition(await request<FormDefinition>(`/api/v1/admin/forms/creations/${encodeURIComponent(commandKey)}`, { signal }));
 }
 
 export async function duplicateForm(sourceId: string, commandKey: string, signal?: AbortSignal): Promise<FormDefinition> {
@@ -41,9 +46,19 @@ export async function duplicateForm(sourceId: string, commandKey: string, signal
     ...jsonRequest('POST', { command_key: commandKey }), signal,
   });
   // A partial reply must retain the command for replay rather than navigate away.
-  if (!form || typeof form.id !== 'string' || !/^[1-9][0-9]{0,18}$/u.test(form.id) || form.id === sourceId
+  if (checkedFormDefinition(form).id === sourceId) throw new FormApiError(0, 'invalid_response');
+  return form;
+}
+
+function checkedFormDefinition(form: FormDefinition): FormDefinition {
+  if (!form || typeof form.id !== 'string' || !/^[1-9][0-9]{0,18}$/u.test(form.id)
     || typeof form.revision !== 'string' || !/^[A-Za-z0-9_-]{43}$/u.test(form.revision) || !['draft', 'published', 'archived'].includes(form.status)
-    || typeof form.name !== 'string' || !form.schema || !Array.isArray(form.schema.groups)) throw new FormApiError(0, 'invalid_response');
+    || typeof form.save_and_continue !== 'boolean'
+    || !Number.isSafeInteger(form.view_count) || form.view_count < 0 || !Number.isSafeInteger(form.submission_count) || form.submission_count < 0
+    || typeof form.created_at !== 'string' || !Number.isFinite(Date.parse(form.created_at))
+    || typeof form.updated_at !== 'string' || !Number.isFinite(Date.parse(form.updated_at))) throw new FormApiError(0, 'invalid_response');
+  try { validateFormDefinitionContent(form as unknown as Record<string, unknown>, form); }
+  catch { throw new FormApiError(0, 'invalid_response'); }
   return form;
 }
 

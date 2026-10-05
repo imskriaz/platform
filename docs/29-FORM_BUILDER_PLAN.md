@@ -67,8 +67,15 @@ Current behavior and remaining gaps:
    A URL fragment carries only source/key identity before dispatch. Reload,
    explicit retry, cancellation, deadline and lost/partial replies preserve
    recovery without reconnect writes. Deleted destinations fail closed.
-   Durable recovery for ordinary blank-form creation remains open. Retention/
-   deletion, audit history, and templates remain open.
+   Ordinary creation now requires a durable command with its original name;
+   owner-only read recovery and the browser creation dialog are implemented,
+   with PostgreSQL, rendered and full regression acceptance passing.
+   Creation and duplication share admission, expiry and maintenance. Reload
+   stores only identity in the fragment and performs a read; an unconfirmed
+   lookup keeps the request for explicit retry with the original name.
+   Browser-safe Core validation rejects partial replies; Unicode definition
+   import survives save/reload. Retention/deletion, audit history, and templates
+   remain open.
 7. The form switcher now uses a debounced server-side search instead of
    filtering only its first 100 loaded forms. Save conflicts now expose a
    reload-server-version action; a side-by-side compare remains future work.
@@ -84,6 +91,10 @@ Current behavior and remaining gaps:
    checks protect historical keys and reject cross-owner answer attachment.
    Draft completion, conditional confirmations, notification rollback/retry and
    replay use the same response transaction.
+10. Rendered compact-layout follow-up remains: page settings stretches to the
+    empty insertion row's height, narrow page navigation clips the next label,
+    and mobile settings navigation consumes excess height above its content.
+    Correct these shared compositions across Builder and all settings sections.
 
 ## Compact editor target
 

@@ -1,10 +1,10 @@
 import { submissionRequestFingerprint } from './submission-receipts.ts';
-import { createFormDuplicationCommandKey } from '@platform/api-client/form-duplication-command';
+import { createFormCreationCommandKey } from '@platform/api-client/form-creation-command';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFieldDefinition, type FieldAudienceContext, type FieldSchemaDefinition } from '@platform/field';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
-import { FormsForbiddenError } from './errors.ts';
+import { FormsForbiddenError,FormCreationConflictError,InvalidFormInputError } from './errors.ts';
 import { FormsService } from './service.ts';
 import { createFormsHooks } from './hooks.ts';
 import type {
@@ -38,6 +38,7 @@ function repository(overrides: Partial<FormsRepositoryContract> = {}): FormsRepo
     get: async () => form,
     getPublished: async () => form,
     create: async () => ({ ...form, status: 'draft', schema: { ...schema, groups: [] } }),
+    getCreation: async()=>({...form,status:'draft'}),
     duplicate: async () => ({...form,status:'draft'}),
     replace: async () => form,
     saveDraft: async () => ({ version: 'C'.repeat(43), revision: form.revision, expiresAt: new Date('2026-10-31T00:00:00Z'), savedAt: new Date('2026-10-01T00:00:00Z') }),
@@ -120,9 +121,10 @@ test('forwards bounded response search to the repository without widening scope'
   assert.deepEqual(received, { limit: 20, offset: 0, search: 'member' });
 });
 
-test('creates a draft with the minimal name contract', async () => {
+test('creates a draft with required command identity and owning create/view gates', async () => {
   let received: unknown;
   let projectedSiteAdmin = false;
+  const command_key=createFormCreationCommandKey();
   const { instance, actions } = service(repository({
     create: async (_tenant, context, input) => {
       received = input;
@@ -130,10 +132,10 @@ test('creates a draft with the minimal name contract', async () => {
       return { ...form, status: 'draft' };
     },
   }));
-  assert.equal((await instance.create(tenant, actor, { name: 'Example' })).status, 'draft');
-  assert.deepEqual(received, { name: 'Example' });
+  assert.equal((await instance.create(tenant, actor, { name: 'Example',command_key })).status, 'draft');
+  assert.deepEqual(received, { name: 'Example',command_key });
   assert.equal(projectedSiteAdmin, true);
-  assert.deepEqual(actions, ['create']);
+  assert.deepEqual(actions, ['create','view']);
 });
 
 test('authorizes publish separately from ordinary edits', async () => {
@@ -385,7 +387,7 @@ test('zero-answer input passes through the authoritative validator before accept
 
 test('duplication gates create and view both before admission and in the owning transaction', async () => {
   const client = {} as never;
-  const command_key=createFormDuplicationCommandKey();
+  const command_key=createFormCreationCommandKey();
   let effects=0;
   const candidate=repository({duplicate:async(_tenant,request,source,key,authorize)=>{
     assert.equal(source,'7');assert.equal(key,command_key);assert.equal(request.transactionContext.siteAdmin,true);
@@ -401,5 +403,17 @@ test('duplication gates create and view both before admission and in the owning 
     assert.equal(request.actor?.networkMember,false);assert.equal(request.transactionContext.userId,administrator.userId);
     await authorize(client);return {...form,id:'9',status:'draft'};
   }})).instance;
-  assert.equal((await privileged.duplicate(tenant,administrator,'7',{command_key:createFormDuplicationCommandKey()})).id,'9');
+  assert.equal((await privileged.duplicate(tenant,administrator,'7',{command_key:createFormCreationCommandKey()})).id,'9');
+});
+
+
+test('creation normalizes intent and rechecks create/view while owner lookup only requires view',async()=>{
+  const key=createFormCreationCommandKey();let writes=0;let reads=0;
+  const repo=repository({create:async(_tenant,_request,input,authorize)=>{writes++;assert.deepEqual(input,{name:'Example',command_key:key});await authorize({} as never);return form;},getCreation:async(_tenant,_request,command,authorize)=>{reads++;assert.equal(command,key);await authorize({} as never);return form;}});
+  const creation=service(repo);await creation.instance.create(tenant,actor,{name:' Example ',command_key:key});assert.equal(writes,1);assert.deepEqual(creation.actions,['create','view','create','view']);
+  const recovery=service(repo);await recovery.instance.getCreation(tenant,actor,key);assert.equal(reads,1);assert.deepEqual(recovery.actions,['view','view']);
+  await assert.rejects(recovery.instance.getCreation(tenant,actor,'bad'),(error:unknown)=>error instanceof FormCreationConflictError);
+  await assert.rejects(creation.instance.create(tenant,actor,{name:'Example',command_key:'bad'}),(error:unknown)=>error instanceof InvalidFormInputError);
+  assert.equal(writes,1);assert.equal(reads,1);
+  await assert.rejects(service(repo,{allowed:false}).instance.getCreation(tenant,actor,key),FormsForbiddenError);assert.equal(reads,1);
 });

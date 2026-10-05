@@ -11,7 +11,7 @@
     "./mobile": "./src/mobile.ts",
     "./post-creation-command": "./src/post-creation-command.ts",
     "./form-draft-policy": "./src/form-draft-policy.ts",
-    "./form-duplication-command": "./src/form-duplication-command.ts",
+    "./form-creation-command": "./src/form-creation-command.ts",
     "./plugin-operation-command": "./src/plugin-operation-command.ts"
   },
   "scripts": {

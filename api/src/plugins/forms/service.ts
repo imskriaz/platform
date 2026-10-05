@@ -7,6 +7,7 @@ import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import {
   FormsForbiddenError,
   InvalidFormInputError,
+  FormCreationConflictError,
 } from './errors.ts';
 import type {
   FormDefinition,
@@ -28,6 +29,7 @@ import type {
 import {
   createFormInput,
   duplicateFormInput,
+  formCreationCommandKey,
   formId,
   formsListInput,
   formsPageInput,
@@ -91,7 +93,23 @@ export class FormsService {
   ): Promise<FormDefinition> {
     await this.#activation.assertActive(tenant);
     await this.#require(tenant, actor, 'forms.definitions', 'create');
-    return this.#repository.create(tenant, adminRequestContext(tenant, actor), createFormInput(rawInput));
+    await this.#require(tenant, actor, 'forms.definitions', 'view');
+    return this.#repository.create(tenant, adminRequestContext(tenant, actor), createFormInput(rawInput),async client=>{
+      await this.#activation.assertActive(tenant,client);
+      await this.#require(tenant,actor,'forms.definitions','create',client);
+      await this.#require(tenant,actor,'forms.definitions','view',client);
+    });
+  }
+
+  async getCreation(tenant:TenantContext,actor:FormsActor,rawKey:unknown):Promise<FormDefinition> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant,actor,'forms.definitions','view');
+    let key;
+    try{key=formCreationCommandKey(rawKey);}catch{throw new FormCreationConflictError();}
+    return this.#repository.getCreation(tenant,adminRequestContext(tenant,actor),key,async client=>{
+      await this.#activation.assertActive(tenant,client);
+      await this.#require(tenant,actor,'forms.definitions','view',client);
+    });
   }
 
   async duplicate(

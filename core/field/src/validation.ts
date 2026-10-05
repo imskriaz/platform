@@ -565,7 +565,7 @@ function assertPayloadSize(value: unknown): void {
   } catch {
     fail('payload');
   }
-  if (Buffer.byteLength(serialized, 'utf8') > limits.bytes) fail('payload');
+  if (typeof serialized !== 'string' || new TextEncoder().encode(serialized).byteLength > limits.bytes) fail('payload');
 }
 
 function fail(name: string): never {

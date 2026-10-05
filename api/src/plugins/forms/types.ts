@@ -69,6 +69,7 @@ export type FormPage = {
 };
 
 export type CreateFormInput = {
+  command_key: string;
   name: string;
 };
 
@@ -241,6 +242,13 @@ export interface FormsRepositoryContract {
     tenant: TenantContext,
     context: FormsRequestContext,
     input: CreateFormInput,
+    authorize: (client: PoolClient) => Promise<void>,
+  ): Promise<FormDefinition>;
+  getCreation(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    commandKey: string,
+    authorize: (client: PoolClient) => Promise<void>,
   ): Promise<FormDefinition>;
   duplicate(
     tenant: TenantContext,
