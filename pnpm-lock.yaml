@@ -76,6 +76,9 @@ importers:
       '@platform/notification-contracts':
         specifier: workspace:*
         version: link:../core/notification-contracts
+      '@platform/notifications':
+        specifier: workspace:*
+        version: link:../plugins/notifications
       '@platform/theme-community':
         specifier: workspace:*
         version: link:../themes/community
@@ -302,6 +305,22 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  plugins/notifications:
+    dependencies:
+      '@platform/extensions':
+        specifier: workspace:*
+        version: link:../../core/extensions
+      '@platform/notification-contracts':
+        specifier: workspace:*
+        version: link:../../core/notification-contracts
+    devDependencies:
+      '@types/node':
+        specifier: 24.13.3
+        version: 24.13.3
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

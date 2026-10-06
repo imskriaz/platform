@@ -1,5 +1,20 @@
 # Current coordination
 
+## Active notifications provider package
+
+Root owns the new `plugins/notifications` package and its Core registry
+integration. It provides one bounded HTTPS provider driver for mail, SMS, and
+CRM webhook transports, using Core notification contracts, credentials,
+outbox, retries, and tenancy. No provider-specific database tables or queue
+are added.
+
+Focused package checks pass (3/3), manifest validation passes, API regression
+passes (1,213 passed, 40 existing environment skips), OpenAPI parity is
+231/231, Web regression passes (430/430), workspace types and lint pass. The
+provider-only slice has no migration, database query-plan, or Playwright UI
+gate; Core outbox and provider-boundary tests cover retry, cancellation,
+idempotency, tenancy, and dependency failure behavior.
+
 ## Active private Forms attachments
 
 private_download claims Core transport.ts binary/shared bounded reader and

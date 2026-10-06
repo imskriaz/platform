@@ -399,6 +399,10 @@ This interaction milestone does not close the broader Gravity-style goal.
 
 The canvas builder is a shared Core UI contract: @platform/ui exports the controlled JSON FieldSchemaBuilder, while @platform/field exports its pure schema editing model. Forms, Profile, and Post Fields supply storage, authorization, and translation adapters, so another package can consume the same builder without importing Forms business logic.
 
+Notification delivery remains a Core contract and outbox concern. The
+`notifications` Plugin supplies the provider adapters used by Forms and other
+packages for email, SMS, and CRM/webhook delivery.
+
 ## Registration reference acceptance
 
 The live my.atebd.com/register/ reference is a separate WordPress/BuddyBoss/AMS

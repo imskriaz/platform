@@ -32,6 +32,7 @@ import { PluginLifecycleRegistry, type PluginLifecycleRegistration } from './lif
 import { PostgreSQLPluginLifecycleLedger, type PluginLifecycleLedger } from './lifecycle-ledger.ts';
 import { pluginBlockDefinition } from './application-blocks.ts';
 import { applyInstalledPluginSchema } from './application-persistence-schema.ts';
+import { notificationsManifest, registration as notificationsRegistration } from '@platform/notifications/registration';
 
 const MAX_RUNTIME_PLUGINS = 100;
 
@@ -222,6 +223,7 @@ export const builtInPluginRegistrations = Object.freeze([
   { manifest: formsManifest, roleContribution: formsRoleContribution },
   { manifest: profileManifest, roleContribution: profileRoleContribution },
   { manifest: membershipsManifest, roleContribution: membershipsRoleContribution },
+  { manifest: notificationsManifest, registerNotificationDrivers: notificationsRegistration.registerNotificationDrivers },
 ] satisfies readonly CompiledPluginRegistration[]);
 
 let registry: CompiledPluginRegistry | undefined;

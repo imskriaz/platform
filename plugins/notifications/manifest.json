@@ -1,0 +1,12 @@
+{
+  "key": "notifications",
+  "name": "Notifications",
+  "summary": "Provider adapters for email, SMS, and CRM webhook delivery.",
+  "author": "Platform Core Team",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": ["platform", "network", "site"],
+  "dependencies": [],
+  "serverEntry": "server.mjs",
+  "translation": { "textDomain": "notifications", "sourceRoots": ["src"] }
+}

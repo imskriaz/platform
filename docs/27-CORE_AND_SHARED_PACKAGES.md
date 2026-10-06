@@ -16,6 +16,12 @@ Core may contain a capability only when it is required by multiple product areas
 
 Core must not own community records, product policy, customer content, route-specific UI, or a Plugin's business tables.
 
+Core owns notification contracts, credential binding, durable outbox state,
+idempotency, retry, and delivery workers. The `notifications` Plugin owns
+provider adapters for email, SMS, and CRM/webhook transports; adapters register
+through the Core driver registry and never add a second queue or delivery
+ledger.
+
 ## Shared packages own reusable product-neutral behavior
 
 Put repeated behavior in one package under `core/` when two or more extensions need the same typed contract or implementation. Prefer extending an existing package over creating another one. A shared package must have one owner, a narrow public API, no tenant-specific branching, and focused contract tests. Examples are `@platform/extensions`, `@platform/plugin-ui-sdk`, `@platform/api-client`, `@platform/field`, `@platform/i18n`, and notification contracts.
