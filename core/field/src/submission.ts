@@ -27,6 +27,7 @@ const POSTGRESQL_BIGINT_MINIMUM = BigInt('-9223372036854775808');
 const POSTGRESQL_BIGINT_MAXIMUM = BigInt('9223372036854775807');
 const FIELD_KEY_PATTERN = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const FILE_COMMAND_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const MAXIMUM_OCCURRENCE_DEPTH = 4;
 const EMPTY_VALUE = Symbol('empty submission value');
 
@@ -73,6 +74,8 @@ type SubmissionField = {
 };
 
 export type FieldSubmissionOptions = {
+  /** The owning consumer must verify private attachment scope and lifecycle. */
+  capabilities?: { files?: true };
   audience?: FieldAudienceContext;
   default_records?: Readonly<Record<string, readonly FieldSourceRecord[]>>;
   /** Preserve type/visibility checks while allowing an incomplete draft. */
@@ -108,7 +111,7 @@ export function processFieldSubmission(
       continue;
     }
     fieldsByKey.set(field.key, submissionField);
-    if (!supportedDefinition(field) || occurrenceDepth(submissionField) > MAXIMUM_OCCURRENCE_DEPTH) {
+    if (!supportedDefinition(field, options) || occurrenceDepth(submissionField) > MAXIMUM_OCCURRENCE_DEPTH) {
       issues.push({ code: 'unsupported_field', field_key: field.key });
     }
   }
@@ -136,7 +139,7 @@ export function processFieldSubmission(
       continue;
     }
     const { field } = submissionField;
-    if (!supportedDefinition(field)) continue;
+    if (!supportedDefinition(field, options)) continue;
     if (answer.occurrence_path.length !== occurrenceDepth(submissionField)) {
       issues.push({ code: 'invalid_answer', field_key: fieldKey, occurrence_path: answer.occurrence_path });
       continue;
@@ -181,6 +184,7 @@ export function processFieldSubmission(
     invalidIdentities,
     issues,
     options.default_records ?? {},
+    options,
   );
   applyConditionalRules(
     submissionFields,
@@ -192,6 +196,7 @@ export function processFieldSubmission(
     issues,
     options.audience,
     options.partial === true,
+    options,
   );
   if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
 
@@ -202,8 +207,9 @@ export function processFieldSubmission(
 
 export function assertFieldSubmissionSchemaSupported(
   schema: FieldSchemaDefinition,
+  options: FieldSubmissionOptions = {},
 ): void {
-  const issues = fieldSubmissionSchemaIssues(schema);
+  const issues = fieldSubmissionSchemaIssues(schema, options);
   if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
 }
 
@@ -223,7 +229,7 @@ export function recoverFieldSubmission(
   answersValue: unknown,
   options: FieldSubmissionOptions = {},
 ): NormalizedFieldSubmissionAnswer[] {
-  assertFieldSubmissionSchemaSupported(schema);
+  assertFieldSubmissionSchemaSupported(schema, options);
   assertPayloadBound(answersValue);
   const read = readAnswers(answersValue);
   if (read.some((answer) => !answer)) throw new InvalidFieldSubmissionError([{ code: 'invalid_answer' }]);
@@ -247,6 +253,7 @@ export function recoverFieldSubmission(
 /** Returns the same publish/runtime issues without throwing, for editor review. */
 export function fieldSubmissionSchemaIssues(
   schema: FieldSchemaDefinition,
+  options: FieldSubmissionOptions = {},
 ): readonly FieldSubmissionIssue[] {
   const submissionFields = collectSubmissionFields(schema.groups);
   const fields = submissionFields.map(({ field }) => field);
@@ -257,7 +264,7 @@ export function fieldSubmissionSchemaIssues(
     const { field } = submissionField;
     if (
       seen.has(field.key)
-      || !supportedDefinition(field)
+      || !supportedDefinition(field, options)
       || occurrenceDepth(submissionField) > MAXIMUM_OCCURRENCE_DEPTH
       || !conditionReferencesSupported(submissionField, fieldsByKey)
     ) {
@@ -291,7 +298,7 @@ function readAnswers(value: unknown): Array<FieldSubmissionAnswer | undefined> {
   });
 }
 
-function supportedDefinition(field: FieldDefinition): boolean {
+function supportedDefinition(field: FieldDefinition, options: FieldSubmissionOptions): boolean {
   if (field.input.password) return false;
   if (field.input.moderation) return false;
   if (dynamicSource(field.options) || dynamicSource(field.default)) return false;
@@ -320,6 +327,11 @@ function supportedDefinition(field: FieldDefinition): boolean {
     case 'toggle':
       return field.value_kind === 'boolean' && field.options === undefined;
     case 'file':
+      return options.capabilities?.files === true
+        && field.value_kind === 'json'
+        && field.options === undefined
+        && field.default === undefined
+        && !field.conditions.some((condition) => condition.impacts.some((impact) => impact.setting === 'display.value'));
     case 'hidden':
     case 'password':
       return false;
@@ -362,6 +374,11 @@ function normalizeValue(
     }
     case 'toggle': return normalizedBoolean(rawValue);
     case 'file':
+      if (!Array.isArray(rawValue) || rawValue.length > 1
+        || !rawValue.every((value) => typeof value === 'string' && FILE_COMMAND_PATTERN.test(value))) {
+        throw new TypeError('Invalid attachment command.');
+      }
+      return rawValue.length === 0 ? EMPTY_VALUE : [...rawValue] as string[];
     case 'hidden':
     case 'password': throw new TypeError('Unsupported field type.');
   }
@@ -520,10 +537,11 @@ function applyConditionalRules(
   issues: FieldSubmissionIssue[],
   audience: FieldAudienceContext | undefined,
   partial: boolean,
+  options: FieldSubmissionOptions,
 ): void {
   for (const submissionField of fields) {
     const { field } = submissionField;
-    if (!supportedDefinition(field)) continue;
+    if (!supportedDefinition(field, options)) continue;
     const paths = field.repeat
       ? uniquePaths(suppliedPaths.get(field.key) ?? [])
       : parentOccurrencePaths(submissionField, groupOccurrences);
@@ -582,12 +600,13 @@ function applyDefaults(
   invalidIdentities: Set<string>,
   issues: FieldSubmissionIssue[],
   records: Readonly<Record<string, readonly FieldSourceRecord[]>>,
+  options: FieldSubmissionOptions,
 ): void {
   for (const submissionField of fields) {
     const { field } = submissionField;
     // A repeat item needs a client-owned stable occurrence identifier; defaults
     // must not invent one that the browser cannot preserve across retries.
-    if (!supportedDefinition(field) || field.repeat) continue;
+    if (!supportedDefinition(field, options) || field.repeat) continue;
     for (const path of parentOccurrencePaths(submissionField, groupOccurrences)) {
       const identity = answerIdentity(field.key, path);
       if (normalizedByIdentity.has(identity)) continue;

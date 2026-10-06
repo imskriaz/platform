@@ -192,6 +192,11 @@ export const updateNotificationStateOperation = Object.freeze({
   path: '/notifications/{notificationId}/state',
 } satisfies OperationContract);
 
+export const uploadFormAttachmentOperation = Object.freeze({ operationId: 'uploadFormAttachment', method: 'POST', path: '/forms/{formId}/attachments/{attachmentId}' } satisfies OperationContract);
+export const getFormAttachmentOperation = Object.freeze({ operationId: 'getFormAttachment', method: 'GET', path: '/forms/{formId}/attachments/{attachmentId}' } satisfies OperationContract);
+export const discardFormAttachmentOperation = Object.freeze({ operationId: 'discardFormAttachment', method: 'DELETE', path: '/forms/{formId}/attachments/{attachmentId}' } satisfies OperationContract);
+export const getFormAttachmentContentOperation = Object.freeze({ operationId: 'getFormAttachmentContent', method: 'GET', path: '/forms/{formId}/attachments/{attachmentId}/content' } satisfies OperationContract);
+export const getAdminFormAttachmentContentOperation = Object.freeze({ operationId: 'getAdminFormAttachmentContent', method: 'GET', path: '/admin/forms/{formId}/attachments/{attachmentId}/content' } satisfies OperationContract);
 export const getPublishedFormOperation = Object.freeze({ operationId: 'getPublishedForm', method: 'GET', path: '/forms/{formId}' } satisfies OperationContract);
 export const submitFormOperation = Object.freeze({ operationId: 'submitForm', method: 'POST', path: '/forms/{formId}/submissions' } satisfies OperationContract);
 export const getFormReceiptOperation = Object.freeze({ operationId: 'getFormReceipt', method: 'GET', path: '/forms/{formId}/receipts/{submissionKey}' } satisfies OperationContract);
@@ -404,6 +409,11 @@ export const implementedOperationContracts = Object.freeze([
   listNotificationsOperation,
   markAllNotificationsReadOperation,
   updateNotificationStateOperation,
+  uploadFormAttachmentOperation,
+  getFormAttachmentOperation,
+  discardFormAttachmentOperation,
+  getFormAttachmentContentOperation,
+  getAdminFormAttachmentContentOperation,
   getPublishedFormOperation,
   submitFormOperation,
   saveFormDraftOperation,

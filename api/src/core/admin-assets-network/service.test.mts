@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { PassThrough } from 'node:stream';
 import { AdminAssetMutationService, AdminAssetReadService, AdminAssetRepository, AssetContentUnavailableError, AssetNotFoundError, FileAssetObjectStore, MAX_ASSET_BYTES } from './assets.ts';
 import type { AssetMutationObjectStore, AssetMutationRepository } from './types.ts';
 import { AdminNetworkSiteReadService, NetworkSiteRepositoryImpl } from './network-sites.ts';
@@ -89,6 +90,31 @@ test('file object store streams bounded ranges without materializing the asset',
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('object verification checks integrity and closes streams when cancellation arrives during open or reading', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'platform-verify-'));
+  try {
+    const store = new FileAssetObjectStore(root);
+    const bytes = Buffer.from('private integrity');
+    const published = await store.put('7', '9', bytes);
+    assert.equal(await store.verify(published.object_key, bytes.length, published.checksum_sha256), true);
+    assert.equal(await store.verify(published.object_key, bytes.length + 1, published.checksum_sha256), false);
+    assert.equal(await store.verify(published.object_key, bytes.length, '0'.repeat(64)), false);
+    assert.equal(await store.verify('missing.bin', bytes.length, published.checksum_sha256), false);
+    const opening = new AbortController();
+    const unopened = new PassThrough();
+    store.openStream = async () => { opening.abort(new Error('cancel during open')); return unopened; };
+    await assert.rejects(store.verify(published.object_key, bytes.length, published.checksum_sha256, opening.signal), /cancel during open/u);
+    assert.equal(unopened.destroyed, true);
+    const reading = new AbortController();
+    const stream = new PassThrough();
+    store.openStream = async () => stream;
+    const verification = store.verify(published.object_key, bytes.length, published.checksum_sha256, reading.signal);
+    setImmediate(() => reading.abort(new Error('cancel during read')));
+    await assert.rejects(verification, /cancel during read/u);
+    assert.equal(stream.destroyed, true);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test('network and site reads enforce scope authority and network binding', async () => {

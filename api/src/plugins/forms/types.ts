@@ -123,6 +123,27 @@ export type SubmitFormInput = {
 };
 export type SaveFormDraftInput = SubmitFormInput;
 
+export type FormAttachmentInput = {
+  revision: string;
+  field_key: string;
+  occurrence_path: string[];
+  file_name: string;
+  declared_type: string;
+  content: Buffer;
+};
+export type FormAttachment = {
+  id: string;
+  form_id: string;
+  field_key: string;
+  occurrence_path: string[];
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  state: 'staged' | 'ready' | 'claimed' | 'purging' | 'purged';
+  expires_at: string;
+  content_url: string;
+};
+
 export type NormalizedFormAnswer = {
   fieldId: string;
   fieldKey: string;
@@ -181,6 +202,7 @@ export type FormSubmissionAnswer = {
   occurrence_path: string[];
   value_kind: FieldValueKind;
   value: unknown;
+  attachment?: FormAttachment;
 };
 export type FormSubmissionDetailRecord = FormSubmissionSummary & {
   answers: FormSubmissionAnswer[];

@@ -8,7 +8,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import type { components, operations } from './generated/openapi';
-export { ApiClient, ApiError, MAX_API_RESPONSE_BYTES, type ApiClientOptions } from './transport.ts';
+export { ApiClient, ApiError, MAX_API_RESPONSE_BYTES, type ApiClientOptions, type ApiDownloadOptions } from './transport.ts';
 import { ApiClient, ApiError } from './transport.ts';
 import { DEFAULT_LANGUAGE_TEXT_DOMAIN } from '@platform/extensions';
 
@@ -153,6 +153,7 @@ export type FormAnswer = Schemas['FormAnswer'];
 export type SubmitFormInput = Schemas['SubmitForm'];
 export type FormSubmissionReceipt = Schemas['FormSubmissionReceipt'];
 export type FormDraft = Schemas['FormDraft'];
+export type FormAttachment = Schemas['FormAttachment'];
 export type FormDraftReceipt = Schemas['FormDraftReceipt'];
 export type FormSubmissionSummary = Schemas['FormSubmissionSummary'];
 export type FormSubmissionDetail = Schemas['FormSubmissionDetail'];
@@ -334,6 +335,10 @@ const browserApi = new ApiClient({
  */
 export function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
   return browserApi.request<T>(path, options);
+}
+
+export function apiDownload(path: string, options: import('./transport.ts').ApiDownloadOptions): Promise<Blob> {
+  return browserApi.download(path, options);
 }
 
 export const queryKeys = {

@@ -34,6 +34,7 @@ import { CONNECTION_TASK_QUEUE } from '../core/channels/connection-task-configur
 import { formDraftCleanupSchedule, formDraftCleanupTask } from '../plugins/forms/draft-maintenance.ts';
 import { formCreationCleanupSchedule, formCreationCleanupTask } from '../plugins/forms/creation-maintenance.ts';
 import { formSubmissionRetentionSchedule, formSubmissionRetentionTask } from '../plugins/forms/retention-maintenance.ts';
+import { formAttachmentRecoveryTask } from '../plugins/forms/attachment-maintenance.ts';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
 const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
@@ -64,6 +65,7 @@ export async function runNotificationDeliveryWorkerProcess(
   let heartbeatFailure: unknown;
   let pool: ReturnType<typeof databasePool> | undefined;
   let assetTask: ReturnType<typeof assetStorageRecoveryTask> | undefined;
+  let attachmentTask: ReturnType<typeof formAttachmentRecoveryTask> | undefined;
   let cleanupFailed = false;
 
   try {
@@ -98,6 +100,8 @@ export async function runNotificationDeliveryWorkerProcess(
     const registry = new TaskRegistry();
     assetTask = assetStorageRecoveryTask(environment);
     registry.register(assetTask.definition);
+    attachmentTask = formAttachmentRecoveryTask(environment);
+    registry.register(attachmentTask.definition);
     registry.register(formDraftCleanupTask);
     registry.register(formCreationCleanupTask);
     registry.register(formSubmissionRetentionTask);
@@ -145,6 +149,7 @@ export async function runNotificationDeliveryWorkerProcess(
       formCreationCleanupSchedule,
       formSubmissionRetentionSchedule,
       assetTask.schedule,
+      attachmentTask.schedule,
       pluginTasks.schedule(),
       { key: 'notifications.delivery', taskType: 'notifications.deliver', queueKey: TASK_QUEUE_KEY, intervalMs: configuration.pollMs, maxAttempts: 5 },
       { key: 'memberships.expiry', taskType: 'memberships.expire', queueKey: TASK_QUEUE_KEY, intervalMs: MEMBERSHIP_MAINTENANCE_INTERVAL_MS, maxAttempts: 5 },
@@ -209,6 +214,7 @@ export async function runNotificationDeliveryWorkerProcess(
     }, 10_000);
     try {
       try { await assetTask?.recovery.close(); } catch { cleanupFailed = true; }
+      try { await attachmentTask?.recovery.close(); } catch { cleanupFailed = true; }
       try { await stopMarketplacePluginProcesses(); } catch { cleanupFailed = true; }
       try { await extensionStorage().close(); } catch { cleanupFailed = true; }
       try { if (pool) await pool.end(); } catch { cleanupFailed = true; }

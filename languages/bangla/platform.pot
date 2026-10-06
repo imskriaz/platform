@@ -5044,3 +5044,42 @@ msgstr ""
 msgid "{visible}/{total} loaded"
 msgstr ""
 
+
+msgid "Sign in again with the same account to recover your file."
+msgstr ""
+
+msgid "This file is unavailable. Remove it and choose a file again."
+msgstr ""
+
+msgid "The form or file changed. Remove this file, reload the form and choose it again."
+msgstr ""
+
+msgid "Your file could not be confirmed. Retry with the same file, or remove it before continuing."
+msgstr ""
+
+msgid "File recovery storage is unavailable. Enable browser storage and reload before choosing a file."
+msgstr ""
+
+msgid "{size} KB"
+msgstr ""
+
+msgid "Choose a non-empty file up to {size} MB."
+msgstr ""
+
+msgid "Uploading file…"
+msgstr ""
+
+msgid "Removing file…"
+msgstr ""
+
+msgid "Checking file…"
+msgstr ""
+
+msgid "Check or retry file"
+msgstr ""
+
+msgid "Downloading…"
+msgstr ""
+
+msgid "The file could not be downloaded."
+msgstr ""

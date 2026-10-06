@@ -22,6 +22,9 @@ import { prepareFormResponse } from "./model";
 import type { FormConfirmation, SubmitFormInput, SubmitFormResult } from "./types";
 import { usePublicLocalization } from '@/components/PublicLocalization';
 import type { MessageTranslator } from '@/lib/messageTranslator';
+import { FormAttachments, formAttachmentControls } from './attachmentControl';
+import { forgetFormAttachmentCommands } from './attachmentRecovery';
+import { useSiteBasePath } from '@/components/SitePathProvider';
 
 export function EmbeddedForm({ formId }: { formId: string }) {
   return <RespondentForm key={formId} formId={formId} />;
@@ -31,6 +34,7 @@ function RespondentForm({ formId }: { formId: string }) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const { translate: __, locale } = usePublicLocalization();
+  const siteBasePath = useSiteBasePath();
   const [receiptPhase, setReceiptPhase] = useState<'initializing' | 'idle' | 'checking' | 'uncertain' | 'submitting'>('initializing');
   const [receiptMessage, setReceiptMessage] = useState('');
   const [receiptSignIn, setReceiptSignIn] = useState(false);
@@ -48,6 +52,13 @@ function RespondentForm({ formId }: { formId: string }) {
   const [draftReview, setDraftReview] = useState<number | undefined>(undefined);
   const [draftNeedsSave, setDraftNeedsSave] = useState(false);
   const [draftSignIn, setDraftSignIn] = useState(false);
+  const [attachmentPending, setAttachmentPending] = useState(false);
+  const attachmentBusy = useRef(new Set<string>());
+  const updateAttachmentBusy = useCallback((key: string, busy: boolean) => {
+    if (busy) attachmentBusy.current.add(key);
+    else attachmentBusy.current.delete(key);
+    setAttachmentPending(attachmentBusy.current.size > 0);
+  }, []);
   const mounted = useRef(true);
   const draftToken = useRef<string | undefined>(undefined);
   const draftVersion = useRef('');
@@ -76,12 +87,13 @@ function RespondentForm({ formId }: { formId: string }) {
     try { window.history.replaceState(window.history.state, '', url); } catch { /* The receipt key is already retained; clearing its draft fragment can wait. */ }
     setReturnTo(`${url.pathname}${url.search}${url.hash}`);
     pendingSubmission.current = undefined;
+    try { forgetFormAttachmentCommands(window.sessionStorage, siteBasePath, formId); } catch { /* durable attachment lifecycle remains server-owned */ }
     setRecovered(fromLookup);
     setReceiptMessage('');
     setReceiptSignIn(false);
     setReceiptPhase('idle');
     setResult(receipt);
-  }, [formId]);
+  }, [formId, siteBasePath]);
   const submit = useSubmitForm(formId, {
     onSuccess: (receipt, variables) => {
       if (variables.idempotencyKey !== receiptKey.current) return;
@@ -298,7 +310,7 @@ function RespondentForm({ formId }: { formId: string }) {
   }
 
   const saveProgress = async () => {
-    if (!query.data?.save_and_continue || unavailable || draftPending || submit.isPending || draftRecovery || receiptPhase !== 'idle') return;
+    if (!query.data?.save_and_continue || unavailable || draftPending || submit.isPending || draftRecovery || attachmentBusy.current.size || receiptPhase !== 'idle') return;
     if (draftToken.current && formDraftExpiry(draftToken.current) === null) {
       setDraftRecovery(true);
       setDraftMessage(__('This saved response has expired. Start a new saved response to keep your current answers.'));
@@ -414,18 +426,19 @@ function RespondentForm({ formId }: { formId: string }) {
           }}
         />
       )}
-      <SchemaForm
+      <FormAttachments formId={formId} revision={query.data.revision} onBusy={updateAttachmentBusy}><SchemaForm
+        controls={formAttachmentControls}
         translate={__}
         disabled={unavailable}
         schema={query.data.schema as FieldSchemaDefinition}
         values={values}
         pending={submit.isPending || draftPending}
         actions={
-          <><Button type="submit" disabled={unavailable || submit.isPending || draftPending || draftNeedsSave || draftRecovery}>
+          <><Button type="submit" disabled={unavailable || submit.isPending || draftPending || attachmentPending || draftNeedsSave || draftRecovery}>
             {submit.isPending
               ? __('Submitting…')
               : query.data.submit_label || __("Submit")}
-          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={unavailable || submit.isPending || draftPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}{submit.isPending && <Button type="button" variant="outline" onClick={() => submissionAbort.current?.abort()}>{__('Cancel')}</Button>}<input ref={honeypot} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden" /></>
+          </Button>{query.data.save_and_continue && <Button type="button" variant="outline" disabled={unavailable || submit.isPending || draftPending || attachmentPending || draftRecovery} onClick={() => void saveProgress()}>{draftPending ? __('Saving answers…') : __('Save and continue')}</Button>}{draftPending && <Button type="button" variant="outline" onClick={() => draftAbort.current?.abort()}>{__('Cancel')}</Button>}{submit.isPending && <Button type="button" variant="outline" onClick={() => submissionAbort.current?.abort()}>{__('Cancel')}</Button>}<input ref={honeypot} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden" /></>
         }
         onValuesChange={(nextValues) => {
           if (unavailable || submissionBusy.current || receiptPhase !== 'idle') return;
@@ -434,7 +447,7 @@ function RespondentForm({ formId }: { formId: string }) {
           setValues(nextValues);
         }}
         onSubmit={(nextValues) => {
-          if (unavailable || submissionBusy.current || receiptPhase !== 'idle' || draftPending || draftNeedsSave || draftRecovery) return;
+          if (unavailable || submissionBusy.current || receiptPhase !== 'idle' || draftPending || attachmentBusy.current.size || draftNeedsSave || draftRecovery) return;
           let prepared: ReturnType<typeof prepareFormResponse>;
           try { prepared = prepareFormResponse(query.data!.schema as FieldSchemaDefinition, nextValues); }
           catch (error) { setTemplateError(error instanceof Error ? error : new Error('Invalid response')); return; }
@@ -451,7 +464,7 @@ function RespondentForm({ formId }: { formId: string }) {
           pendingSubmission.current = { input, idempotencyKey: idempotency.current.key, draftToken: draftToken.current, draftVersion: draftVersion.current, attempts: 0 };
           sendPendingSubmission();
         }}
-      />
+      /></FormAttachments>
     </>
   );
 

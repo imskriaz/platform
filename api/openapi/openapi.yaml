@@ -840,6 +840,125 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /forms/{formId}/attachments/{attachmentId}:
+    post:
+      operationId: uploadFormAttachment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      description: Private member upload command bound to the Form, field identity and repeated occurrence. Identical retries reuse the same UUIDv7 command and bytes; changed payloads return 409. Commands expire 30 days after their encoded creation time. Authentication precedes bounded multipart parsing. No public asset is created.
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - {$ref: '#/components/parameters/FormAttachmentId'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, revision, field_key, occurrence_path]
+              properties:
+                file: {type: string, format: binary, description: 'One supported file, at most 10 MiB.'}
+                revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+                field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
+                occurrence_path:
+                  type: string
+                  maxLength: 160
+                  description: JSON encoded array of zero to four occurrence UUIDs, ordered from the outermost repeat to the field occurrence.
+      responses:
+        '201':
+          description: Uploaded or identically replayed private attachment. Check state before using the ID in answers.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormAttachment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+    get:
+      operationId: getFormAttachment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      description: Owner-only recovery metadata. Staged means the command is reserved and the identical file must be retried; only ready can be submitted. Foreign, discarded and expired unclaimed files return 404.
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - {$ref: '#/components/parameters/FormAttachmentId'}
+      responses:
+        '200':
+          description: The owner's private attachment metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormAttachment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: discardFormAttachment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      description: Discard an owned unclaimed upload; identical retries succeed while its tombstone exists. Claimed response files return 409. Recovery deletes bytes after durable discard; a replay cannot resurrect the file.
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - {$ref: '#/components/parameters/FormAttachmentId'}
+      responses:
+        '204': {description: Discard recorded.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /forms/{formId}/attachments/{attachmentId}/content:
+    get:
+      operationId: getFormAttachmentContent
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      description: Authenticated owner download. Ready unexpired or active claimed response files only.
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - {$ref: '#/components/parameters/FormAttachmentId'}
+      responses:
+        '200':
+          description: Private download with no-store, nosniff and attachment Content-Disposition.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, enum: ['private, no-store']}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/{formId}/attachments/{attachmentId}/content:
+    get:
+      operationId: getAdminFormAttachmentContent
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      description: Requires forms.submissions view for the resolved Site. Only files belonging to active accepted responses can be downloaded; unclaimed member uploads remain private.
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - {$ref: '#/components/parameters/FormAttachmentId'}
+      responses:
+        '200':
+          description: Private download with no-store, nosniff and attachment Content-Disposition.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, enum: ['private, no-store']}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /forms/{formId}/draft:
     get:
       operationId: getFormDraft
@@ -3784,6 +3903,11 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+    FormAttachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
     FormDraftToken:
       name: X-Form-Draft-Token
       in: header
@@ -5464,6 +5588,24 @@ components:
           minItems: 0
           maxItems: 500
           items: {$ref: '#/components/schemas/FormAnswer'}
+    FormAttachment:
+      type: object
+      additionalProperties: false
+      required: [id, form_id, field_key, occurrence_path, file_name, mime_type, size_bytes, state, expires_at, content_url]
+      properties:
+        id: {type: string, format: uuid}
+        form_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        occurrence_path:
+          type: array
+          maxItems: 4
+          items: {type: string, format: uuid}
+        file_name: {type: string, minLength: 1, maxLength: 255}
+        mime_type: {type: string, minLength: 1, maxLength: 150}
+        size_bytes: {type: integer, minimum: 1, maximum: 10485760}
+        state: {type: string, enum: [staged, ready, claimed, purging, purged]}
+        expires_at: {type: string, format: date-time}
+        content_url: {type: string, description: 'Owner-authenticated private Form content URL; never a public asset URL.'}
     SaveFormDraft:
       type: object
       additionalProperties: false
@@ -5557,6 +5699,7 @@ components:
       additionalProperties: false
       required: [field_key, occurrence_path, value_kind, value]
       properties:
+        attachment: {$ref: '#/components/schemas/FormAttachment'}
         field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
         occurrence_path:
           type: array

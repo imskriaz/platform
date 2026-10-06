@@ -11,10 +11,17 @@ const keyPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f
 
 /** UUIDv7 time survives pruning, so expired commands cannot create another Form. */
 export function formCreationCommandExpiry(key: unknown, now = Date.now()): number | null {
+  const created = formCreationCommandCreatedAt(key, now);
+  if (created === null) return null;
+  const expires = created + formCreationCommandPolicy.lifetimeMs;
+  return expires <= now ? null : expires;
+}
+
+/** Consumers retain their own immutable lifetime without duplicating UUID parsing. */
+export function formCreationCommandCreatedAt(key: unknown, now = Date.now()): number | null {
   if (typeof key !== 'string' || !keyPattern.test(key) || !validTime(now)) return null;
   const created = Number.parseInt(key.slice(0, 13).replace('-', ''), 16);
-  const expires = created + formCreationCommandPolicy.lifetimeMs;
-  return created > now + formCreationCommandPolicy.futureSkewMs || expires <= now ? null : expires;
+  return created > now + formCreationCommandPolicy.futureSkewMs ? null : created;
 }
 
 export function createFormCreationCommandKey(now = Date.now()): string {

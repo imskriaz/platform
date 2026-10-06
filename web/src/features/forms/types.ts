@@ -1,4 +1,5 @@
 import type {
+  FormAttachment,
   AdminFormListQuery,
   CreateFormInput,
   FormAnswer,
@@ -23,6 +24,7 @@ import type {
 } from '@platform/api-client';
 
 export type {
+  FormAttachment,
   CreateFormInput,
   FormAnswer,
   FormConfirmation,

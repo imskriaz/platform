@@ -1,3 +1,4 @@
+import { formAttachmentResponse } from './form-attachment-response.ts';
 import { postMutationBodyLimitBytes } from '@platform/api-client/post-creation-command';
 import type {
   AuthUser,
@@ -72,7 +73,7 @@ import {
   ProfileInactiveError,
 } from '../plugins/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
-import { FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormTemplateConflictError, FormTemplateCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '../plugins/forms/index.ts';
+import { FormAttachmentNotFoundError, FormAttachmentUnavailableError, FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormTemplateConflictError, FormTemplateCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '../plugins/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 import {
   InvalidNotificationError,
@@ -132,6 +133,7 @@ type AdminOperation =
   | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
+  | 'getAdminFormAttachmentContent'
   | 'listAdminForms' | 'listAdminFormTemplates' | 'createAdminFormTemplate' | 'deleteAdminFormTemplate' | 'createAdminForm' | 'getAdminFormCreation' | 'duplicateAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions' | 'listAdminFormDrafts' | 'deleteAdminFormDraft' | 'getAdminFormSubmission' | 'deleteAdminFormSubmission' | 'getAdminFormSubmissionAudit'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
@@ -422,6 +424,9 @@ export async function routeAdminOperation(
           membershipActor(principal, tenant), tenant.network_id, membership.id,
         ));
       }
+      case 'getAdminFormAttachmentContent':
+        assertNoQuery(request);
+        return formAttachmentResponse(await runtime.forms.attachmentContent(tenant, formsActor(principal), pathParameters.formId ?? '', pathParameters.attachmentId ?? '', true));
       case 'listAdminForms':
         return jsonResponse(await runtime.forms.list(tenant, formsActor(principal), formsListQuery(request)));
       case 'listAdminFormTemplates':
@@ -960,6 +965,8 @@ export async function routeAdminOperation(
     if (error instanceof ProfileFieldForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof ProfileFieldRevisionConflictError) return apiError(409, 'revision_conflict', 'The field settings changed. Refresh and try again.');
     if (error instanceof ProfileFieldDefinitionConflictError) return apiError(409, 'field_definition_conflict', 'This field change conflicts with saved values or Network settings.');
+    if (error instanceof FormAttachmentNotFoundError) return apiError(404, 'form_attachment_not_found', 'This file is not available.');
+    if (error instanceof FormAttachmentUnavailableError) return apiError(503, 'form_attachment_unavailable', 'File storage is temporarily unavailable.');
     if (error instanceof FormsInactiveError || error instanceof FormNotFoundError || error instanceof FormSubmissionNotFoundError) return apiError(404, 'not_found', 'The requested form or response was not found.');
     if (error instanceof FormsForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof InvalidFormInputError) return apiError(400, 'invalid_request', 'Check the form settings and try again.');

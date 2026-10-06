@@ -23,6 +23,7 @@ import {
   type FieldType,
   type FieldValue,
   type FieldVisibilityRule,
+  type FieldSubmissionOptions,
 } from '@platform/field';
 import {
   Button,
@@ -113,11 +114,15 @@ export const FIELD_PALETTE_DRAG_TYPE = 'application/x-platform-form-field';
 export const FIELD_CARD_DRAG_TYPE = 'application/x-platform-form-field-key';
 export const FIELD_GROUP_DRAG_TYPE = 'application/x-platform-form-group-key';
 
-export function readFieldPaletteDrag(data: DataTransfer): PaletteField | undefined {
+export function readFieldPaletteDrag(data: DataTransfer, capabilities?: FieldSubmissionOptions['capabilities']): PaletteField | undefined {
   const raw = data.getData(FIELD_PALETTE_DRAG_TYPE);
-  const fields = fieldPalette.flatMap((category) => category.fields).filter((field) => field.available !== false);
+  const fields = fieldPalette.flatMap((category) => category.fields).filter((field) => paletteFieldAvailable(field, capabilities));
   if (!raw || raw.length > Math.max(...fields.map((field) => field.key.length))) return undefined;
   return fields.find((field) => field.key === raw);
+}
+
+function paletteFieldAvailable(field: PaletteField, capabilities?: FieldSubmissionOptions['capabilities']): boolean {
+  return field.available !== false || field.key === 'file-upload' && capabilities?.files === true;
 }
 
 const fieldPalette: readonly PaletteCategory[] = [
@@ -219,6 +224,7 @@ function FieldSchemaBuilderContent({
   onRecentFieldKey,
   favoriteFieldKeys,
   onToggleFavorite,
+  capabilities,
 }: {
   definition: FieldSchemaDefinition;
   onChange: (definition: FieldSchemaDefinition) => void;
@@ -232,6 +238,7 @@ function FieldSchemaBuilderContent({
   favoriteFieldKeys?: readonly string[];
   onToggleFavorite?: (key: string) => void;
   translate?: (message: string) => string;
+  capabilities?: FieldSubmissionOptions['capabilities'];
 }) {
   const translate = useFieldTranslation();
   const firstSelection = useMemo(() => definition.groups[0]
@@ -596,7 +603,7 @@ function FieldSchemaBuilderContent({
             <DialogDescription className="sr-only">{translate('Choose one element for the current page.')}</DialogDescription>
           </DialogHeader>
           <DialogBody className="min-h-0 overflow-y-auto p-0">
-            <ElementPickerPanel presentation="dialog" recentFieldKeys={recentFieldKeys} onRecentFieldKey={onRecentFieldKey} favoriteFieldKeys={favoriteFieldKeys} onToggleFavorite={onToggleFavorite} onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); onRecentFieldKey?.(field.key); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
+            <ElementPickerPanel capabilities={capabilities} presentation="dialog" recentFieldKeys={recentFieldKeys} onRecentFieldKey={onRecentFieldKey} favoriteFieldKeys={favoriteFieldKeys} onToggleFavorite={onToggleFavorite} onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); onRecentFieldKey?.(field.key); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
           </DialogBody>
         </DialogContent>
       </Dialog>
@@ -676,6 +683,7 @@ function ElementPickerPanel({
   favoriteFieldKeys = [],
   onToggleFavorite,
   presentation = 'sidebar',
+  capabilities,
 }: {
   onAddField: (fieldType: FieldType, label: string, preset?: FieldPreset) => void;
   onAddContainer: () => void;
@@ -686,6 +694,7 @@ function ElementPickerPanel({
   favoriteFieldKeys?: readonly string[];
   onToggleFavorite?: (key: string) => void;
   presentation?: 'sidebar' | 'dialog';
+  capabilities?: FieldSubmissionOptions['capabilities'];
 }) {
   const translate = useFieldTranslation();
   const [search, setSearch] = useState('');
@@ -693,7 +702,7 @@ function ElementPickerPanel({
   const normalizedSearch = search.trim().toLowerCase();
   const recentFields = recentFieldKeys.slice(0, 5)
     .map((key) => fieldPalette.flatMap((category) => category.fields).find((field) => field.key === key))
-    .filter((field): field is PaletteField => Boolean(field && field.available !== false));
+    .filter((field): field is PaletteField => Boolean(field && paletteFieldAvailable(field, capabilities)));
   const remember = (field: PaletteField) => onRecentFieldKey?.(field.key);
   const addField = (field: PaletteField) => { remember(field); onAddField(field.type, field.label, field.preset); };
   const isFavorite = (field: PaletteField) => favoriteFieldKeys.includes(field.key);
@@ -701,7 +710,7 @@ function ElementPickerPanel({
   const categories = fieldPalette
     .map((category) => ({
       ...category,
-      fields: category.fields.filter((field) => field.available !== false && `${staticLabel(category.label, translate)} ${staticLabel(field.label, translate)}`.toLowerCase().includes(normalizedSearch)),
+      fields: category.fields.filter((field) => paletteFieldAvailable(field, capabilities) && `${staticLabel(category.label, translate)} ${staticLabel(field.label, translate)}`.toLowerCase().includes(normalizedSearch)),
     }))
     .filter((category) => category.fields.length > 0);
   return (

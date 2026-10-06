@@ -312,17 +312,26 @@ export class FileAssetObjectStore implements AssetObjectStore {
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
 
-  async verify(objectKey: string, size: number, checksum: string): Promise<boolean> {
+  async verify(objectKey: string, size: number, checksum: string, signal?: AbortSignal): Promise<boolean> {
+    signal?.throwIfAborted();
     let stream: NodeJS.ReadableStream;
     try { stream = await this.openStream(objectKey); } catch (error) {
       const cause = error instanceof Error ? error.cause : undefined;
       if (cause && typeof cause === 'object' && 'code' in cause && cause.code === 'ENOENT') return false;
       throw error;
     }
+    const abort = () => { (stream as NodeJS.ReadableStream & { destroy(error?: Error): unknown }).destroy(signal?.reason instanceof Error ? signal.reason : new Error('Asset verification canceled.')); };
+    signal?.addEventListener('abort', abort, { once: true });
     const hash = createHash('sha256');
     let bytes = 0;
-    for await (const chunk of stream as AsyncIterable<Buffer>) { bytes += chunk.byteLength; hash.update(chunk); }
-    return bytes === size && hash.digest('hex') === checksum;
+    try {
+      signal?.throwIfAborted();
+      for await (const chunk of stream as AsyncIterable<Buffer>) { signal?.throwIfAborted(); bytes += chunk.byteLength; hash.update(chunk); }
+      return bytes === size && hash.digest('hex') === checksum;
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      (stream as NodeJS.ReadableStream & { destroy(): unknown }).destroy();
+    }
   }
 }
 
@@ -563,10 +572,10 @@ async function confinedObjectPath(root: string, key: string): Promise<string> {
 }
 
 
-async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
+export async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('Asset storage operation timed out.')), timeoutMs);
+    timer = setTimeout(() => reject(Object.assign(new Error('Asset storage operation timed out.'), { code: 'asset_operation_timeout' })), timeoutMs);
     timer.unref();
   });
   try {
@@ -587,7 +596,7 @@ const ALLOWED_TYPES: Readonly<Record<string, string>> = {
 
 type InspectedUpload = AssetUploadInput & { mime_type: string };
 
-function inspectUpload(input: AssetUploadInput): InspectedUpload {
+export function inspectUpload(input: AssetUploadInput): InspectedUpload {
   if (!input || typeof input.file_name !== 'string' || typeof input.declared_type !== 'string' || typeof input.alt_text !== 'string') throw new InvalidAssetInputError('Upload fields are invalid.');
   const fileName = input.file_name.trim();
   if (!fileName || fileName.length > 255 || /[\u0000-\u001f\u007f]/u.test(fileName) || /[/\\]/u.test(fileName) || fileName === '.' || fileName === '..' || fileName.startsWith('.')) throw new InvalidAssetInputError('File name is invalid.');

@@ -5045,3 +5045,42 @@ msgstr "টেমপ্লেট মুছে ফেলা হচ্ছে…"
 
 msgid "Delete saved template"
 msgstr "সংরক্ষিত টেমপ্লেট মুছুন"
+
+msgid "Sign in again with the same account to recover your file."
+msgstr "আপনার ফাইল ফিরে পেতে একই অ্যাকাউন্ট দিয়ে আবার সাইন ইন করুন।"
+
+msgid "This file is unavailable. Remove it and choose a file again."
+msgstr "এই ফাইলটি পাওয়া যাচ্ছে না। এটি সরিয়ে আবার একটি ফাইল বেছে নিন।"
+
+msgid "The form or file changed. Remove this file, reload the form and choose it again."
+msgstr "ফর্ম বা ফাইল পরিবর্তিত হয়েছে। ফাইলটি সরিয়ে ফর্ম আবার লোড করুন এবং ফাইলটি আবার বেছে নিন।"
+
+msgid "Your file could not be confirmed. Retry with the same file, or remove it before continuing."
+msgstr "আপনার ফাইল নিশ্চিত করা যায়নি। একই ফাইল দিয়ে আবার চেষ্টা করুন অথবা চালিয়ে যাওয়ার আগে এটি সরিয়ে ফেলুন।"
+
+msgid "File recovery storage is unavailable. Enable browser storage and reload before choosing a file."
+msgstr "ফাইল পুনরুদ্ধারের সংরক্ষণ ব্যবস্থা পাওয়া যাচ্ছে না। ব্রাউজারের সংরক্ষণ চালু করে আবার লোড করার পর ফাইল বেছে নিন।"
+
+msgid "{size} KB"
+msgstr "{size} কেবি"
+
+msgid "Choose a non-empty file up to {size} MB."
+msgstr "সর্বোচ্চ {size} এমবি আকারের খালি নয় এমন একটি ফাইল বেছে নিন।"
+
+msgid "Uploading file…"
+msgstr "ফাইল আপলোড হচ্ছে…"
+
+msgid "Removing file…"
+msgstr "ফাইল সরানো হচ্ছে…"
+
+msgid "Checking file…"
+msgstr "ফাইল যাচাই হচ্ছে…"
+
+msgid "Check or retry file"
+msgstr "ফাইল যাচাই বা পুনরায় চেষ্টা করুন"
+
+msgid "Downloading…"
+msgstr "ডাউনলোড হচ্ছে…"
+
+msgid "The file could not be downloaded."
+msgstr "ফাইল ডাউনলোড করা যায়নি।"

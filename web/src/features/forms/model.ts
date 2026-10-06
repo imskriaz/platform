@@ -29,7 +29,7 @@ export function prepareFormResponse(schema: FieldSchemaDefinition, values: Field
     const state = resolveEffectiveFieldState(field, valuesForOccurrence(values, answer.occurrence_path));
     return state.visible && state.access === 'editable' && !state.field.input.read_only;
   });
-  const normalized = processFieldSubmission(schema, candidates, { partial });
+  const normalized = processFieldSubmission(schema, candidates, { partial, capabilities: { files: true } });
   const normalizedValues: Record<string, FieldValue | undefined> = Object.create(null);
   for (const answer of normalized) {
     const numeric = answer.value_kind === 'integer' || answer.value_kind === 'decimal';

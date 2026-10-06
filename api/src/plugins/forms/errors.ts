@@ -21,3 +21,7 @@ export class FormCreationConflictError extends Error {}
 export class FormCreationCapacityError extends Error {}
 export class FormTemplateConflictError extends Error {}
 export class FormTemplateCapacityError extends Error {}
+export class FormAttachmentNotFoundError extends Error {}
+export class FormAttachmentConflictError extends Error {}
+export class FormAttachmentCapacityError extends Error {}
+export class FormAttachmentUnavailableError extends Error {}

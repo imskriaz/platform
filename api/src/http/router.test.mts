@@ -107,6 +107,9 @@ test('routes scoped administrative lists and uploads through the admin runtime',
   assert.equal(isAdminOperation('listNetworkAdminUsers'), true);
   assert.equal(isAdminOperation('listSiteAdminUsers'), true);
   assert.equal(isAdminOperation('uploadAdminAsset'), true);
+  assert.equal(isAdminOperation('getAdminFormAttachmentContent'), true);
+  assert.equal(isAdminOperation('getFormAttachmentContent'), false);
+  assert.equal(isAdminOperation('uploadFormAttachment'), false);
   assert.equal(isAdminOperation('listMembers'), false);
 });
 

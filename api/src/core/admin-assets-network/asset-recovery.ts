@@ -136,15 +136,16 @@ export class AssetStorageRecovery {
   }
 }
 
-function isStorageFailure(error: unknown): boolean {
+export function isStorageFailure(error: unknown): boolean {
+  if (error instanceof Error && error.name === 'TimeoutError') return true;
   if (error instanceof AssetContentUnavailableError) return true;
   return Boolean(error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
-    && ['EACCES', 'EPERM', 'EIO', 'ENOSPC', 'EMFILE', 'ENFILE', 'EROFS', 'ENOTDIR', 'EISDIR'].includes(error.code));
+    && ['EACCES', 'EPERM', 'EIO', 'ENOSPC', 'EMFILE', 'ENFILE', 'EROFS', 'ENOTDIR', 'EISDIR', 'asset_operation_timeout'].includes(error.code));
 }
 
 // At most five open directories are retained between bounded scan pages. Each
 // enumeration yields, including directories, so broad/empty trees are bounded.
-async function* walkStorage(root: string, relative = '', depth = 0): AsyncGenerator<ScanEntry> {
+export async function* walkStorage(root: string, relative = '', depth = 0): AsyncGenerator<ScanEntry> {
   let directory: Awaited<ReturnType<typeof fs.opendir>>;
   try { directory = await fs.opendir(path.join(root, relative)); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }

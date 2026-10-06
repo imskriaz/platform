@@ -19,6 +19,7 @@ import { useAdminForm, useAdminForms, useFormSubmission, useFormSubmissionAudit,
 import { getFormSubmission, listFormSubmissions } from './api';
 import { formatSubmissionTime } from './model';
 import type { FormDefinition, FormSubmissionDetail, FormSubmissionSummary, FormDraftSummary } from './types';
+import { AttachmentDownload } from './AttachmentDownload';
 
 import { FormWorkspaceHeader, FormSwitcher, SettingsMenu, toolbarItemClass } from './FormWorkspaceHeader';
 
@@ -259,7 +260,7 @@ function SubmissionDetailPanel({ formId, submissionKey, detail, loading, error, 
   const audit = useFormSubmissionAudit(formId, submissionKey, auditOffset);
   return <section className="mt-3 border border-[var(--border-strong)] bg-[var(--surface)] p-4" aria-labelledby="submission-detail-heading">
     <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><h2 id="submission-detail-heading" className="text-base font-semibold">{__('Response details')}</h2>{detail && <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${detail.state === 'redacted' ? 'border-[var(--danger-border)] text-[var(--danger)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)]'}`}>{__(detail.state === 'redacted' ? 'Redacted' : 'Active')}</span>}</div><div className="flex items-center gap-2">{detail?.can_redact && detail.state === 'active' && <Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" disabled={redactPending} onClick={onRedact}>{__('Redact')}</Button>}<Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={onClose}>{__('Close')}</Button></div></div>
-    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? detail.state === 'redacted' ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('The answers were redacted and are no longer available.')}</p> : detail.answers.length === 0 ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('This response has no answers.')}</p> : <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{formatAnswer(answer.value)}</dd></div>)}</dl> : null}
+    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? detail.state === 'redacted' ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('The answers were redacted and are no longer available.')}</p> : detail.answers.length === 0 ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('This response has no answers.')}</p> : <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{answer.attachment ? <AttachmentDownload attachment={answer.attachment} /> : formatAnswer(answer.value)}</dd></div>)}</dl> : null}
     <div className="mt-4 border-t border-[var(--border)] pt-3" aria-labelledby="submission-audit-heading">
       <h3 id="submission-audit-heading" className="text-sm font-semibold">{__('Audit history')}</h3>
       {audit.isLoading ? <p className="mt-2 text-sm text-[var(--text-secondary)]" role="status">{__('Loading {label}…', { label: __('Audit history') })}</p>
@@ -301,7 +302,7 @@ export function submissionAnswerCsv(items: readonly FormSubmissionDetail[]): str
       item.submitted_by_user_id ?? '',
       answer.field_key,
       answer.occurrence_path.join('.'),
-      formatAnswer(answer.value),
+      answer.attachment?.file_name ?? formatAnswer(answer.value),
     ]);
   }
   return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;

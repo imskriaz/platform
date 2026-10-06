@@ -50,6 +50,8 @@ import {
 } from './validation.ts';
 import { createFormsHooks, type FormsHooks } from './hooks.ts';
 import { listFormStarterTemplates } from './starter-templates.ts';
+import type { FormAttachmentStore } from './attachments.ts';
+import type { FormAttachment, FormAttachmentInput } from './types.ts';
 
 const noHooks = createFormsHooks();
 
@@ -60,6 +62,7 @@ export class FormsService {
   readonly #values: FormsFieldValueValidator;
   readonly #audience: FormsAudienceResolver;
   readonly #hooks: FormsHooks;
+  readonly #attachments: FormAttachmentStore | undefined;
 
   constructor(
     repository: FormsRepositoryContract,
@@ -68,6 +71,7 @@ export class FormsService {
     values: FormsFieldValueValidator,
     audience: FormsAudienceResolver,
     hooks: FormsHooks = noHooks,
+    attachments?: FormAttachmentStore,
   ) {
     this.#repository = repository;
     this.#activation = activation;
@@ -75,6 +79,7 @@ export class FormsService {
     this.#values = values;
     this.#audience = audience;
     this.#hooks = hooks;
+    this.#attachments = attachments;
   }
 
   async list(
@@ -250,6 +255,51 @@ export class FormsService {
     return receipt;
   }
 
+  async uploadAttachment(tenant: TenantContext, actor: FormsActor, rawFormId: string, rawAttachmentId: string, input: FormAttachmentInput, signal?: AbortSignal): Promise<FormAttachment> {
+    requireMember(actor);
+    await this.#activation.assertActive(tenant);
+    if (!this.#attachments) throw new FormsForbiddenError();
+    return this.#attachments.upload(tenant, publicRequestContext(tenant, actor), formId(rawFormId), rawAttachmentId, input,
+      (client) => this.#attachmentAudience(tenant, actor, client), signal);
+  }
+
+  async getAttachment(tenant: TenantContext, actor: FormsActor, rawFormId: string, id: string): Promise<FormAttachment> {
+    requireMember(actor);
+    await this.#activation.assertActive(tenant);
+    if (!this.#attachments) throw new FormsForbiddenError();
+    return this.#attachments.get(tenant, publicRequestContext(tenant, actor), formId(rawFormId), id,
+      (client) => this.#attachmentAudience(tenant, actor, client));
+  }
+
+  async discardAttachment(tenant: TenantContext, actor: FormsActor, rawFormId: string, id: string): Promise<void> {
+    requireMember(actor);
+    await this.#activation.assertActive(tenant);
+    if (!this.#attachments) throw new FormsForbiddenError();
+    return this.#attachments.discard(tenant, publicRequestContext(tenant, actor), formId(rawFormId), id,
+      (client) => this.#attachmentAudience(tenant, actor, client));
+  }
+
+  async attachmentContent(tenant: TenantContext, actor: FormsActor, rawFormId: string, id: string, administrative = false): Promise<{ attachment: FormAttachment; body: Buffer }> {
+    await this.#activation.assertActive(tenant);
+    if (!this.#attachments) throw new FormsForbiddenError();
+    if (administrative) await this.#require(tenant, actor, 'forms.submissions', 'view');
+    else requireMember(actor);
+    return this.#attachments.content(tenant, administrative ? adminRequestContext(tenant, actor) : publicRequestContext(tenant, actor), formId(rawFormId), id,
+      async (client) => {
+        if (administrative) {
+          await this.#activation.assertActive(tenant, client);
+          await this.#require(tenant, actor, 'forms.submissions', 'view', client);
+        } else await this.#attachmentAudience(tenant, actor, client);
+      }, administrative);
+  }
+
+  async #attachmentAudience(tenant: TenantContext, actor: FormsActor, client: PoolClient) {
+    await this.#activation.assertActive(tenant, client);
+    const audience = await this.#audience.resolve(tenant, actor, client);
+    if (!audience.networkMember) throw new FormsForbiddenError();
+    return audience.context;
+  }
+
   async getReceipt(
     tenant: TenantContext,
     actor: FormsActor,
@@ -327,7 +377,10 @@ export class FormsService {
         const normalized = await (stale && this.#values.recoverDraft
           ? this.#values.recoverDraft(schema, input.answers, audience.context)
           : this.#values.validateDraft(schema, input.answers, audience.context));
-        return normalized.map(answerInput);
+        const retained = this.#attachments
+          ? await this.#attachments.validate(client, tenant, publicRequestContext(tenant, actor), id, schema, normalized, true)
+          : normalized;
+        return retained.map(answerInput);
       },
       (client) => this.#activation.assertActive(tenant, client),
     );
@@ -464,7 +517,11 @@ export class FormsService {
         formId: receipt.form_id,
         submissionKey: receipt.submission_key,
         submittedByUserId: actor.userId,
-        answers: answers.map((answer) => ({ ...answer, occurrencePath: [...answer.occurrencePath] })),
+        answers: answers.map((answer) => ({ ...answer, occurrencePath: [...answer.occurrencePath],
+          ...(answer.valueKind === 'json' && Array.isArray(answer.valueJson) && answer.valueJson.length === 1
+            && typeof answer.valueJson[0] === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(answer.valueJson[0])
+            ? { valueJson: ['[private file]'] } : {}),
+        })),
       });
     } catch (error) {
       console.error('Forms submission hook failed after the immutable submission was stored.', error);

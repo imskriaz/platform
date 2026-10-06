@@ -11,6 +11,13 @@ export type ApiClientOptions = {
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 export const MAX_API_RESPONSE_BYTES = 8 * 1024 * 1024;
 
+export type ApiDownloadOptions = {
+  maximumBytes: number;
+  expectedBytes: number;
+  mimeType: string;
+  signal?: AbortSignal;
+};
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -31,6 +38,34 @@ export class ApiClient {
   }
 
   async request<T>(path: string, options?: RequestInit): Promise<T> {
+    return this.execute(path, options, async (response, signal) => {
+      if (response.status === 204) return undefined as T;
+      const payload = await responseJSON(response, MAX_API_RESPONSE_BYTES, signal);
+      if (!response.ok) throw apiError(response, payload);
+      return payload as T;
+    });
+  }
+
+  async download(path: string, options: ApiDownloadOptions): Promise<Blob> {
+    if (!Number.isSafeInteger(options.maximumBytes) || options.maximumBytes < 1
+      || !Number.isSafeInteger(options.expectedBytes) || options.expectedBytes < 1
+      || options.expectedBytes > options.maximumBytes || !/^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/.test(options.mimeType)) {
+      throw new ApiError(0, 'invalid_response', 'The file metadata is invalid.');
+    }
+    return this.execute(path, { signal: options.signal }, async (response, signal) => {
+      if (!response.ok) throw apiError(response, await responseJSON(response, MAX_API_RESPONSE_BYTES, signal));
+      const mimeType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+      if (mimeType !== options.mimeType.toLowerCase()) {
+        void response.body?.cancel().catch(() => {});
+        throw new Error('The file type is invalid.');
+      }
+      const bytes = await responseBytes(response, options.maximumBytes, signal);
+      if (bytes.byteLength !== options.expectedBytes) throw new Error('The file size is invalid.');
+      return new Blob([bytes], { type: mimeType });
+    });
+  }
+
+  private async execute<T>(path: string, options: RequestInit | undefined, read: (response: Response, signal: AbortSignal) => Promise<T>): Promise<T> {
     const headers = new Headers(options?.headers);
     const isFormData = typeof FormData !== 'undefined' && options?.body instanceof FormData;
     if (options?.body !== undefined && !isFormData && !headers.has('Content-Type')) {
@@ -59,10 +94,7 @@ export class ApiClient {
         signal: requestController.signal,
       });
       receivedResponse = true;
-      if (response.status === 204) return undefined as T;
-      const payload = await responseJSON(response, MAX_API_RESPONSE_BYTES, requestController.signal);
-      if (!response.ok) throw apiError(response, payload);
-      return payload as T;
+      return await read(response, requestController.signal);
     } catch (error) {
       if (error instanceof ApiError) throw error;
       if (timedOut) throw new ApiError(0, 'request_timeout', 'The request timed out. Try again.');
@@ -88,6 +120,11 @@ function apiError(response: Response, value: unknown): ApiError {
 }
 
 async function responseJSON(response: Response, maximumBytes: number, signal: AbortSignal): Promise<unknown> {
+  const content = await responseBytes(response, maximumBytes, signal);
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(content)) as unknown;
+}
+
+async function responseBytes(response: Response, maximumBytes: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   signal.throwIfAborted();
   const declaredLength = response.headers.get('content-length');
   if (declaredLength !== null) {
@@ -116,14 +153,14 @@ async function responseJSON(response: Response, maximumBytes: number, signal: Ab
       chunks.push(next.value);
     }
     signal.throwIfAborted();
+    if (declaredLength !== null && total !== Number(declaredLength)) throw new Error('API response size is invalid.');
     const content = new Uint8Array(total);
     let offset = 0;
     for (const chunk of chunks) {
       content.set(chunk, offset);
       offset += chunk.byteLength;
     }
-    const body = new TextDecoder('utf-8', { fatal: true }).decode(content);
-    return JSON.parse(body) as unknown;
+    return content;
   } catch {
     throw new Error('API response is invalid.');
   } finally {

@@ -37,6 +37,22 @@ test('exports every answer with its occurrence path', () => {
   assert.equal(csv, 'Submission key,Submitted at,Submitted by,Field,Occurrence,Value\r\nabc,2026-10-04T09:00:00.000Z,member-1,name,0,"Ada, Lovelace"\r\n');
 });
 
+test('attachment exports use the authorized filename and neutralize formulas without exporting private IDs or URLs', () => {
+  const id = '019d0f88-7ac0-7c24-8d13-0123456789ab';
+  const content_url = `/api/v1/admin/forms/7/attachments/${id}/content`;
+  const csv = submissionAnswerCsv([{
+    submission_key: 'abc', submitted_by_user_id: null, submitted_at: '2026-10-04T09:00:00.000Z',
+    answer_count: 1, state: 'active', can_redact: false,
+    answers: [{ field_key: 'resume', occurrence_path: [], value_kind: 'json', value: [id], attachment: {
+      id, form_id: '7', field_key: 'resume', occurrence_path: [], file_name: '=resume.csv', mime_type: 'text/csv',
+      size_bytes: 12, state: 'claimed', expires_at: '2026-11-01T00:00:00.000Z', content_url,
+    } }],
+  }]);
+  assert.ok(csv.includes("'=resume.csv"));
+  assert.equal(csv.includes(id), false);
+  assert.equal(csv.includes(content_url), false);
+});
+
 test('preserves zero-answer accepted responses in summary and answer exports', () => {
   const response = { submission_key: 'empty', submitted_by_user_id: 'member-1', submitted_at: '2026-10-05T09:00:00.000Z', answer_count: 0, state: 'active' as const, can_redact: false, answers: [] };
   assert.equal(submissionCsv([response]), 'Submission key,Submitted at,Submitted by,Answers,State\r\nempty,2026-10-05T09:00:00.000Z,member-1,0,active\r\n');

@@ -57,38 +57,40 @@ export function createFormsRegistration(
   const field = new FieldRuntime(coreHooks);
   const values: FormsFieldValueValidator = {
     async assertSupported(schema) {
-      assertFieldSubmissionSchemaSupported(schema);
+      assertFieldSubmissionSchemaSupported(schema, { capabilities: { files: true } });
     },
     async validate(schema, answers, audience) {
       return (await field.processSubmission(schema, answers, {
         operation: 'forms.submit',
         contextKey: schema.context_key,
         schemaKey: schema.schema_key,
-      }, { audience })).map(storedAnswer);
+      }, { audience, capabilities: { files: true } })).map(storedAnswer);
     },
     async validateDraft(schema, answers, audience) {
       return (await field.processSubmission(schema, answers, {
         operation: 'forms.draft',
         contextKey: schema.context_key,
         schemaKey: schema.schema_key,
-      }, { audience, partial: true })).map(storedAnswer);
+      }, { audience, partial: true, capabilities: { files: true } })).map(storedAnswer);
     },
     async recoverDraft(schema, answers, audience) {
       return (await field.recoverSubmission(schema, answers, {
         operation: 'forms.draft',
         contextKey: schema.context_key,
         schemaKey: schema.schema_key,
-      }, { audience, partial: true })).map(storedAnswer);
+      }, { audience, partial: true, capabilities: { files: true } })).map(storedAnswer);
     },
   };
   const hooks = createFormsHooks();
+  const repository = new PostgreSQLFormsRepository(new SiteFieldSchemaRepository('form', 'Form'));
   const service = new FormsService(
-    new PostgreSQLFormsRepository(new SiteFieldSchemaRepository('form', 'Form')),
+    repository,
     activation,
     authorizer,
     values,
     new FieldAudienceResolver(authorization),
     hooks,
+    repository.attachments,
   );
   return registerForms(service, { hooks, coreHooks });
 }

@@ -1,5 +1,68 @@
 # Current coordination
 
+## Active private Forms attachments
+
+private_download claims Core transport.ts binary/shared bounded reader and
+transport.test.mts hunks, index.ts apiDownload export, new Forms
+AttachmentDownload.tsx and its download-only Bangla catalog entries. Downloads
+retain canonical authentication, Site headers, deadlines and cancellation;
+bounded verified bytes become a temporary Blob URL, revoked after native save.
+Root owns anchor replacement and rendered/full acceptance. No checks run yet.
+
+attachment_ui claims EmbeddedForm.tsx attachment integration, new attachmentControl
+and attachmentRecovery modules/checks, web Forms api.ts/types.ts attachment hunks
+and Bangla Forms catalog entries. Native file controls use owner-authenticated
+uploads, opaque bounded recovery commands and explicit retry/removal; no File
+bytes or filenames enter browser storage. Root owns final browser/test gates.
+
+attachment_acceptance claims new forms/attachments.test.mts and
+attachments-postgresql.test.mts only. Checks cover private command replay,
+owner/field/occurrence validation, publication failures and the actual RLS and
+irreversible lifecycle constraints. No tests or database operations run until
+root completes the attachment slice.
+
+Focused verification is now complete: API attachment/object/recovery/routes 28/28,
+API 1,213 passed with 40 existing environment skips, Web 430/430, Core field/UI,
+browser recovery and API client checks pass; workspace types and lint pass. OpenAPI
+231/231 and generated-client drift checks pass. PostgreSQL attachment acceptance is
+environment-skipped because DATABASE_URL is unset. Production Vite compilation
+completes, but Windows cannot promote either `dist` or an isolated `.web-*` target
+because rename returns EPERM while the existing runtime/build directory is held;
+the prior runnable build remains untouched.
+
+attachment_transport claims private attachment hunks in http/public-routes.ts,
+admin-routes.ts, router.ts, operation-contracts.ts, api/openapi/openapi.yaml,
+core/api-client/src/generated/openapi.ts, index.ts attachment type export,
+form-attachment-response.ts and public/router/new attachment check hunks.
+No tests run until the complete attachment slice is implemented.
+
+Root claims migration100, forms/attachments.ts, types/errors/repository/service
+attachment hunks, Core assets inspection export and Core creation-key time helper,
+plus this log/docs29. file_capability_contract owns Core field submission and its
+tests; default hosts remain file-disabled. Outcome: owner/Site/field/occurrence
+private uploads, exact command replay, draft/response claims, authenticated
+downloads, cancellation/discard, expiry/redaction and bounded reboot recovery.
+Reuse Core object storage under .private/forms and the existing task registry;
+never return the public assets URL. Include offline/partial/lost replies, stale
+fields, concurrent admission/claims, malformed/foreign data, capacity, storage
+failure and cancellation. Keep tombstones until immutable expiry. HTTP/client,
+renderer/settings, translations and cleanup are dependencies; file publication
+stays blocked until all paths exist. No tests until the full slice is implemented;
+then focused/full/database/OpenAPI/build/resource/four-width rendered gates.
+Core field and recovery agents have handed their edits back to root. Root owns
+attachment-maintenance.ts/tests and worker registration/schedule/close hunks.
+Purged tombstones now scrub filenames/MIME while retaining opaque replay identity;
+the private lifecycle migration rejects rollback and checks object Site scope and
+future command timestamps. Capacity counts and availability fail closed on invalid
+stored values. These changes remain untested; migration100 is not applied.
+Root exports shared asset verification,
+deadline and bounded scanning helpers; filesystem logic stays Core-owned.
+Root additionally claims Core builder capability props/palette and its acceptance
+checks, Forms model/editor/preview and Entries filename/download/CSV hunks,
+runtime wiring and Core asset verification checks. Transport and attachment
+acceptance agents handed their hunks back; UI agent owns respondent controls,
+EmbeddedForm, browser recovery/API helpers, shared private policy and catalogs.
+
 ## Verified upload ingress
 
 Claims are handed back; root owns the remaining Forms inventory. Live acceptance

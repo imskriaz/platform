@@ -8,6 +8,8 @@ import { resolveFormConfirmation } from './confirmationModel';
 import { prepareFormResponse } from './model';
 import { SubmissionSuccess } from './EmbeddedForm';
 import type { FormConfirmation, FormDefinition } from './types';
+import { createFormCreationCommandKey } from '@platform/api-client/form-creation-command';
+import { formAttachmentPolicy } from '@platform/api-client/form-attachment-policy';
 
 export function FormRespondentPreview({ draft }: { draft: FormDefinition }) {
   const __ = useAdminTranslations();
@@ -15,8 +17,9 @@ export function FormRespondentPreview({ draft }: { draft: FormDefinition }) {
   const [confirmation, setConfirmation] = useState<FormConfirmation>();
   const [error, setError] = useState(false);
   const [generation, setGeneration] = useState(0);
-  const supported = fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition).length === 0 && flattenFields(draft.schema.groups).some((field) => !field.input.remove_field);
-  const reset = () => { setValues({}); setConfirmation(undefined); setError(false); setGeneration((current) => current + 1); };
+  const [fileNames, setFileNames] = useState<Readonly<Record<string, string>>>({});
+  const supported = fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition, { capabilities: { files: true } }).length === 0 && flattenFields(draft.schema.groups).some((field) => !field.input.remove_field);
+  const reset = () => { setValues({}); setFileNames({}); setConfirmation(undefined); setError(false); setGeneration((current) => current + 1); };
   return <section className="mx-auto max-w-[var(--site-content-width)] border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4" aria-labelledby="respondent-preview-heading">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div><h2 id="respondent-preview-heading" className="font-semibold">{__('Respondent preview')}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{__('Try your form. Responses are not saved and links stay in preview.')}</p></div>
@@ -26,8 +29,8 @@ export function FormRespondentPreview({ draft }: { draft: FormDefinition }) {
     {(draft.opens_at !== null || draft.closes_at !== null || draft.response_limit !== null) && <p className="mb-3 text-sm text-[var(--text-secondary)]">{__('Preview ignores the schedule and response limit.')}</p>}
     {draft.description && <p className="mb-4 text-sm">{draft.description}</p>}
     {(error || !supported) && <p role="alert" className="mb-3 text-sm text-[var(--danger)]">{__('Check your fields and confirmation settings, then try again.')}</p>}
-    {confirmation ? <SubmissionSuccess preview translate={__} confirmation={confirmation} onAnother={reset} /> : <SchemaForm key={generation} translate={__} disabled={!supported} schema={draft.schema as FieldSchemaDefinition} values={values} onValuesChange={(next) => { setValues(next); setError(false); }} actions={<Button type="submit" disabled={!supported}>{draft.submit_label || __('Submit')}</Button>} onSubmit={(next) => {
-      try { setConfirmation(resolveFormConfirmation(draft, prepareFormResponse(draft.schema as FieldSchemaDefinition, next).values)); setError(false); }
+    {confirmation ? <SubmissionSuccess preview translate={__} confirmation={confirmation} onAnother={reset} /> : <SchemaForm key={generation} onFilesChange={(key, files) => { const file = files?.[0]; if (file && (file.size < 1 || file.size > formAttachmentPolicy.maximumFileBytes)) { setError(true); return; } const id = file ? createFormCreationCommandKey() : undefined; setValues((current) => ({ ...current, [key]: id ? [id] : [] })); if (id && file) setFileNames((current) => ({ ...current, [id]: file.name })); setError(false); }} translate={__} disabled={!supported} schema={draft.schema as FieldSchemaDefinition} values={values} onValuesChange={(next) => { setValues(next); setError(false); }} actions={<Button type="submit" disabled={!supported}>{draft.submit_label || __('Submit')}</Button>} onSubmit={(next) => {
+      try { const prepared = prepareFormResponse(draft.schema as FieldSchemaDefinition, next); const display = Object.fromEntries(Object.entries(prepared.values).map(([key, value]) => [key, Array.isArray(value) ? value.map((part) => typeof part === 'string' ? fileNames[part] ?? part : part) : value])); setConfirmation(resolveFormConfirmation(draft, display)); setError(false); }
       catch { setError(true); }
     }} />}
   </section>;

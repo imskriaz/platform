@@ -79,6 +79,10 @@ function services(authenticated = true): PublicRouteServices {
       markAllRead: async () => ({ updated_count: 1 }),
     },
     forms: {
+      uploadAttachment: async () => { throw new Error('Attachment service not configured.'); },
+      getAttachment: async () => { throw new Error('Attachment service not configured.'); },
+      discardAttachment: async () => { throw new Error('Attachment service not configured.'); },
+      attachmentContent: async () => { throw new Error('Attachment service not configured.'); },
       saveDraft: async () => { throw new Error('Draft service not configured for this fixture.'); },
       getReceipt: async (_scope,_actor,id,key) => ({form_id:id,submission_key:String(key),submitted_at:'2026-08-22T00:00:00.000Z',replayed:true,confirmation:{type:'message',message:'Frozen receipt'}}),
       getDraft: async () => { throw new Error('Draft service not configured for this fixture.'); },

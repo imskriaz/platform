@@ -43,6 +43,7 @@ import {
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
 import {
+  FormAttachmentNotFoundError, FormAttachmentConflictError, FormAttachmentCapacityError, FormAttachmentUnavailableError,
   FormNotFoundError,
   FormUnavailableError,
   FormRevisionConflictError,
@@ -58,7 +59,7 @@ import {
   type FormsService,
 } from '../plugins/forms/index.ts';
 import { apiError, jsonResponse } from './response.ts';
-import { InvalidRequestError, readStrictJSONObject } from './input.ts';
+import { InvalidRequestError, RequestBodyTooLargeError, readStrictMultipart, readStrictJSONObject } from './input.ts';
 import {
   assertNoQuery,
   InvalidQueryError,
@@ -84,6 +85,10 @@ import {
   type MemberDirectoryService,
   type ProfileActivation,
 } from '../plugins/profile/index.ts';
+
+import { AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError } from '../core/admin-assets-network/index.ts';
+import { formAttachmentPolicy } from '../plugins/forms/attachments.ts';
+import { formAttachmentResponse } from './form-attachment-response.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
 
@@ -116,7 +121,7 @@ export type PublicRouteServices = {
   languages: Pick<ActiveLanguagesService, 'list'>;
   languageCatalogs: Pick<LanguageCatalogService, 'get'>;
   notifications: NotificationServiceContract;
-  forms: Pick<FormsService, 'getPublished' | 'submit' | 'saveDraft' | 'getDraft' | 'getReceipt'>;
+  forms: Pick<FormsService, 'getPublished' | 'submit' | 'saveDraft' | 'getDraft' | 'getReceipt' | 'uploadAttachment' | 'getAttachment' | 'discardAttachment' | 'attachmentContent'>;
   blocks: Pick<BlockService, 'types' | 'getPublic'>;
   settings: Pick<SettingsService, 'getPresentation'>;
   comments: Pick<CommentsService,
@@ -279,6 +284,33 @@ export async function routePublicOperation(
           readNotificationListQuery(request),
         ));
       }
+      case 'uploadFormAttachment': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const form = await readStrictMultipart(request, ['file', 'revision', 'field_key', 'occurrence_path'], ['file', 'revision', 'field_key', 'occurrence_path'], formAttachmentPolicy.maximumFileBytes + 16 * 1024);
+        const file = form.get('file'), revision = form.get('revision'), fieldKey = form.get('field_key'), path = form.get('occurrence_path');
+        if (!(file instanceof File) || !file.name || !file.size || typeof revision !== 'string' || typeof fieldKey !== 'string' || typeof path !== 'string' || revision.length !== 43 || fieldKey.length > 100 || path.length > 160) throw new InvalidRequestError();
+        if (file.size > formAttachmentPolicy.maximumFileBytes) throw new AssetTooLargeError();
+        let occurrence: unknown;
+        try { occurrence = JSON.parse(path); } catch { throw new InvalidRequestError(); }
+        if (!Array.isArray(occurrence) || occurrence.length > 4 || occurrence.some((part) => typeof part !== 'string')) throw new InvalidRequestError();
+        const content = Buffer.from(await file.arrayBuffer());
+        request.signal.throwIfAborted();
+        return jsonResponse(await services.forms.uploadAttachment(tenant, formsActor(principal), pathParameters.formId ?? '', pathParameters.attachmentId ?? '', {
+          revision, field_key: fieldKey, occurrence_path: occurrence, file_name: file.name, declared_type: file.type, content,
+        }, request.signal), 201);
+      }
+      case 'getFormAttachment':
+      case 'discardFormAttachment':
+      case 'getFormAttachmentContent': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const actor = formsActor(principal), formId = pathParameters.formId ?? '', id = pathParameters.attachmentId ?? '';
+        if (operationId === 'getFormAttachment') return jsonResponse(await services.forms.getAttachment(tenant, actor, formId, id));
+        if (operationId === 'getFormAttachmentContent') return formAttachmentResponse(await services.forms.attachmentContent(tenant, actor, formId, id));
+        await services.forms.discardAttachment(tenant, actor, formId, id);
+        return new Response(null, { status: 204 });
+      }
       case 'getPublishedForm': {
         assertNoQuery(request);
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
@@ -354,6 +386,13 @@ export async function routePublicOperation(
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
     }
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError || error instanceof AssetTooLargeError) return apiError(413, 'form_attachment_too_large', 'The file is too large.');
+    if (error instanceof InvalidAssetInputError) return apiError(400, 'invalid_request', 'Check the file and try again.');
+    if (error instanceof UnsupportedAssetError) return apiError(415, 'form_attachment_type_unsupported', 'This file type is not supported.');
+    if (error instanceof FormAttachmentNotFoundError) return apiError(404, 'form_attachment_not_found', 'This file is not available.');
+    if (error instanceof FormAttachmentConflictError) return apiError(409, 'form_attachment_conflict', 'This upload command conflicts with an existing file.');
+    if (error instanceof FormAttachmentCapacityError) return apiError(409, 'form_attachment_capacity', 'Your file storage limit has been reached.');
+    if (error instanceof FormAttachmentUnavailableError) return apiError(503, 'form_attachment_unavailable', 'File storage is temporarily unavailable.');
     if (
       error instanceof InvalidQueryError
       || error instanceof InvalidRequestError
@@ -722,6 +761,10 @@ function unavailable(operationId: string): Response {
     case 'updateNotificationState':
     case 'markAllNotificationsRead':
       return apiError(503, 'notifications_unavailable', 'Notifications are temporarily unavailable.');
+    case 'uploadFormAttachment':
+    case 'getFormAttachment':
+    case 'discardFormAttachment':
+    case 'getFormAttachmentContent':
     case 'getPublishedForm':
     case 'submitForm':
     case 'saveFormDraft':

@@ -1,4 +1,5 @@
 import type {
+  FormAttachment,
   CreateFormInput,
   FormDefinition,
   FormListQuery,
@@ -13,6 +14,7 @@ import type {
 } from './types';
 import { ApiError, apiRequest, type FormDraft, type FormDraftReceipt, type FormTemplate, type FormTemplatePage, type SaveFormTemplateInput } from '@platform/api-client';
 import { validateFormDefinitionContent, validateFormResponsePolicy } from './definitionFile';
+import { formAttachmentPolicy } from '@platform/api-client/form-attachment-policy';
 
 export class FormApiError extends ApiError {
   constructor(
@@ -33,6 +35,37 @@ export function listForms(query: FormListQuery, signal?: AbortSignal): Promise<F
   if (query.status) parameters.set('status', query.status);
   if (query.search) parameters.set('search', query.search);
   return request<FormPage>(`/api/v1/admin/forms?${parameters}`, { signal });
+}
+
+export async function getFormAttachment(formId: string, id: string, signal?: AbortSignal): Promise<FormAttachment> {
+  return checkedAttachment(await request<FormAttachment>(attachmentPath(formId, id), { signal }), formId, id);
+}
+
+export async function uploadFormAttachment(formId: string, id: string, input: { revision: string; field_key: string; occurrence_path: string[]; file: File }, signal?: AbortSignal): Promise<FormAttachment> {
+  const body = new FormData();
+  body.set('revision', input.revision);
+  body.set('field_key', input.field_key);
+  body.set('occurrence_path', JSON.stringify(input.occurrence_path));
+  body.set('file', input.file);
+  return checkedAttachment(await request<FormAttachment>(attachmentPath(formId, id), { method: 'POST', body, signal }), formId, id);
+}
+
+export async function discardFormAttachment(formId: string, id: string, signal?: AbortSignal): Promise<void> {
+  await request(attachmentPath(formId, id), { method: 'DELETE', signal });
+}
+
+function attachmentPath(formId: string, id: string): string {
+  return `/api/v1/forms/${encodeURIComponent(formId)}/attachments/${encodeURIComponent(id)}`;
+}
+
+function checkedAttachment(value: FormAttachment, formId: string, id: string): FormAttachment {
+  if (!value || value.id !== id || value.form_id !== formId || typeof value.field_key !== 'string'
+    || !Array.isArray(value.occurrence_path) || value.occurrence_path.length > 4 || value.occurrence_path.some(item => typeof item !== 'string')
+    || typeof value.file_name !== 'string' || !value.file_name || value.file_name.length > 255
+    || !Number.isSafeInteger(value.size_bytes) || value.size_bytes < 1 || value.size_bytes > formAttachmentPolicy.maximumFileBytes
+    || !['staged', 'ready', 'claimed'].includes(value.state) || !Number.isFinite(Date.parse(value.expires_at))
+    || value.content_url !== `${attachmentPath(formId, id)}/content`) throw new FormApiError(0, 'invalid_response');
+  return value;
 }
 
 export async function createForm(input: CreateFormInput, signal?: AbortSignal): Promise<FormDefinition> {

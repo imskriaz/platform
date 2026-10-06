@@ -311,6 +311,10 @@ function isPublicOperation(operationId: string): operationId is
   | 'getLanguageCatalog'
   | 'getSitePresentation'
   | 'listNotifications'
+  | 'uploadFormAttachment'
+  | 'getFormAttachment'
+  | 'discardFormAttachment'
+  | 'getFormAttachmentContent'
   | 'getPublishedForm'
   | 'submitForm'
   | 'saveFormDraft'
@@ -344,6 +348,10 @@ function isPublicOperation(operationId: string): operationId is
     'getLanguageCatalog',
     'getSitePresentation',
     'listNotifications',
+    'uploadFormAttachment',
+    'getFormAttachment',
+    'discardFormAttachment',
+    'getFormAttachmentContent',
     'getPublishedForm',
     'submitForm',
     'saveFormDraft',

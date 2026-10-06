@@ -837,6 +837,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/{formId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner-only recovery metadata. Staged means the command is reserved and the identical file must be retried; only ready can be submitted. Foreign, discarded and expired unclaimed files return 404. */
+        get: operations["getFormAttachment"];
+        put?: never;
+        /** @description Private member upload command bound to the Form, field identity and repeated occurrence. Identical retries reuse the same UUIDv7 command and bytes; changed payloads return 409. Commands expire 30 days after their encoded creation time. Authentication precedes bounded multipart parsing. No public asset is created. */
+        post: operations["uploadFormAttachment"];
+        /** @description Discard an owned unclaimed upload; identical retries succeed while its tombstone exists. Claimed response files return 409. Recovery deletes bytes after durable discard; a replay cannot resurrect the file. */
+        delete: operations["discardFormAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forms/{formId}/attachments/{attachmentId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Authenticated owner download. Ready unexpired or active claimed response files only. */
+        get: operations["getFormAttachmentContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/forms/{formId}/attachments/{attachmentId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires forms.submissions view for the resolved Site. Only files belonging to active accepted responses can be downloaded; unclaimed member uploads remain private. */
+        get: operations["getAdminFormAttachmentContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/forms/{formId}/draft": {
         parameters: {
             query?: never;
@@ -4285,6 +4338,22 @@ export interface components {
             honeypot?: string;
             answers: components["schemas"]["FormAnswer"][];
         };
+        FormAttachment: {
+            /** Format: uuid */
+            id: string;
+            form_id: string;
+            field_key: components["schemas"]["ProfileFieldKey"];
+            occurrence_path: string[];
+            file_name: string;
+            mime_type: string;
+            size_bytes: number;
+            /** @enum {string} */
+            state: "staged" | "ready" | "claimed" | "purging" | "purged";
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Owner-authenticated private Form content URL; never a public asset URL. */
+            content_url: string;
+        };
         SaveFormDraft: {
             revision: string;
             answers: components["schemas"]["FormAnswer"][];
@@ -4351,6 +4420,7 @@ export interface components {
             page: components["schemas"]["PageInfo"];
         };
         FormSubmissionAnswer: {
+            attachment?: components["schemas"]["FormAttachment"];
             field_key: components["schemas"]["ProfileFieldKey"];
             occurrence_path: string[];
             /** @enum {string} */
@@ -6133,6 +6203,7 @@ export interface components {
         RoleKey: components["schemas"]["RoleKey"];
         AssetId: string;
         FormId: string;
+        FormAttachmentId: string;
         FormDraftToken: string;
         /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
         AdminScopeType: components["schemas"]["AdminScopeType"];
@@ -7869,6 +7940,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FormSubmissionReceipt"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getFormAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                attachmentId: components["parameters"]["FormAttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owner's private attachment metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormAttachment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    uploadFormAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                attachmentId: components["parameters"]["FormAttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description One supported file, at most 10 MiB.
+                     */
+                    file: string;
+                    revision: string;
+                    field_key: components["schemas"]["ProfileFieldKey"];
+                    /** @description JSON encoded array of zero to four occurrence UUIDs, ordered from the outermost repeat to the field occurrence. */
+                    occurrence_path: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded or identically replayed private attachment. Check state before using the ID in answers. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormAttachment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    discardFormAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                attachmentId: components["parameters"]["FormAttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Discard recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getFormAttachmentContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                attachmentId: components["parameters"]["FormAttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private download with no-store, nosniff and attachment Content-Disposition. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminFormAttachmentContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+                attachmentId: components["parameters"]["FormAttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private download with no-store, nosniff and attachment Content-Disposition. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             400: components["responses"]["Error"];

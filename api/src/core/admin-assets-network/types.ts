@@ -76,7 +76,7 @@ export type AssetObjectStore = {
   open(objectKey: string): Promise<Buffer>;
   openStream?: (objectKey: string, range?: { start: number; end: number }) => Promise<NodeJS.ReadableStream>;
   stat?: (objectKey: string) => Promise<{ size: number }>;
-  verify?: (objectKey: string, size: number, checksum: string) => Promise<boolean>;
+  verify?: (objectKey: string, size: number, checksum: string, signal?: AbortSignal) => Promise<boolean>;
 };
 
 export type AssetMutationObjectStore = AssetObjectStore & {

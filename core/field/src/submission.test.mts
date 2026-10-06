@@ -75,6 +75,70 @@ function answer(fieldKey: string, value: unknown, occurrencePath: string[] = [])
   return { field_key: fieldKey, occurrence_path: occurrencePath, value };
 }
 
+test('private file commands require a consumer capability and canonical single-file values', () => {
+  const upload = createFieldDefinition({ key: 'attachment', label: 'Attachment', field_type: 'file' });
+  const definition = schema([upload]);
+  const command = '019a20d3-1000-7000-8000-000000000001';
+  const options = { capabilities: { files: true as const } };
+  assert.deepEqual(fieldSubmissionSchemaIssues(definition), [{ code: 'unsupported_field', field_key: 'attachment' }]);
+  assert.throws(() => assertFieldSubmissionSchemaSupported(definition), InvalidFieldSubmissionError);
+  assert.throws(() => processFieldSubmission(definition, [answer('attachment', [command])]), InvalidFieldSubmissionError);
+  assert.throws(() => recoverFieldSubmission(definition, [answer('attachment', [command])]), InvalidFieldSubmissionError);
+  assert.deepEqual(fieldSubmissionSchemaIssues(definition, options), []);
+  assert.doesNotThrow(() => assertFieldSubmissionSchemaSupported(definition, options));
+  assert.deepEqual(processFieldSubmission(definition, [answer('attachment', [command])], options), [
+    { field_key: 'attachment', occurrence_path: [], value_kind: 'json', value: [command] },
+  ]);
+  assert.deepEqual(processFieldSubmission(definition, [answer('attachment', [])], options), []);
+  for (const value of [command, [command, command], [command.toUpperCase()], ['550e8400-e29b-41d4-a716-446655440000'],
+    ['019a20d3-1000-7000-0000-000000000001'], [' ' + command], [7], [{}]]) {
+    assert.throws(() => processFieldSubmission(definition, [answer('attachment', value)], options),
+      (error) => issues(error).some((issue) => issue.code === 'invalid_value'));
+    assert.deepEqual(recoverFieldSubmission(definition, [answer('attachment', value)], options), []);
+  }
+  assert.deepEqual(recoverFieldSubmission(definition, [answer('attachment', [command])], options)[0]?.value, [command]);
+  const required = schema([{ ...upload, input: { ...upload.input, required: true } }]);
+  assert.throws(() => processFieldSubmission(required, [answer('attachment', [])], options),
+    (error) => issues(error).some((issue) => issue.code === 'missing_required'));
+  assert.deepEqual(processFieldSubmission(required, [], { ...options, partial: true }), []);
+  for (const unsupported of [
+    { ...upload, value_kind: 'text' as const },
+    { ...upload, options: { type: 'entries' as const, entries: [{ value: command, label: 'File' }] } },
+    { ...upload, default: { type: 'custom' as const, value: [command] } },
+    { ...upload, default: { type: 'delegate' as const } },
+    { ...upload, input: { ...upload.input, password: true } },
+    { ...upload, input: { ...upload.input, moderation: true } },
+    { ...upload, conditions: [{ key: 'replace', match: 'all' as const,
+      rules: [{ field_key: upload.key, operator: 'contains' as const, value: command }],
+      impacts: [{ setting: 'display.value' as const, value: [command] }] }] },
+  ]) {
+    assert.deepEqual(fieldSubmissionSchemaIssues(schema([unsupported]), options), [{ code: 'unsupported_field', field_key: 'attachment' }]);
+  }
+});
+
+test('file commands preserve repeat occurrence checks, requiredness and recovery', () => {
+  const upload = createFieldDefinition({ key: 'attachment', label: 'Attachment', field_type: 'file',
+    repeat: { minimum_items: 1, initial_items: 1, maximum_items: 2 }, input: { required: true } });
+  const definition = schema([upload]);
+  const command = '019a20d3-1000-7000-8000-000000000001';
+  const other = '019a20d3-1000-7000-8000-000000000002';
+  const first = '550e8400-e29b-41d4-a716-446655440000';
+  const second = '550e8400-e29b-41d4-a716-446655440001';
+  const options = { capabilities: { files: true as const } };
+  const accepted = [answer('attachment', [command], [first]), answer('attachment', [other], [second])];
+  assert.deepEqual(processFieldSubmission(definition, accepted, options).map((entry) => entry.occurrence_path), [[first], [second]]);
+  assert.throws(() => processFieldSubmission(definition, [answer('attachment', [command])], options),
+    (error) => issues(error).some((issue) => issue.code === 'invalid_answer'));
+  assert.throws(() => processFieldSubmission(definition, [accepted[0], accepted[0]], options),
+    (error) => issues(error).some((issue) => issue.code === 'duplicate_field'));
+  assert.throws(() => processFieldSubmission(definition, [answer('attachment', [], [first])], options),
+    (error) => issues(error).some((issue) => issue.code === 'missing_required'));
+  assert.deepEqual(recoverFieldSubmission(definition, [accepted[0], answer('attachment', ['invalid'], [second])], options)
+    .map((entry) => entry.occurrence_path), [[first]]);
+  assert.notEqual(fieldSubmissionProvenance(definition).attachment,
+    fieldSubmissionProvenance(schema([{ ...upload, field_type: 'checkbox' }])).attachment);
+});
+
 test('month accepts only canonical bounded year-month values through submit, defaults and recovery', () => {
   const month = createFieldDefinition({ key: 'started', label: 'Started', field_type: 'month' });
   const definition = schema([month]);

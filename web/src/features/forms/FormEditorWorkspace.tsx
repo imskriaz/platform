@@ -138,7 +138,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
   const dirty = Boolean(draft && query.data && !sameForm(draft, query.data));
   const publishing = draft?.status === 'published' && query.data?.status !== 'published';
-  const publishIssues = draft ? fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition) : [];
+  const publishIssues = draft ? fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition, { capabilities: { files: true } }) : [];
   const publishReady = Boolean(draft && flattenFields(draft.schema.groups as FieldGroupDefinition[]).length > 0 && publishIssues.length === 0);
   useUnsavedChanges(dirty, __('Discard your unsaved form changes?'), false);
 
@@ -206,7 +206,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
         />
 
         <TabsContent value="edit" className="mx-auto max-w-[var(--site-content-width)]">
-          <FieldSchemaBuilder translate={__}
+          <FieldSchemaBuilder translate={__} capabilities={{ files: true }}
             recentFieldKeys={recentFieldKeys}
             onRecentFieldKey={rememberRecentField}
             favoriteFieldKeys={favoriteFieldKeys}
@@ -271,7 +271,7 @@ function PageToolbar({ activePageKey, active, groups, onAdd, onSelect, onReorder
   return (
     <div ref={pageStrip} className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label={__('Form pages')}>
       {groups.map((group) => (
-        <button key={group.key} data-page-key={group.key} type="button" draggable className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); setDraggedPageKey(group.key); }} onDragEnd={() => setDraggedPageKey(undefined)} onDragEnter={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) onSelect(group.key); }} onDragOver={(event) => { const types = event.dataTransfer.types; if ((draggedPageKey && draggedPageKey !== group.key) || types.includes(FIELD_PALETTE_DRAG_TYPE) || types.includes(FIELD_CARD_DRAG_TYPE) || types.includes(FIELD_GROUP_DRAG_TYPE)) { event.preventDefault(); onSelect(group.key); } }} onDrop={(event) => { event.preventDefault(); const palette = readFieldPaletteDrag(event.dataTransfer); if (palette) { onInsertField(palette, group.key); setDraggedPageKey(undefined); return; } const hasField = event.dataTransfer.types.includes(FIELD_CARD_DRAG_TYPE); const elementKey = event.dataTransfer.getData(hasField ? FIELD_CARD_DRAG_TYPE : FIELD_GROUP_DRAG_TYPE); const sourcePageKey = event.dataTransfer.getData(FIELD_GROUP_DRAG_TYPE); const targetIndex = groups.findIndex((page) => page.key === group.key); const after = event.clientX >= event.currentTarget.getBoundingClientRect().x + event.currentTarget.getBoundingClientRect().width / 2; if (!hasField && sourcePageKey && groups.some((page) => page.key === sourcePageKey)) onReorder(sourcePageKey, targetIndex + (after ? 1 : 0)); else if (elementKey && (hasField || elementKey !== group.key)) onMoveToPage(elementKey, group.key, hasField ? 'field' : 'group'); setDraggedPageKey(undefined); }} onClick={() => onSelect(group.key)}>
+        <button key={group.key} data-page-key={group.key} type="button" draggable className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); setDraggedPageKey(group.key); }} onDragEnd={() => setDraggedPageKey(undefined)} onDragEnter={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) onSelect(group.key); }} onDragOver={(event) => { const types = event.dataTransfer.types; if ((draggedPageKey && draggedPageKey !== group.key) || types.includes(FIELD_PALETTE_DRAG_TYPE) || types.includes(FIELD_CARD_DRAG_TYPE) || types.includes(FIELD_GROUP_DRAG_TYPE)) { event.preventDefault(); onSelect(group.key); } }} onDrop={(event) => { event.preventDefault(); const palette = readFieldPaletteDrag(event.dataTransfer, { files: true }); if (palette) { onInsertField(palette, group.key); setDraggedPageKey(undefined); return; } const hasField = event.dataTransfer.types.includes(FIELD_CARD_DRAG_TYPE); const elementKey = event.dataTransfer.getData(hasField ? FIELD_CARD_DRAG_TYPE : FIELD_GROUP_DRAG_TYPE); const sourcePageKey = event.dataTransfer.getData(FIELD_GROUP_DRAG_TYPE); const targetIndex = groups.findIndex((page) => page.key === group.key); const after = event.clientX >= event.currentTarget.getBoundingClientRect().x + event.currentTarget.getBoundingClientRect().width / 2; if (!hasField && sourcePageKey && groups.some((page) => page.key === sourcePageKey)) onReorder(sourcePageKey, targetIndex + (after ? 1 : 0)); else if (elementKey && (hasField || elementKey !== group.key)) onMoveToPage(elementKey, group.key, hasField ? 'field' : 'group'); setDraggedPageKey(undefined); }} onClick={() => onSelect(group.key)}>
           {group.label || __('Page {number}', { number: group.sort_order + 1 })}
         </button>
       ))}

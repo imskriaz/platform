@@ -44,6 +44,7 @@ import { submissionConfirmation } from './submission-confirmation.ts';
 import { assertNoHistoricalSubmission, reserveReceipt, storedReceipt } from './submission-receipts.ts';
 import { queueFormNotifications } from './submission-notifications.ts';
 import { recordAcceptedSubmission, redactSubmission } from './lifecycle.ts';
+import { FormAttachmentStore, formAttachmentMetadata } from './attachments.ts';
 import type {
   CreateFormInput,
   FormDefinition,
@@ -89,6 +90,11 @@ type SubmissionAnswerRow = {
   value_json: unknown | null;
   submitted_by_user_id: string | null;
   submitted_at: Date;
+  attachment_id?: string | null;
+  attachment_file_name?: string | null;
+  attachment_mime_type?: string | null;
+  attachment_size_bytes?: string;
+  attachment_expires_at?: Date;
 };
 
 function templateSummary(input: { key: string; label: string; description: string; schema: FieldSchemaDefinition; custom: boolean }): FormTemplateSummary {
@@ -99,15 +105,18 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
   readonly #schemas: FormsFieldSchemaStore;
   readonly #runTransaction: FormsTransactionRunner;
   readonly #queueNotifications: typeof queueFormNotifications;
+  readonly attachments: FormAttachmentStore;
 
   constructor(
     schemas: FormsFieldSchemaStore,
     runTransaction: FormsTransactionRunner = withTransaction,
     queueNotifications: typeof queueFormNotifications = queueFormNotifications,
+    attachments = new FormAttachmentStore(schemas, runTransaction),
   ) {
     this.#schemas = schemas;
     this.#runTransaction = runTransaction;
     this.#queueNotifications = queueNotifications;
+    this.attachments = attachments;
   }
 
   listTemplates(tenant: TenantContext, context: FormsRequestContext): Promise<FormTemplatePage> {
@@ -344,7 +353,9 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       if (current.revision !== expectedRevision) throw new FormRevisionConflictError();
       if (current.spam_protection?.honeypot === true && (honeypot ?? '').trim() !== '') throw new InvalidFormInputError();
       const answers = await prepare(schema, client, current);
-      const confirmation = submissionConfirmation(current, answers);
+      await this.attachments.validate(client, tenant, context, formId, schema, answers);
+      const displayAnswers = await this.attachments.display(client, tenant, context, formId, schema, answers);
+      const confirmation = submissionConfirmation(current, displayAnswers);
       if (completedDraftHash) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${submitterId}`]);
         const saved = await client.query<{ version: string; revision: string }>(`
@@ -362,8 +373,9 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         throw error;
       }
       await recordAcceptedSubmission(client, tenant, formId, submissionKey, submitterId);
+      await this.attachments.claim(client, tenant, context, formId, submissionKey, schema, answers);
       await storeSubmission(client, tenant, row.id, submissionKey, submitterId, answers);
-      await this.#queueNotifications(client, tenant, current, receipt, answers);
+      await this.#queueNotifications(client, tenant, current, receipt, displayAnswers);
       if (completedDraftHash && !receipt.replayed) await client.query(`
         DELETE FROM form_draft WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
           AND form_id = $3::BIGINT AND owner_user_id = $4::BIGINT AND draft_key_hash = $5::BYTEA AND version = $6::TEXT
@@ -473,9 +485,16 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         SELECT field.field_key, data.occurrence_path, data.value_kind,
                data.value_text, data.value_integer::TEXT, data.value_decimal::TEXT,
                data.value_boolean, data.value_timestamp, data.value_json,
-               data.submitted_by_user_id::TEXT, data.submitted_at
+               data.submitted_by_user_id::TEXT, data.submitted_at,
+               attachment.id::TEXT AS attachment_id, attachment.file_name AS attachment_file_name,
+               attachment.mime_type AS attachment_mime_type, attachment.size_bytes::TEXT AS attachment_size_bytes,
+               attachment.expires_at AS attachment_expires_at
         FROM form_data AS data
         JOIN fields AS field ON field.id = data.field_id
+        LEFT JOIN form_attachment AS attachment ON attachment.network_id=data.network_id AND attachment.site_id=data.site_id
+          AND attachment.form_id=data.form_id AND attachment.submission_key=data.submission_key AND attachment.state='claimed'
+          AND attachment.field_id=data.field_id AND attachment.occurrence_path=data.occurrence_path
+          AND data.value_json=jsonb_build_array(attachment.id::TEXT)
         WHERE data.network_id = $1::BIGINT AND data.site_id = $2::BIGINT
           AND data.form_id = $3::BIGINT AND data.submission_key = $4::UUID
         ORDER BY field.field_key, data.occurrence_path
@@ -491,6 +510,13 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
           occurrence_path: row.occurrence_path,
           value_kind: row.value_kind,
           value: storedAnswerValue(row),
+          ...(row.attachment_id ? { attachment: {
+            ...formAttachmentMetadata({ id: row.attachment_id, form_id: formId, field_key: row.field_key,
+              occurrence_path: row.occurrence_path, file_name: row.attachment_file_name ?? null,
+              mime_type: row.attachment_mime_type ?? null, size_bytes: row.attachment_size_bytes!, state: 'claimed',
+              expires_at: row.attachment_expires_at! }),
+            content_url: `/api/v1/admin/forms/${formId}/attachments/${row.attachment_id}/content`,
+          } } : {}),
         })),
       };
     });
@@ -558,6 +584,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       assertStoredFormSchema(schema);
       if (definition(row, schema).revision !== revision) throw new FormRevisionConflictError();
       const answers = await prepare(schema, client);
+      await this.attachments.validate(client, tenant, context, formId, schema, answers);
       const availability = await submissionAvailability(client, tenant, formId);
       if (availability !== 'open') throw new FormUnavailableError(availability);
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`form-draft:${tenant.network_id}:${tenant.site_id}:${creatorId(context)}`]);
