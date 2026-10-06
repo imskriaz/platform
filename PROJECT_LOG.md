@@ -30,9 +30,10 @@ Production Vite compilation
 completes, but Windows cannot promote either `dist` or an isolated `.web-*` target
 because rename returns EPERM while the existing runtime/build directory is held;
 the prior runnable build remains untouched. The fresh live four-viewport probe is
-also pending: the existing dev listener returns protected `/admin/forms/1` as 404
-without authenticated smoke credentials (`SMOKE_AUTH_EMAIL`/`SMOKE_AUTH_PASSWORD`
-are unset), so no browser evidence was invented as acceptance.
+now passes with the authenticated smoke flow: builder, Settings, Confirmations,
+Notifications and Entries return 200 at 1920, 1440, 1024 and 390 widths, with no
+page/main overflow, console errors or failed requests. Evidence is ignored under
+output/playwright/form-auth-*.png and the section acceptance probe.
 
 attachment_transport claims private attachment hunks in http/public-routes.ts,
 admin-routes.ts, router.ts, operation-contracts.ts, api/openapi/openapi.yaml,
