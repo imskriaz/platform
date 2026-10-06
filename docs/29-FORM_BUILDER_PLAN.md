@@ -55,7 +55,10 @@ Current behavior and remaining gaps:
    response transaction, and replay does not enqueue again. Private delivery
    configuration is omitted from respondent definitions. Subjects and bodies
    support form/field merge tags from normalized answers. Attachments,
-   partial entries remain open. Spam protection now supports a persisted,
+   partial entries remain open. Private attachments now use an owner-scoped
+   Forms metadata authority, Core private object storage, replay-safe uploads,
+   draft/receipt validation and claims, authenticated bounded downloads,
+   redaction cleanup, tombstones, and reboot recovery. Spam protection now supports a persisted,
    opt-in honeypot trap that rejects filled hidden fields before receipt,
    answer, audit, or notification writes; definition import/export preserves
    the setting. Respondent preview now uses
@@ -292,8 +295,8 @@ does not close a slice.
 Configured enabled email notifications reserve Core outbox deliveries inside
 the response transaction. A failed reservation rolls back the response; replay
 does not enqueue again. Delivery-only recipients have no inbox user binding.
-Existing Core resource/lease/retry and cleanup policies apply. Attachments,
-database integration and rendered acceptance remain open.
+Existing Core resource/lease/retry and cleanup policies apply. Database
+integration and rendered acceptance remain open.
 
 Notification routing reuses Core typed condition matching and the shared
 all/any editor. Rules use normalized persisted answers; repeaters aggregate
