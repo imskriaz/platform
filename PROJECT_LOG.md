@@ -22,10 +22,11 @@ irreversible lifecycle constraints. No tests or database operations run until
 root completes the attachment slice.
 
 Focused verification is now complete: API attachment/object/recovery/routes 28/28,
-API 1,213 passed with 40 existing environment skips, Web 430/430, Core field/UI,
+API 1,257 passed with no environment skips, Web 430/430, Core field/UI,
 browser recovery and API client checks pass; workspace types and lint pass. OpenAPI
-231/231 and generated-client drift checks pass. PostgreSQL attachment acceptance is
-environment-skipped because DATABASE_URL is unset. Production Vite compilation
+231/231 and generated-client drift checks pass. PostgreSQL attachment acceptance
+and the full database regression pass against local PostgreSQL with migration100.
+Production Vite compilation
 completes, but Windows cannot promote either `dist` or an isolated `.web-*` target
 because rename returns EPERM while the existing runtime/build directory is held;
 the prior runnable build remains untouched. The fresh live four-viewport probe is
