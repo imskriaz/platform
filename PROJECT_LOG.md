@@ -28,7 +28,10 @@ browser recovery and API client checks pass; workspace types and lint pass. Open
 environment-skipped because DATABASE_URL is unset. Production Vite compilation
 completes, but Windows cannot promote either `dist` or an isolated `.web-*` target
 because rename returns EPERM while the existing runtime/build directory is held;
-the prior runnable build remains untouched.
+the prior runnable build remains untouched. The fresh live four-viewport probe is
+also pending: the existing dev listener returns protected `/admin/forms/1` as 404
+without authenticated smoke credentials (`SMOKE_AUTH_EMAIL`/`SMOKE_AUTH_PASSWORD`
+are unset), so no browser evidence was invented as acceptance.
 
 attachment_transport claims private attachment hunks in http/public-routes.ts,
 admin-routes.ts, router.ts, operation-contracts.ts, api/openapi/openapi.yaml,
