@@ -6,7 +6,7 @@
   "main": "./src/index.tsx",
   "types": "./src/index.tsx",
   "exports": { ".": "./src/index.tsx", "./manifest": "./manifest.json" },
-  "scripts": { "check:theme-assets": "node ../../core/extensions/scripts/check-manifest.mjs --family theme --manifest manifest.json", "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family theme --root .", "check:release": "pnpm check:theme-assets && pnpm check-types && pnpm build:marketplace", "check-types": "tsc --noEmit", "test": "pnpm check:theme-assets && pnpm build:marketplace" },
+  "scripts": { "check:theme-assets": "node ../../core/extensions/scripts/check-manifest.mjs --family theme --manifest manifest.json", "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family theme --root .", "check:release": "pnpm check:theme-assets && pnpm check-types && pnpm build:marketplace", "check-types": "tsc --noEmit", "test": "pnpm check:theme-assets && pnpm build:marketplace && node --test src/*.test.mts" },
   "dependencies": { "@platform/extensions": "workspace:*", "@platform/ui": "workspace:*", "react": "19.2.8" },
   "devDependencies": { "@types/react": "19.2.18", "@types/node": "24.13.3", "typescript": "catalog:" }
 }

@@ -1,5 +1,16 @@
 # Current coordination
 
+## Verified catalog and test-discovery prerequisites (2026-10-11)
+
+Root publishes only Bangla `platform.pot`/`platform-bn.mo`, the TwentyTwentyFive
+test script and this entry. These prior audit fixes are separate prerequisites
+for reproducible adoption regression: regenerate stale artifacts from the
+unchanged PO authority and discover the existing Theme semantic suites.
+No translated source or Theme behavior changes. The full worktree regression
+passes 2,178 tests, including deterministic gettext/coverage checks and all four
+Theme tests; workspace types/lint and production build pass. Preserve other
+audit, Forms and planning work. Human developer-speed acceptance stays open.
+
 ## Verified Plugin contract cancellation (2026-10-11)
 
 Root owns publication of only `api/src/core/plugins/contracts.ts`, its test and

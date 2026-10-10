@@ -620,6 +620,9 @@ msgstr ""
 msgid "Check list"
 msgstr ""
 
+msgid "Check or retry file"
+msgstr ""
+
 msgid "Check the highlighted values and choose an active image from this Site."
 msgstr ""
 
@@ -636,6 +639,9 @@ msgid "Check your fields and confirmation settings, then try again."
 msgstr ""
 
 msgid "Checking available languages"
+msgstr ""
+
+msgid "Checking file…"
 msgstr ""
 
 msgid "Checking your response…"
@@ -687,6 +693,9 @@ msgid "Choose a field to create the first page automatically, or start with an e
 msgstr ""
 
 msgid "Choose a file"
+msgstr ""
+
+msgid "Choose a non-empty file up to {size} MB."
 msgstr ""
 
 msgid "Choose a parent to nest this item beneath it."
@@ -1256,6 +1265,9 @@ msgstr ""
 msgid "Does not equal"
 msgstr ""
 
+msgid "Downloading…"
+msgstr ""
+
 msgid "Draft"
 msgstr ""
 
@@ -1488,6 +1500,9 @@ msgid "File"
 msgstr ""
 
 msgid "File name"
+msgstr ""
+
+msgid "File recovery storage is unavailable. Enable browser storage and reload before choosing a file."
 msgstr ""
 
 msgid "File upload"
@@ -3232,6 +3247,9 @@ msgstr ""
 msgid "Remove {label} {number}"
 msgstr ""
 
+msgid "Removing file…"
+msgstr ""
+
 msgid "Renews {date}"
 msgstr ""
 
@@ -3745,6 +3763,9 @@ msgstr ""
 msgid "Sign in again"
 msgstr ""
 
+msgid "Sign in again with the same account to recover your file."
+msgstr ""
+
 msgid "Sign in to complete this form."
 msgstr ""
 
@@ -4147,10 +4168,16 @@ msgstr ""
 msgid "The extension screen could not be loaded."
 msgstr ""
 
+msgid "The file could not be downloaded."
+msgstr ""
+
 msgid "The form could not be duplicated. Try again."
 msgstr ""
 
 msgid "The form may already exist. Check again or retry with the original name."
+msgstr ""
+
+msgid "The form or file changed. Remove this file, reload the form and choose it again."
 msgstr ""
 
 msgid "The form will accept responses wherever it is embedded."
@@ -4283,6 +4310,9 @@ msgid "This destination does not belong to Network administration."
 msgstr ""
 
 msgid "This destination does not belong to Site administration."
+msgstr ""
+
+msgid "This file is unavailable. Remove it and choose a file again."
 msgstr ""
 
 msgid "This form changed since your answers were saved. Review the current form before continuing."
@@ -4546,6 +4576,9 @@ msgstr ""
 msgid "Uploaded"
 msgstr ""
 
+msgid "Uploading file…"
+msgstr ""
+
 msgid "Uploading…"
 msgstr ""
 
@@ -4775,6 +4808,9 @@ msgid "Your compatible answers are restored. Review the form, then save your ans
 msgstr ""
 
 msgid "Your earlier response may have been received. Starting another can create a duplicate."
+msgstr ""
+
+msgid "Your file could not be confirmed. Retry with the same file, or remove it before continuing."
 msgstr ""
 
 msgid "Your profile could not be saved. Try again."
@@ -5020,6 +5056,9 @@ msgstr ""
 msgid "{site} preview"
 msgstr ""
 
+msgid "{size} KB"
+msgstr ""
+
 msgid "{succeeded} deleted; {failed} failed. Review the error and retry."
 msgstr ""
 
@@ -5044,42 +5083,3 @@ msgstr ""
 msgid "{visible}/{total} loaded"
 msgstr ""
 
-
-msgid "Sign in again with the same account to recover your file."
-msgstr ""
-
-msgid "This file is unavailable. Remove it and choose a file again."
-msgstr ""
-
-msgid "The form or file changed. Remove this file, reload the form and choose it again."
-msgstr ""
-
-msgid "Your file could not be confirmed. Retry with the same file, or remove it before continuing."
-msgstr ""
-
-msgid "File recovery storage is unavailable. Enable browser storage and reload before choosing a file."
-msgstr ""
-
-msgid "{size} KB"
-msgstr ""
-
-msgid "Choose a non-empty file up to {size} MB."
-msgstr ""
-
-msgid "Uploading file…"
-msgstr ""
-
-msgid "Removing file…"
-msgstr ""
-
-msgid "Checking file…"
-msgstr ""
-
-msgid "Check or retry file"
-msgstr ""
-
-msgid "Downloading…"
-msgstr ""
-
-msgid "The file could not be downloaded."
-msgstr ""
