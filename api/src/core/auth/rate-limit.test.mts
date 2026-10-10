@@ -146,12 +146,30 @@ test('PostgreSQL admission fails closed without valid tenant context and propaga
     throw new Error('database unavailable');
   };
   const limiter = new PostgresPasswordAttemptLimiter(runTransaction);
-  for (const [siteId, networkId] of [['31', undefined], ['invalid', '3'], ['31', '0'], ['31', '9007199254740992']]) {
+  const invalid = ['', '0', '01', '-1', '+1', '1.0', '1e1', ' 1', '1 ', 'invalid',
+    '9223372036854775808', '1'.repeat(20), '1'.repeat(100_000)];
+  const contexts: [string, string | undefined][] = [['31', undefined],
+    ...invalid.flatMap((id): [string, string][] => [[id, '3'], ['31', id]])];
+  for (const [siteId, networkId] of contexts) {
     assert.deepEqual(await limiter.consume(siteId!, 'client', networkId), { allowed: false, retryAfterSeconds: 60 });
   }
   assert.equal(calls, 0);
   await assert.rejects(limiter.consume('31', 'client', '3'), /database unavailable/u);
   assert.equal(calls, 1);
+});
+
+test('PostgreSQL admission preserves adjacent large IDs and the canonical bigint upper bound', async () => {
+  const database = simulatedPostgresBuckets();
+  const limiter = new PostgresPasswordAttemptLimiter(database.runTransaction, 1, 5_000, 1, 5_000, { now: () => 1_000 });
+  const identities = ['1', '9007199254740991', '9007199254740992', '9007199254740993', '9223372036854775807'];
+  for (const siteId of identities) {
+    const networkId = siteId;
+    assert.deepEqual(await limiter.consume(siteId, 'same-client', networkId), { allowed: true, retryAfterSeconds: 0 });
+    assert.deepEqual(database.contexts.at(-1), { networkId, siteId, authentication: true });
+    assert.ok(database.queries.slice(-2).every(query => query.values[0] === siteId));
+    assert.deepEqual(await limiter.consume(siteId, 'same-client', networkId), { allowed: false, retryAfterSeconds: 5 });
+  }
+  assert.equal(database.rows.size, identities.length * 2, 'Adjacent large Sites must retain independent buckets.');
 });
 
 test('PostgreSQL limits reserve a rejection count within the schema capacity', () => {

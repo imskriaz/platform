@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
-import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { assertTransactionContext, withTransaction, type TransactionContext } from '../../database/pool.ts';
 
 const SITE_WINDOW_MS = 60_000;
 const SITE_ATTEMPTS = 120;
@@ -110,13 +110,16 @@ export class PostgresPasswordAttemptLimiter implements PasswordAttemptLimiterCon
   }
 
   async consume(siteId: string, clientKey: string, networkId?: string): Promise<PasswordAttemptAdmission> {
-    if (!/^\d+$/u.test(siteId) || !Number.isSafeInteger(Number(siteId))
-      || !networkId || !/^[1-9][0-9]*$/u.test(networkId) || !Number.isSafeInteger(Number(networkId))) {
+    if (!siteId || !networkId) return { allowed: false, retryAfterSeconds: 60 };
+    const context = { networkId, siteId, authentication: true };
+    try {
+      assertTransactionContext(context);
+    } catch {
       return { allowed: false, retryAfterSeconds: 60 };
     }
     const now = new Date(this.#clock.now());
     return this.#runTransaction(
-      { networkId, siteId, authentication: true },
+      context,
       async (client) => {
         const site = await consumePostgresBucket(client, siteId, digest('site'), now, this.#siteLimit, this.#siteWindowMs);
         if (!site.allowed) return site;

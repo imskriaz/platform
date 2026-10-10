@@ -1,5 +1,19 @@
 # Current coordination
 
+## Verified D0/D3 bigint context (2026-10-11)
+
+Password admission reuses the existing transaction validator and preserves
+canonical bigint Site/Network strings; valid IDs above Number.MAX_SAFE_INTEGER
+are admitted without rounding. Malformed/missing/out-of-range IDs never acquire
+a transaction. Adjacent-ID units and7/7 fresh PostgreSQL cases prove exact bounds,
+sustained rejection, concurrency, expiry and forced RLS through bigint maximum.
+Exact isolated source passes focused31/31, root91/91, workspace2,212/45
+database-env skips, types/lint/build with zero warnings;1,499 source and13 protected
+hashes remain unchanged. Canonical dev is refreshed and ready/info/login return200.
+No schema, query, budget or retention change; fixtures drop only their own UUID
+database. Ignored bigint-context-* owns evidence. Human records remain0/12;
+matched journeys,30% speed target and broader retention/release gates stay open.
+
 ## Verified D3 client provenance (2026-10-11)
 
 Shared Web dispatch now derives password client identity from the existing

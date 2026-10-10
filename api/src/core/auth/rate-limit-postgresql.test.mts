@@ -27,6 +27,9 @@ test('disposable PostgreSQL limiter proves atomic multi-session admission and fo
   const suffix = randomUUID().replaceAll('-', '');
   const networkName = `Rate limit disposable ${suffix}`;
   const urls = Array.from({ length: 5 }, (_, index) => `https://rate-limit-${suffix}-${index}.example.test`);
+  const expectedNetworkId = '9223372036854775807';
+  const expectedSiteIds = ['9007199254740992', '9007199254740993',
+    '9223372036854775805', '9223372036854775806', '9223372036854775807'];
   let networkId: string | undefined;
   let siteIds: string[] = [];
   const backendIds = new Set<number>();
@@ -88,14 +91,17 @@ test('disposable PostgreSQL limiter proves atomic multi-session admission and fo
       const rls = await client.query<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(`SELECT
         relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.runtime_rate_limit_buckets'::regclass`);
       assert.deepEqual(rls.rows, [{ relrowsecurity: true, relforcerowsecurity: true }], 'The production bucket authority must enforce FORCE RLS.');
-      networkId = (await client.query<{ id: string }>('INSERT INTO public.networks (name) VALUES ($1) RETURNING id::TEXT', [networkName])).rows[0]!.id;
+      networkId = (await client.query<{ id: string }>('INSERT INTO public.networks (id, name) VALUES ($1::BIGINT, $2) RETURNING id::TEXT',
+        [expectedNetworkId, networkName])).rows[0]!.id;
       for (const [index, url] of urls.entries()) {
-        const site = await client.query<{ id: string }>(`INSERT INTO public.sites (network_id, name, url, is_primary, status)
-          VALUES ($1::BIGINT, $2, $3, $4, 'public') RETURNING id::TEXT`, [networkId, `Rate limit ${index}`, url, index === 0]);
+        const site = await client.query<{ id: string }>(`INSERT INTO public.sites (id, network_id, name, url, is_primary, status)
+          VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5, 'public') RETURNING id::TEXT`,
+        [expectedSiteIds[index], networkId, `Rate limit ${index}`, url, index === 0]);
         siteIds.push(site.rows[0]!.id);
       }
     });
-    assert.equal(siteIds.length, 5);
+    assert.equal(networkId, expectedNetworkId);
+    assert.deepEqual(siteIds, expectedSiteIds);
     const [site, clientSite, siteRace, clientRace, capacitySite] = siteIds as [string, string, string, string, string];
 
     await suite.test('exact site limit, sustained denial, reset and no client writes after site rejection', async () => {
