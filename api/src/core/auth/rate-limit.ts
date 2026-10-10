@@ -97,6 +97,10 @@ export class PostgresPasswordAttemptLimiter implements PasswordAttemptLimiterCon
     for (const value of [siteLimit, siteWindowMs, clientLimit, clientWindowMs]) {
       if (!Number.isSafeInteger(value) || value < 1) throw new Error('Password attempt limits are invalid.');
     }
+    // The schema caps request_count at 100,000; reserve one count for rejection.
+    if (siteLimit >= 100_000 || clientLimit >= 100_000) {
+      throw new Error('Password attempt limits exceed the PostgreSQL bucket capacity.');
+    }
     this.#runTransaction = runTransaction;
     this.#siteLimit = siteLimit;
     this.#siteWindowMs = siteWindowMs;
@@ -168,7 +172,7 @@ async function consumePostgresBucket(
         request_count = CASE
           WHEN runtime_rate_limit_buckets.window_started_at <= $3::TIMESTAMPTZ - ($4::BIGINT * INTERVAL '1 millisecond')
             THEN 1
-          WHEN runtime_rate_limit_buckets.request_count < $5::INTEGER
+          WHEN runtime_rate_limit_buckets.request_count <= $5::INTEGER
             THEN runtime_rate_limit_buckets.request_count + 1
           ELSE runtime_rate_limit_buckets.request_count
         END
@@ -176,6 +180,8 @@ async function consumePostgresBucket(
   `, [siteId, bucketKey, now.toISOString(), windowMs, limit]);
   const row = result.rows[0];
   if (!row) throw new Error('Rate-limit bucket update returned no row.');
+  // The conflicting row is locked by the upsert and saturates at limit + 1,
+  // keeping both the first over-limit attempt and subsequent attempts denied.
   const allowed = Number(row.request_count) <= limit;
   return {
     allowed,

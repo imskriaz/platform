@@ -1,5 +1,19 @@
 # Current coordination
 
+## Verified D0 password admission (2026-10-11)
+
+Root publishes only the three `api/src/core/auth/rate-limit*` files and this entry.
+PostgreSQL buckets retain a rejection sentinel at limit+1, with constructor limits
+within schema capacity. The live fixture reuses the owning fresh UUID database,
+settles concurrent calls, observes connection errors and preserves cleanup errors;
+permanent primary Sites and configured databases are never deleted or reset.
+Verified: focused authentication18/18; disposable PostgreSQL7/7 with all100
+migrations, exact boundaries, independent partitions, concurrent backend sessions
+and forced RLS. Exact staged source passes tooling91/91, workspace2,086/43 API
+environment skips, types/lint/full build; all1,491 tracked source hashes unchanged.
+Preserve21 other audit/product files. Broader audit acceptance, matched human
+journeys and the30% speed target remain open; no complete-D0 or release claim.
+
 ## AdonisJS plan publication (2026-10-11)
 
 Root claims the doc33 audit-reference/status hunks, the AdonisJS section of doc09,
