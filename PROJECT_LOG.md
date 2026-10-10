@@ -1,5 +1,17 @@
 # Current coordination
 
+## AdonisJS plan publication (2026-10-11)
+
+Root claims the doc33 audit-reference/status hunks, the AdonisJS section of doc09,
+only the doc33 navigation row in doc00, this entry, and removal of completed local
+Adonis claims whose source is now published. Publish the adoption plan
+independently; the separate local doc32 audit and its outstanding release gates
+retain their owner. Preserve every unrelated source and audit navigation change.
+The source milestone is `425d1184`; this documentation change adds no runtime behavior.
+Verified: exact staged ownership, five published local links/anchors, unique new
+headings, whitespace and 24 protected-file hashes. Human timings remain 0, with 12 blank records;
+matched journeys and the 30% target remain open. No production-release claim.
+
 ## Verified AdonisJS conventions and pilot (2026-10-11)
 
 Root publishes the coherent generator/contract/context/configuration/lifecycle

@@ -1,0 +1,259 @@
+# AdonisJS developer experience adoption plan
+
+**Decision date:** 2026-10-10. **Status:** implementation published (2026-10-11); matched human journeys and speed measurements remain open.
+
+**Planning review:** 2026-10-11. Source present in the worktree is not an accepted
+milestone. The concrete first pilot and remaining gates below guide completion.
+
+## Outcome and boundaries
+
+A developer can scaffold, implement, verify and package a supported extension or
+API feature using documented commands and shared infrastructure, with less manual
+wiring. Adopt useful AdonisJS conventions and independently usable code where it
+removes work. Retain Fastify, React/Vite, direct `pg`, forced RLS, OpenAPI, the
+existing extension registries, task/outbox, catalogs and semantic UI authorities.
+
+Selective adoption is the first experiment. Its long-term value must come from
+measured authoring effort, extension flexibility, safety and resource behavior.
+If it cannot meet those gates, revisit the framework decision through the
+[whole-platform architecture comparison](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md).
+Existing code and rewrite effort alone do not establish a better long-term stack.
+
+This document owns the developer-speed execution backlog. The separate local
+`32-FULL_CODE_AUDIT_AND_REMEDIATION_PLAN.md` owns existing remediation findings
+and the selective-adoption decision; its publication and incomplete A0-A5 gates
+remain with the audit owner. Publishing this plan does not close that dependency
+or establish production-release acceptance. This plan does not reset those
+statuses or replace the [engineering rules](28-ENGINEERING_RULES.md),
+[Core boundaries](27-CORE_AND_SHARED_PACKAGES.md) or extension contracts.
+
+Root owns integration, acceptance and publication. Implementation owners below
+are package responsibilities, not active file claims. Before each milestone,
+claim exact hunks and reconcile active work in `PROJECT_LOG.md`. Independent
+source/tooling work may be delegated; database, runtime, artifact and browser
+operations remain serialized. The user authorized all implementation milestones
+on 2026-10-11; completion still requires the acceptance gates below.
+
+## What to adopt
+
+| AdonisJS feature | Platform implementation and benefit | Decision |
+| --- | --- | --- |
+| Ace generators and command help | Extend `tools/extension.mjs` and `tools/platform.mjs`; deterministic templates, validated options and actionable diagnostics reduce manual setup. | Adopt conventions first; evaluate standalone Ace only if it replaces substantial command parsing/help/testing code. |
+| Compiled validation | Derive HTTP structural validators from canonical OpenAPI, compile once, and retain owner-specific semantic checks. Reuse manifest/field validators outside HTTP. | Adopt outcome; first assess existing Fastify/Ajv facilities for OpenAPI 3.1 correctness. VineJS is a conditional experiment, not the default HTTP schema. |
+| Global exception handling | Normalize typed errors once at each existing HTTP boundary using `api/src/http/response.ts`; services retain business rules and transaction cleanup. | Adopt convention without importing the Adonis HTTP runtime. |
+| HTTP context and named policies | A typed trusted request scope carries actor/Site, request ID, signal, deadline and safe diagnostics through current ports; domain policies use existing capabilities and RLS. | Adopt convention; no second authorization engine or implicit global actor. |
+| Provider/application lifecycle | Existing factories own registration, initialization, readiness and disposal; explicit dependency order and reverse cleanup replace repeated startup logic. | Adopt convention without a DI container or replacement Plugin lifecycle. |
+| Validated environment and config | Extend `tools/load-env.mjs` and owning typed configuration; validate startup values and keep `.env.example` current. | Adopt convention; evaluate standalone `@adonisjs/env` only if it replaces the existing loader cleanly. |
+| Request-aware structured logging | Use Fastify's Pino capability and a minimal typed logging port for API/worker consumers; correlate bounded diagnostics with canonical request IDs. | Reuse installed capability; no Adonis logger wrapper by default. |
+| Health checks and test facilities | Extend existing readiness/resource checks and reusable Node-test fixtures; explicit setup/disposal and discoverable suites shorten debugging. | Adopt conventions; retain `node:test` and Playwright. |
+| Transformers and typed route/client generation | Explicit safe response projections plus generated OpenAPI types, operation registration metadata and drift checks. | Adopt outcome using existing generators; no second response/route authority. |
+
+No Edge/Inertia renderer, Lucid schema/ORM, framework auth/Bouncer, queue, storage,
+mail, Redis or alternative i18n runtime enters this slice. Those capabilities
+already have owners; adding a parallel implementation would increase wiring.
+
+## First complete pilot
+
+Use the existing **AdminTerms** family: `listAdminTerms`, `getAdminTerm`,
+`createAdminTerm`, `updateAdminTerm` and `deleteAdminTerm`. Complete all five
+operations and their existing taxonomy-editor consumers together. This pilot
+includes authentication, trusted Site context, current-requester policy checks,
+RLS transactions, structural validation, semantic normalization, safe response
+projection, cancellation, revision conflicts and browser save/reload. New
+operation families wait until this one passes acceptance.
+
+| Responsibility | Owning files/packages and required reach |
+| --- | --- |
+| HTTP contract and generation | `api/openapi/openapi.yaml`, `api/scripts/generate-openapi-validation.mjs`, API operation registration and generated `core/api-client` artifacts; types, validators and drift checks share OpenAPI. |
+| HTTP and domain behavior | `api/src/http/{admin-routes,admin-term-routes,input,errors,router}.ts`, Core auth/context, `api/src/core/admin-content/{service,repository,types,mutation-validation,taxonomy-policy}.ts`; update all callers, fixtures and exports together. |
+| Existing browser consumers | Shared API transport and taxonomy editors, including `TaxonomyWorkspace`, `PostTaxonomyPanels` and `SiteBehaviorSettingsWorkspace`; verify defaults, limits, errors, revision handling and persistence through reload. |
+| Authoring tools | `tools/{platform,extension,api-feature,scaffold-target}.mjs`, supported fixtures and owning package scripts; help, preflight, generated checks and crash recovery use the same supported contracts. |
+| Runtime and configuration | Core request lifetime/observability, `tools/load-env.mjs`, typed API/Web configuration, Web factory and notification worker; synchronize `.env.example` and operations guidance. |
+| Author documentation | Update the existing Plugin/Theme/Language guides and operations guide; link this rollout plan rather than introduce another contract authority. |
+
+The API scaffold initially provides an executable reference to this existing
+family. It must say clearly that it creates no new route, migration or permission.
+A general feature generator requires a separate supported registration seam and
+complete acceptance; copied reference files alone do not prove that capability.
+
+Pair it with a minimal Plugin using the currently published `registerContracts`
+SDK seam. Exercise package, install, activation, observable registered behavior,
+update, deactivation and owned cleanup. Do not invent HTTP/UI contributions the
+SDK cannot register. Theme and Language scaffolds retain their actual supported
+capabilities; source-only Language checks must not advertise a distributable
+catalog until its catalog is complete.
+
+## Package and borrowed-code policy
+
+Prefer using an installed capability, then a maintained standalone dependency,
+then a small locally implemented convention. Do not copy framework controllers,
+providers or middleware that require `HttpContext`, container bindings or booting
+Adonis. Do not create a miniature Adonis framework inside Core.
+
+For any proposed external package, record the exact version, Node 24/ESM support,
+transitive dependencies, license, security status, removed local code and two
+real consumers. Transitive Ajv/Pino presence in the lockfile is not permission to
+import undeclared dependencies: use a supported Fastify API or declare the
+required direct dependency in its owning package. Reject an addition that cannot
+replace meaningful maintenance work.
+
+For actual copied/adapted source, inspect the specific file's license, pin its
+upstream commit and URL, retain required copyright/license notices, and record
+local changes plus an update owner in the repository's existing notice/artifact
+mechanism. Port behavioral tests and verify tenant, cancellation and resource
+bounds. This planning review copies no source or installs packages. Existing
+worktree dependency changes still require their implementation acceptance.
+
+VineJS's schema-to-JSON-Schema capability does not establish lossless OpenAPI
+3.1-to-Vine generation. Permit a bounded experiment only after identifying an
+existing non-HTTP validator authority and migrating all its consumers together;
+otherwise reject it rather than maintain handwritten HTTP schemas twice. Ace
+and env experiments must likewise demonstrate a clean replacement, not a wrapper
+over unchanged tooling. A negative result closes the experiment with no runtime
+dependency. These experiments do not block the convention milestones.
+
+Env and Ace are independently usable without `@adonisjs/core`; their current
+source branches require Node 24, matching the platform's engine. Ace's official
+examples use decorators: settle native-script/build compatibility before adding
+it to the existing `.mjs` tooling. VineJS is backend-only, so its runtime cannot
+become the browser's shared validator. Verify published versions at execution;
+source-branch manifests do not establish registry availability.
+
+Start the env evaluation with Node 24's native `util.parseEnv` and the current
+typed configuration, preserving exported-variable precedence and bounded file
+reads. Add `@adonisjs/env` only if remaining shared validation needs justify it.
+Keep Ace conditional on replacing enough existing command code to offset its
+dependencies and any decorator/build requirements. Reject VineJS for HTTP if it
+would create another schema authority. These are concrete replacement gates,
+not a requirement to install every Adonis package.
+
+| Reusable code candidate | Existing consumer and replacement gate | First decision |
+| --- | --- | --- |
+| `@adonisjs/ace` commands, options and stubs | `tools/platform.mjs` and `tools/extension.mjs`; replace repeated parsing/help and template wiring, including their checks, rather than wrap it. Prove compatibility with native `.mjs` commands before cutover. | Keep current tooling until the replacement demonstrably reduces maintenance. |
+| `@adonisjs/env` parser and startup validation | `tools/load-env.mjs` and owning typed API/Web config; preserve exported-variable precedence, bounded reads and routing refresh. Replace shared loading/validation code across consumers together. | Prefer native Node parsing plus current typed configuration; add Env only for an evidenced remaining gap. |
+| VineJS compiled validators | An existing non-HTTP validation owner with at least two consumers; migrate that authority entirely. Its documented JSON Schema export is Draft 7, not an OpenAPI 3.1 import path. | Keep HTTP validation derived from OpenAPI; no handwritten parallel Vine schemas. |
+
+## Ordered milestones
+
+| Milestone / owner | Complete work slice and dependencies | Exit gate |
+| --- | --- | --- |
+| D0 — reconcile and measure / root + API + tooling | Reconcile audit A0-A5 with current code/evidence; close required security and schema blockers before runtime adoption. Record current commands, manual wiring and timings for the matched workflows below. Check existing generators, registry seams and test fixtures before creating new ones. | Evidence-backed baseline, exact claims and per-milestone state matrix. Do not repeat already accepted fixes or invent speed estimates. |
+| D1 — usable generators / tooling + extension owners | Extend current Plugin/Theme/Language scaffolds and help using only supported manifest/SDK capabilities. Generated output includes valid package/check scripts, translation declarations and runnable supported examples. Add API-feature templates only after validating current route/service/repository/policy conventions; reference existing OpenAPI types and registration, never duplicate schemas. Preflight all outputs; exclusively reserve a target, settle writes and roll back only owned files on handled failure. Define crash-left partial-directory detection and explicit safe recovery. | Generated supported examples check, package, install and execute without hand-editing Core; malformed options, collisions, concurrent creators, failed writes, disk-full and interrupted/retry cases preserve existing files. No generator advertises unsupported extension contributions. |
+| D2 — validation, errors and response projections / API + shared client + Marketplace | Complete the audit's canonical `allOf`/nullability reconciliation before deriving validators. First convert one complete existing operation family and its callers. Compile bounded strict request/response validation from OpenAPI; distinguish structural checks from business/DB constraints. Preserve contract coercion, unknown-key, status, error-code, header and cookie semantics. Map typed errors at boundaries; explicitly select safe response fields. Extend API-client validation only with a bounded browser bundle and unchanged cancellation/size limits. | Old duplicate structural checks are removed for migrated consumers; drift detection and malformed/foreign/stale/oversize/error cases pass. Binary/streaming operations retain their content contracts and byte bounds rather than being forced through JSON validation. |
+| D3 — context, policies, config and diagnostics / API + Web host + Marketplace | Extend current request/context ports, tenant resolver, transaction context, typed config and observability modules. Resolve trusted actor/Site once per applicable boundary, pass context explicitly, correlate errors, and name domain policy functions beside their owners. Preserve request-to-RLS mapping and request-local isolation. Enable redacted structured logging with a documented bounded sink/failure policy. Keep deployment env overrides and readiness semantics. | Concurrent foreign-tenant requests, denied access, expiry, reconnect reauthorization, invalid startup config, timeout/abort and secret-redaction gates pass. No global tenant singleton, hidden service lookup or domain policies moved into Core. |
+| D4 — lifecycle and reusable fixtures / runtime + API + extension + tooling | Reuse Marketplace/Web lifecycle fixes rather than reimplementing them. Standardize factory setup, readiness and reverse disposal where duplication remains; differentiate cold process startup from installed-extension lifecycle. Consolidate reusable actor/tenant/repository/provider fixtures and named Node-test suites inside current owners. Generated tests use real boundaries and observable outcomes. | Partial initialization, listen/shutdown races, repeated signals, failed disposal, worker/provider failure and restart recovery leave bounded resources. Fixtures isolate state, forbid destructive resets of existing data and clean up owned artifacts. Package scripts discover all intended suites. |
+| D5 — demonstrate and expand / root + domain owners | Complete the same supported Plugin and API-family journeys used for baseline, including save/reload and lifecycle/recovery where applicable. Measure gains, remove abandoned experiments/templates/duplicate helpers, update owning guides and identify the next existing operation family to migrate. | Correctness and recovery gates close; developer-speed targets below are measured. Further rollout occurs family by family with complete caller/contract/test cutovers. No perpetual old/new validator paths. |
+
+D1 may improve existing scaffolds before D2/D3, but templates for newly standardized
+API behavior wait for those contracts. D4 fixture consolidation can proceed after
+the relevant boundaries settle. Existing remediation work is a dependency, not
+an excuse to broaden this plan into an unrelated whole-repository rewrite.
+
+## Current evidence and next actions
+
+Evidence checked on 2026-10-11. Source implementation and acceptance are recorded
+separately; remaining gates keep each milestone open.
+
+| Milestone | Current evidence | Work remaining before acceptance |
+| --- | --- | --- |
+| D0 | Exact Git baseline plus all36 pre-adoption dirty overlays recovered and hashed in an isolated checkout. Owning contracts and package decisions reconciled. | Human baseline API implementation is missing; do not substitute current fixtures or claim a matched historical API result. Separate pre-existing audit remediation/publication/live gates remain with their owner; adoption publication does not close them. |
+| D1 | Focused tooling64/64 and final root91/91 pass; external Plugin/Theme/Language checks and packaging execute. Signed generated Plugin install/invoke/upgrade/restart/deactivation pass in disposable PostgreSQL. | Finish matched human workflows. Global contract calls do not become Site-disable fenced. |
+| D2 | Contract/generator17/17, HTTP8/8 and drift checks pass. Disposable Terms PostgreSQL9/9 prove policy, forced RLS, concurrency, hierarchy, revocation and rollback/retry. Twelve plans over2000 terms meet250ms/no-spill bounds. Chrome acceptance passes89 rendered states at all four widths, including taxonomy/post/default save/reload, stale/offline explicit retry and Dialog focus. Source published425d1184. | Pilot behavior verified; further family rollout waits for the measured D5 decision. |
+| D3 | Native env/context/request lifetime and diagnostics focused checks pass, including cancellation, expiry, bounded input and failing sinks. Types/lint, live runtime/browser/reconnect and canonical200 probes pass. One127.0.0.1:3000 listener; post-journey OS snapshot Web684MiB/worker89MiB. | These checks establish the Terms pilot boundary. V8 old-space configuration bounds managed heap, not RSS; the OS snapshot is observational. |
+| D4 | Lifecycle/application/worker checks, latest-source production build, verified output cleanup and Vite/API routing separation pass. Live smoke37 cases/80 samples passes, posts p95=137.8ms. Authenticated session, post, term and saved defaults survive canonical stop/dev; a new live namespace reconnects. Exact isolated source types/lint/build pass with no tracked-source drift; source published425d1184. | Pilot lifecycle verified; separate publisher/audit release gates retain their owner. |
+| D5 | Exact published-source verification passes 2,080 workspace tests plus 91 tooling, with 42 API environment skips; types/lint/full build and zero tracked-source drift pass. Offline frozen install downloads nothing. Full dirty worktree separately passed 2,178/43 skips. Migration/query-plan and targeted live gates pass. Latest 400 reads pass (posts p95=152.8ms); dependency audit has zero advisories. Generator 2/2 proves common 3/3 and combined 6/6 with all four source typechecks. Historical commands: Plugin medians 2.522s manual/3.029s generated, API absolute 7.525s. | Command timing does not meet 30%; human time is unmeasured. User will perform three paired runs per workflow using the walkthrough/template. Time common acceptance separately from extra safety and full live journeys. Matched human journeys remain open; this plan's publication leaves the separate audit dependency open. |
+
+Prioritize pilot correctness and recovery before expanding template coverage.
+Source assertions and repository doubles cannot establish actual PostgreSQL RLS,
+HTTP streaming, installed-Plugin behavior or rendered UI acceptance.
+
+The next candidate is the existing AdminPosts family: inventory its complete
+operations, rich-content/field contracts and editor consumers before deriving
+validators. Expansion waits for the measured D5 pilot decision and preserves
+Post-owned policies, transactions and projections.
+
+## Acceptance and recovery matrix
+
+Each implementation milestone finishes its entire agreed slice before testing.
+Record observable outcomes, cleanup and exact bounds; explain any inapplicable
+case. Preserve existing limits unless measured evidence supports a typed change.
+
+| Cases | Required behavior |
+| --- | --- |
+| Normal, missing, malformed, denied, foreign tenant | Supported commands/features complete; invalid data is rejected before side effects, auth/tenancy fails closed, response projections expose only declared fields. |
+| Offline, stale, reconnect, expiry | Generators need no network access; package retrieval failure is explicit. Client cached/conflict/recovery behavior remains owned by current shared transport/UI; reconnect revalidates scope and resyncs. Expired actors/leases cannot be revived by retained context. |
+| Partial, retry, duplicate/concurrent | Interrupted scaffolds are detectable and recoverable without deleting unrelated files. Transaction cleanup and immutable replay stay authoritative. Repeated initialization/shutdown is bounded; concurrent contexts cannot cross tenants. No automatic replay of unsafe writes. |
+| Queue-full, storage-full, log failure | Existing queue/admission limits reject safely; setup and filesystem operations leave no reported-success partial outputs. Diagnostics have bounded buffering/loss behavior and never hold an unbounded request lifetime. No new queue is introduced. |
+| Reboot, timeout, cancellation, dependency failure | No generators run during application startup. Owned resource cleanup settles; stale work cannot publish after abort. Database/provider failure reports safe errors and bounded readiness failure/recovery; process replacement does not rely on in-memory command history. |
+| Schema/resource failure | Invalid schemas fail generation/build/startup as applicable, never silently disable validation. Bound compilation count/time, input bytes/depth, error count and browser payload. Unsupported keywords and invalid `$ref` fail explicitly. |
+
+After implementation audit, run focused behavioral checks, then `pnpm test` and
+`pnpm test:all` (workspace fixtures serialized), `pnpm check-types`, `pnpm lint`
+and the applicable build. Include OpenAPI parity/generated drift, manifest/catalog
+checks, dependency/security and resource gates. Add migration/RLS/query-plan gates
+when SQL or query behavior changes; otherwise record why no migration is needed.
+Use the canonical launcher and probe `/ready`, `/api/v1/info`, `/login` for runtime
+changes. Applicable UI/client changes require the committed Playwright config,
+one authenticated context, before/after snapshots, save/reload, keyboard,
+overflow, console/request checks at 1920x1080, 1440x900, 1024x768 and 390x844;
+remove saved authentication afterward. Generator-only slices have no rendered
+composition gate unless their generated example introduces or changes UI.
+
+## Measure development speed
+
+Before implementation, select two existing supported workflows: a minimal
+Plugin contract through package/install/use/update/disable, and one tenant-owned
+API CRUD family with validation, policy, PostgreSQL repository and client
+save/reload. Keep the same requirements, operator experience, dataset and recovery
+matrix before/after; use isolated owned fixtures. Choose identities at execution,
+not tenant-specific production exceptions. If a public SDK seam is unavailable,
+record the blocker rather than simulate support.
+
+Because implementation work already exists, recover the baseline from the
+recorded pre-adoption snapshot/revision in an isolated checkout and verify its
+exact provenance. Never reconstruct the baseline by reverting the active dirty
+worktree. If a valid runnable baseline cannot be recovered, leave the speed gate
+open and report absolute timings without a before/after improvement claim.
+
+Record at least three matched runs per workflow: time through focused acceptance,
+manual files/registration edits, handwritten infrastructure lines, failed setup
+attempts, docs lookups and cleanup time. Report environment/download/setup time
+separately and do not hide test duration. Track final regression/resource gates
+separately. Proposed acceptance target: at least 30% lower median time through
+focused acceptance for each workflow, fewer manual wiring steps, no duplicate
+authorities or weakened failure handling, and no regression against the owning
+runtime/browser resource budgets. This is a target, not a measured saving or
+guaranteed delivery estimate. If unmet, simplify or remove the unsuccessful
+addition before expanding; accepted safety remediation remains independently
+required. Record implemented, verified and remaining work separately.
+
+Automation timing from `tools/scaffold-benchmark.mjs` measures the command
+runbook. Record human reading, edits and decisions separately; file-copy timing
+cannot prove the 30% development-time target. Keep requirements and environment
+identities with the results, using ignored evidence files for raw measurements.
+The prepared human walkthrough and twelve blank records live under
+`output/adonis-implementation/benchmark-human-*`. AdminTerms common acceptance
+uses `check`, `check-types`, then `node --test common.test.mts`; record the current
+extra `example.test.mts` safety suite separately. Default generated tests run
+both. Bounded scaffold results do not close the full installed/browser journey.
+
+## Primary references
+
+Reviewed on 2026-10-10 and package/validation references rechecked on 2026-10-11;
+these establish capabilities, not comparative speed:
+[AdonisJS v7](https://adonisjs.com/blog/v7),
+[HTTP context](https://docs.adonisjs.com/guides/basics/http-context),
+[exceptions](https://docs.adonisjs.com/guides/basics/exception-handling),
+[providers](https://docs.adonisjs.com/guides/concepts/service-providers),
+[logger](https://docs.adonisjs.com/guides/digging-deeper/logger),
+[testing](https://docs.adonisjs.com/guides/testing/introduction).
+Package feasibility sources:
+[Env README](https://github.com/adonisjs/env) and
+[manifest](https://github.com/adonisjs/env/blob/7.x/package.json),
+[Ace manifest](https://github.com/adonisjs/ace/blob/14.x/package.json) and
+[standalone example](https://github.com/adonisjs/ace/blob/14.x/examples/main.ts),
+[VineJS introduction](https://vinejs.dev/docs/introduction) and
+[JSON Schema limits](https://vinejs.dev/docs/json-schema-generation).
+Native env parsing: [Node 24 `util.parseEnv`](https://nodejs.org/docs/latest-v24.x/api/util.html#utilparseenvcontent).
+Standalone-package findings and exact upstream license/version checks remain
+mandatory before adopting code or dependencies; see the package policy above.

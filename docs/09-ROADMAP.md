@@ -41,6 +41,22 @@ before advertising a complete general-purpose SDK or community product.
    that gate passes. Broader extension capabilities and community modules follow
    the separate milestones in the audit and the community ownership document.
 
+## AdonisJS developer experience adoption
+
+The [adoption execution plan](33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md)
+applies the audit's selective-adoption decision to developer speed: reconcile
+existing remediation and measure baseline workflows, improve generators, derive
+validation from OpenAPI, standardize context/errors/config/diagnostics, consolidate
+lifecycle/test fixtures, then measure complete matched feature journeys. First
+pilot: all five AdminTerms operations and their existing editors, paired with a
+supported Plugin lifecycle. Implementation, latest build and live database/browser
+pilot gates pass; exact source is verified and published in `425d1184`.
+Matched human journeys and measured speed improvement remain open. Standalone
+packages and borrowed code require demonstrated replacement value and provenance;
+current API, tenancy, extension, queue and UI authorities remain owning contracts.
+The separate audit document and its outstanding release gates retain their owner;
+publishing this plan does not establish production-release acceptance.
+
 ## Complete-feature acceptance workflow
 
 This is the delivery workflow authority paired with `AGENTS.md`. For every module
