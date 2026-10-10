@@ -14,7 +14,10 @@ export interface ApplicationBootstrap {
 
 export function createApplicationQueryClient(state?: DehydratedState): QueryClient {
   const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } },
+    defaultOptions: {
+      queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false },
+      mutations: { networkMode: 'always', retry: false },
+    },
   });
   if (state) hydrate(client, state);
   return client;

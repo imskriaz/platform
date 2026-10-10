@@ -1,5 +1,17 @@
 # Current coordination
 
+## Verified modal focus and mutation recovery (2026-10-11)
+
+Root publishes only the shared Dialog/focus helper and tests, the application
+QueryClient factory/test and this entry. Controlled modal dialogs restore their
+opener while respecting custom handlers and intervening focus. Offline writes
+fail promptly and require explicit retry after reconnect; cached reads hydrate.
+Verified: worktree regression 2,178 passes/43 API environment skips, workspace
+types/lint and production build. One authenticated Chrome context passes 89
+rendered states at 1920/1440/1024/390, save/reload, conflict/offline recovery,
+keyboard focus and runtime restart persistence/live reconnect. No unexpected
+console/requests; owned fixtures/auth removed. Human speed acceptance stays open.
+
 ## Verified catalog and test-discovery prerequisites (2026-10-11)
 
 Root publishes only Bangla `platform.pot`/`platform-bn.mo`, the TwentyTwentyFive

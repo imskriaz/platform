@@ -5,8 +5,17 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from './utils';
 import { useFieldTranslation } from './field-translation';
+import { createDialogFocusHandlers } from './dialog-focus.ts';
 
-export const Dialog = DialogPrimitive.Root;
+const DialogModalContext = React.createContext(true);
+
+export function Dialog({ modal = true, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
+  return (
+    <DialogModalContext.Provider value={modal}>
+      <DialogPrimitive.Root modal={modal} {...props} />
+    </DialogModalContext.Provider>
+  );
+}
 
 export const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
@@ -39,12 +48,17 @@ export const DialogContent = React.forwardRef<
       closeDisabled = false,
       onEscapeKeyDown,
       onInteractOutside,
+      onOpenAutoFocus,
+      onCloseAutoFocus,
       style,
       ...props
     },
     ref,
   ) => {
     const translate = useFieldTranslation();
+    const modal = React.useContext(DialogModalContext);
+    const focusHandlers = React.useRef<ReturnType<typeof createDialogFocusHandlers> | null>(null);
+    focusHandlers.current ??= createDialogFocusHandlers();
     return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -55,6 +69,8 @@ export const DialogContent = React.forwardRef<
           className,
         )}
         style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)', ...style }}
+        onOpenAutoFocus={(event) => focusHandlers.current!.open(event, onOpenAutoFocus)}
+        onCloseAutoFocus={(event) => focusHandlers.current!.close(event, onCloseAutoFocus, modal)}
         onEscapeKeyDown={(event) => {
           if (closeDisabled) event.preventDefault();
           onEscapeKeyDown?.(event);
