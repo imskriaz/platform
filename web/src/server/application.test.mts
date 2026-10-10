@@ -4,6 +4,8 @@ import { createApplication } from './application.ts';
 import { liveConfiguration, trustedProxyMatcher, webConfiguration } from './configuration.ts';
 import { serializedBootstrap } from './document.ts';
 import type { DiagnosticRecord } from '@platform/api';
+import { PasswordAttemptLimiter, passwordRequestClientKey } from '../../../api/src/core/auth/rate-limit.ts';
+import { routeAuthenticationOperation } from '../../../api/src/http/auth-routes.ts';
 
 const site = { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', url: 'http://example.test', route_url: 'http://example.test', address_type: 'primary', status: 'public', theme_key: 'community', primary_locale: 'en', search_engine_visibility: true };
 
@@ -51,6 +53,74 @@ test('untrusted peers cannot choose the request scheme through forwarded headers
   t.after(() => app.close());
   await app.inject({ url: '/api/v1/info', remoteAddress: '203.0.113.1', headers: { host: 'example.test', 'x-forwarded-proto': 'https' } });
   assert.equal(protocol, 'http:');
+});
+
+test('API client addresses use socket/proxy trust rather than raw forwarding headers', async (t) => {
+  const app = await createApplication({ configuration: webConfiguration({ TRUSTED_PROXY_HOSTS: '10.0.0.0/24,::1' }),
+    diagnosticSink: () => true, ready: async () => true,
+    dispatch: async (request) => Response.json({ address: request.headers.get('x-forwarded-for'),
+      real: request.headers.get('x-real-ip'), key: passwordRequestClientKey(request) }),
+    render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  t.after(() => app.close());
+  const cases = [
+    { peer: '203.0.113.1', forwarded: '192.0.2.9, 10.0.0.2', expected: '203.0.113.1' },
+    { peer: '203.0.113.1', forwarded: 'invalid', expected: '203.0.113.1' },
+    { peer: '203.0.113.1', expected: '203.0.113.1' },
+    { peer: '10.0.0.1', forwarded: '192.0.2.9, 10.0.0.2', expected: '192.0.2.9' },
+    { peer: '10.0.0.1', forwarded: '192.0.2.9, 203.0.113.2', expected: '203.0.113.2' },
+    { peer: '10.0.0.1', expected: '10.0.0.1' },
+    { peer: '::1', forwarded: '2001:db8::9', expected: '2001:db8::9' },
+    { peer: '::ffff:10.0.0.1', forwarded: '192.0.2.9', expected: '192.0.2.9' },
+    { peer: '10.0.0.1', forwarded: 'invalid', expected: 'invalid', key: 'unattributed' },
+    { peer: '10.0.0.1', forwarded: 'invalid, 203.0.113.2', expected: '203.0.113.2' },
+  ];
+  for (const item of cases) {
+    const response = await app.inject({ url: '/api/v1/info', remoteAddress: item.peer,
+      headers: { host: 'example.test', 'x-real-ip': '198.51.100.9',
+        ...(item.forwarded ? { 'x-forwarded-for': item.forwarded } : {}) } });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json(), { address: item.expected, real: null, key: item.key ?? item.expected });
+  }
+});
+
+test('real HTTP spoofed addresses cannot reset password admission and expired windows recover', async (t) => {
+  let now = 1000;
+  let admitted = 0;
+  const limiter = new PasswordAttemptLimiter(100, 1000, 2, 1000, { now: () => now });
+  const unexpected = async (): Promise<never> => { throw new Error('Unexpected authentication operation.'); };
+  const authentication = { otpAvailability: unexpected, requestOtp: unexpected, verifyOtp: unexpected,
+    startBrowserFlow: unexpected, authorizeBrowserFlow: unexpected, exchangeBrowserFlow: unexpected,
+    session: unexpected, logout: unexpected,
+    verifyPassword: async () => { admitted += 1; return { authenticated: false }; } };
+  const tenant = { ...site, site_id: '31', scope: 'site' as const, status: 'public' as const,
+    address_type: 'primary' as const, site_icon_url: null, origin: site.url, path_prefix: '/' };
+  const body = JSON.stringify({ identity_type: 'email', identity: 'fixture@example.test',
+    password: 'fixture-only', client_type: 'mobile' });
+  const app = await createApplication({ configuration: webConfiguration({ TRUSTED_PROXY_HOSTS: '' }),
+    diagnosticSink: () => true, ready: async () => true,
+    dispatch: (request) => routeAuthenticationOperation('verifyPassword', request, tenant, false, authentication, limiter),
+    render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  t.after(() => app.close());
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    const response = await fetch(`${address}/api/v1/auth/password/verify`, {
+      method: 'POST', headers: { 'content-type': 'application/json',
+        'x-forwarded-for': `192.0.2.${attempt}`, 'x-real-ip': `198.51.100.${attempt}` },
+      body, signal: AbortSignal.timeout(5000) });
+    assert.equal(response.status, attempt <= 2 ? 200 : 429);
+    const result = await response.json();
+    assert.equal(admitted, Math.min(attempt, 2));
+    if (attempt <= 2) assert.deepEqual(result, { authenticated: false });
+    else assert.equal(result.error.code, 'password_request_limited');
+    if (attempt > 2) assert.equal(response.headers.get('retry-after'), '1');
+  }
+  now += 1001;
+  const recovered = await fetch(`${address}/api/v1/auth/password/verify`, { method: 'POST', body,
+    headers: { 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(5000) });
+  assert.equal(recovered.status, 200);
+  assert.deepEqual(await recovered.json(), { authenticated: false });
+  assert.equal(admitted, 3);
 });
 
 test('configuration is bounded and bootstrap script data cannot close its element', () => {

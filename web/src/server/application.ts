@@ -141,6 +141,8 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     headers.delete('x-request-id');
     // Fastify applies the configured socket-peer trust boundary before this.
     headers.set('x-forwarded-proto', request.protocol);
+    headers.set('x-forwarded-for', request.ip);
+    headers.delete('x-real-ip');
     const host = request.headers.host;
     if (!host || /[\s/\\]/u.test(host)) throw new Error('Invalid Host.');
     const body = request.body as Buffer | undefined;

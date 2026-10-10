@@ -1,5 +1,18 @@
 # Current coordination
 
+## Verified D3 client provenance (2026-10-11)
+
+Shared Web dispatch now derives password client identity from the existing
+Fastify socket/proxy authority; raw X-Forwarded-For and X-Real-IP cannot select
+an untrusted peer's partition. Operations documents trusted-edge provenance.
+Ten address cases plus real HTTP through the actual authentication route prove
+sustained rejection before credential work and expiry recovery. Exact isolated
+source passes focused29/29, root91/91, workspace2,211/45 database-env skips,
+types/lint/build with zero warnings and1,499 source/13 protected hashes unchanged.
+Canonical launcher-owned runtime probes remain200; no schema, dependency or UI
+composition changes. Evidence: ignored client-provenance-*. Human timing records
+remain0/12; matched journeys,30% speed target and broader release gates stay open.
+
 ## Verified D0/D4 Marketplace prerequisites (2026-10-11)
 
 Publisher factories now own bounded startup, transactions, diagnostics and cleanup.

@@ -29,6 +29,18 @@ diagnostics without blocking requests or adding retries. Request completion is
 recorded after body EOF; cancellation and stream failure retain the original
 request ID and sent HTTP status. A sent 200 status alone does not prove delivery.
 
+The shared Web listener establishes password-admission client identity from
+Fastify's socket address and `TRUSTED_PROXY_HOSTS` (default `127.0.0.1,::1`).
+It replaces `X-Forwarded-For` with the resolved address and removes `X-Real-IP`
+before API dispatch. An untrusted socket peer cannot choose its partition using
+forwarding headers; a trusted chain stops at its nearest untrusted address.
+Configure only actual proxy addresses/subnets and have the edge overwrite or
+safely append its observed client address. Direct access from a trusted proxy
+address has that proxy's authority. Internal Request dispatch has no socket and
+must receive host-established forwarding metadata; it is not another listener.
+Missing or invalid resolved addresses share the existing unattributed partition.
+Client addresses stay out of diagnostics; Site admission remains authoritative.
+
 pnpm is the pinned workspace installation/verification tool. The checked-in
 `pnpm-workspace.yaml` uses pnpm's hoisted linker, so the repository and developer Plugin
 workspaces install through one root `node_modules` tree instead of duplicating
