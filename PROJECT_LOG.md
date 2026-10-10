@@ -1,5 +1,20 @@
 # Current coordination
 
+## Verified D0 bucket growth (2026-10-11)
+
+Fresh UUID PostgreSQL measurement uses actual non-bypass app_runtime, forced RLS
+and the published limiter/shared transaction defaults. Across 20 logical windows,
+repeat clients use 2 rows; 2,000 distinct clients use 2,001. Expired windows retain
+all rows; a new process sees persistence and admits a fresh client. Default Site
+admission allows 120 and denies 20 subsequent clients without creating their rows.
+Foreign Site reads return 0; the indexed lookup takes 0.031 ms. The 2,125-row isolated
+table uses 688 KiB including indexes. This is logical-time evidence, not wall-aged
+retention or production capacity. Owned fixture removed; 1,499 source/13 protected
+hashes unchanged. No runtime/schema change; prior full regression/types/lint/build
+evidence remains exact for source. Docs/whitespace/ownership checks pass. Ignored
+bucket-growth-* owns evidence. Retention/capacity implementation, broader release
+gates and 12 human timing records remain open; 30% speed saving is unmeasured.
+
 ## Verified D0/D3 bigint context (2026-10-11)
 
 Password admission reuses the existing transaction validator and preserves
