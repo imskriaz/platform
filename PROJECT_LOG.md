@@ -1,5 +1,17 @@
 # Current coordination
 
+## Verified Plugin contract cancellation (2026-10-11)
+
+Root owns publication of only `api/src/core/plugins/contracts.ts`, its test and
+this entry. Calls now settle on pre-abort, caller cancellation or timeout;
+completion releases the child lifetime and caller resources. Late rejections
+remain observed, and independent concurrent calls keep separate signals.
+Trusted handlers must cooperate; isolated RPC remains the effect-fencing owner.
+Verified: operational cancellation checks, recursive regression 2,176 passes
+with 43 API environment skips, workspace types/lint and latest production build.
+Generated signed Plugin PostgreSQL lifecycle acceptance passes separately.
+Broader adoption and matched human speed acceptance remain open.
+
 ## Active notifications provider package
 
 Root owns the new `plugins/notifications` package and its Core registry

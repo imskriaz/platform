@@ -121,23 +121,26 @@ export class PluginContractRegistry {
     }
     const controller = new AbortController();
     const signal = contextSignal(context, controller);
-    const operation = Promise.resolve().then(() => definition.handle(input, Object.freeze({
-      ...context,
-      pluginKey: consumerKey,
-      signal,
-    })));
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        const error = new Error(`Plugin contract ${id} exceeded its execution time limit.`);
-        controller.abort(error);
-        reject(error);
-      }, this.#timeoutMs);
-    });
+    let onAbort: (() => void) | undefined;
     try {
-      return await Promise.race([operation, timeout]);
+      signal.throwIfAborted();
+      const cancelled = new Promise<never>((_, reject) => {
+        onAbort = () => reject(signal.reason);
+        signal.addEventListener('abort', onAbort, { once: true });
+      });
+      timer = setTimeout(() => controller.abort(new Error(`Plugin contract ${id} exceeded its execution time limit.`)), this.#timeoutMs);
+      const operation = Promise.resolve().then(() => {
+        signal.throwIfAborted();
+        return definition.handle(input, Object.freeze({ ...context, pluginKey: consumerKey, signal }));
+      });
+      return await Promise.race([operation, cancelled]);
     } finally {
       if (timer !== undefined) clearTimeout(timer);
+      if (onAbort) signal.removeEventListener('abort', onAbort);
+      // Native composition avoids a retained forwarding listener on the caller.
+      // Trusted handlers must cooperate; the isolated RPC owner fences its effects.
+      controller.abort(new DOMException('The Plugin contract call finished.', 'AbortError'));
     }
   }
 }
@@ -155,9 +158,5 @@ function contextSignal(
   controller: AbortController,
 ): AbortSignal {
   const external = context.signal;
-  if (external instanceof AbortSignal) {
-    if (external.aborted) controller.abort(external.reason);
-    else external.addEventListener('abort', () => controller.abort(external.reason), { once: true });
-  }
-  return controller.signal;
+  return external instanceof AbortSignal ? AbortSignal.any([external, controller.signal]) : controller.signal;
 }
