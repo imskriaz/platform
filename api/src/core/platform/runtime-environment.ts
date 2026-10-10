@@ -1,52 +1,87 @@
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, lstatSync, openSync, readSync, type Stats } from 'node:fs';
+import { parseEnv } from 'node:util';
 import path from 'node:path';
+import { parseAbsoluteSiteURL } from '../tenancy/site-url.ts';
 
 const REFRESH_INTERVAL_MS = 250;
-const MAX_ENV_BYTES = 64 * 1024;
-const states = new WeakMap<NodeJS.ProcessEnv, { nextCheckAt: number; file: string; signature?: string }>();
+export const MAX_ENV_BYTES = 64 * 1024;
+export const routingEnvironmentKeys = Object.freeze(['PLATFORM_URL', 'MULTISITE'] as const);
+const states = new WeakMap<NodeJS.ProcessEnv, { nextCheckAt: number; file: string; ownership: string; signature?: string }>();
 
-/** Refreshes only routing authority from the launcher-owned dotenv file. */
+export class EnvironmentFileError extends Error {
+  constructor() { super('The environment file is unreadable, changed, or invalid; preserve it and retry after a complete publication.'); }
+}
+
+/** Node owns dotenv quoting, multiline values, export prefixes and comments. */
+export function parseEnvironmentFile(content: string): Record<string, string> {
+  if (typeof content !== 'string' || Buffer.byteLength(content) > MAX_ENV_BYTES || content.includes('\0')) throw new EnvironmentFileError();
+  try {
+    return Object.fromEntries(Object.entries(parseEnv(content)).filter((entry): entry is [string, string] =>
+      /^[A-Za-z_][A-Za-z0-9_]*$/u.test(entry[0]) && typeof entry[1] === 'string'));
+  } catch { throw new EnvironmentFileError(); }
+}
+
+function sameFile(actual: Stats, expected: Stats): boolean {
+  return actual.isFile() && !actual.isSymbolicLink() && actual.dev === expected.dev && actual.ino === expected.ino
+    && actual.size === expected.size && actual.mtimeMs === expected.mtimeMs && actual.ctimeMs === expected.ctimeMs;
+}
+
+/** No unbounded read, symlink following, torn snapshot, or source text in errors. */
+export function readEnvironmentFile(file: string, { optional = false } = {}): { values: Record<string, string>; signature: string } | undefined {
+  let descriptor: number | undefined;
+  try {
+    const before = lstatSync(file);
+    if (!before.isFile() || before.isSymbolicLink() || before.size > MAX_ENV_BYTES) throw new EnvironmentFileError();
+    descriptor = openSync(file, 'r');
+    if (!sameFile(fstatSync(descriptor), before)) throw new EnvironmentFileError();
+    const bytes = Buffer.alloc(before.size);
+    let length = 0;
+    while (length < bytes.length) {
+      const count = readSync(descriptor, bytes, length, bytes.length - length, length);
+      if (!count) throw new EnvironmentFileError();
+      length += count;
+    }
+    if (!sameFile(fstatSync(descriptor), before) || !sameFile(lstatSync(file), before)) throw new EnvironmentFileError();
+    const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return { values: parseEnvironmentFile(content), signature: `${before.dev}:${before.ino}:${before.mtimeMs}:${before.ctimeMs}:${before.size}` };
+  } catch (error) {
+    if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT' && descriptor === undefined) return undefined;
+    throw new EnvironmentFileError();
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor);
+  }
+}
+
+/** Only the launcher's explicitly file-owned routing keys may refresh. */
 export function refreshRuntimeEnvironment(environment: NodeJS.ProcessEnv = process.env): void {
   const configuredPath = environment.PLATFORM_ENV_FILE;
-  if (!configuredPath) return;
+  const ownership = environment.PLATFORM_ENV_REFRESH_KEYS;
+  if (!configuredPath || !ownership) { states.delete(environment); return; }
+  const keys = ownership.split(',');
+  if (new Set(keys).size !== keys.length || keys.some((key) => !(routingEnvironmentKeys as readonly string[]).includes(key))) return;
   const file = path.resolve(configuredPath);
   let state = states.get(environment);
-  if (!state || state.file !== file) {
-    state = { nextCheckAt: 0, file };
+  if (!state || state.file !== file || state.ownership !== ownership) {
+    state = { nextCheckAt: 0, file, ownership };
     states.set(environment, state);
   }
   const now = Date.now();
   if (now < state.nextCheckAt) return;
   state.nextCheckAt = now + REFRESH_INTERVAL_MS;
-  let descriptor: number | undefined;
   try {
-    descriptor = openSync(file, 'r');
-    const before = fstatSync(descriptor);
-    if (!before.isFile() || before.size > MAX_ENV_BYTES) return;
-    const signature = `${before.dev}:${before.ino}:${before.mtimeMs}:${before.ctimeMs}:${before.size}`;
-    if (signature === state.signature) return;
-    const bytes = Buffer.alloc(MAX_ENV_BYTES + 1);
-    let length = 0;
-    while (length < bytes.length) {
-      const count = readSync(descriptor, bytes, length, bytes.length - length, null);
-      if (!count) break;
-      length += count;
+    const snapshot = readEnvironmentFile(file);
+    if (!snapshot || snapshot.signature === state.signature) return;
+    if (keys.some((key) => !Object.hasOwn(snapshot.values, key))) return;
+    if (keys.includes('PLATFORM_URL')) {
+      const raw = snapshot.values.PLATFORM_URL;
+      const parsed = parseAbsoluteSiteURL(raw);
+      if (parsed.url !== raw || parsed.pathPrefix !== '/') return;
     }
-    const after = fstatSync(descriptor);
-    if (length > MAX_ENV_BYTES || before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs) return;
-    const values = new Map<string, string>();
-    for (const line of bytes.subarray(0, length).toString('utf8').split(/\r?\n/u)) {
-      const match = /^\s*(PLATFORM_URL|MULTISITE)\s*=\s*(.*?)\s*$/u.exec(line);
-      if (match) values.set(match[1], match[2].replace(/^(['"])(.*)\1$/u, '$2'));
-    }
-    // Partial publication cannot clear the previous routing authority.
-    if (!values.has('PLATFORM_URL')) return;
-    environment.PLATFORM_URL = values.get('PLATFORM_URL')!;
-    environment.MULTISITE = values.get('MULTISITE') ?? 'false';
-    state.signature = signature;
+    if (keys.includes('MULTISITE') && !['true', 'false'].includes(snapshot.values.MULTISITE)) return;
+    for (const key of keys) environment[key] = snapshot.values[key];
+    state.signature = snapshot.signature;
   } catch {
-    // Retry the configured file at the next check; never read another dotenv.
-  } finally {
-    if (descriptor !== undefined) closeSync(descriptor);
+    // Last authority survives absence, malformed/partial publication and read failure.
+    // Retry this configured file at the next bounded check; never search another dotenv.
   }
 }

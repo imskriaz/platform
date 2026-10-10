@@ -13,7 +13,7 @@ const tenant: TenantContext = {
 };
 
 const session: AuthSession = {
-  authenticated: true, expires_at: '2026-08-30T00:00:00.000Z',
+  authenticated: true, expires_at: new Date(Date.now() + 60_000).toISOString(),
   user: { id: '1', email: 'admin@example.test', display_name: 'Admin', platform_admin: true, network_role: 'network_admin', network_member: true },
 };
 

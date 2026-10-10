@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, unlinkSync } from 'node:fs';
+import { unlinkSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 import {
@@ -7,8 +7,10 @@ import {
   NotificationDeliveryService,
 } from '../core/channels/index.ts';
 import { reconciledPluginRegistry, stopMarketplacePluginProcesses } from '../core/plugins/registry.ts';
-import { extensionStorage } from '../core/extension-installation/storage.ts';
-import { databasePool } from '../database/pool.ts';
+import { extensionStorage, closeExtensionStorage } from '../core/extension-installation/storage.ts';
+import { databasePool, closeDatabasePool } from '../database/pool.ts';
+import { createDiagnosticLogger, createNodeDiagnosticSink, diagnosticConfiguration } from '../core/observability/logging.ts';
+import { readRuntimeCommand } from '../core/platform/runtime-command.ts';
 import {
   removeOwnedNotificationWorkerHeartbeat,
   writeNotificationWorkerHeartbeat,
@@ -44,21 +46,25 @@ const TASK_QUEUE_KEY = 'server';
 export async function runNotificationDeliveryWorkerProcess(
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
-  const unregisterFailure = registerRuntimeFailureHandler(() => {
-    console.error('notification-worker: unresponsive provider requires process replacement.');
-    fatalExit();
-  });
+  const diagnosticOptions = diagnosticConfiguration(environment);
+  const configuration = notificationWorkerConfiguration(environment);
+  const resources = taskResourceConfiguration(environment);
+  const output = createNodeDiagnosticSink(process.stdout, diagnosticOptions);
+  const diagnostics = createDiagnosticLogger(output.write, diagnosticOptions);
+  let unregisterFailure = () => {};
+  let ownsRuntime = false;
   const controller = new AbortController();
   const drainController = new AbortController();
   const stop = () => controller.abort();
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
   let drainRequested = false;
+  let shutdownReading: Promise<void> | undefined;
   const shutdownWatcher = setInterval(() => {
-    if (!drainRequested && shutdownRequested(environment)) {
-      drainRequested = true;
-      drainController.abort();
-    }
+    if (drainRequested || shutdownReading) return;
+    shutdownReading = shutdownRequested(environment).then((requested) => {
+      if (requested) { drainRequested = true; drainController.abort(); }
+    }).finally(() => { shutdownReading = undefined; });
   }, 250);
   shutdownWatcher.unref();
   let heartbeat: NodeJS.Timeout | undefined;
@@ -67,8 +73,15 @@ export async function runNotificationDeliveryWorkerProcess(
   let assetTask: ReturnType<typeof assetStorageRecoveryTask> | undefined;
   let attachmentTask: ReturnType<typeof formAttachmentRecoveryTask> | undefined;
   let cleanupFailed = false;
+  const cleanupErrors: unknown[] = [];
+  let processFailure: unknown;
 
   try {
+    unregisterFailure = registerRuntimeFailureHandler(() => {
+      diagnostics.record('error', 'provider_unresponsive');
+      fatalExit();
+    });
+    ownsRuntime = true;
     await extensionStorage().recover();
     let catalog = await reconciledPluginRegistry();
     let languageCatalog = await reconciledLanguageRegistry();
@@ -81,7 +94,6 @@ export async function runNotificationDeliveryWorkerProcess(
       () => drivers,
       environment,
     );
-    const configuration = notificationWorkerConfiguration(environment);
     pool = databasePool();
     await pool.query('SELECT 1');
     if (controller.signal.aborted) return;
@@ -156,13 +168,10 @@ export async function runNotificationDeliveryWorkerProcess(
       { key: 'extensions.reconcile', taskType: 'extensions.reconcile', queueKey: TASK_QUEUE_KEY, intervalMs: EXTENSION_RECONCILIATION_INTERVAL_MS, maxAttempts: 5 },
       ...(updateUserId ? [{ key: 'extensions.update_scan', taskType: 'extensions.update_scan', queueKey: TASK_QUEUE_KEY, intervalMs: 15 * 60_000, maxAttempts: 2 }] : []),
     ] as const;
-    const resources = taskResourceConfiguration(environment);
     const repository = new TaskRepository(resources);
     const scheduler = new TaskScheduler(schedules, repository);
     const taskWorker = new TaskWorker({ queueKey: TASK_QUEUE_KEY, batchSize: configuration.batchSize, registry, repository, resources });
-    console.log(
-      `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
-    );
+    diagnostics.record('info', 'worker_ready');
     const connections = new ManagedConnectionTaskService(() => catalog, environment);
     const connectionRegistry = new TaskRegistry();
     connectionRegistry.register(connections.definition());
@@ -174,7 +183,7 @@ export async function runNotificationDeliveryWorkerProcess(
       return () => runTaskLoop({ scheduler: { scheduleDue: async () => 0 }, worker,
         signal: loopSignal, workerSignal: loopSignal, batchSize: 1,
         idleWaitMs: connections.configuration.pollMs, maxErrorBackoffMs: 30_000,
-        onError: () => console.error('Managed connection task lane failed; bounded recovery is scheduled.') });
+        onError: () => diagnostics.record('warn', 'worker_retry') });
     });
     const serverLoop = () => runTaskLoop({
       scheduler,
@@ -184,7 +193,7 @@ export async function runNotificationDeliveryWorkerProcess(
       batchSize: configuration.batchSize,
       idleWaitMs: configuration.pollMs,
       maxErrorBackoffMs: 30_000,
-      onError: () => console.error('Background task worker batch failed; a bounded retry is scheduled.'),
+      onError: () => diagnostics.record('warn', 'worker_retry'),
     });
     // A fatal lane aborts siblings before shared registry/database cleanup.
     const loops = [serverLoop, ...connectionLoops].map((run) => run().catch((error: unknown) => {
@@ -197,6 +206,8 @@ export async function runNotificationDeliveryWorkerProcess(
     if (failed?.status === 'rejected') throw failed.reason;
     if (heartbeatFailure) throw heartbeatFailure;
   } catch (error) {
+    processFailure = error;
+    diagnostics.record('error', 'worker_failed');
     // Stop live uncooperative work before any asynchronous cleanup or lease
     // reclaim. The registered process supervisor terminates immediately.
     if (error instanceof TaskHandlerUnresponsiveError) reportRuntimeFailure('task_handler_unresponsive');
@@ -204,43 +215,38 @@ export async function runNotificationDeliveryWorkerProcess(
   } finally {
     clearInterval(shutdownWatcher);
     if (heartbeat) clearInterval(heartbeat);
-    process.removeListener('SIGINT', stop);
-    process.removeListener('SIGTERM', stop);
-    removeOwnedNotificationWorkerHeartbeat(environment);
-    removeOwnedShutdownRequest(environment);
+    if (ownsRuntime) removeOwnedNotificationWorkerHeartbeat(environment);
     const timeout = setTimeout(() => {
-      console.error('notification-worker: shutdown exceeded its deadline.');
+      diagnostics.record('error', 'runtime_stop_timeout');
       fatalExit();
     }, 10_000);
     try {
-      try { await assetTask?.recovery.close(); } catch { cleanupFailed = true; }
-      try { await attachmentTask?.recovery.close(); } catch { cleanupFailed = true; }
-      try { await stopMarketplacePluginProcesses(); } catch { cleanupFailed = true; }
-      try { await extensionStorage().close(); } catch { cleanupFailed = true; }
-      try { if (pool) await pool.end(); } catch { cleanupFailed = true; }
-    } finally { clearTimeout(timeout); unregisterFailure(); }
-  }
-  if (cleanupFailed) throw new Error('Background worker cleanup failed.');
-  console.log('Notification delivery worker stopped.');
-}
-
-function shutdownRequested(environment: NodeJS.ProcessEnv): boolean {
-  const shutdownPath = environment.NOTIFICATION_WORKER_SHUTDOWN_PATH;
-  const identity = environment.NOTIFICATION_WORKER_IDENTITY;
-  if (!shutdownPath || !identity || !existsSync(shutdownPath)) return false;
-  try {
-    return readFileSync(shutdownPath, 'utf8').trim() === identity;
-  } catch {
-    return false;
+      await shutdownReading;
+      if (ownsRuntime) await removeOwnedShutdownRequest(environment);
+      try { await attachmentTask?.recovery.close(); } catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
+      try { await assetTask?.recovery.close(); } catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
+      try { if (ownsRuntime) await stopMarketplacePluginProcesses(); } catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
+      try { if (ownsRuntime) await closeExtensionStorage(); } catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
+      try { if (ownsRuntime) await closeDatabasePool(); } catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
+      diagnostics.record(cleanupFailed ? 'error' : 'info', cleanupFailed ? 'runtime_stop_failed' : 'worker_stopped');
+    } finally {
+      clearTimeout(timeout); unregisterFailure(); output.close();
+      process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);
+    }
+    if (cleanupFailed) throw new AggregateError([...(processFailure === undefined ? [] : [processFailure]), ...cleanupErrors], 'Background worker cleanup failed.');
   }
 }
 
-function removeOwnedShutdownRequest(environment: NodeJS.ProcessEnv): void {
+function shutdownRequested(environment: NodeJS.ProcessEnv): Promise<boolean> {
+  return readRuntimeCommand(environment.NOTIFICATION_WORKER_SHUTDOWN_PATH, environment.NOTIFICATION_WORKER_IDENTITY);
+}
+
+async function removeOwnedShutdownRequest(environment: NodeJS.ProcessEnv): Promise<void> {
   const shutdownPath = environment.NOTIFICATION_WORKER_SHUTDOWN_PATH;
   const identity = environment.NOTIFICATION_WORKER_IDENTITY;
-  if (!shutdownPath || !identity || !existsSync(shutdownPath)) return;
+  if (!shutdownPath || !identity) return;
   try {
-    if (readFileSync(shutdownPath, 'utf8').trim() === identity) unlinkSync(shutdownPath);
+    if (await readRuntimeCommand(shutdownPath, identity)) unlinkSync(shutdownPath);
   } catch {
     // The launcher owns malformed or stale shutdown request cleanup.
   }

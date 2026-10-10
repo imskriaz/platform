@@ -13,8 +13,10 @@ import { routeAuthenticationOperation } from './auth-routes.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { publicRuntime } from '../core/public-runtime.ts';
 import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
-import { routeAdminOperation } from './admin-routes.ts';
-import { randomUUID } from 'node:crypto';
+import { routeAdminOperation, type AdminRuntime } from './admin-routes.ts';
+import { createRequestLifetime, responseWithLifetime, type RequestLifetime, type ResponseLifetimeOutcome } from '../core/platform/request-lifetime.ts';
+import { requestErrorResponse } from './errors.ts';
+import { createDiagnosticLogger, createNodeDiagnosticSink, type DiagnosticLogger } from '../core/observability/logging.ts';
 import { routeMarketplaceOperation } from './marketplace-routes.ts';
 import { routeManagedChannelConnectionOperation } from './managed-channel-routes.ts';
 import { requestCookie, SESSION_COOKIE } from '../core/auth/credentials.ts';
@@ -27,12 +29,26 @@ import { tenancyConfiguration } from '../core/tenancy/configuration.ts';
 import { refreshRuntimeEnvironment } from '../core/platform/runtime-environment.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
-type RouteDependencies = {
+export type RouteDependencies = {
   resolveTenant?: ResolveTenant;
   authentication?: AuthenticationServiceContract;
   public?: PublicRouteServices;
   themeAssets?: Pick<ThemeAssetService, 'get'>;
+  admin?: AdminRuntime;
+  diagnostics?: Pick<DiagnosticLogger, 'record'>;
 };
+
+let diagnosticSink: ReturnType<typeof createNodeDiagnosticSink> | undefined;
+let defaultDiagnostics: DiagnosticLogger | undefined;
+function apiDiagnostics(): DiagnosticLogger {
+  diagnosticSink ??= createNodeDiagnosticSink();
+  return defaultDiagnostics ??= createDiagnosticLogger(diagnosticSink.write);
+}
+export function closeApiDiagnostics(): void {
+  diagnosticSink?.close();
+  diagnosticSink = undefined;
+  defaultDiagnostics = undefined;
+}
 
 type ThemeAssetServiceState = typeof globalThis & {
   platformThemeAssetService?: ThemeAssetService;
@@ -55,21 +71,53 @@ export async function routeApiRequest(
   dependencies: RouteDependencies | ResolveTenant = {},
 ): Promise<Response> {
   refreshRuntimeEnvironment();
-  const requestId = randomUUID();
+  const diagnostics = (typeof dependencies === 'function' ? undefined : dependencies.diagnostics) ?? apiDiagnostics();
+  const lifetime = createRequestLifetime(request, { diagnostics });
+  const requestId = lifetime.requestId;
   const started = performance.now();
   let operationId: string | undefined;
+  let responseOwnsLifetime = false;
+  let pendingResponse: Response | undefined;
+  let recorded = false;
+  const recordOutcome = (status: number, failed: boolean, cancelled = false) => {
+    if (recorded) return;
+    recorded = true;
+    const durationMs = performance.now() - started;
+    apiRequestMetrics().record(operationId, status, durationMs);
+    const level = status >= 500 || failed && !cancelled && status < 400 ? 'error' : status >= 400 || cancelled ? 'warn' : 'info';
+    try {
+      diagnostics.record(level,
+        failed || status >= 500 ? 'request_failed' : 'request_completed',
+        { requestId, operationId, status, durationMs });
+    } catch { /* Diagnostics cannot fail HTTP work. */ }
+  };
   try {
-    const response = await routeRequest(request, route, dependencies, (value) => { operationId = value; });
+    const scopedRequest = new Request(request, { signal: lifetime.signal,
+      ...(request.body ? { body: request.body, ...({ duplex: 'half' } as RequestInit) } : {}) });
+    lifetime.assertActive();
+    const response = await routeRequest(scopedRequest, route, dependencies, (value) => { operationId = value; }, lifetime);
+    pendingResponse = response;
+    lifetime.assertActive();
     response.headers.set('X-Request-Id', requestId);
-    apiRequestMetrics().record(operationId, response.status, performance.now() - started);
-    if (response.status >= 500) logRequestFailure(requestId, request, route, response.status, started);
-    return response;
+    let wrapperCreated = false;
+    let initialOutcome: ResponseLifetimeOutcome | undefined;
+    const leased = responseWithLifetime(response, lifetime, (outcome) => {
+      if (!wrapperCreated) { initialOutcome = outcome; return; }
+      recordOutcome(response.status, outcome !== 'completed', outcome === 'cancelled');
+    });
+    wrapperCreated = true;
+    responseOwnsLifetime = true;
+    if (initialOutcome) recordOutcome(response.status, initialOutcome !== 'completed', initialOutcome === 'cancelled');
+    return leased;
   } catch (error) {
-    apiRequestMetrics().record(operationId, 503, performance.now() - started);
-    logRequestFailure(requestId, request, route, 503, started, error);
-    const response = apiError(503, 'api_unavailable', 'The service is temporarily unavailable.');
+    try { void pendingResponse?.body?.cancel().catch(() => {}); } catch { /* Preserve the safe HTTP failure. */ }
+    const response = requestErrorResponse(error) ?? apiError(503, 'api_unavailable', 'The service is temporarily unavailable.');
+    recordOutcome(response.status, true);
     response.headers.set('X-Request-Id', requestId);
     return response;
+  } finally {
+    if (request.body && !request.body.locked) void request.body.cancel().catch(() => {});
+    if (!responseOwnsLifetime) lifetime.close();
   }
 }
 
@@ -78,6 +126,7 @@ async function routeRequest(
   route: readonly string[],
   dependencies: RouteDependencies | ResolveTenant,
   onOperation?: (operationId: string) => void,
+  lifetime?: RequestLifetime,
 ): Promise<Response> {
   const resolvedDependencies = typeof dependencies === 'function'
     ? { resolveTenant: dependencies }
@@ -177,7 +226,7 @@ async function routeRequest(
     );
   }
   if (isAdminOperation(operation.contract.operationId)) {
-    const defaultRuntime = await publicRuntime();
+    const defaultRuntime = resolvedDependencies.admin ?? await publicRuntime();
     const authentication = resolvedDependencies.authentication ?? defaultRuntime.authentication;
     return routeAdminOperation(
       operation.contract.operationId,
@@ -185,6 +234,7 @@ async function routeRequest(
       resolved.tenant,
       operation.pathParameters,
       { ...defaultRuntime, authentication },
+      lifetime,
     );
   }
   const authentication = resolvedDependencies.authentication ?? (await publicRuntime()).authentication;
@@ -228,27 +278,6 @@ export function isMarketplaceOperation(operationId: string): boolean {
     'installLanguageMarketplaceRelease',
     'updateLanguageUpdatePolicy',
   ].includes(operationId);
-}
-
-function logRequestFailure(
-  requestId: string,
-  request: Request,
-  route: readonly string[],
-  status: number,
-  started: number,
-  error?: unknown,
-): void {
-  const cause = error instanceof Error ? { error_name: error.name, error_message: error.message } : {};
-  console.error(JSON.stringify({
-    level: 'error',
-    event: 'api_request_failed',
-    request_id: requestId,
-    method: request.method,
-    route: `/api/v1/${route.join('/')}`,
-    status,
-    duration_ms: Math.max(0, Math.round(performance.now() - started)),
-    ...cause,
-  }));
 }
 
 export function isAdminOperation(operationId: string): boolean {
@@ -381,11 +410,6 @@ async function resolveRequestTenant(
     };
   } catch (error) {
     if (error instanceof UnknownSiteError) return unknownSiteResponse();
-    if (error instanceof TenantRegistryUnavailableError) {
-      console.error('Tenant resolution failed.', error.cause ?? error);
-    } else {
-      console.error('Unexpected tenant resolution failure.', error);
-    }
     return apiError(503, 'tenant_registry_unavailable', 'Site verification is temporarily unavailable.');
   }
 }

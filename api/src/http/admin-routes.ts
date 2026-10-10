@@ -17,8 +17,6 @@ import type {
   UpdateAdminAssetStateInput,
   CreatePostInput,
   UpdatePostInput,
-  CreateAdminTermInput,
-  UpdateAdminTermInput,
   ReplacePostTermAssignmentInput,
   AssignUserRoleInput,
   RegenerateMemberSlugInput,
@@ -44,13 +42,17 @@ import type {
   UpdatePostFieldValuesInput,
 } from '@platform/api-client';
 import { Readable } from 'node:stream';
-import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
+import { authenticatedPrincipal, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { AdminContentCapacityError, InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
 import { InvalidSettingsError, NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { readStrictJSONObject, readStrictMultipart, InvalidRequestError, RequestBodyTooLargeError } from './input.ts';
+import { readOperationQuery, validateOperationRequest } from '@platform/api-client/validation';
+import { routeAdminTermOperation, isAdminTermOperation } from './admin-term-routes.ts';
+import { requestErrorResponse } from './errors.ts';
+import type { RequestLifetime } from '../core/platform/request-lifetime.ts';
 import { assertNoQuery, InvalidQueryError, MAXIMUM_OFFSET } from './query.ts';
 import { readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
@@ -150,7 +152,7 @@ type AdminOperation =
   | 'listSiteAdminUsers' | 'getSiteAdminUser' | 'assignSiteAdminUserRole'
   | 'createPlatformNetwork' | 'updatePlatformNetwork' | 'createPlatformSite' | 'updatePlatformSite' | 'deletePlatformSite' | 'createNetworkSite' | 'updateNetworkSite' | 'deleteNetworkSite';
 
-type AdminRuntime = Omit<PublicRuntime, 'authentication'> & {
+export type AdminRuntime = Omit<PublicRuntime, 'authentication'> & {
   authentication: Pick<AuthenticationServiceContract, 'session'>;
 };
 
@@ -160,17 +162,24 @@ export async function routeAdminOperation(
   tenant: TenantContext,
   pathParameters: Readonly<Record<string, string>> = {},
   runtime: AdminRuntime,
+  lifetime?: RequestLifetime,
 ): Promise<Response> {
   try {
     if (operationId === 'getAssetContent') {
       assertNoQuery(request);
       if (tenant.status === 'private') {
-        await authenticatedPrincipal(request, tenant, runtime.authentication);
+        await authenticatedPrincipal(request, tenant, runtime.authentication, lifetime);
       }
       return assetResponse(await runtime.assets.streamContent(tenant, pathParameters.assetId ?? '', parseAssetRange(request.headers.get('range'))));
     }
-    const principal = await authenticatedPrincipal(request, tenant, runtime.authentication);
+    const principal = await authenticatedPrincipal(request, tenant, runtime.authentication, lifetime);
     const actor = actorFor(principal, tenant);
+    if (isAdminTermOperation(operationId)) {
+      const transactionContext = { ...principalTransactionContext(tenant, principal, lifetime), signal: lifetime?.signal ?? request.signal };
+      return await routeAdminTermOperation(operationId, request, { tenant, actor, transactionContext,
+        ...(lifetime ? { requestId: lifetime.requestId, deadlineAt: lifetime.deadlineAt, diagnostics: lifetime.diagnostics } : {}) },
+      pathParameters, runtime.adminTerms);
+    }
     switch (operationId as AdminOperation) {
       case 'getAdminEnvironment':
         assertNoQuery(request);
@@ -616,8 +625,6 @@ export async function routeAdminOperation(
           await readBody<UpdatePostFieldValuesInput>(request, ['revision', 'answers']),
           request.signal,
         ));
-      case 'listAdminTerms':
-        return jsonResponse(await runtime.adminTerms.list(tenant, actor, adminTermQuery(request)));
       case 'getAdminPost':
         assertNoQuery(request);
         return jsonResponse(await runtime.adminPosts.get(tenant, actor, pathParameters.postId ?? ''));
@@ -696,16 +703,6 @@ export async function routeAdminOperation(
         assertNoQuery(request);
         request.signal.throwIfAborted();
         return jsonResponse(await runtime.adminPosts.replaceAssignment(tenant, actor, pathParameters.postId ?? '', await readBody<ReplacePostTermAssignmentInput>(request, ['taxonomy', 'expected_term_ids', 'term_ids']), request.signal));
-      case 'getAdminTerm':
-        assertNoQuery(request);
-        return jsonResponse(await runtime.adminTerms.get(tenant, actor, pathParameters.termId ?? ''));
-      case 'createAdminTerm':
-        return jsonResponse(await runtime.adminTerms.create(tenant, actor, await readBody<CreateAdminTermInput>(request, ['taxonomy', 'locale', 'parent_term_id', 'translation_term_id', 'name', 'slug', 'description', 'sort_order'])), 201);
-      case 'updateAdminTerm':
-        return jsonResponse(await runtime.adminTerms.update(tenant, actor, pathParameters.termId ?? '', await readBody<UpdateAdminTermInput>(request, ['parent_term_id', 'name', 'slug', 'description', 'sort_order', 'status', 'revision'])));
-      case 'deleteAdminTerm':
-        await runtime.adminTerms.delete(tenant, actor, pathParameters.termId ?? '', requiredRevision(request));
-        return new Response(null, { status: 204 });
       case 'getPlatformDashboard':
         assertNoQuery(request);
         return jsonResponse(await runtime.dashboard.read(tenant, {
@@ -915,8 +912,9 @@ export async function routeAdminOperation(
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
     }
   } catch (error) {
-    if (error instanceof AuthenticationRequiredError) return apiError(401, 'authentication_required', 'Sign in to continue.');
-    if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError || error instanceof InvalidCommentInputError || error instanceof InvalidFeaturedMediaInputError || error instanceof FeaturedMediaAssetError || error instanceof InvalidSitePostTypeInputError) {
+    const sharedError = requestErrorResponse(error);
+    if (sharedError) return sharedError;
+    if (error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError || error instanceof InvalidCommentInputError || error instanceof InvalidFeaturedMediaInputError || error instanceof FeaturedMediaAssetError || error instanceof InvalidSitePostTypeInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
     if (error instanceof CommentNotFoundError) return apiError(404, 'comment_not_found', 'The requested comment was not found.');
@@ -1003,7 +1001,6 @@ export async function routeAdminOperation(
     if (error instanceof MembershipIneligibleError) {
       return apiError(409, 'membership_ineligible', 'This user does not meet the membership conditions.');
     }
-    console.error(`Admin API operation ${operationId} failed.`, error);
     return apiError(503, 'admin_unavailable', 'Administration is temporarily unavailable.');
   }
 }
@@ -1141,21 +1138,14 @@ function editorOptionsQuery(request: Request) {
 }
 
 export function adminTermQuery(request: Request) {
-  const query = readKnownQuery(request, ['taxonomy', 'locale', 'status', 'search', 'limit', 'offset']);
-  const taxonomy = query.get('taxonomy');
-  if (!taxonomy || !['category', 'tag'].includes(taxonomy)) throw new InvalidQueryError('taxonomy is invalid.');
-  const locale = query.get('locale');
-  if (!locale || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(locale)) throw new InvalidQueryError('locale is invalid.');
-  const status = query.get('status') ?? undefined;
-  if (status !== undefined && !['active', 'inactive'].includes(status)) throw new InvalidQueryError('status is invalid.');
-  return {
-    taxonomy: taxonomy as 'category' | 'tag',
-    locale,
-    ...(status ? { status: status as 'active' | 'inactive' } : {}),
-    ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
-    limit: integerQuery(query, 'limit', 50, 1, 100),
-    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
-  };
+  try {
+    const query = readOperationQuery('listAdminTerms', new URL(request.url).searchParams);
+    validateOperationRequest('listAdminTerms', { path: {}, query }, request.signal);
+    return query as import('../core/admin-content/types.ts').AdminTermListInput;
+  } catch {
+    request.signal.throwIfAborted();
+    throw new InvalidQueryError('The request query is invalid.');
+  }
 }
 
 function integerQuery(query: URLSearchParams, name: string, fallback: number, minimum: number, maximum: number): number {

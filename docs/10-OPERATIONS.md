@@ -8,6 +8,27 @@ Run `platform doctor`, `pnpm db:migrate`, then `npm run dev` or `npm start`; use
 
 `PLATFORM_URL` identifies central administration independently of tenant Site URLs. Its origin binds the first active primary database Site without changing that Site's identity or stored URL. Other origins use database Sites and aliases when `MULTISITE=true`; false or unset selects the same first Site without changing database data. The launcher-owned dotenv refresh is bounded and retains the last complete values during missing or partial publication. API routing refreshes without restarting Node. Development permits the validated canonical hostname in Vite's Host guard; changing that hostname requires a dev restart. Build promotion uses atomic rename and preserves recovery backups on failure.
 
+The launcher reads `.env` with Node's native parser from a regular file bounded
+at 64 KiB; symbolic links, invalid UTF-8 and changed reads fail safely. Explicit
+process variables take precedence. Launcher-issued `PLATFORM_ENV_REFRESH_KEYS`
+tracks only file-owned routing values; environments without that metadata retain
+their exported values. Publish all file-owned routing keys together. Missing,
+partial or invalid snapshots retain the previous authority and retry after
+250 ms. No credential values appear in loader errors.
+
+`node tools/platform.mjs help`, `extension help` and `api-feature help` work
+before environment loading, listener startup and process locks. Generated
+external-directory examples use the originating checkout; set
+`PLATFORM_REPOSITORY_ROOT` to the current checkout after moving it.
+
+Diagnostics contain only an event, canonical request/operation IDs, status and
+bounded duration. `LOG_LEVEL` defaults to `info` (`info|warn|error|silent`);
+`LOG_MAX_EVENTS_PER_SECOND` defaults to 256 (1–4096), and
+`LOG_MAX_BUFFERED_BYTES` to 65536 (1024–1048576). Saturated or broken sinks drop
+diagnostics without blocking requests or adding retries. Request completion is
+recorded after body EOF; cancellation and stream failure retain the original
+request ID and sent HTTP status. A sent 200 status alone does not prove delivery.
+
 pnpm is the pinned workspace installation/verification tool. The checked-in
 `pnpm-workspace.yaml` uses pnpm's hoisted linker, so the repository and developer Plugin
 workspaces install through one root `node_modules` tree instead of duplicating

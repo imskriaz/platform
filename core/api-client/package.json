@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./transport": "./src/transport.ts",
+    "./validation": "./src/contract-validation.ts",
     "./mobile": "./src/mobile.ts",
     "./post-creation-command": "./src/post-creation-command.ts",
     "./form-draft-policy": "./src/form-draft-policy.ts",
@@ -18,8 +19,8 @@
   "scripts": {
     "test": "node --test src/*.test.mts",
     "check-types": "tsc --noEmit",
-    "generate:openapi": "openapi-typescript ../../api/openapi/openapi.yaml -o src/generated/openapi.ts",
-    "check:openapi": "openapi-typescript ../../api/openapi/openapi.yaml -o src/generated/openapi.ts --check"
+    "generate:openapi": "openapi-typescript ../../api/openapi/openapi.yaml -o src/generated/openapi.ts --default-non-nullable false",
+    "check:openapi": "openapi-typescript ../../api/openapi/openapi.yaml -o src/generated/openapi.ts --default-non-nullable false --check"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",

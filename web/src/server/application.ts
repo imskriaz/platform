@@ -1,6 +1,8 @@
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import Fastify, { LogController, type FastifyReply, type FastifyRequest } from 'fastify';
 import compress from '@fastify/compress';
 import { Readable } from 'node:stream';
+import { randomUUID } from 'node:crypto';
+import { createDiagnosticLogger, createNodeDiagnosticSink, type DiagnosticSink, type DiagnosticRecord } from '@platform/api';
 import { trustedProxyMatcher, webConfiguration, type WebConfiguration } from './configuration.ts';
 import { resolveWebContext, unavailable, type ApiDispatch, type WebBootstrap } from './request-context.ts';
 import { htmlDocument } from './document.ts';
@@ -11,10 +13,13 @@ export type ApplicationDependencies = {
   dispatch: ApiDispatch; ready: () => Promise<boolean>; render: Renderer;
   assetTags?: string; configuration?: WebConfiguration;
   transformHtml?: (url: string, html: string) => Promise<string>;
+  diagnosticSink?: DiagnosticSink;
 };
 
 export async function createApplication(dependencies: ApplicationDependencies) {
   const configuration = dependencies.configuration ?? webConfiguration();
+  let output: ReturnType<typeof createNodeDiagnosticSink> | undefined;
+  let sinkAccepted = true;
   let apiOperations = 0;
   const dispatch: ApiDispatch = async (request) => {
     if (apiOperations >= configuration.maxApiOperations) return Response.json({ error: {
@@ -25,11 +30,25 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     finally { apiOperations -= 1; }
   };
   const app = Fastify({
-    logger: false, trustProxy: trustedProxyMatcher(configuration.trustedProxies),
+    logger: { level: configuration.diagnostics.level, base: null, timestamp: false,
+      serializers: { req: () => ({}), res: () => ({}), err: () => ({ type: 'Error', message: 'Request failed.', stack: '' }) },
+      stream: { write(payload) {
+        // Pino also emits internal messages; only declared diagnostic events reach output.
+        const record = JSON.parse(payload) as DiagnosticRecord & { level: number };
+        if (!record.event) return;
+        sinkAccepted = (dependencies.diagnosticSink ?? output!.write)(record.level >= 50 ? 'error' : record.level >= 40 ? 'warn' : 'info', record) !== false;
+      } },
+    }, logController: new LogController({ disableRequestLogging: true }), genReqId: () => randomUUID(), requestIdHeader: false,
+    trustProxy: trustedProxyMatcher(configuration.trustedProxies),
     bodyLimit: configuration.maxBodyBytes, requestTimeout: configuration.requestTimeoutMs,
     connectionTimeout: configuration.requestTimeoutMs, keepAliveTimeout: 5000,
     return503OnClosing: true, forceCloseConnections: 'idle',
   });
+  if (!dependencies.diagnosticSink) output = createNodeDiagnosticSink(process.stdout, configuration.diagnostics);
+  const diagnostics = createDiagnosticLogger((level, record) => { sinkAccepted = true; app.log[level](record); return sinkAccepted; }, configuration.diagnostics);
+  app.decorate('platformDiagnostics', diagnostics);
+  app.addHook('onClose', async () => { output?.close(); });
+  try {
   await app.register(compress, { global: true, threshold: 1024 });
   app.decorate('platformApiDispatch', dispatch);
   // Preserve exact bytes: JSON and multipart validation belong to the API.
@@ -38,6 +57,7 @@ export async function createApplication(dependencies: ApplicationDependencies) {
   const controllers = new Map<FastifyRequest, AbortController>();
   const reservations = new Map<FastifyRequest, number>();
   const pendingWork = new Map<FastifyRequest, number>();
+  const operations = new Set<Promise<unknown>>();
   const responsesFinished = new Set<FastifyRequest>();
   let active = 0;
   let bufferedBodyBytes = 0;
@@ -58,18 +78,25 @@ export async function createApplication(dependencies: ApplicationDependencies) {
       if (signal.aborted) abort();
     });
     const result = operation.finally(() => {
+      operations.delete(result);
       pendingWork.set(request, Math.max(0, (pendingWork.get(request) ?? 1) - 1));
       if (responsesFinished.has(request)) release(request);
     });
+    operations.add(result);
     try { return await Promise.race([result, deadline]); }
     finally { signal.removeEventListener('abort', abort); }
   }
   app.addHook('onRequest', async (request, reply) => {
+    reply.header('X-Request-Id', request.id);
     const rawLength = request.headers['content-length'];
     const contentLength = rawLength === undefined ? configuration.maxBodyBytes : Number(rawLength);
     const reservation = ['GET', 'HEAD'].includes(request.method) ? 0 : 2 * Math.min(configuration.maxBodyBytes, contentLength);
-    if (!Number.isSafeInteger(contentLength) || contentLength < 0) return reply.code(400).send({ error: { code: 'invalid_body_length', message: 'The request is invalid.' } });
+    if (!Number.isSafeInteger(contentLength) || contentLength < 0) {
+      diagnostics.record('warn', 'request_rejected', { requestId: request.id, status: 400 });
+      return reply.code(400).send({ error: { code: 'invalid_body_length', message: 'The request is invalid.' } });
+    }
     if (active >= configuration.maxRequests || bufferedBodyBytes + reservation > configuration.maxBufferedBodyBytes) {
+      diagnostics.record('warn', 'request_rejected', { requestId: request.id, status: 503 });
       return reply.code(503).header('Retry-After', '1').send({ error: { code: 'request_capacity', message: 'The service is busy. Try again.' } });
     }
     active += 1;
@@ -86,10 +113,19 @@ export async function createApplication(dependencies: ApplicationDependencies) {
       }
     });
   });
-  app.addHook('onResponse', async (request) => { responsesFinished.add(request); release(request); });
+  app.addHook('onResponse', async (request, reply) => {
+    const responseId = String(reply.getHeader('X-Request-Id') ?? request.id);
+    const apiCompleted = request.url.startsWith('/api/v1/') && responseId !== request.id
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(responseId);
+    if (!apiCompleted) diagnostics.record(reply.statusCode >= 500 ? 'warn' : 'info', 'request_completed', {
+      requestId: responseId, status: reply.statusCode, durationMs: reply.elapsedTime,
+    });
+    responsesFinished.add(request); release(request);
+  });
   app.addHook('onError', async (request) => controllers.get(request)?.abort());
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     const status = typeof error === 'object' && error !== null && 'statusCode' in error && error.statusCode === 413 ? 413 : 503;
+    diagnostics.record('warn', 'request_failed', { requestId: request.id, status });
     reply.code(status).header('Cache-Control', 'no-store').send({ error: {
       code: status === 413 ? 'request_too_large' : 'service_unavailable',
       message: status === 413 ? 'The request is too large.' : 'The service is temporarily unavailable.',
@@ -102,6 +138,7 @@ export async function createApplication(dependencies: ApplicationDependencies) {
       if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
     }
     for (const name of ['x-platform-site-context', 'x-platform-site-base-path', 'x-platform-admin-environment']) headers.delete(name);
+    headers.delete('x-request-id');
     // Fastify applies the configured socket-peer trust boundary before this.
     headers.set('x-forwarded-proto', request.protocol);
     const host = request.headers.host;
@@ -119,6 +156,7 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     let ready = false;
     try { ready = await bounded(request, AbortSignal.any([controllers.get(request)!.signal,
       AbortSignal.timeout(configuration.requestTimeoutMs)]), dependencies.ready()); } catch { /* fail closed */ }
+    if (!ready) diagnostics.record('warn', 'readiness_failed', { requestId: request.id, status: 503 });
     return reply.code(ready ? 200 : 503).header('Cache-Control', 'no-store').send({ status: ready ? 'ready' : 'not_ready' });
   });
   app.route({ method: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], url: '/api/v1/*',
@@ -150,10 +188,22 @@ export async function createApplication(dependencies: ApplicationDependencies) {
       headers.set('X-Content-Type-Options', 'nosniff');
       headers.set('Referrer-Policy', context.applicationPath === '/login' ? 'no-referrer' : 'strict-origin-when-cross-origin');
       return sendResponse(reply, new Response(html, { status: context.denied ? 404 : result.status, headers }), request.method === 'HEAD');
-    } catch { return sendResponse(reply, unavailable(), request.method === 'HEAD'); }
+    } catch {
+      diagnostics.record('warn', 'request_failed', { requestId: request.id, status: 503 });
+      return sendResponse(reply, unavailable(), request.method === 'HEAD');
+    }
   });
-  app.addHook('onClose', async () => { for (const controller of controllers.values()) controller.abort(); controllers.clear(); active = 0; });
+  app.addHook('onClose', async () => {
+    for (const controller of controllers.values()) controller.abort();
+    await Promise.allSettled([...operations]);
+    controllers.clear(); reservations.clear(); pendingWork.clear(); responsesFinished.clear(); active = 0; bufferedBodyBytes = 0;
+  });
   return app;
+  } catch (error) {
+    try { await app.close(); } catch { /* preserve setup failure */ }
+    output?.close();
+    throw error;
+  }
 }
 
 export function sendResponse(reply: FastifyReply, response: Response, head = false) {
@@ -163,6 +213,6 @@ export function sendResponse(reply: FastifyReply, response: Response, head = fal
   }
   const cookies = response.headers.getSetCookie();
   if (cookies.length) reply.header('Set-Cookie', cookies);
-  if (head || !response.body) { void response.body?.cancel(); return reply.send(); }
+  if (head || !response.body) { void response.body?.cancel().catch(() => {}); return reply.send(); }
   return reply.send(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream));
 }

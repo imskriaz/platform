@@ -1,5 +1,6 @@
 import type { AdminTransactionRunner } from '../admin-content/types.ts';
-import { authorizeCurrentPostEffect, currentPostRequester } from '../admin-content/current-post-authorization.ts';
+import { authorizeCurrentPostEffect } from '../admin-content/current-post-authorization.ts';
+import { currentSiteRequester } from '../auth/current-requester.ts';
 import { createHash } from 'node:crypto';
 import type { FieldRuntime } from '../field/runtime.ts';
 import type { FieldValue, NormalizedFieldSubmissionAnswer } from '@platform/field';
@@ -73,7 +74,7 @@ export class PostFieldValuesService {
       if (!locked) throw new PostFieldValuesNotFoundError();
       if (locked.post_type !== owner.post_type) throw new PostFieldValuesRevisionConflictError();
       await authorize(locked);
-      const requester = await currentPostRequester(client, tenant, actor, () => new PostFieldValuesForbiddenError());
+      const requester = await currentSiteRequester(client, tenant, actor, () => new PostFieldValuesForbiddenError());
       const audienceRoles = this.roles.audienceRoleKeys ? await this.roles.audienceRoleKeys(requester.current,
         { scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id }, requester.context, client) : [];
       const current = await readRows(client, tenant, postId);

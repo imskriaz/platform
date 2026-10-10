@@ -10,6 +10,7 @@ import {
   readFileSync,
   readSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -22,6 +23,7 @@ import { request as httpsRequest } from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { validateStorageRoots } from '@platform/marketplace-client/storage';
+import { loadEnvironment } from './load-env.mjs';
 import { fileURLToPath } from 'node:url';
 import { webLaunchConfiguration } from '../web/scripts/run-web.mjs';
 import { productionBuildIntegrity as checkProductionBuildIntegrity } from './web-build-integrity.mjs';
@@ -83,27 +85,8 @@ function replaceFileSync(temporaryPath, destinationPath) {
   }
 }
 
-export function parseEnv(content) {
-  const values = {};
-  for (const rawLine of content.split(/\r?\n/u)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    const separator = line.indexOf('=');
-    if (separator < 1) continue;
-    const name = line.slice(0, separator).trim();
-    let value = line.slice(separator + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    values[name] = value;
-  }
-  return values;
-}
-
 function runtimeEnvironment() {
-  const envPath = path.join(repositoryRoot, '.env');
-  const fileValues = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
-  const env = { ...fileValues, ...process.env };
+  const env = loadEnvironment({ cwd: repositoryRoot });
   env.WEB_HOST ||= '127.0.0.1';
   env.WEB_PORT ||= '3000';
   if (!env.DB_PORT && env.DATABASE_URL) {
@@ -112,7 +95,6 @@ function runtimeEnvironment() {
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/platform';
   env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
   env.MULTISITE ||= 'false';
-  env.PLATFORM_ENV_FILE ||= path.join(repositoryRoot, '.env');
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
   const inheritedPath = pathKey ? env[pathKey] : '';
   if (isWindows) {
@@ -886,6 +868,23 @@ export function resetDevelopmentBundlerCache(webRoot = path.join(repositoryRoot,
   rmSync(cachePath, { recursive: true, force: true });
 }
 
+/** Remove only complete generated dist output after production has been retired. */
+export function removeProductionBuildForDevelopment(webRoot = path.join(repositoryRoot, 'web'), environment = process.env) {
+  const root = path.resolve(webRoot);
+  const target = path.join(root, 'dist');
+  const entry = lstatSync(target, { throwIfNoEntry: false });
+  if (!entry?.isDirectory() || entry.isSymbolicLink()) return false;
+  const buildLock = acquireWebBuildLock({ environment, operation: 'development artifact cleanup', targetDirectory: 'dist' });
+  try {
+    // Physical confinement and integrity must both hold immediately before deletion.
+    const current = lstatSync(target, { throwIfNoEntry: false });
+    if (!current?.isDirectory() || current.isSymbolicLink() || lstatSync(root).isSymbolicLink()
+      || path.dirname(realpathSync(target)) !== realpathSync(root) || !productionBuildIntegrity(target)) return false;
+    rmSync(target, { recursive: true, force: true });
+    return true;
+  } finally { buildLock.release(); }
+}
+
 function webProcessIdentity(mode, env, profile, fingerprint = '') {
   const distDir = mode === 'dev' ? 'vite-development' : env.WEB_BUILD_DIR || 'dist';
   const memoryMB = mode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
@@ -1004,7 +1003,10 @@ async function ensureWebRuntime(state, env, mode, identity, waitForReady = true)
     && processMatchesRecord(existing)
     && existing.identity === identity
     && (waitForReady ? await monolithReady(applicationURL, 5000, env.PLATFORM_URL) : await tcpReady(env.WEB_HOST, env.WEB_PORT));
-  if (reusable) return existing;
+  if (reusable) {
+    if (mode === 'dev') removeProductionBuildForDevelopment(path.join(repositoryRoot, 'web'), env);
+    return existing;
+  }
 
   if (existing && processMatchesRecord(existing)) {
     stopProcess(existing);
@@ -1018,6 +1020,7 @@ async function ensureWebRuntime(state, env, mode, identity, waitForReady = true)
   }
 
   const webRoot = path.join(repositoryRoot, 'web');
+  if (mode === 'dev') removeProductionBuildForDevelopment(webRoot, env);
   const launch = webLaunchConfiguration(mode, runtimeNodeEnvironment(env, mode));
   if (existsSync(webShutdownPath)) unlinkSync(webShutdownPath);
   launch.env.WEB_SHUTDOWN_PATH = webShutdownPath;
@@ -1377,14 +1380,27 @@ export function requireConstrainedDatabaseEnvelope(profile, status) {
 }
 
 export function parseCommand(args) {
-  const command = args[0] || 'start';
-  const allowed = new Set(['start', 'dev', 'status', 'stop', 'logs', 'doctor']);
-  if (!allowed.has(command)) throw new Error(`Unknown command "${command}". Use start, dev, status, stop, logs, or doctor.`);
+  const requested = args[0] || 'start';
+  const command = ['--help', '-h'].includes(requested) ? 'help' : requested;
+  const allowed = new Set(['start', 'dev', 'status', 'stop', 'logs', 'doctor', 'help', 'extension', 'api-feature']);
+  if (!allowed.has(command)) throw new Error('Unknown command. Use help to see supported commands.');
+  if (!['extension', 'api-feature'].includes(command) && args.length > 1) throw new Error('This command takes no arguments. Use help to see supported commands.');
   return command;
 }
 
 async function main() {
-  const command = parseCommand(process.argv.slice(2));
+  const arguments_ = process.argv.slice(2);
+  const command = parseCommand(arguments_);
+  if (command === 'help') {
+    console.log('platform <start|dev|status|stop|logs|doctor>\nplatform extension help\nplatform api-feature help\nGenerator help, create --dry-run, check, test, status and recover run before startup locks or environment loading.');
+    return;
+  }
+  if (command === 'extension' || command === 'api-feature') {
+    const module = command === 'extension' ? await import('./extension.mjs') : await import('./api-feature.mjs');
+    const result = await (command === 'extension' ? module.runExtensionTool : module.runApiFeatureTool)(arguments_.slice(1).length ? arguments_.slice(1) : ['help']);
+    console.log('usage' in result ? result.usage : JSON.stringify(result));
+    return;
+  }
   if (command === 'start' || command === 'dev' || command === 'stop') {
     const release = acquireStartLock(command);
     try {

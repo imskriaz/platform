@@ -8,6 +8,7 @@ import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor, RoleScope, StoredRoleDefinition, StoredRoleOverride } from '../roles/types.ts';
+import type { DiagnosticLogger } from '../observability/logging.ts';
 
 export type { AdminRole, AdminRolePage, CreateAdminRoleInput, UpdateAdminRoleInput };
 
@@ -19,6 +20,10 @@ export type AdminRequestContext = {
   tenant: TenantContext;
   actor: AdminActor;
   transactionContext?: TransactionContext;
+  requestId?: string;
+  deadlineAt?: number;
+  signal?: AbortSignal;
+  diagnostics?: Pick<DiagnosticLogger, 'record'>;
 };
 
 export type RoleAssignmentCount = {

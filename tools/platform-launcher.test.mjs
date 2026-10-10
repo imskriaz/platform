@@ -1,11 +1,40 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test, { mock } from 'node:test';
 import { resolveResourceProfile } from './resource-profile.mjs';
 import { webBuildLaunchConfiguration, writePlatformShortcut } from './platform.mjs';
+
+test('help and generator preflight run without environment reads or launcher startup state', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-command-help-'));
+  try {
+    const blockedEnv = path.join(directory, 'blocked-env');
+    fs.mkdirSync(blockedEnv);
+    const script = fileURLToPath(new URL('./platform.mjs', import.meta.url));
+    const environment = { ...process.env, LOCALAPPDATA: directory, XDG_STATE_HOME: directory,
+      PLATFORM_ENV_FILE: blockedEnv, DATABASE_URL: 'secret-value-never-print', LOG_LEVEL: 'invalid' };
+    for (const args of [['--help'], ['help'], ['extension', 'help'], ['api-feature', 'help']]) {
+      const output = execFileSync(process.execPath, [script, ...args], { cwd: directory, env: environment, encoding: 'utf8', timeout: 30000 });
+      assert.ok(output.length > 20);
+      assert.ok(!output.includes(environment.DATABASE_URL));
+      assert.deepEqual(fs.readdirSync(directory), ['blocked-env']);
+    }
+    const pluginRoot = path.join(directory, 'plugin');
+    const output = execFileSync(process.execPath, [script, 'extension', 'create', '--family', 'plugin', '--root', pluginRoot,
+      '--key', 'help-fixture', '--name', 'Help Fixture', '--author', 'Fixture', '--license', 'MIT', '--dry-run', 'true'],
+    { cwd: directory, env: environment, encoding: 'utf8', timeout: 30000 });
+    assert.equal(JSON.parse(output).dryRun, true);
+    const featureRoot = path.join(directory, 'feature');
+    const feature = execFileSync(process.execPath, [script, 'api-feature', 'create', '--family', 'admin-terms', '--root', featureRoot, '--dry-run', 'true'],
+      { cwd: directory, env: environment, encoding: 'utf8', timeout: 30000 });
+    assert.equal(JSON.parse(feature).dryRun, true);
+    assert.deepEqual(fs.readdirSync(directory), ['blocked-env']);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
 
 test('production build directly launches one resource-bounded Node worker without a package-manager layer', () => {
   const environment = { PLATFORM_RESOURCE_PROFILE: 'constrained', NODE_ENV: 'development', WEB_BUILD_DIR: '.web-verification' };

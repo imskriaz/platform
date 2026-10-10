@@ -5,8 +5,74 @@ import test from 'node:test';
 import type { PoolClient, QueryResult } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { PostgresAdminPostRepository, PostgresAdminTermRepository } from './repository.ts';
+import type { TransactionContext } from '../../database/pool.ts';
+import { AdminContentForbiddenError } from './errors.ts';
 
 const tenant: TenantContext = { network_id: '2', network_name: 'Network', site_id: '21', site_name: 'Site', site_icon_url: null, url: 'http://site.test', scope: 'site', status: 'public', origin: 'http://site.test', path_prefix: '/' };
+const termContext: TransactionContext = { networkId: '2', siteId: '21', userId: '7' };
+const allowTerm = async (_client: PoolClient): Promise<void> => {};
+
+function termRepositoryCalls(repository: PostgresAdminTermRepository, context: TransactionContext,
+  authorize: (client: PoolClient) => Promise<void>) {
+  const input = { taxonomy: 'category' as const, locale: 'en', parent_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0 };
+  return [
+    () => repository.list(tenant, { taxonomy: 'category', locale: 'en', limit: 50, offset: 0 }, context, authorize),
+    () => repository.get(tenant, '5', context, authorize),
+    () => repository.create(tenant, input, context, authorize),
+    () => repository.getForMutation(tenant, '5', context, authorize),
+    () => repository.update(tenant, '5', { ...input, revision: 'a'.repeat(43), status: 'active' }, context, authorize),
+    () => repository.delete(tenant, '5', 'a'.repeat(43), context, authorize),
+  ];
+}
+
+test('every Term repository operation authorizes the same transaction client before its first row effect', async () => {
+  let authorized = false;
+  let authorizations = 0;
+  let queries = 0;
+  const reachedEffect = new Error('Authorized effect reached.');
+  const client = { query: async () => { assert.equal(authorized, true); queries++; throw reachedEffect; } } as unknown as PoolClient;
+  const repository = new PostgresAdminTermRepository(async (context, operation) => {
+    assert.equal(context, termContext);
+    return operation(client);
+  });
+  const authorize = async (received: PoolClient) => { assert.equal(received, client); authorizations++; authorized = true; };
+  for (const invoke of termRepositoryCalls(repository, termContext, authorize)) {
+    authorized = false;
+    await assert.rejects(invoke, (error: unknown) => error === reachedEffect);
+  }
+  assert.equal(authorizations, 6);
+  assert.equal(queries, 6);
+});
+
+test('every Term repository operation rejects foreign, missing or malformed scope before transaction acquisition', async () => {
+  let transactions = 0;
+  const repository = new PostgresAdminTermRepository(async () => { transactions++; throw new Error('Unexpected acquisition.'); });
+  for (const context of [undefined, {}, { networkId: '2', siteId: '21' }, { ...termContext, networkId: '3' },
+    { ...termContext, siteId: '22' }, { ...termContext, userId: '0' }, { ...termContext, networkId: '01' },
+    { ...termContext, userId: '9223372036854775808' }] as TransactionContext[]) {
+    for (const invoke of termRepositoryCalls(repository, context, allowTerm)) await assert.rejects(invoke);
+  }
+  assert.equal(transactions, 0);
+});
+
+test('denied requester, cancellation and expiry after authorization perform no Term row effects', async () => {
+  let queries = 0;
+  const client = { query: async () => { queries++; throw new Error('Unexpected row effect.'); } } as unknown as PoolClient;
+  const repository = new PostgresAdminTermRepository(async (_context, operation) => operation(client));
+  for (const invoke of termRepositoryCalls(repository, termContext, async () => { throw new AdminContentForbiddenError(); })) {
+    await assert.rejects(invoke, AdminContentForbiddenError);
+  }
+  for (const index of [0, 1, 2, 3, 4, 5]) {
+    const controller = new AbortController();
+    const context = { ...termContext, signal: controller.signal };
+    await assert.rejects(termRepositoryCalls(repository, context, async () => { controller.abort(); })[index], /abort/i);
+    let expired = false;
+    const expiry = new Error('Actor lease expired.');
+    const expiring = { ...termContext, assertActive: () => { if (expired) throw expiry; } };
+    await assert.rejects(termRepositoryCalls(repository, expiring, async () => { expired = true; })[index], (error: unknown) => error === expiry);
+  }
+  assert.equal(queries, 0);
+});
 
 test('admin post repository carries authenticated RLS context and deterministic bounds', async () => {
   const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
@@ -99,8 +165,8 @@ test('admin term repository maps counted rows under Network RLS', async () => {
     queries.push({ text, values });
     return { rows: call++ === 0 ? [{ total: '0' }] : [] };
   } } as unknown as PoolClient;
-  const repository = new PostgresAdminTermRepository(async (context, operation) => { assert.deepEqual(context, { networkId: '2', siteId: '21' }); return operation(client); });
-  const result = await repository.list(tenant, { taxonomy: 'category', locale: 'en', limit: 50, offset: 0 });
+  const repository = new PostgresAdminTermRepository(async (context, operation) => { assert.deepEqual(context, termContext); return operation(client); });
+  const result = await repository.list(tenant, { taxonomy: 'category', locale: 'en', limit: 50, offset: 0 }, termContext, allowTerm);
   assert.deepEqual(result, { items: [], page: { limit: 50, offset: 0, total: 0 } });
   assert.ok(queries.every(({ text }) => text.includes('effective_network_terms($1::BIGINT)')));
   assert.ok(queries.every(({ text }) => text.includes('term.locale=$3')));
@@ -117,7 +183,7 @@ test('admin term list marks a primary-language fallback without inserting a row'
   const client = { query: async () => responses.shift() as QueryResult<never> } as unknown as PoolClient;
   const repository = new PostgresAdminTermRepository(async (_context, operation) => operation(client));
 
-  const result = await repository.list(tenant, { taxonomy: 'category', locale: 'bn', limit: 50, offset: 0 });
+  const result = await repository.list(tenant, { taxonomy: 'category', locale: 'bn', limit: 50, offset: 0 }, termContext, allowTerm);
 
   assert.equal(result.items[0]?.locale, 'en');
   assert.equal(result.items[0]?.translation_missing, true);
@@ -227,12 +293,12 @@ test('admin term creation returns the counted generated term contract', async ()
   ];
   const client = { query: async () => responses.shift() as QueryResult<never> } as unknown as PoolClient;
   const repository = new PostgresAdminTermRepository(async (context, operation) => {
-    assert.deepEqual(context, { networkId: '2', siteId: '21' });
+    assert.deepEqual(context, termContext);
     return operation(client);
   });
   const result = await repository.create(tenant, {
     taxonomy: 'category', locale: 'en', parent_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0,
-  });
+  }, termContext, allowTerm);
   assert.equal(result.taxonomy, 'category');
   assert.equal(result.post_count, 0);
 });

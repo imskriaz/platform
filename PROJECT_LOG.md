@@ -1,5 +1,22 @@
 # Current coordination
 
+## Verified AdonisJS conventions and pilot (2026-10-11)
+
+Root publishes the coherent generator/contract/context/configuration/lifecycle
+source closure and integrated launcher/lock prerequisites. Native Node env
+parsing, portable scaffolds, canonical Terms validation, typed errors/policies,
+trusted requester lifetimes, bounded diagnostics and reusable fixtures preserve
+the existing runtime/extension boundaries. No copied upstream framework code.
+Exact staged source: offline frozen install, tooling91/91, workspace2,080 passes
+with42 API environment skips, types/lint/full build pass; no tracked-source drift.
+Separate targeted Terms/Post/signed-Plugin PostgreSQL and migration/plan gates
+pass. Chrome89 states/four widths verifies save/reload, stale/offline explicit
+retry, focus and authenticated restart/live reconnect; fixtures/auth removed.
+Final400 reads pass, posts p95=152.8ms; one listener and readiness/info/login200.
+OS memory is observed, not an RSS ceiling. Actual human timings/full matched
+journeys and planning publication stay open. Preserve separate pre-existing
+audit/product overlays; this milestone does not close their release gates.
+
 ## Verified modal focus and mutation recovery (2026-10-11)
 
 Root publishes only the shared Dialog/focus helper and tests, the application

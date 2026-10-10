@@ -86,6 +86,7 @@ export function normalizeUpdatePost(input: UpdatePostInput): PostUpdateMutationI
 }
 
 export function normalizeCreateTerm(input: CreateAdminTermInput): TermMutationInput {
+  validateTermShape(input, false);
   const value = {
     ...input,
     taxonomy: input.taxonomy.trim().toLowerCase() as CreateAdminTermInput['taxonomy'],
@@ -94,7 +95,8 @@ export function normalizeCreateTerm(input: CreateAdminTermInput): TermMutationIn
     translation_term_id: normalizeOptionalId(input.translation_term_id),
     name: input.name.trim(),
     slug: input.slug.trim().toLowerCase(),
-    description: input.description.trim(),
+    description: (input.description === undefined ? '' : input.description).trim(),
+    sort_order: input.sort_order === undefined ? 0 : input.sort_order,
   } satisfies TermMutationInput;
   validateTaxonomy(value.taxonomy);
   if (!localePattern.test(value.locale)) invalid();
@@ -104,13 +106,15 @@ export function normalizeCreateTerm(input: CreateAdminTermInput): TermMutationIn
 }
 
 export function normalizeUpdateTerm(input: UpdateAdminTermInput): TermUpdateMutationInput {
+  validateTermShape(input, true);
   const value = {
     ...input,
     revision: input.revision.trim(),
     parent_term_id: normalizeOptionalId(input.parent_term_id),
     name: input.name.trim(),
     slug: input.slug.trim().toLowerCase(),
-    description: input.description.trim(),
+    description: (input.description === undefined ? '' : input.description).trim(),
+    sort_order: input.sort_order === undefined ? 0 : input.sort_order,
     status: input.status.trim().toLowerCase() as UpdateAdminTermInput['status'],
   } satisfies TermUpdateMutationInput;
   if (!revisionPattern.test(value.revision) || !['active', 'inactive'].includes(value.status)) invalid();
@@ -179,6 +183,10 @@ function characterCount(value: string): number {
 
 const maximumDatabaseId = BigInt('9223372036854775807');
 
+export function isPositiveContentId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 19 && idPattern.test(value) && BigInt(value) <= maximumDatabaseId;
+}
+
 function validateTaxonomy(value: string): asserts value is 'category' | 'tag' {
   if (!taxonomyValues.includes(value as (typeof taxonomyValues)[number])) invalid();
 }
@@ -188,12 +196,7 @@ function canonicalIds(values: readonly string[]): string[] {
   const normalized = values.map((value) => {
     if (typeof value !== 'string') invalid();
     const candidate = value.trim();
-    if (!idPattern.test(candidate)) invalid();
-    try {
-      if (BigInt(candidate) > maximumDatabaseId) invalid();
-    } catch {
-      invalid();
-    }
+    if (!isPositiveContentId(candidate)) invalid();
     return candidate;
   });
   if (new Set(normalized).size !== normalized.length) invalid();
@@ -205,14 +208,11 @@ function canonicalIds(values: readonly string[]): string[] {
 }
 
 function normalizeOptionalId(value: string | null | undefined): string | null {
-  if (value === null || value === undefined || value.trim() === '') return null;
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') invalid();
+  if (value.trim() === '') return null;
   const normalized = value.trim();
-  if (!idPattern.test(normalized)) invalid();
-  try {
-    if (BigInt(normalized) > maximumDatabaseId) invalid();
-  } catch {
-    invalid();
-  }
+  if (!isPositiveContentId(normalized)) invalid();
   return normalized;
 }
 
@@ -234,4 +234,13 @@ function validatePostShape(input: unknown, update: boolean): void {
     if (value[key] !== undefined && value[key] !== null && typeof value[key] !== 'string') invalid();
   }
   if (update && value.published_at !== null && typeof value.published_at !== 'string') invalid();
+}
+
+function validateTermShape(input: CreateAdminTermInput | UpdateAdminTermInput, update: boolean): void {
+  if (!input || typeof input !== 'object') invalid();
+  const required = update ? ['name', 'slug', 'revision', 'status'] : ['name', 'slug', 'taxonomy', 'locale'];
+  const value = input as unknown as Record<string, unknown>;
+  if (required.some((key) => typeof value[key] !== 'string')) invalid();
+  if (value.description !== undefined && typeof value.description !== 'string') invalid();
+  if (value.sort_order !== undefined && (typeof value.sort_order !== 'number' || !Number.isSafeInteger(value.sort_order))) invalid();
 }

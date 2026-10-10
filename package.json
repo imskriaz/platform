@@ -7,6 +7,7 @@
     "start": "node tools/platform.mjs start",
     "platform": "node tools/platform.mjs",
     "extension": "node tools/extension.mjs",
+    "api-feature": "node tools/api-feature.mjs",
     "dev": "node tools/platform.mjs dev",
     "marketplace:start": "pnpm --filter @platform/marketplace start",
     "marketplace:dev": "pnpm --filter @platform/marketplace dev",

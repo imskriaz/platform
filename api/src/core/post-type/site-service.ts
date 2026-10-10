@@ -9,7 +9,7 @@ import { createPostTypeRegistry } from './registry.ts';
 import { configurationFromRow, SitePostTypeRepository } from './site-repository.ts';
 import type { PostFieldSchema, PutSitePostTypeInput, SitePostTypeConfiguration, SitePostTypeConfigurationPage } from './site-types.ts';
 import type { InstalledPluginContributions } from '../plugins/contributions.ts';
-import { currentPostRequester } from '../admin-content/current-post-authorization.ts';
+import { currentSiteRequester } from '../auth/current-requester.ts';
 import { RoleAuthorizationService, RoleCapabilityRegistry, PostgreSQLRolePolicyStore, type RoleActor } from '../roles/index.ts';
 import { AdminPolicyForbiddenError } from '../admin-control/errors.ts';
 
@@ -142,7 +142,7 @@ export class SitePostTypeService {
     if (!(await this.effectiveTypes(tenant, client)).some((definition) => definition.key === postType)) throw new SitePostTypeNotFoundError();
   }
   private async authorizeMutation(client: PoolClient, tenant: TenantContext, actor: RoleActor): Promise<void> {
-    const { current, context } = await currentPostRequester(client, tenant, actor, () => new AdminPolicyForbiddenError());
+    const { current, context } = await currentSiteRequester(client, tenant, actor, () => new AdminPolicyForbiddenError());
     if (!await this.#authorization.allowed(current, { scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id }, 'core.settings', 'manage', context, client)) throw new AdminPolicyForbiddenError();
     await client.query("SELECT set_config('app.is_site_admin','true',true)");
   }

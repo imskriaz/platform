@@ -45,7 +45,8 @@ export type PostMutationTarget = Post & {
   origin_post_id: string;
   inherited: boolean;
 };
-export type TermMutationInput = Omit<CreateAdminTermInput, 'parent_term_id'> & { parent_term_id: string | null };
+export type TermMutationInput = Omit<CreateAdminTermInput, 'parent_term_id'>
+  & Required<Pick<CreateAdminTermInput, 'description' | 'sort_order'>> & { parent_term_id: string | null };
 export type TermUpdateMutationInput = Omit<UpdateAdminTermInput, 'parent_term_id'> & { parent_term_id: string | null };
 
 export type RoleAuthorization = {
@@ -104,16 +105,17 @@ export interface AdminPostMutationRepository {
   ): Promise<PostTermAssignment>;
 }
 
+export type TermEffectAuthorization = (client: PoolClient) => Promise<void>;
 export interface AdminTermMutationRepository {
-  create(tenant: TenantContext, input: TermMutationInput): Promise<AdminTerm>;
-  getForMutation(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined>;
-  update(tenant: TenantContext, termId: string, input: TermUpdateMutationInput): Promise<AdminTerm>;
-  delete(tenant: TenantContext, termId: string, expectedRevision: string): Promise<void>;
+  create(tenant: TenantContext, input: TermMutationInput, context: TransactionContext, authorize: TermEffectAuthorization): Promise<AdminTerm>;
+  getForMutation(tenant: TenantContext, termId: string, context: TransactionContext, authorize: TermEffectAuthorization): Promise<AdminTerm | undefined>;
+  update(tenant: TenantContext, termId: string, input: TermUpdateMutationInput, context: TransactionContext, authorize: TermEffectAuthorization): Promise<AdminTerm>;
+  delete(tenant: TenantContext, termId: string, expectedRevision: string, context: TransactionContext, authorize: TermEffectAuthorization): Promise<void>;
 }
 
 export interface AdminTermRepository {
-  list(tenant: TenantContext, input: AdminTermListInput): Promise<AdminTermPage>;
-  get(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined>;
+  list(tenant: TenantContext, input: AdminTermListInput, context: TransactionContext, authorize: TermEffectAuthorization): Promise<AdminTermPage>;
+  get(tenant: TenantContext, termId: string, context: TransactionContext, authorize: TermEffectAuthorization): Promise<AdminTerm | undefined>;
 }
 
 export interface PostTypeCatalog {
@@ -155,11 +157,11 @@ export interface AdminPostService {
 }
 
 export interface AdminTermService {
-  list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput): Promise<AdminTermPage>;
-  get(tenant: TenantContext, actor: RoleActor, termId: string): Promise<AdminTerm>;
-  create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput): Promise<AdminTerm>;
-  update(tenant: TenantContext, actor: RoleActor, termId: string, input: UpdateAdminTermInput): Promise<AdminTerm>;
-  delete(tenant: TenantContext, actor: RoleActor, termId: string, expectedRevision: string): Promise<void>;
+  list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput, context?: TransactionContext): Promise<AdminTermPage>;
+  get(tenant: TenantContext, actor: RoleActor, termId: string, context?: TransactionContext): Promise<AdminTerm>;
+  create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput, context?: TransactionContext): Promise<AdminTerm>;
+  update(tenant: TenantContext, actor: RoleActor, termId: string, input: UpdateAdminTermInput, context?: TransactionContext): Promise<AdminTerm>;
+  delete(tenant: TenantContext, actor: RoleActor, termId: string, expectedRevision: string, context?: TransactionContext): Promise<void>;
 }
 
 export type AdminTransactionRunner = <T>(

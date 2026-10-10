@@ -46,7 +46,12 @@ export {
   type CompiledPluginRegistration,
 } from './core/plugins/registry.ts';
 export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './core/platform/readiness.ts';
-export { routeApiRequest } from './http/router.ts';
+export { routeApiRequest, closeApiDiagnostics, type RouteDependencies } from './http/router.ts';
+export { createRequestLifetime, RequestExpiredError, type RequestLifetime } from './core/platform/request-lifetime.ts';
+export { requestLifetimeConfiguration } from './core/platform/request-configuration.ts';
+export { createDiagnosticLogger, createNodeDiagnosticSink, diagnosticConfiguration,
+  type DiagnosticLogger, type DiagnosticLevel, type DiagnosticEvent, type DiagnosticFields, type DiagnosticSink, type DiagnosticRecord, type DiagnosticConfiguration } from './core/observability/logging.ts';
+export { readRuntimeCommand } from './core/platform/runtime-command.ts';
 export { LiveNotificationListener } from './core/live/notifications.ts';
 export { LiveContentTargets } from './core/live/content-targets.ts';
 export type { LiveContentScope, LiveContentSource, LiveContentTargetResolver } from './core/live/content-types.ts';

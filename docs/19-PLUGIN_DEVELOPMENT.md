@@ -521,6 +521,20 @@ pnpm extension inspect --family plugin --archive plugins/acme-delivery/dist/acme
 `inspect` re-parses the ZIP and prints its SHA-256 before publishing. Generated
 Marketplace Plugins still expose only the isolated worker descriptor surface.
 
+Use `pnpm platform extension help` for supported options. Creation validates all
+outputs before reserving a new directory; `--dry-run true` previews files without
+writing. A generated contract example runs through the published registry and
+observes cancellation. Run its `test` script before packaging. External examples
+resolve tools from the originating checkout; after moving that checkout, set
+`PLATFORM_REPOSITORY_ROOT` to its new absolute path.
+
+Interrupted creation retains `.platform-scaffold.json` ownership metadata. Run
+`pnpm extension status --root <directory>` and then `recover`
+with the returned `--token` after its creator exits. Recovery refuses foreign,
+modified or symbolic-link output; preserve refused targets for inspection. A
+handled failure removes only owned partial output. Recreating an existing target
+never overwrites it. Plugin, Theme and Language lifecycles remain separate.
+
 From the repository root, use the actual package name:
 
 ```text

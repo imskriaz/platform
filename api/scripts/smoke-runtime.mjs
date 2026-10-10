@@ -1,66 +1,178 @@
 import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import pg from 'pg';
+import { loadEnvironment } from '../../tools/load-env.mjs';
+import { databaseConfiguration } from '../src/database/pool.ts';
+import { TenantResolver, UnknownSiteError } from '../src/core/tenancy/resolver.ts';
+import { normalizeRequestPath, MAX_SITE_URL_LENGTH } from '../src/core/tenancy/routing.ts';
+import { webConfiguration } from '../../web/src/server/configuration.ts';
 
-const scheme = process.env.SMOKE_SCHEME ?? 'http';
-const latencyBudget = Number(process.env.SMOKE_P95_BUDGET_MS ?? 750);
-if (!Number.isFinite(latencyBudget) || latencyBudget < 1) throw new Error('SMOKE_P95_BUDGET_MS must be a positive number.');
-const sites = [
-  ['localhost:3000', 'Platform Platform', 'http', 'https://new.platform.com', 'public'],
-  ['platform.localhost:3000', 'Platform Platform', 'http', 'https://new.platform.com', 'public'],
-  ['my.ateb.localhost:3000', 'ATEB Member Area', 'http', 'https://myn.atebd.com', 'private'],
-  ['www.ateb.localhost:3000', 'ATEB Public Site', 'http', 'https://new.atebd.com', 'public'],
-  ['my.tecnaa.localhost:3000', 'TECNAA Member Area', 'http', 'https://myn.tecnaa.org', 'private'],
-  ['www.tecnaa.localhost:3000', 'TECNAA Public Site', 'http', 'https://new.tecnaa.org', 'public'],
-  ['new.platform.com', 'Platform Platform', 'https', 'https://new.platform.com', 'public'],
-  ['myn.atebd.com', 'ATEB Member Area', 'https', 'https://myn.atebd.com', 'private'],
-  ['new.atebd.com', 'ATEB Public Site', 'https', 'https://new.atebd.com', 'public'],
-  ['myn.tecnaa.org', 'TECNAA Member Area', 'https', 'https://myn.tecnaa.org', 'private'],
-  ['new.tecnaa.org', 'TECNAA Public Site', 'https', 'https://new.tecnaa.org', 'public'],
-];
+export const MAX_SMOKE_ROUTES = 64;
+export class RuntimeSmokeError extends Error {}
 
-async function request(path, host, forwardedScheme = scheme) {
+export function smokeConfiguration(environment) {
+  const web = webConfiguration(environment);
+  const hostname = web.host === '0.0.0.0' ? '127.0.0.1' : web.host === '::' ? '[::1]' : web.host.includes(':') ? '[' + web.host + ']' : web.host;
+  const listener = new URL(environment.SMOKE_LISTENER_URL ?? (environment.SMOKE_SCHEME ?? 'http') + '://' + hostname + ':' + web.port);
+  if (!['http:', 'https:'].includes(listener.protocol) || listener.username || listener.password
+    || listener.pathname !== '/' || listener.search || listener.hash) throw new RuntimeSmokeError('The smoke listener must be an HTTP origin.');
+  const latencyBudget = Number(environment.SMOKE_P95_BUDGET_MS ?? 750);
+  if (!Number.isFinite(latencyBudget) || latencyBudget < 1 || latencyBudget > 120_000) throw new RuntimeSmokeError('SMOKE_P95_BUDGET_MS must be between 1 and 120000.');
+  return { listener, latencyBudget };
+}
+
+/** Expectations come from the database resolver, never from an HTTP response. */
+export async function createSmokeCases(rows, environment, resolver) {
+  if (!rows.length) throw new RuntimeSmokeError('The runtime smoke requires an active database Site.');
+  if (rows.length > MAX_SMOKE_ROUTES) throw new RuntimeSmokeError('The runtime smoke route inventory exceeds its bounded limit.');
+  const { listener } = smokeConfiguration(environment);
+  const candidates = new Map();
+  const add = (origin, routePath, kind) => {
+    const parsed = new URL(origin);
+    if (parsed.origin !== origin || !['http:', 'https:'].includes(parsed.protocol)) throw new RuntimeSmokeError('The smoke route origin is invalid.');
+    const sitePath = normalizeRequestPath(routePath);
+    const key = origin + '\0' + sitePath;
+    if (!candidates.has(key)) candidates.set(key, { origin, sitePath, kind });
+  };
+  if (environment.PLATFORM_URL) {
+    const central = new URL(environment.PLATFORM_URL);
+    add(central.origin, '/', 'central');
+    add(central.origin, '/login', 'central');
+  }
+  for (const row of rows) {
+    add(row.origin, row.path_prefix, 'database');
+    const descendant = (row.path_prefix === '/' ? '' : row.path_prefix) + '/__runtime_smoke__';
+    if (descendant.length <= MAX_SITE_URL_LENGTH) add(row.origin, descendant, 'database');
+  }
+  add(listener.origin, '/', 'listener');
+  const cases = [];
+  for (const candidate of candidates.values()) {
+    let tenant;
+    try { tenant = await resolver.resolve(candidate.origin, candidate.sitePath); }
+    catch (error) {
+      if (candidate.kind !== 'listener' || !(error instanceof UnknownSiteError)) throw error;
+      cases.push({ ...candidate, expected: null });
+      continue;
+    }
+    cases.push({ ...candidate, expected: {
+      network_id: tenant.network_id, network_name: tenant.network_name,
+      site_id: tenant.site_id, site_name: tenant.site_name, url: tenant.url,
+      scope: tenant.scope, status: tenant.status, address_type: tenant.address_type ?? 'primary',
+      route_url: tenant.origin + (tenant.path_prefix === '/' ? '' : tenant.path_prefix),
+    } });
+  }
+  return cases;
+}
+
+export async function loadSmokeCases(environment, createPool = (configuration) => new pg.Pool(configuration)) {
+  const pool = createPool({ ...databaseConfiguration(environment.DATABASE_URL), max: 1, min: 0, query_timeout: 15_000 });
+  let failed = false;
+  let operationError;
+  const onError = () => { failed = true; };
+  pool.on('error', onError);
+  try {
+    const { rows } = await pool.query('SELECT DISTINCT origin, path_prefix FROM active_site_resolution ORDER BY origin, path_prefix LIMIT ' + (MAX_SMOKE_ROUTES + 1));
+    const cases = await createSmokeCases(rows, environment, new TenantResolver(pool, environment));
+    if (failed) throw new RuntimeSmokeError('The smoke database connection failed.');
+    return cases;
+  } catch (error) {
+    operationError = error;
+    throw error;
+  } finally {
+    try { await pool.end(); }
+    catch (cleanupError) {
+      if (operationError) throw new AggregateError([operationError, cleanupError], 'Smoke discovery and database cleanup failed.', { cause: cleanupError });
+      throw cleanupError;
+    } finally { pool.removeListener('error', onError); }
+  }
+}
+
+export function assertSiteInformation(body, expected) {
+  for (const [key, value] of Object.entries(expected)) {
+    if (body?.[key] !== value) throw new RuntimeSmokeError('Site information did not match the database authority: ' + key + '.');
+  }
+}
+
+async function request(listener, route, site) {
   const started = performance.now();
-  const response = await new Promise((resolve, reject) => {
-    const upstream = httpRequest({ hostname: '127.0.0.1', port: 3000, path, headers: { Host: host, 'X-Platform-Site-Path': '/', 'X-Forwarded-Proto': forwardedScheme }, signal: AbortSignal.timeout(5_000) }, (incoming) => {
+  return new Promise((resolve, reject) => {
+    const origin = new URL(site.origin);
+    const upstream = (listener.protocol === 'https:' ? httpsRequest : httpRequest)(new URL(route, listener), {
+      headers: { Host: origin.host, 'X-Platform-Site-Path': site.sitePath, 'X-Forwarded-Proto': origin.protocol.slice(0, -1) },
+      signal: AbortSignal.timeout(5000),
+    }, (incoming) => {
       const chunks = [];
       let size = 0;
       incoming.on('data', (chunk) => {
         size += chunk.length;
-        if (size > 2 * 1024 * 1024) incoming.destroy(new Error('Smoke response exceeded 2 MiB.'));
+        if (size > 2 * 1024 * 1024) incoming.destroy(new RuntimeSmokeError('Smoke response exceeded 2 MiB.'));
         else chunks.push(chunk);
       });
       incoming.once('error', reject);
-      incoming.once('end', () => resolve({ status: incoming.statusCode ?? 503, headers: incoming.headers, text: Buffer.concat(chunks).toString('utf8') }));
+      incoming.once('end', () => {
+        if (route.startsWith('/api/') && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(String(incoming.headers['x-request-id'] ?? ''))) {
+          reject(new RuntimeSmokeError('An API smoke response did not return a canonical request identifier.'));
+          return;
+        }
+        resolve({ status: incoming.statusCode ?? 503, headers: incoming.headers, text: Buffer.concat(chunks).toString('utf8'), duration: performance.now() - started });
+      });
     });
     upstream.once('error', reject);
     upstream.end();
   });
-  const body = JSON.parse(response.text);
-  if (response.status < 200 || response.status >= 300) throw new Error(`${host}${path} returned ${response.status}.`);
-  if (!/^[0-9a-f-]{36}$/u.test(String(response.headers['x-request-id'] ?? '')) && path.startsWith('/api/')) throw new Error(`${host}${path} did not return a request identifier.`);
-  return { body, duration: performance.now() - started };
 }
 
-const ready = await fetch(`${scheme}://localhost:3000/ready`, { signal: AbortSignal.timeout(5_000) });
-if (!ready.ok || (await ready.json()).status !== 'ready') throw new Error('The Node monolith is not ready.');
-
-for (const [host, expectedName, forwardedScheme, expectedURL, expectedAccess] of sites) {
-  const { body } = await request('/api/v1/info', host, forwardedScheme);
-  if (body.site_name !== expectedName) throw new Error(`${host} resolved to an unexpected Site.`);
-  if (body.url !== expectedURL) throw new Error(`${host} did not expose its canonical Site URL.`);
-  if (body.status !== expectedAccess) throw new Error(`${host} exposed an unexpected Site status.`);
+function json(response, expectedStatus = 200) {
+  if (response.status !== expectedStatus) throw new RuntimeSmokeError('A runtime smoke HTTP response had an unexpected status.');
+  try { return JSON.parse(response.text); } catch { throw new RuntimeSmokeError('A runtime smoke response was not valid JSON.'); }
 }
 
-for (const path of ['/api/v1/posts?limit=50&offset=0', '/api/v1/languages', '/api/v1/fields?limit=100&offset=0']) {
-  await request(path, 'localhost:3000');
+export async function runRuntimeSmoke(environment = loadEnvironment({ cwd: fileURLToPath(new URL('../../', import.meta.url)) })) {
+  const { listener, latencyBudget } = smokeConfiguration(environment);
+  const cases = await loadSmokeCases(environment);
+  const deployment = cases.find((site) => site.kind === 'central') ?? cases.find((site) => site.expected);
+  const publicSite = cases.find((site) => site.expected?.status === 'public' && site.expected.address_type !== 'redirect');
+  if (!publicSite) throw new RuntimeSmokeError('Public runtime acceptance requires an active public non-redirect Site.');
+  if (json(await request(listener, '/ready', deployment)).status !== 'ready') throw new RuntimeSmokeError('The Node monolith is not ready.');
+  const login = await request(listener, '/login', deployment);
+  if (![200, 301, 302, 303, 307, 308].includes(login.status)) throw new RuntimeSmokeError('The configured login route is unavailable.');
+  for (const site of cases) {
+    const response = await request(listener, '/api/v1/info', site);
+    if (!site.expected) {
+      if (json(response, 421).error?.code !== 'unknown_site_url') throw new RuntimeSmokeError('An unregistered listener origin did not fail closed.');
+      continue;
+    }
+    assertSiteInformation(json(response), site.expected);
+    if (site.expected.address_type === 'redirect') {
+      const redirect = await request(listener, '/api/v1/languages', site);
+      const destination = new URL('/api/v1/languages', site.expected.url).href;
+      if (redirect.status !== 307 || redirect.headers.location !== destination) throw new RuntimeSmokeError('A Site redirect did not preserve its canonical destination.');
+    }
+  }
+  for (const route of ['/api/v1/posts?limit=50&offset=0', '/api/v1/languages', '/api/v1/fields?limit=100&offset=0']) json(await request(listener, route, publicSite));
+  const durations = [];
+  for (let batch = 0; batch < 10; batch++) {
+    const results = await Promise.all(Array.from({ length: 8 }, async () => {
+      const response = await request(listener, '/api/v1/posts?limit=50&offset=0', publicSite);
+      json(response);
+      return response.duration;
+    }));
+    durations.push(...results);
+  }
+  durations.sort((left, right) => left - right);
+  const percentile = (value) => durations[Math.min(durations.length - 1, Math.floor(durations.length * value))] ?? 0;
+  const p95 = percentile(0.95);
+  if (p95 > latencyBudget) throw new RuntimeSmokeError('Public post latency p95 ' + p95.toFixed(1) + ' ms exceeds the ' + latencyBudget + ' ms smoke budget.');
+  return { routes: cases.length, samples: durations.length, p50: percentile(0.5), p95, max: durations.at(-1) };
 }
 
-const durations = [];
-for (let batch = 0; batch < 10; batch += 1) {
-  const results = await Promise.all(Array.from({ length: 8 }, () => request('/api/v1/posts?limit=50&offset=0', 'localhost:3000')));
-  durations.push(...results.map((result) => result.duration));
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  runRuntimeSmoke().then((result) => {
+    console.log('Runtime smoke passed across ' + result.routes + ' routing cases; public posts n=' + result.samples + ', p50=' + result.p50.toFixed(1) + ' ms, p95=' + result.p95.toFixed(1) + ' ms, max=' + result.max.toFixed(1) + ' ms.');
+  }).catch((error) => {
+    console.error(error instanceof RuntimeSmokeError ? error.message : 'Runtime smoke failed while verifying configured runtime dependencies.');
+    process.exitCode = 1;
+  });
 }
-durations.sort((left, right) => left - right);
-const percentile = (value) => durations[Math.min(durations.length - 1, Math.floor(durations.length * value))] ?? 0;
-const p95 = percentile(0.95);
-if (p95 > latencyBudget) throw new Error(`Public post latency p95 ${p95.toFixed(1)} ms exceeds the ${latencyBudget} ms smoke budget.`);
-console.log(`Runtime smoke passed across ${sites.length} Site authorities; public posts n=${durations.length}, p50=${percentile(0.5).toFixed(1)} ms, p95=${p95.toFixed(1)} ms, max=${durations.at(-1)?.toFixed(1)} ms.`);

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Client, type PoolClient } from 'pg';
 import { createPostCommandKey, postCreationCommandPolicy } from '@platform/api-client/post-creation-command';
 import { PostgresAdminPostRepository } from './repository.ts';
-import { currentPostRequester } from './current-post-authorization.ts';
+import { currentSiteRequester } from '../auth/current-requester.ts';
 import { AdminContentCapacityError, AdminContentConflictError, AdminContentNotFoundError } from './errors.ts';
 import type { AdminTransactionRunner, PostMutationInput } from './types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
@@ -45,7 +45,7 @@ test('durable Post creation serializes duplicate clients and recovers rollback, 
       finally { await client.end(); }
     };
     const authorize = async (client: PoolClient) => {
-      const { current } = await currentPostRequester(client, tenant, { userId: user, networkId: network, platformAdmin: false, networkAdmin: false });
+      const { current } = await currentSiteRequester(client, tenant, { userId: user, networkId: network, platformAdmin: false, networkAdmin: false }, () => new Error('Requester forbidden.'));
       assert.equal(current.networkAdmin, true);
       assert.equal((await client.query<{ active: boolean }>('SELECT lock_active_site($1,$2) AS active', [network, site])).rows[0]!.active, true);
     };

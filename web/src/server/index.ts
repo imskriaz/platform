@@ -1,59 +1,51 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { readFile, unlink } from 'node:fs/promises';
-import { routeApiRequest, applicationReady, closeDatabasePool, closeExtensionStorage, startResourceMonitoring, stopResourceMonitoring, registerRuntimeFailureHandler, stopMarketplacePluginProcesses, terminateIsolatedPluginChildren, validatePhysicalStorageRoots } from '@platform/api';
+import { routeApiRequest, applicationReady, closeApiDiagnostics, closeDatabasePool, closeExtensionStorage, startResourceMonitoring, stopResourceMonitoring, registerRuntimeFailureHandler, stopMarketplacePluginProcesses, terminateIsolatedPluginChildren, validatePhysicalStorageRoots, createDiagnosticLogger, createNodeDiagnosticSink, readRuntimeCommand, type DiagnosticLogger } from '@platform/api';
 import { createApplication, type Renderer } from './application.ts';
 import { webConfiguration } from './configuration.ts';
 import { pluginUiImportMap, productionBrowserAssets } from './browser-assets.ts';
 import { attachLive } from './live.ts';
-import { developmentAllowedHosts } from './development-hosts.ts';
+import { developmentAllowedHosts, developmentMiddleware } from './development-hosts.ts';
+import { createRuntimeLifecycle, installRuntimeShutdownSignals } from './lifecycle.ts';
 
 export async function startWeb() {
-  await validatePhysicalStorageRoots(process.env);
   const configuration = webConfiguration();
   const development = process.env.NODE_ENV !== 'production';
   const webRoot = development ? path.resolve(fileURLToPath(new URL('../../', import.meta.url))) : path.resolve(process.cwd());
   const buildRoot = path.resolve(webRoot, process.env.WEB_BUILD_DIR ?? 'dist');
   if (!buildRoot.startsWith(`${webRoot}${path.sep}`)) throw new Error('WEB_BUILD_DIR must remain inside web/.');
-  startResourceMonitoring();
-  const unregisterFailure = registerRuntimeFailureHandler(() => {
-    console.error('Web runtime requires process replacement after an unresponsive provider.');
-    fatalExit();
-  });
+  const output = createNodeDiagnosticSink(process.stdout, configuration.diagnostics);
+  const diagnostics = createDiagnosticLogger(output.write, configuration.diagnostics);
+  let unregisterFailure = () => {};
+  let removeSignals = () => {};
+  let ownsRuntime = false;
   let app: Awaited<ReturnType<typeof createApplication>> | undefined;
   let vite: import('vite').ViteDevServer | undefined;
-  let closing = false;
-  let closingPromise: Promise<void> | undefined;
   let watcher: NodeJS.Timeout | undefined;
-  const signalStop = () => { void shutdown().catch(() => fatalExit()); };
-  const shutdown = (): Promise<void> => {
-    if (closingPromise) return closingPromise;
-    closing = true;
-    if (watcher) clearInterval(watcher);
-    const timeout = setTimeout(() => { app?.server.closeAllConnections(); fatalExit(); }, configuration.shutdownTimeoutMs);
-    closingPromise = (async () => {
-      let failed = false;
-      try {
-        try { await app?.close(); } catch { failed = true; }
-        try { await vite?.close(); } catch { failed = true; }
-        try { await stopMarketplacePluginProcesses(); } catch { failed = true; }
-        try { await closeExtensionStorage(); } catch { failed = true; }
-        stopResourceMonitoring();
-        try { await closeDatabasePool(); } catch { failed = true; }
-        if (failed) throw new Error('Runtime cleanup failed.');
-      } finally {
-        unregisterFailure(); clearTimeout(timeout);
-        process.removeListener('SIGINT', signalStop); process.removeListener('SIGTERM', signalStop);
-      }
-    })();
-    return closingPromise;
-  };
-  try {
-  let assetTags = '';
+  let commandRead: Promise<boolean> | undefined;
+  const lifecycle = createRuntimeLifecycle({ timeoutMs: configuration.shutdownTimeoutMs,
+    onTimeout: () => { diagnostics.record('error', 'runtime_stop_timeout'); app?.server.closeAllConnections(); fatalExit(); },
+    // Ordered acquisition: process resources, storage/Plugins, Vite, listener.
+    dispose: [() => { unregisterFailure(); removeSignals(); if (ownsRuntime) closeApiDiagnostics(); }, () => ownsRuntime ? closeDatabasePool() : undefined,
+      () => { if (ownsRuntime) stopResourceMonitoring(); }, () => ownsRuntime ? closeExtensionStorage() : undefined,
+      () => ownsRuntime ? stopMarketplacePluginProcesses() : undefined, () => vite?.close(),
+      () => app?.close(), async () => { if (watcher) clearInterval(watcher); await commandRead; }],
+    initialize: async (signal) => {
+  await validatePhysicalStorageRoots(process.env);
+  signal.throwIfAborted();
+  unregisterFailure = registerRuntimeFailureHandler(() => {
+    diagnostics.record('error', 'provider_unresponsive');
+    fatalExit();
+  });
+  ownsRuntime = true;
+  startResourceMonitoring();
+  let assetTags: string;
   let render: Renderer;
   if (development) {
     const { createServer } = await import('vite');
     vite = await createServer({ root: webRoot, server: { middlewareMode: true, allowedHosts: developmentAllowedHosts() }, appType: 'custom' });
+    signal.throwIfAborted();
     // The client entry imports these styles for hydration, but waiting for that
     // module leaves the SSR document unstyled for the first paint in dev. Keep
     // the server-rendered shell visually coherent while Vite loads the client.
@@ -70,17 +62,17 @@ export async function startWeb() {
   }
   const dispatch = (request: Request) => {
     const parts = new URL(request.url).pathname.slice('/api/v1/'.length).split('/').filter(Boolean).map(decodeURIComponent);
-    return routeApiRequest(request, parts);
+    return routeApiRequest(request, parts, { diagnostics: app?.getDecorator<DiagnosticLogger>('platformDiagnostics') ?? diagnostics });
   };
   app = await createApplication({ configuration, dispatch, ready: applicationReady, render, assetTags,
     ...(vite ? { transformHtml: (url: string, html: string) => vite!.transformIndexHtml(url, html + '<script type="module" src="/src/entry-client.tsx"></script>') } : {}),
   });
+  signal.throwIfAborted();
   attachLive(app, app.getDecorator<typeof dispatch>('platformApiDispatch'), { trustedProxies: configuration.trustedProxies });
   if (vite) {
     const { default: middie } = await import('@fastify/middie');
     await app.register(middie);
-    app.use(vite.middlewares);
-    app.addHook('onClose', async () => { await vite!.close(); });
+    app.use(developmentMiddleware(vite.middlewares));
   } else {
     const { default: staticPlugin } = await import('@fastify/static');
     await app.register(staticPlugin, { root: path.join(buildRoot, 'client'), wildcard: false, index: false,
@@ -95,22 +87,35 @@ export async function startWeb() {
   if (shutdownPath && identity) {
     let reading = false;
     watcher = setInterval(() => {
-      if (reading || closing) return;
+      if (reading || signal.aborted) return;
       reading = true;
-      void readFile(shutdownPath, 'utf8').then(async (value) => {
-        if (value.trim() !== identity) return;
+      commandRead = readRuntimeCommand(shutdownPath, identity);
+      void commandRead.then(async (requested) => {
+        if (!requested) return;
         await unlink(shutdownPath).catch(() => {});
         await shutdown().catch(() => fatalExit());
       }).catch(() => {}).finally(() => { reading = false; });
     }, 250);
     watcher.unref();
   }
-  process.once('SIGINT', signalStop);
-  process.once('SIGTERM', signalStop);
-  await app.listen({ host: configuration.host, port: configuration.port });
+  signal.throwIfAborted();
+  await app.listen({ host: configuration.host, port: configuration.port, signal });
+  diagnostics.record('info', 'runtime_started');
   return app;
+    },
+  });
+  let shuttingDown: Promise<void> | undefined;
+  const shutdown = () => shuttingDown ??= (async () => {
+    try { await lifecycle.close(); diagnostics.record('info', 'runtime_stopped'); }
+    catch (error) { diagnostics.record('error', 'runtime_stop_failed'); throw error; }
+    finally { output.close(); }
+  })();
+  removeSignals = installRuntimeShutdownSignals(shutdown, fatalExit);
+  try {
+    return await lifecycle.start();
   } catch (error) {
-    await shutdown();
+    diagnostics.record('error', 'runtime_start_failed');
+    output.close();
     throw error;
   }
 }

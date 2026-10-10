@@ -3114,7 +3114,22 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
-        BackgroundTaskDetail: components["schemas"]["BackgroundTaskSummary"] & {
+        BackgroundTaskDetail: {
+            id: components["schemas"]["BackgroundTaskSummary"]["id"];
+            task_type: components["schemas"]["BackgroundTaskSummary"]["task_type"];
+            queue_key: components["schemas"]["BackgroundTaskSummary"]["queue_key"];
+            network_id?: components["schemas"]["BackgroundTaskSummary"]["network_id"];
+            site_id?: components["schemas"]["BackgroundTaskSummary"]["site_id"];
+            priority: components["schemas"]["BackgroundTaskSummary"]["priority"];
+            status: components["schemas"]["BackgroundTaskSummary"]["status"];
+            attempt_count: components["schemas"]["BackgroundTaskSummary"]["attempt_count"];
+            max_attempts: components["schemas"]["BackgroundTaskSummary"]["max_attempts"];
+            available_at: components["schemas"]["BackgroundTaskSummary"]["available_at"];
+            lease_expires_at?: components["schemas"]["BackgroundTaskSummary"]["lease_expires_at"];
+            last_error_code?: components["schemas"]["BackgroundTaskSummary"]["last_error_code"];
+            created_at: components["schemas"]["BackgroundTaskSummary"]["created_at"];
+            updated_at: components["schemas"]["BackgroundTaskSummary"]["updated_at"];
+            completed_at?: components["schemas"]["BackgroundTaskSummary"]["completed_at"];
             payload: {
                 [key: string]: unknown;
             };
@@ -3616,7 +3631,17 @@ export interface components {
             items: components["schemas"]["UserMembershipSummary"][];
             page: components["schemas"]["PageInfo"];
         };
-        NetworkSubscriptionSummary: components["schemas"]["NetworkSubscription"] & {
+        NetworkSubscriptionSummary: {
+            id: components["schemas"]["NetworkSubscription"]["id"];
+            network_id: components["schemas"]["NetworkSubscription"]["network_id"];
+            network_plan_id: components["schemas"]["NetworkSubscription"]["network_plan_id"];
+            status: components["schemas"]["NetworkSubscription"]["status"];
+            started_at: components["schemas"]["NetworkSubscription"]["started_at"];
+            current_period_start: components["schemas"]["NetworkSubscription"]["current_period_start"];
+            current_period_end?: components["schemas"]["NetworkSubscription"]["current_period_end"];
+            cancel_at_period_end: components["schemas"]["NetworkSubscription"]["cancel_at_period_end"];
+            cancelled_at?: components["schemas"]["NetworkSubscription"]["cancelled_at"];
+            ended_at?: components["schemas"]["NetworkSubscription"]["ended_at"];
             network_name: string;
             network_plan_key: string;
             network_plan_name: string;
@@ -4177,7 +4202,15 @@ export interface components {
             revision: string;
             groups: components["schemas"]["ProfileFieldGroupDefinition"][];
         };
-        FormDefinition: components["schemas"]["FormSummary"] & {
+        FormDefinition: {
+            id: components["schemas"]["FormSummary"]["id"];
+            name: components["schemas"]["FormSummary"]["name"];
+            view_count: components["schemas"]["FormSummary"]["view_count"];
+            status: components["schemas"]["FormSummary"]["status"];
+            submission_count: components["schemas"]["FormSummary"]["submission_count"];
+            created_at: components["schemas"]["FormSummary"]["created_at"];
+            updated_at: components["schemas"]["FormSummary"]["updated_at"];
+            revision: components["schemas"]["FormSummary"]["revision"];
             description: string;
             /**
              * Format: date-time
@@ -4203,7 +4236,7 @@ export interface components {
              * @description Allow signed-in members to save incomplete answers and resume for up to 30 days.
              * @default false
              */
-            save_and_continue: boolean;
+            save_and_continue?: boolean;
             /** @description Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected. */
             confirmation_message: string;
             confirmation?: components["schemas"]["FormConfirmation"];
@@ -4311,7 +4344,7 @@ export interface components {
              * @description Enable member draft saving and resuming. Disabled by default.
              * @default false
              */
-            save_and_continue: boolean;
+            save_and_continue?: boolean;
             /** @description Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected. */
             confirmation_message: string;
             confirmation?: components["schemas"]["FormConfirmation"];
@@ -4427,7 +4460,12 @@ export interface components {
             value_kind: "text" | "integer" | "decimal" | "boolean" | "timestamp" | "json";
             value: components["schemas"]["ProfileFieldValue"];
         };
-        FormSubmissionDetail: components["schemas"]["FormSubmissionSummary"] & {
+        FormSubmissionDetail: {
+            submission_key: components["schemas"]["FormSubmissionSummary"]["submission_key"];
+            submitted_by_user_id: components["schemas"]["FormSubmissionSummary"]["submitted_by_user_id"];
+            submitted_at: components["schemas"]["FormSubmissionSummary"]["submitted_at"];
+            answer_count: components["schemas"]["FormSubmissionSummary"]["answer_count"];
+            state: components["schemas"]["FormSubmissionSummary"]["state"];
             can_redact: boolean;
             answers: components["schemas"]["FormSubmissionAnswer"][];
         };
@@ -4657,9 +4695,9 @@ export interface components {
             name: string;
             slug: string;
             /** @default  */
-            description: string;
+            description?: string;
             /** @default 0 */
-            sort_order: number;
+            sort_order?: number;
         };
         UpdateAdminTerm: {
             revision: string;
@@ -5491,7 +5529,7 @@ export interface components {
              */
             endpoint_url?: string;
             /** @default 4000 */
-            timeout_ms: number;
+            timeout_ms?: number;
             credential?: string | null;
             revision: string;
         };
@@ -9098,6 +9136,7 @@ export interface operations {
                     "application/json": components["schemas"]["Post"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
@@ -9538,7 +9577,9 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     createAdminTerm: {
@@ -9564,8 +9605,10 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAdminTerm: {
@@ -9588,8 +9631,11 @@ export interface operations {
                     "application/json": components["schemas"]["AdminTerm"];
                 };
             };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     updateAdminTerm: {
@@ -9617,9 +9663,11 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     deleteAdminTerm: {
@@ -9643,9 +9691,11 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAdminEnvironment: {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,13 +20,13 @@ import {
   notificationWorkerStartupTimeoutMs,
   nodeDevelopmentStartupTimeoutMs,
   parseCommand,
-  parseEnv,
   productionBuildIntegrity,
   pruneProductionWebBuilds,
   productionWebBuildDirectory,
   productionWebStagingDirectory,
   requireConstrainedDatabaseEnvelope,
   resetDevelopmentBundlerCache,
+  removeProductionBuildForDevelopment,
   rotateLog,
   runtimeNodeEnvironment,
   siteApiReady,
@@ -37,24 +37,23 @@ import {
 import { resolveResourceProfile } from './resource-profile.mjs';
 import { webLaunchConfiguration } from '../web/scripts/run-web.mjs';
 import { writeBuildIntegrity } from './web-build-integrity.mjs';
-
-test('parseEnv reads values without exposing comments or quotes', () => {
-  assert.deepEqual(parseEnv('# ignored\nWEB_PORT=3000\nNAME="Alumni Commons"\nEMPTY=\n'), {
-    WEB_PORT: '3000',
-    NAME: 'Alumni Commons',
-    EMPTY: '',
-  });
-});
+import { acquireWebBuildLock } from './web-build-lock.mjs';
 
 test('parseCommand defaults to start and accepts the public commands', () => {
   assert.equal(parseCommand([]), 'start');
-  for (const command of ['start', 'dev', 'status', 'stop', 'logs', 'doctor']) {
+  for (const command of ['start', 'dev', 'status', 'stop', 'logs', 'doctor', 'help', 'extension', 'api-feature']) {
     assert.equal(parseCommand([command]), command);
   }
+  assert.equal(parseCommand(['--help']), 'help');
+  assert.equal(parseCommand(['-h']), 'help');
+  assert.equal(parseCommand(['extension', 'help']), 'extension');
+  assert.equal(parseCommand(['api-feature', 'create', '--root', 'example']), 'api-feature');
 });
 
 test('parseCommand rejects unknown commands', () => {
   assert.throws(() => parseCommand(['launch']), /Unknown command/u);
+  assert.throws(() => parseCommand(['start', '--unknown']), /takes no arguments/u);
+  assert.throws(() => parseCommand(['help', '--unknown']), /takes no arguments/u);
 });
 
 test('resource profile protects small development machines', () => {
@@ -104,6 +103,52 @@ test('development startup discards disposable Vite cache state', () => {
   } finally {
     rmSync(webRoot, { recursive: true, force: true });
   }
+});
+
+test('development cleanup removes verified production dist and preserves partial output, other bundles and active build ownership', () => {
+  const fixture = mkdtempSync(path.join(os.tmpdir(), 'platform-dev-build-'));
+  const webRoot = path.join(fixture, 'web');
+  const dist = path.join(webRoot, 'dist');
+  const environment = { PLATFORM_STATE_ROOT: path.join(fixture, 'state') };
+  try {
+    mkdirSync(path.join(dist, 'server'), { recursive: true });
+    mkdirSync(path.join(dist, 'client', '.vite'), { recursive: true });
+    mkdirSync(path.join(dist, 'client', 'assets'), { recursive: true });
+    writeFileSync(path.join(dist, 'client', '.vite', 'manifest.json'), JSON.stringify({
+      'index.html': { file: 'assets/required.js', isEntry: true },
+    }));
+    for (const file of ['index.mjs', 'isolated-plugin-worker.mjs', 'plugin-sql-policy.mjs', 'plugin-command-identity.mjs']) {
+      writeFileSync(path.join(dist, 'server', file), 'export {};');
+    }
+    assert.equal(removeProductionBuildForDevelopment(webRoot, environment), false);
+    assert.equal(existsSync(dist), true);
+    writeFileSync(path.join(dist, 'client', 'assets', 'required.js'), 'export {};');
+    writeBuildIntegrity(dist);
+    writeFileSync(path.join(webRoot, 'preserved.txt'), 'source');
+    const lock = acquireWebBuildLock({ environment });
+    try { assert.throws(() => removeProductionBuildForDevelopment(webRoot, environment), /already running/u); }
+    finally { lock.release(); }
+    assert.equal(productionBuildIntegrity(dist), true);
+    assert.equal(removeProductionBuildForDevelopment(webRoot, environment), true);
+    assert.equal(existsSync(dist), false);
+    assert.equal(readFileSync(path.join(webRoot, 'preserved.txt'), 'utf8'), 'source');
+    assert.equal(removeProductionBuildForDevelopment(webRoot, environment), false);
+  } finally { rmSync(fixture, { recursive: true, force: true }); }
+});
+
+test('development cleanup refuses a dist filesystem alias without removing its target', () => {
+  const fixture = mkdtempSync(path.join(os.tmpdir(), 'platform-dev-alias-'));
+  const webRoot = path.join(fixture, 'web');
+  const outside = path.join(fixture, 'outside');
+  try {
+    mkdirSync(webRoot);
+    mkdirSync(outside);
+    writeFileSync(path.join(outside, 'protected.txt'), 'preserve');
+    symlinkSync(outside, path.join(webRoot, 'dist'), process.platform === 'win32' ? 'junction' : 'dir');
+    assert.equal(removeProductionBuildForDevelopment(webRoot, { PLATFORM_STATE_ROOT: path.join(fixture, 'state') }), false);
+    assert.equal(readFileSync(path.join(outside, 'protected.txt'), 'utf8'), 'preserve');
+    assert.equal(existsSync(path.join(webRoot, 'dist')), true);
+  } finally { rmSync(fixture, { recursive: true, force: true }); }
 });
 
 test('one ephemeral development authentication secret is shared by the development runtime', () => {

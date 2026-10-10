@@ -1,4 +1,6 @@
 import type { PoolClient } from 'pg';
+import type { TransactionContext } from '../../database/pool.ts';
+import { requireTaxonomyCapability } from './taxonomy-policy.ts';
 import type {
   AdminTerm,
   CreateAdminTermInput,
@@ -41,6 +43,7 @@ import {
   InvalidPostTypeCatalogError,
 } from './errors.ts';
 import {
+  isPositiveContentId as positiveId,
   normalizeAssignment,
   normalizeCreatePost,
   normalizeCreateTerm,
@@ -106,7 +109,7 @@ export class DefaultAdminPostService implements AdminPostService {
   async get(tenant: TenantContext, actor: RoleActor, postId: string): Promise<AdminPostPage['items'][number]> {
     if (!/^[1-9][0-9]*$/u.test(postId)) throw new InvalidAdminContentInputError();
     const type = await this.repository.type(tenant, postId);
-    if (!type) throw new InvalidAdminContentInputError();
+    if (!type) throw new AdminContentNotFoundError();
     const definition = await this.definition(tenant, type);
     const access = await this.access(tenant, actor, definition.capability_key, false);
     if (!access.readOwn && !access.readOthers) throw new AdminContentForbiddenError();
@@ -445,34 +448,30 @@ export class DefaultAdminTermService {
     this.hooks = hooks;
   }
 
-  async list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput): Promise<AdminTermPage> {
+  async list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput, context?: TransactionContext): Promise<AdminTermPage> {
+    const scope = this.requesterContext(tenant, actor, context);
     if (!['category', 'tag'].includes(input.taxonomy)) throw new InvalidAdminContentInputError();
     await this.requireActiveLocale(tenant, input.locale);
-    const allowed = await this.roles.allowed(
-      actor,
-      SITE_SCOPE(tenant),
-      'core.taxonomy',
-      'view',
-    );
-    if (!allowed) throw new AdminContentForbiddenError();
-    const result = await this.repository.list(tenant, input);
+    await requireTaxonomyCapability(this.roles, tenant, actor, 'view', scope);
+    const result = await this.repository.list(tenant, input, scope, (client) => requireTaxonomyCapability(this.roles, tenant, actor, 'view', scope, client));
     return this.hooks ? this.hooks.applyFilters('core.admin.terms.list', result, tenant, actor, input) : result;
   }
 
-  async get(tenant: TenantContext, actor: RoleActor, termId: string): Promise<AdminTermPage['items'][number]> {
-    if (!/^[1-9][0-9]*$/u.test(termId)) throw new InvalidAdminContentInputError();
-    const allowed = await this.roles.allowed(actor, SITE_SCOPE(tenant), 'core.taxonomy', 'view');
-    if (!allowed) throw new AdminContentForbiddenError();
-    const value = await this.repository.get(tenant, termId);
-    if (!value) throw new InvalidAdminContentInputError();
+  async get(tenant: TenantContext, actor: RoleActor, termId: string, context?: TransactionContext): Promise<AdminTermPage['items'][number]> {
+    if (!positiveId(termId)) throw new InvalidAdminContentInputError();
+    const scope = this.requesterContext(tenant, actor, context);
+    await requireTaxonomyCapability(this.roles, tenant, actor, 'view', scope);
+    const value = await this.repository.get(tenant, termId, scope, (client) => requireTaxonomyCapability(this.roles, tenant, actor, 'view', scope, client));
+    if (!value) throw new AdminContentNotFoundError();
     return value;
   }
 
-  async create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput): Promise<AdminTerm> {
+  async create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput, context?: TransactionContext): Promise<AdminTerm> {
+    const scope = this.requesterContext(tenant, actor, context);
     const normalized = normalizeCreateTerm(input);
     await this.requireActiveLocale(tenant, normalized.locale);
-    await this.requireManage(tenant, actor);
-    const result = await this.termMutationRepository().create(tenant, normalized);
+    await requireTaxonomyCapability(this.roles, tenant, actor, 'manage', scope);
+    const result = await this.termMutationRepository().create(tenant, normalized, scope, (client) => requireTaxonomyCapability(this.roles, tenant, actor, 'manage', scope, client));
     await runPostCommitAction(() => this.hooks?.doAction('core.taxonomy.created', tenant, actor, result));
     return result;
   }
@@ -482,17 +481,20 @@ export class DefaultAdminTermService {
     actor: RoleActor,
     termId: string,
     input: UpdateAdminTermInput,
+    context?: TransactionContext,
   ): Promise<AdminTerm> {
     if (!positiveId(termId)) throw new InvalidAdminContentInputError();
+    const scope = this.requesterContext(tenant, actor, context);
+    await requireTaxonomyCapability(this.roles, tenant, actor, 'manage', scope);
     const repository = this.termMutationRepository();
-    const current = await repository.getForMutation(tenant, termId);
+    const authorize = (client: PoolClient) => requireTaxonomyCapability(this.roles, tenant, actor, 'manage', scope, client);
+    const current = await repository.getForMutation(tenant, termId, scope, authorize);
     if (!current) throw new AdminContentNotFoundError();
     const normalized = normalizeUpdateTerm(input);
     if (current.taxonomy === 'tag' && normalized.parent_term_id !== null) {
       throw new InvalidAdminContentInputError();
     }
-    await this.requireManage(tenant, actor);
-    const result = await repository.update(tenant, termId, normalized);
+    const result = await repository.update(tenant, termId, normalized, scope, authorize);
     await runPostCommitAction(() => this.hooks?.doAction('core.taxonomy.updated', tenant, actor, result));
     return result;
   }
@@ -502,17 +504,22 @@ export class DefaultAdminTermService {
     actor: RoleActor,
     termId: string,
     expectedRevision: string,
+    context?: TransactionContext,
   ): Promise<void> {
     if (!positiveId(termId) || !revision(expectedRevision)) throw new InvalidAdminContentInputError();
-    await this.requireManage(tenant, actor);
-    await this.termMutationRepository().delete(tenant, termId, expectedRevision);
+    const scope = this.requesterContext(tenant, actor, context);
+    await requireTaxonomyCapability(this.roles, tenant, actor, 'manage', scope);
+    await this.termMutationRepository().delete(tenant, termId, expectedRevision, scope, (client) => requireTaxonomyCapability(this.roles, tenant, actor, 'manage', scope, client));
     await runPostCommitAction(() => this.hooks?.doAction('core.taxonomy.deleted', tenant, actor, termId));
   }
 
-  private async requireManage(tenant: TenantContext, actor: RoleActor): Promise<void> {
-    if (!await this.roles.allowed(actor, SITE_SCOPE(tenant), 'core.taxonomy', 'manage')) {
-      throw new AdminContentForbiddenError();
-    }
+  private requesterContext(tenant: TenantContext, actor: RoleActor, context?: TransactionContext): TransactionContext {
+    if (actor.networkId !== undefined && actor.networkId !== tenant.network_id) throw new AdminContentForbiddenError();
+    if (context && (context.networkId !== tenant.network_id || context.siteId !== tenant.site_id || context.userId !== actor.userId)) throw new AdminContentForbiddenError();
+    context?.assertActive?.(); context?.signal?.throwIfAborted();
+    return { networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId,
+      platformAdmin: actor.platformAdmin, networkAdmin: actor.networkAdmin, siteAdmin: false,
+      ...(context?.signal ? { signal: context.signal } : {}), ...(context?.assertActive ? { assertActive: context.assertActive } : {}) };
   }
 
   private async requireActiveLocale(tenant: TenantContext, locale: string): Promise<void> {
@@ -536,10 +543,6 @@ export class DefaultAdminTermService {
 
 function postTypeKey(value: string): boolean {
   return /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u.test(value) && value.length <= 60;
-}
-
-function positiveId(value: string): boolean {
-  return /^[1-9][0-9]*$/u.test(value);
 }
 
 function revision(value: string): boolean {

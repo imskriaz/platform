@@ -71,6 +71,13 @@ pnpm extension inspect --family language --archive languages/acme-bn/dist/acme-b
 `inspect` parses POT, PO, and MO and cross-checks message identities, plural
 forms, locale metadata, and translations before installation.
 
+Generated catalog packages include `test`, `generate:gettext` and
+`check:gettext` scripts using the owning compiler. `--source-only true` creates
+an authoring identity with checks, without a distributable catalog or packaging
+script. Creation supports `--dry-run true` and the shared
+[scaffold recovery workflow](19-PLUGIN_DEVELOPMENT.md#developer-tools). Use
+`PLATFORM_REPOSITORY_ROOT` after moving the originating checkout.
+
 ## Message design and coverage
 
 Use stable source messages and `msgctxt` where identical English text has different meaning. Preserve placeholders exactly. Provide every plural form required by the catalog `Plural-Forms` header. Translate user-facing labels, descriptions, navigation, notices, validation/recovery text, and accessibility names; do not translate keys, capabilities, URLs, diagnostic codes, or opaque configuration.

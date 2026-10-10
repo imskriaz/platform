@@ -1,10 +1,12 @@
 import { BlockList, isIP } from 'node:net';
 import { LIVE_CONTENT_DEFAULTS, LIVE_CONTENT_BOUNDS } from '@platform/extensions/live-events';
+import { diagnosticConfiguration, requestLifetimeConfiguration, type DiagnosticConfiguration } from '@platform/api';
 
 export type WebConfiguration = Readonly<{
   host: string; port: number; requestTimeoutMs: number; shutdownTimeoutMs: number;
   maxRequests: number; maxApiOperations: number; maxBodyBytes: number; maxBufferedBodyBytes: number; maxHtmlBytes: number; maxContextBytes: number;
   trustedProxies: readonly string[];
+  diagnostics: DiagnosticConfiguration;
 }>;
 
 function integer(environment: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
@@ -31,7 +33,7 @@ export function webConfiguration(environment: NodeJS.ProcessEnv = process.env): 
   return Object.freeze({
     host: environment.WEB_HOST ?? '127.0.0.1',
     port: integer(environment, 'WEB_PORT', 3000, 1, 65535),
-    requestTimeoutMs: integer(environment, 'WEB_REQUEST_TIMEOUT_MS', 30_000, 1000, 120_000),
+    requestTimeoutMs: requestLifetimeConfiguration(environment).timeoutMs,
     shutdownTimeoutMs: integer(environment, 'WEB_SHUTDOWN_TIMEOUT_MS', 30_000, 1000, 120_000),
     maxRequests: integer(environment, 'WEB_MAX_REQUESTS', 256, 1, 4096),
     maxApiOperations: integer(environment, 'WEB_MAX_API_OPERATIONS', 256, 1, 4096),
@@ -40,6 +42,7 @@ export function webConfiguration(environment: NodeJS.ProcessEnv = process.env): 
     maxHtmlBytes: integer(environment, 'WEB_MAX_HTML_BYTES', 4 * 1024 * 1024, 65536, 16 * 1024 * 1024),
     maxContextBytes: integer(environment, 'WEB_MAX_CONTEXT_BYTES', 64 * 1024, 1024, 256 * 1024),
     trustedProxies: Object.freeze(trustedProxies),
+    diagnostics: diagnosticConfiguration(environment),
   });
 }
 

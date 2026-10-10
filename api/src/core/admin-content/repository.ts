@@ -12,7 +12,7 @@ import type {
   UpdatePostInput,
 } from '@platform/api-client';
 import type { PoolClient } from 'pg';
-import { withTransaction } from '../../database/pool.ts';
+import { withTransaction, assertTransactionContext, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type {
   AdminPostAccess,
@@ -667,8 +667,12 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
   private readonly runTransaction: AdminTransactionRunner;
   constructor(runTransaction: AdminTransactionRunner = withTransaction) { this.runTransaction = runTransaction; }
 
-  async list(tenant: TenantContext, input: AdminTermListInput): Promise<AdminTermPage> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async list(tenant: TenantContext, input: AdminTermListInput, context: TransactionContext, authorize: (client: PoolClient) => Promise<void>): Promise<AdminTermPage> {
+    assertTermTransaction(tenant, context);
+    return this.runTransaction(context, async (client) => {
+      await authorize(client);
+      context.assertActive?.();
+      context.signal?.throwIfAborted();
       const search = `%${escapeLike(input.search ?? '')}%`;
       const args = [tenant.network_id, input.taxonomy, input.locale, input.status ?? '', input.search ?? '', search];
       const where = `term.taxonomy=$2 AND (
@@ -714,8 +718,12 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
     });
   }
 
-  async get(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async get(tenant: TenantContext, termId: string, context: TransactionContext, authorize: (client: PoolClient) => Promise<void>): Promise<AdminTerm | undefined> {
+    assertTermTransaction(tenant, context);
+    return this.runTransaction(context, async (client) => {
+      await authorize(client);
+      context.assertActive?.();
+      context.signal?.throwIfAborted();
       const result = await client.query<TermRow>(`
         SELECT ${TERM_COLUMNS}
         FROM effective_network_terms($1::BIGINT) AS effective
@@ -727,8 +735,12 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
     });
   }
 
-  async create(tenant: TenantContext, input: TermMutationInput): Promise<AdminTerm> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async create(tenant: TenantContext, input: TermMutationInput, context: TransactionContext, authorize: (client: PoolClient) => Promise<void>): Promise<AdminTerm> {
+    assertTermTransaction(tenant, context);
+    return this.runTransaction(context, async (client) => {
+      await authorize(client);
+      context.assertActive?.();
+      context.signal?.throwIfAborted();
       const translationGroupId = await resolveTermTranslationGroup(client, tenant.network_id, input.taxonomy, input.locale, input.translation_term_id ?? null);
       const parentTermId = input.parent_term_id === null
         ? null
@@ -750,8 +762,12 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
     });
   }
 
-  async getForMutation(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async getForMutation(tenant: TenantContext, termId: string, context: TransactionContext, authorize: (client: PoolClient) => Promise<void>): Promise<AdminTerm | undefined> {
+    assertTermTransaction(tenant, context);
+    return this.runTransaction(context, async (client) => {
+      await authorize(client);
+      context.assertActive?.();
+      context.signal?.throwIfAborted();
       const result = await client.query<TermRow>(`
         SELECT ${TERM_COLUMNS}
         FROM term
@@ -762,8 +778,12 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
     });
   }
 
-  async update(tenant: TenantContext, termId: string, input: TermUpdateMutationInput): Promise<AdminTerm> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async update(tenant: TenantContext, termId: string, input: TermUpdateMutationInput, context: TransactionContext, authorize: (client: PoolClient) => Promise<void>): Promise<AdminTerm> {
+    assertTermTransaction(tenant, context);
+    return this.runTransaction(context, async (client) => {
+      await authorize(client);
+      context.assertActive?.();
+      context.signal?.throwIfAborted();
       const current = await readTermForUpdate(client, tenant, termId);
       if (!current) throw new AdminContentNotFoundError();
       if (current.revision !== input.revision) throw new AdminContentConflictError();
@@ -789,8 +809,12 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
     });
   }
 
-  async delete(tenant: TenantContext, termId: string, expectedRevision: string): Promise<void> {
-    await this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async delete(tenant: TenantContext, termId: string, expectedRevision: string, context: TransactionContext, authorize: (client: PoolClient) => Promise<void>): Promise<void> {
+    assertTermTransaction(tenant, context);
+    await this.runTransaction(context, async (client) => {
+      await authorize(client);
+      context.assertActive?.();
+      context.signal?.throwIfAborted();
       const current = await readTermForUpdate(client, tenant, termId);
       if (!current) throw new AdminContentNotFoundError();
       if (current.revision !== expectedRevision) throw new AdminContentConflictError();
@@ -1534,4 +1558,11 @@ function databaseErrorCode(error: unknown): string | undefined {
   return typeof error === 'object' && error !== null && 'code' in error
     ? String(error.code)
     : undefined;
+}
+
+function assertTermTransaction(tenant: TenantContext, context: TransactionContext): void {
+  assertTransactionContext(context);
+  if (context.networkId !== tenant.network_id || context.siteId !== tenant.site_id || !context.userId) throw new Error('Taxonomy requester scope is invalid.');
+  context.assertActive?.();
+  context.signal?.throwIfAborted();
 }

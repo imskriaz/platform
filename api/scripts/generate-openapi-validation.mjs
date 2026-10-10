@@ -1,0 +1,167 @@
+import { readFile, writeFile, rename, rm, lstat, open } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Worker, isMainThread, workerData } from 'node:worker_threads';
+import { load } from 'js-yaml';
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
+import standaloneCode from 'ajv/dist/standalone/index.js';
+import { build } from 'esbuild';
+
+const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sourcePath = path.join(apiRoot, 'openapi/openapi.yaml');
+const targetPath = path.resolve(apiRoot, '../core/api-client/src/generated/validators.ts');
+export const validationOperationIds = Object.freeze([
+  'listAdminTerms', 'getAdminTerm', 'createAdminTerm', 'updateAdminTerm', 'deleteAdminTerm',
+]);
+export const MAX_VALIDATOR_ARTIFACT_BYTES = 128 * 1024;
+export const MAX_SCHEMA_SOURCE_BYTES = 2 * 1024 * 1024;
+export const MAX_SCHEMA_NODES = 100_000;
+export const MAX_SCHEMA_EXPANSION_BYTES = 8 * 1024 * 1024;
+
+export async function readValidationSource(filename, maximumBytes = MAX_SCHEMA_SOURCE_BYTES, filesystem = { lstat, open }) {
+  if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1 || maximumBytes > MAX_SCHEMA_SOURCE_BYTES) throw new Error('Validation file byte limit is invalid.');
+  const before = await filesystem.lstat(filename);
+  if (!before.isFile() || before.isSymbolicLink() || before.size > maximumBytes) throw new Error('Validation input must be a regular file within its byte limit.');
+  const sameFile = (stat) => stat.isFile() && stat.dev === before.dev && stat.ino === before.ino
+    && stat.size === before.size && stat.mtimeMs === before.mtimeMs && stat.ctimeMs === before.ctimeMs;
+  const handle = await filesystem.open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    if (!sameFile(await handle.stat())) throw new Error('OpenAPI source changed before reading.');
+    const content = Buffer.alloc(before.size + 1);
+    let bytes = 0;
+    while (bytes < content.length) {
+      const { bytesRead } = await handle.read(content, bytes, content.length - bytes, bytes);
+      if (!bytesRead) break;
+      bytes += bytesRead;
+    }
+    if (bytes !== before.size || !sameFile(await handle.stat()) || !sameFile(await filesystem.lstat(filename))) throw new Error('OpenAPI source changed while reading.');
+    return new TextDecoder('utf-8', { fatal: true }).decode(content.subarray(0, bytes));
+  } finally { await handle.close(); }
+}
+
+export function operationValidationSchemas(document) {
+  if (!document || document.openapi !== '3.1.0') throw new Error('Validation requires canonical OpenAPI 3.1.0.');
+  const resolve = (value) => {
+    if (!value?.$ref) return value;
+    if (!value.$ref.startsWith('#/')) throw new Error('Only local OpenAPI references are supported.');
+    const resolved = value.$ref.slice(2).split('/').reduce((current, key) => current?.[key.replaceAll('~1', '/').replaceAll('~0', '~')], document);
+    if (!resolved) throw new Error(`Unresolved OpenAPI reference ${value.$ref}.`);
+    return resolved;
+  };
+  const schemas = {};
+  const operations = {};
+  const referenced = new Set();
+  let schemaNodes = 0;
+  let expansionBytes = 0;
+  const convert = (value, depth = 0) => {
+    if (++schemaNodes > MAX_SCHEMA_NODES) throw new Error('OpenAPI schema expansion exceeds 100000 nodes.');
+    expansionBytes += typeof value === 'string' ? value.length * 3 + 8 : 8;
+    if (expansionBytes > MAX_SCHEMA_EXPANSION_BYTES) throw new Error('OpenAPI schema expansion exceeds 8 MiB.');
+    if (depth > 64) throw new Error('OpenAPI schema depth exceeds 64.');
+    if (Array.isArray(value)) {
+      if (value.length > MAX_SCHEMA_NODES - schemaNodes) throw new Error('OpenAPI schema expansion exceeds 100000 nodes.');
+      return value.map((item) => convert(item, depth + 1));
+    }
+    if (!value || typeof value !== 'object') return value;
+    if ('nullable' in value && typeof value.nullable === 'boolean') throw new Error('OpenAPI 3.1 schemas must use a null type, never nullable.');
+    const result = {};
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue;
+      const item = value[key];
+      expansionBytes += key.length * 3 + 4;
+      if (expansionBytes > MAX_SCHEMA_EXPANSION_BYTES) throw new Error('OpenAPI schema expansion exceeds 8 MiB.');
+      if (key === '$ref') {
+        resolve(value);
+        if (!item.startsWith('#/components/schemas/')) throw new Error('Schema references must target canonical components/schemas.');
+        referenced.add(item.split('/')[3]);
+        result.$ref = item.replace('#/components/schemas/', '#/$defs/');
+      } else result[key] = convert(item, depth + 1);
+    }
+    return result;
+  };
+  for (const [routePath, pathItem] of Object.entries(document.paths)) {
+    for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+      const operation = pathItem[method];
+      if (!operation || !validationOperationIds.includes(operation.operationId)) continue;
+      const id = operation.operationId;
+      if (operations[id]) throw new Error(`Duplicate operation ${id}.`);
+      const properties = {};
+      const parameters = {};
+      if ((pathItem.parameters?.length ?? 0) + (operation.parameters?.length ?? 0) > 32) throw new Error('Operation parameter count exceeds 32.');
+      for (const location of ['path', 'query']) {
+        const entries = [...(pathItem.parameters ?? []), ...(operation.parameters ?? [])].map(resolve).filter((parameter) => parameter.in === location);
+        if (entries.length > 32) throw new Error('Operation parameter count exceeds 32.');
+        properties[location] = { type: 'object', additionalProperties: false, required: entries.filter((parameter) => parameter.required).map((parameter) => parameter.name), properties: Object.fromEntries(entries.map((parameter) => [parameter.name, convert(parameter.schema)])) };
+        parameters[location] = Object.fromEntries(entries.map((parameter) => [parameter.name, resolve(parameter.schema)]));
+      }
+      const body = resolve(operation.requestBody);
+      if (body) properties.body = convert(body.content?.['application/json']?.schema ?? (() => { throw new Error('Migrated bodies require JSON schemas.'); })());
+      const requestName = `${id}_request`;
+      schemas[requestName] = { type: 'object', additionalProperties: false, required: ['path', 'query', ...(body?.required ? ['body'] : [])], properties };
+      const responses = {};
+      for (const [status, response] of Object.entries(operation.responses)) {
+        const schema = resolve(response).content?.['application/json']?.schema;
+        if (schema) {
+          const name = schema.$ref?.startsWith('#/components/schemas/') ? `response_${schema.$ref.split('/').at(-1)}` : `${id}_response_${status}`;
+          schemas[name] = convert(schema);
+          responses[status] = name;
+        } else if (status === '204') responses[status] = null;
+        else throw new Error(`Missing JSON response schema for ${id}/${status}.`);
+      }
+      operations[id] = { method: method.toUpperCase(), path: routePath, request: requestName, responses, query: parameters.query };
+    }
+  }
+  if (validationOperationIds.some((id) => !operations[id])) throw new Error('A migrated operation is missing from OpenAPI.');
+  const definitions = {};
+  for (const name of referenced) {
+    if (Object.keys(definitions).length >= 128) throw new Error('Schema compilation exceeds 128 definitions.');
+    definitions[name] = convert(resolve({ $ref: `#/components/schemas/${name}` }));
+  }
+  return { schemas, operations, definitions };
+}
+
+export async function generateValidationArtifact(document) {
+  const { schemas, operations, definitions } = operationValidationSchemas(document);
+  const ajv = new Ajv2020({ strict: true, allErrors: false, ownProperties: true, coerceTypes: false, useDefaults: false, removeAdditional: false, inlineRefs: false, code: { source: true, esm: true }, validateFormats: true });
+  addFormats(ajv);
+  ajv.addSchema({ $id: 'urn:platform:validation', $defs: { ...definitions, ...schemas } });
+  const exports = Object.fromEntries(Object.keys(schemas).map((name) => [name, `urn:platform:validation#/$defs/${name}`]));
+  const source = standaloneCode(ajv, exports) + `\nexport const validationOperations = ${JSON.stringify(operations)};\n`;
+  const result = await build({ stdin: { contents: source, resolveDir: apiRoot, sourcefile: 'compiled-openapi-validation.js' }, bundle: true, platform: 'browser', format: 'esm', target: 'es2022', write: false, minify: true, legalComments: 'inline', metafile: true });
+  if (Object.values(result.metafile.outputs).some((output) => output.imports.length)) throw new Error('Standalone browser validators must have no external runtime imports.');
+  const notices = await Promise.all(['ajv', 'ajv-formats'].map(async (name) => {
+    const manifestPath = fileURLToPath(import.meta.resolve(`${name}/package.json`));
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    return `${name} ${manifest.version} (bundled runtime helpers)\n${await readFile(path.join(path.dirname(manifestPath), 'LICENSE'), 'utf8')}`;
+  }));
+  const artifact = '// @ts-nocheck\n// Generated from api/openapi/openapi.yaml; run api/scripts/generate-openapi-validation.mjs.\n/*!\n' + notices.join('\n') + '*/\n' + result.outputFiles[0].text;
+  if (Buffer.byteLength(artifact) > MAX_VALIDATOR_ARTIFACT_BYTES) throw new Error('Compiled validator artifact exceeds 128 KiB.');
+  return artifact;
+}
+
+async function generate(check) {
+  const source = await readValidationSource(sourcePath);
+  const artifact = await generateValidationArtifact(load(source));
+  if (check) {
+    if (await readValidationSource(targetPath, MAX_VALIDATOR_ARTIFACT_BYTES) !== artifact) throw new Error('Generated OpenAPI validation is stale; run generate:validation.');
+    return;
+  }
+  const temporaryPath = `${targetPath}.${process.pid}.tmp`;
+  try {
+    await writeFile(temporaryPath, artifact, { flag: 'wx' });
+    await rename(temporaryPath, targetPath);
+  } finally { await rm(temporaryPath, { force: true }); }
+}
+
+if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  if (isMainThread) {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { check: process.argv.includes('--check') }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+    const timer = setTimeout(() => { void worker.terminate(); console.error('OpenAPI validation generation exceeded 15 seconds.'); process.exitCode = 1; }, 15_000);
+    worker.once('error', (error) => { console.error(error.message); process.exitCode = 1; });
+    worker.once('exit', (code) => { clearTimeout(timer); if (code) process.exitCode = 1; });
+  } else {
+    await generate(workerData.check);
+  }
+}

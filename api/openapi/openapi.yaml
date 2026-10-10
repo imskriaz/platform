@@ -1676,6 +1676,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Post'}
+        '400': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
     put:
@@ -1942,7 +1943,7 @@ paths:
           schema: {type: string, maxLength: 100}
         - name: limit
           in: query
-          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
         - {$ref: '#/components/parameters/Offset'}
       responses:
         '200':
@@ -1951,7 +1952,9 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AdminTermPage'}
         '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
     post:
       operationId: createAdminTerm
       security: [{sessionCookie: []}, {bearerAuth: []}]
@@ -1967,14 +1970,16 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AdminTerm'}
         '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
   /admin/terms/{termId}:
     parameters:
       - name: termId
         in: path
         required: true
-        schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}
     get:
       operationId: getAdminTerm
       security: [{sessionCookie: []}, {bearerAuth: []}]
@@ -1984,7 +1989,10 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AdminTerm'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
     put:
       operationId: updateAdminTerm
@@ -2001,7 +2009,9 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AdminTerm'}
         '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
     delete:
@@ -2015,7 +2025,9 @@ paths:
       responses:
         '204': {description: Category or tag deleted.}
         '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
   /admin/environment:
@@ -3991,14 +4003,28 @@ components:
         duration_ms: {type: integer, minimum: 0, maximum: 600000}
         created_at: {type: string, format: date-time}
     BackgroundTaskDetail:
-      allOf:
-        - {$ref: '#/components/schemas/BackgroundTaskSummary'}
-        - type: object
-          required: [payload, attempts]
-          properties:
-            payload: {type: object, additionalProperties: true}
-            deduplication_key: {type: string, maxLength: 200}
-            attempts: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/BackgroundTaskAttempt'}}
+      type: object
+      additionalProperties: false
+      required: [id, task_type, queue_key, priority, status, attempt_count, max_attempts, available_at, created_at, updated_at, payload, attempts]
+      properties:
+        id: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/id'}
+        task_type: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/task_type'}
+        queue_key: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/queue_key'}
+        network_id: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/network_id'}
+        site_id: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/site_id'}
+        priority: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/priority'}
+        status: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/status'}
+        attempt_count: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/attempt_count'}
+        max_attempts: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/max_attempts'}
+        available_at: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/available_at'}
+        lease_expires_at: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/lease_expires_at'}
+        last_error_code: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/last_error_code'}
+        created_at: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/created_at'}
+        updated_at: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/updated_at'}
+        completed_at: {$ref: '#/components/schemas/BackgroundTaskSummary/properties/completed_at'}
+        payload: {type: object, additionalProperties: true}
+        deduplication_key: {type: string, maxLength: 200}
+        attempts: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/BackgroundTaskAttempt'}}
     BackgroundTaskPage:
       type: object
       additionalProperties: false
@@ -4159,8 +4185,8 @@ components:
           additionalProperties: false
           required: [code, message]
           properties:
-            code: {type: string}
-            message: {type: string}
+            code: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$'}
+            message: {type: string, minLength: 1, maxLength: 500}
     ExtensionUpdatePolicyInput:
       type: object
       additionalProperties: false
@@ -4588,17 +4614,26 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/UserMembershipSummary'}}
         page: {$ref: '#/components/schemas/PageInfo'}
     NetworkSubscriptionSummary:
-      allOf:
-        - {$ref: '#/components/schemas/NetworkSubscription'}
-        - type: object
-          required: [network_name, network_plan_key, network_plan_name, site_count, user_count, revision]
-          properties:
-            network_name: {type: string}
-            network_plan_key: {type: string}
-            network_plan_name: {type: string}
-            site_count: {type: integer, minimum: 0}
-            user_count: {type: integer, minimum: 0}
-            revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+      type: object
+      additionalProperties: false
+      required: [id, network_id, network_plan_id, status, started_at, current_period_start, cancel_at_period_end, network_name, network_plan_key, network_plan_name, site_count, user_count, revision]
+      properties:
+        id: {$ref: '#/components/schemas/NetworkSubscription/properties/id'}
+        network_id: {$ref: '#/components/schemas/NetworkSubscription/properties/network_id'}
+        network_plan_id: {$ref: '#/components/schemas/NetworkSubscription/properties/network_plan_id'}
+        status: {$ref: '#/components/schemas/NetworkSubscription/properties/status'}
+        started_at: {$ref: '#/components/schemas/NetworkSubscription/properties/started_at'}
+        current_period_start: {$ref: '#/components/schemas/NetworkSubscription/properties/current_period_start'}
+        current_period_end: {$ref: '#/components/schemas/NetworkSubscription/properties/current_period_end'}
+        cancel_at_period_end: {$ref: '#/components/schemas/NetworkSubscription/properties/cancel_at_period_end'}
+        cancelled_at: {$ref: '#/components/schemas/NetworkSubscription/properties/cancelled_at'}
+        ended_at: {$ref: '#/components/schemas/NetworkSubscription/properties/ended_at'}
+        network_name: {type: string}
+        network_plan_key: {type: string}
+        network_plan_name: {type: string}
+        site_count: {type: integer, minimum: 0}
+        user_count: {type: integer, minimum: 0}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     NetworkSubscriptionPage:
       type: object
       additionalProperties: false
@@ -5354,35 +5389,42 @@ components:
           maxItems: 100
           items: {$ref: '#/components/schemas/ProfileFieldGroupDefinition'}
     FormDefinition:
-      allOf:
-        - {$ref: '#/components/schemas/FormSummary'}
-        - type: object
-          required: [description, submit_label, confirmation_message, schema, opens_at, closes_at, response_limit, retention_days]
-          properties:
-            description: {type: string, maxLength: 4000}
-            opens_at: {type: string, format: date-time, nullable: true, description: 'Inclusive opening instant, canonical UTC.'}
-            closes_at: {type: string, format: date-time, nullable: true, description: 'Exclusive closing instant, canonical UTC.'}
-            response_limit: {type: integer, nullable: true, minimum: 1, maximum: 1000000, description: 'Total accepted responses across all members; null is unlimited.'}
-            retention_days: {type: integer, nullable: true, minimum: 1, maximum: 3650, description: 'Retain response answers for this many days; null disables scheduled expiry.'}
-            availability: {type: string, enum: [open, not_open, closed, limit_reached], readOnly: true, description: 'Current public response admission reason; receipt recovery remains available.'}
-            submit_label: {type: string, minLength: 1, maxLength: 120}
-            save_and_continue: {type: boolean, default: false, description: 'Allow signed-in members to save incomplete answers and resume for up to 30 days.'}
-            confirmation_message:
-              type: string
-              minLength: 1
-              maxLength: 4000
-              description: 'Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected.'
-            confirmation: {$ref: '#/components/schemas/FormConfirmation'}
-            confirmations:
-              type: array
-              maxItems: 20
-              items: {$ref: '#/components/schemas/FormConfirmationRule'}
-            notifications:
-              type: array
-              maxItems: 20
-              items: {$ref: '#/components/schemas/FormNotification'}
-            spam_protection: {$ref: '#/components/schemas/FormSpamProtection'}
-            schema: {$ref: '#/components/schemas/FormFieldSchema'}
+      type: object
+      additionalProperties: false
+      required: [id, name, view_count, status, submission_count, created_at, updated_at, revision, description, submit_label, confirmation_message, schema, opens_at, closes_at, response_limit, retention_days]
+      properties:
+        id: {$ref: '#/components/schemas/FormSummary/properties/id'}
+        name: {$ref: '#/components/schemas/FormSummary/properties/name'}
+        view_count: {$ref: '#/components/schemas/FormSummary/properties/view_count'}
+        status: {$ref: '#/components/schemas/FormSummary/properties/status'}
+        submission_count: {$ref: '#/components/schemas/FormSummary/properties/submission_count'}
+        created_at: {$ref: '#/components/schemas/FormSummary/properties/created_at'}
+        updated_at: {$ref: '#/components/schemas/FormSummary/properties/updated_at'}
+        revision: {$ref: '#/components/schemas/FormSummary/properties/revision'}
+        description: {type: string, maxLength: 4000}
+        opens_at: {type: [string, 'null'], format: date-time, description: 'Inclusive opening instant, canonical UTC.'}
+        closes_at: {type: [string, 'null'], format: date-time, description: 'Exclusive closing instant, canonical UTC.'}
+        response_limit: {type: [integer, 'null'], minimum: 1, maximum: 1000000, description: 'Total accepted responses across all members; null is unlimited.'}
+        retention_days: {type: [integer, 'null'], minimum: 1, maximum: 3650, description: 'Retain response answers for this many days; null disables scheduled expiry.'}
+        availability: {type: string, enum: [open, not_open, closed, limit_reached], readOnly: true, description: 'Current public response admission reason; receipt recovery remains available.'}
+        submit_label: {type: string, minLength: 1, maxLength: 120}
+        save_and_continue: {type: boolean, default: false, description: 'Allow signed-in members to save incomplete answers and resume for up to 30 days.'}
+        confirmation_message:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: 'Plain text template; accepts {{ form.name }}, {{ form.id }}, and {{ field("field-key") }}. Unknown or removed field references are rejected.'
+        confirmation: {$ref: '#/components/schemas/FormConfirmation'}
+        confirmations:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/FormConfirmationRule'}
+        notifications:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/FormNotification'}
+        spam_protection: {$ref: '#/components/schemas/FormSpamProtection'}
+        schema: {$ref: '#/components/schemas/FormFieldSchema'}
     FormSpamProtection:
       type: object
       additionalProperties: false
@@ -5532,10 +5574,10 @@ components:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         name: {type: string, minLength: 1, maxLength: 200}
         status: {$ref: '#/components/schemas/FormStatus'}
-        opens_at: {type: string, format: date-time, nullable: true}
-        closes_at: {type: string, format: date-time, nullable: true}
-        response_limit: {type: integer, nullable: true, minimum: 1, maximum: 1000000}
-        retention_days: {type: integer, nullable: true, minimum: 1, maximum: 3650}
+        opens_at: {type: [string, 'null'], format: date-time}
+        closes_at: {type: [string, 'null'], format: date-time}
+        response_limit: {type: [integer, 'null'], minimum: 1, maximum: 1000000}
+        retention_days: {type: [integer, 'null'], minimum: 1, maximum: 3650}
         description: {type: string, maxLength: 4000}
         submit_label: {type: string, minLength: 1, maxLength: 120}
         save_and_continue: {type: boolean, default: false, description: 'Enable member draft saving and resuming. Disabled by default.'}
@@ -5708,16 +5750,20 @@ components:
         value_kind: {type: string, enum: [text, integer, decimal, boolean, timestamp, json]}
         value: {$ref: '#/components/schemas/ProfileFieldValue'}
     FormSubmissionDetail:
-      allOf:
-        - {$ref: '#/components/schemas/FormSubmissionSummary'}
-        - type: object
-          required: [answers, can_redact]
-          properties:
-            can_redact: {type: boolean}
-            answers:
-              type: array
-              maxItems: 500
-              items: {$ref: '#/components/schemas/FormSubmissionAnswer'}
+      type: object
+      additionalProperties: false
+      required: [submission_key, submitted_by_user_id, submitted_at, answer_count, state, answers, can_redact]
+      properties:
+        submission_key: {$ref: '#/components/schemas/FormSubmissionSummary/properties/submission_key'}
+        submitted_by_user_id: {$ref: '#/components/schemas/FormSubmissionSummary/properties/submitted_by_user_id'}
+        submitted_at: {$ref: '#/components/schemas/FormSubmissionSummary/properties/submitted_at'}
+        answer_count: {$ref: '#/components/schemas/FormSubmissionSummary/properties/answer_count'}
+        state: {$ref: '#/components/schemas/FormSubmissionSummary/properties/state'}
+        can_redact: {type: boolean}
+        answers:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormSubmissionAnswer'}
     FormSubmissionAuditEvent:
       type: object
       additionalProperties: false
@@ -5977,12 +6023,12 @@ components:
       additionalProperties: false
       required: [id, network_id, inherited, translation_group_id, taxonomy, locale, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
       properties:
-        id: {type: string, pattern: '^[1-9][0-9]*$'}
-        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}
+        network_id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}
         inherited: {type: boolean}
-        translation_group_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        translation_group_id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}
         translation_missing: {type: boolean, description: True when the requested administration language has no translation and this record is the primary-language fallback.}
-        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', maxLength: 19}
         taxonomy: {$ref: '#/components/schemas/Taxonomy'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         name: {type: string, minLength: 1, maxLength: 160}
@@ -6010,8 +6056,8 @@ components:
       properties:
         taxonomy: {$ref: '#/components/schemas/Taxonomy'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
-        translation_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', description: Existing term in another locale whose stable translation identity is reused.}
-        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        translation_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', maxLength: 19, description: Existing term in another locale whose stable translation identity is reused.}
+        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', maxLength: 19}
         name: {type: string, minLength: 1, maxLength: 160}
         slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
         description: {type: string, maxLength: 4000, default: ''}
@@ -6022,7 +6068,7 @@ components:
       required: [revision, name, slug, description, sort_order, status]
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
-        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', maxLength: 19}
         name: {type: string, minLength: 1, maxLength: 160}
         slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
         description: {type: string, maxLength: 4000}

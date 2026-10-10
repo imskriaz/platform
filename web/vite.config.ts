@@ -7,7 +7,7 @@ export default defineConfig(() => ({
   // Rewrite the supervisor's trusted dependency path during SSR bundling.
   // The atomic build seals its required runtime files before promotion.
   plugins: [react(), serverRuntimeAssets()],
-  appType: 'custom',
+  appType: 'custom' as const,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) }, dedupe: ['react', 'react-dom', '@tanstack/react-query'] },
   // Workspace entrypoints are TypeScript sources; bundle them for Node deployment.
   ssr: { noExternal: [/^@platform\//u] },

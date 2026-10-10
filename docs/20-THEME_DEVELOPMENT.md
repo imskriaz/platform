@@ -117,6 +117,12 @@ Child Themes may omit inherited templates only when the exact parent is an
 installed Marketplace release. The archive inspector rejects executable or
 unknown files and validates the effective declarative asset contract.
 
+Generated packages include an executable template check and checkout-aware tool
+scripts. Run their `test` script before packaging. Creation supports
+`--dry-run true` and refuses existing targets; interrupted targets use the shared
+[scaffold recovery workflow](19-PLUGIN_DEVELOPMENT.md#developer-tools). Themes
+retain their own data-only archive and lifecycle contracts.
+
 ```text
 pnpm --filter @platform/theme-community generate:tokens
 pnpm --filter @platform/theme-community check:tokens

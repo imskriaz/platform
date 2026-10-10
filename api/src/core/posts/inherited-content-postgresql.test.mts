@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Client, type PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { PostgresAdminPostRepository } from '../admin-content/repository.ts';
-import { currentPostRequester } from '../admin-content/current-post-authorization.ts';
+import { currentSiteRequester } from '../auth/current-requester.ts';
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -84,7 +84,7 @@ test('a descendant can edit inherited post taxonomy and translations without cha
       assert.equal(owningClient, client);
       assert.equal(owner.author_user_id, authorId);
       assert.equal(owner.post_type, 'post');
-      const requester = await currentPostRequester(owningClient, childTenant, { userId: authorId });
+      const requester = await currentSiteRequester(owningClient, childTenant, { userId: authorId }, () => new Error('Requester forbidden.'));
       assert.equal(requester.current.platformAdmin, true);
     });
 

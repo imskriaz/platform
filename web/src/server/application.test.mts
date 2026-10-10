@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createApplication } from './application.ts';
 import { liveConfiguration, trustedProxyMatcher, webConfiguration } from './configuration.ts';
 import { serializedBootstrap } from './document.ts';
+import type { DiagnosticRecord } from '@platform/api';
 
 const site = { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', url: 'http://example.test', route_url: 'http://example.test', address_type: 'primary', status: 'public', theme_key: 'community', primary_locale: 'en', search_engine_visibility: true };
 
@@ -83,4 +84,60 @@ test('timed-out dependency work retains admission until it settles, then recover
   finish(Response.json({}));
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
+});
+
+test('host preserves API correlation without duplicate completion diagnostics or leaked client secrets', async (t) => {
+  const records: DiagnosticRecord[] = [];
+  const canonicalId = 'b9a370f7-402d-466a-8861-130d8a533840';
+  const app = await createApplication({ diagnosticSink: (_level, record) => { records.push(record); }, ready: async () => { throw new Error('private database URL'); },
+    dispatch: async (request) => {
+      assert.equal(request.headers.get('x-request-id'), null);
+      return Response.json({}, { headers: { 'X-Request-Id': canonicalId } });
+    }, render: async () => { throw new Error('private credentials'); } });
+  t.after(() => app.close());
+  const api = await app.inject({ url: '/api/v1/private-user?token=private-token', headers: { host: 'example.test', 'x-request-id': 'forged-private-id', cookie: 'platform_session=private-session' } });
+  assert.equal(api.headers['x-request-id'], canonicalId);
+  assert.equal(records.some((record) => record.event === 'request_completed' && record.request_id === canonicalId), false);
+  const ready = await app.inject({ url: '/ready' });
+  assert.equal(ready.statusCode, 503);
+  assert.equal(records.find((record) => record.event === 'readiness_failed')?.request_id, ready.headers['x-request-id']);
+  assert.doesNotMatch(JSON.stringify(records), /private|forged|cookie|req"|url"|message"/u);
+});
+
+test('a failed diagnostic sink cannot fail HTTP work', async (t) => {
+  const app = await createApplication({ diagnosticSink: () => { throw new Error('storage full'); }, ready: async () => true,
+    dispatch: async () => Response.json({ ok: true }), render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  t.after(() => app.close());
+  const response = await app.inject({ url: '/api/v1/info', headers: { host: 'example.test' } });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), { ok: true });
+});
+
+test('host shutdown waits for timed-out underlying work before releasing process resources', async () => {
+  const pending = Promise.withResolvers<Response>();
+  const app = await createApplication({ configuration: webConfiguration({ WEB_REQUEST_TIMEOUT_MS: '1000', LOG_LEVEL: 'silent' }),
+    ready: async () => true, dispatch: () => pending.promise,
+    render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  assert.equal((await app.inject({ url: '/api/v1/info', headers: { host: 'example.test' } })).statusCode, 503);
+  let closed = false;
+  const stopping = app.close().then(() => { closed = true; });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(closed, false);
+  pending.resolve(Response.json({}));
+  await stopping;
+  assert.equal(closed, true);
+});
+
+test('HEAD discards a body whose provider cancellation fails without an unhandled rejection', async (t) => {
+  let cancelled = 0;
+  const app = await createApplication({ diagnosticSink: () => {}, ready: async () => true,
+    dispatch: async () => new Response(new ReadableStream<Uint8Array>({
+      cancel() { cancelled += 1; return Promise.reject(new Error('private provider shutdown failure')); },
+    })), render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  t.after(() => app.close());
+  const response = await app.inject({ method: 'HEAD', url: '/api/v1/info', headers: { host: 'example.test' } });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body, '');
+  assert.equal(cancelled, 1);
 });
