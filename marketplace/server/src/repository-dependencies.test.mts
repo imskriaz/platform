@@ -147,9 +147,10 @@ function scenario(kind: Kind, graph: readonly GraphRow[]) {
     async query<Row>(statement: string, values?: readonly unknown[]) {
       const normalized = statement.replace(/\s+/gu, ' ').trim();
       sql.push(normalized);
-      if (normalized.includes('FOR UPDATE OF release')) {
+      if (normalized.includes('FOR UPDATE OF entry')) {
         return { rows: [{ entry_id: '1', extension_key: 'root', version: '1.0.0' } as Row] };
       }
+      if (normalized.endsWith('FOR UPDATE')) return { rows: [{ version: '1.0.0' } as Row] };
       if (normalized.startsWith(`SELECT version FROM ${kind}_marketplace_releases`)) return { rows: [] };
       if (normalized.startsWith('WITH RECURSIVE dependency_graph')) return { rows: [...graph] as Row[] };
       if (normalized.startsWith(`UPDATE ${kind}_marketplace_releases`)) {

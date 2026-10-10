@@ -1,6 +1,6 @@
 import { inspectLanguageArchive, inspectPluginArchive, inspectThemeArchive, type LanguageArtifactStore, type LanguageManifest, type MarketplaceReleaseAuthority, type MarketplaceReleaseSigner, type PluginArtifactStore, type PluginManifest, type StoredMarketplaceArtifact, type ThemeArtifactStore, type ThemeManifest } from '@platform/marketplace-client';
-import { InvalidMarketplaceInputError, MarketplaceForbiddenError, MarketplaceNotFoundError } from './errors.ts';
-import { validExtensionVersion } from '@platform/extensions';
+import { InvalidMarketplaceInputError, MarketplaceConflictError, MarketplaceForbiddenError, MarketplaceNotFoundError } from './errors.ts';
+import { validExtensionKey, validExtensionVersion, validLanguageFlagEmoji, validLanguageLocale } from '@platform/extensions';
 import type {
   LanguageMarketplaceEntry,
   LanguageMarketplaceQuery,
@@ -19,7 +19,13 @@ const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const ID = /^[1-9][0-9]{0,18}$/u;
 
 export class PluginMarketplaceService {
-  constructor(readonly repository: PluginMarketplaceRepository, readonly artifacts: PluginArtifactStore, readonly authorizer: MarketplaceAuthorizer, readonly signer: MarketplaceReleaseSigner) {}
+  readonly repository: PluginMarketplaceRepository;
+  readonly artifacts: PluginArtifactStore;
+  readonly authorizer: MarketplaceAuthorizer;
+  readonly signer: MarketplaceReleaseSigner;
+  constructor(repository: PluginMarketplaceRepository, artifacts: PluginArtifactStore, authorizer: MarketplaceAuthorizer, signer: MarketplaceReleaseSigner) {
+    this.repository = repository; this.artifacts = artifacts; this.authorizer = authorizer; this.signer = signer;
+  }
   public_list(raw: unknown) { return this.repository.public_list(query(raw, false)); }
   async submissionAccess(actor: MarketplaceActor) { return { eligible: await this.authorizer.can_submit(actor) }; }
   async public_get(slug: string) { const item = await this.repository.public_get(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return item; }
@@ -30,12 +36,28 @@ export class PluginMarketplaceService {
   async submissions(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.admin_list({ ...query(raw, true), owner_user_id: actor.user_id }, context(actor)); }
   async admin_list(actor: MarketplaceActor, raw: unknown) { if (!await this.authorizer.can_manage(actor, 'view')) throw new MarketplaceForbiddenError(); return this.repository.admin_list(query(raw, true), context(actor)); }
   async create(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.create(actor, pluginInput(raw), context(actor)); }
-  async submitRelease(actor: MarketplaceActor, slug: string, content: Buffer) { await this.requireSubmit(actor); const manifest = await inspectPluginArchive(content); const artifact = await this.artifacts.put(content); return this.repository.create_release(actor, key(slug), manifest, artifact, this.signer.sign(attestationInput('plugin', manifest, artifact)), context(actor)); }
+  async submitRelease(actor: MarketplaceActor, slug: string, content: Buffer) {
+    await this.requireSubmit(actor);
+    const targetSlug = key(slug);
+    const scope = context(actor);
+    const target = await this.repository.release_target(actor, targetSlug, scope);
+    const manifest = await inspectPluginArchive(content);
+    if (target.key !== manifest.key) throw new MarketplaceConflictError('The release manifest does not match this Marketplace entry.');
+    // Content-addressed objects may already be shared. Failed commits require reference-safe recovery, not deletion here.
+    const artifact = await this.artifacts.put(content);
+    return this.repository.create_release(actor, targetSlug, manifest, artifact, this.signer.sign(attestationInput('plugin', manifest, artifact)), scope);
+  }
   async review(actor: MarketplaceActor, releaseId: string, raw: unknown) { if (!await this.authorizer.can_manage(actor, 'review')) throw new MarketplaceForbiddenError(); const input = reviewInput(raw); return this.repository.review(actor, id(releaseId), input.decision, input.note, context(actor)); }
   private async requireSubmit(actor: MarketplaceActor) { if (!await this.authorizer.can_submit(actor)) throw new MarketplaceForbiddenError(); }
 }
 export class ThemeMarketplaceService {
-  constructor(readonly repository: ThemeMarketplaceRepository, readonly artifacts: ThemeArtifactStore, readonly authorizer: MarketplaceAuthorizer, readonly signer: MarketplaceReleaseSigner) {}
+  readonly repository: ThemeMarketplaceRepository;
+  readonly artifacts: ThemeArtifactStore;
+  readonly authorizer: MarketplaceAuthorizer;
+  readonly signer: MarketplaceReleaseSigner;
+  constructor(repository: ThemeMarketplaceRepository, artifacts: ThemeArtifactStore, authorizer: MarketplaceAuthorizer, signer: MarketplaceReleaseSigner) {
+    this.repository = repository; this.artifacts = artifacts; this.authorizer = authorizer; this.signer = signer;
+  }
   public_list(raw: unknown) { return this.repository.public_list(query(raw, false)); }
   async submissionAccess(actor: MarketplaceActor) { return { eligible: await this.authorizer.can_submit(actor) }; }
   async public_get(slug: string) { const item = await this.repository.public_get(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return item; }
@@ -46,12 +68,28 @@ export class ThemeMarketplaceService {
   async submissions(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.admin_list({ ...query(raw, true), owner_user_id: actor.user_id }, context(actor)); }
   async admin_list(actor: MarketplaceActor, raw: unknown) { if (!await this.authorizer.can_manage(actor, 'view')) throw new MarketplaceForbiddenError(); return this.repository.admin_list(query(raw, true), context(actor)); }
   async create(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.create(actor, themeInput(raw), context(actor)); }
-  async submitRelease(actor: MarketplaceActor, slug: string, content: Buffer) { await this.requireSubmit(actor); const manifest = await inspectThemeArchive(content); const artifact = await this.artifacts.put(content); return this.repository.create_release(actor, key(slug), manifest, artifact, this.signer.sign(attestationInput('theme', manifest, artifact)), context(actor)); }
+  async submitRelease(actor: MarketplaceActor, slug: string, content: Buffer) {
+    await this.requireSubmit(actor);
+    const targetSlug = key(slug);
+    const scope = context(actor);
+    const target = await this.repository.release_target(actor, targetSlug, scope);
+    const manifest = await inspectThemeArchive(content);
+    if (target.key !== manifest.key) throw new MarketplaceConflictError('The release manifest does not match this Marketplace entry.');
+    // Content-addressed objects may already be shared. Failed commits require reference-safe recovery, not deletion here.
+    const artifact = await this.artifacts.put(content);
+    return this.repository.create_release(actor, targetSlug, manifest, artifact, this.signer.sign(attestationInput('theme', manifest, artifact)), scope);
+  }
   async review(actor: MarketplaceActor, releaseId: string, raw: unknown) { if (!await this.authorizer.can_manage(actor, 'review')) throw new MarketplaceForbiddenError(); const input = reviewInput(raw); return this.repository.review(actor, id(releaseId), input.decision, input.note, context(actor)); }
   private async requireSubmit(actor: MarketplaceActor) { if (!await this.authorizer.can_submit(actor)) throw new MarketplaceForbiddenError(); }
 }
 export class LanguageMarketplaceService {
-  constructor(readonly repository: LanguageMarketplaceRepository, readonly artifacts: LanguageArtifactStore, readonly authorizer: MarketplaceAuthorizer, readonly signer: MarketplaceReleaseSigner) {}
+  readonly repository: LanguageMarketplaceRepository;
+  readonly artifacts: LanguageArtifactStore;
+  readonly authorizer: MarketplaceAuthorizer;
+  readonly signer: MarketplaceReleaseSigner;
+  constructor(repository: LanguageMarketplaceRepository, artifacts: LanguageArtifactStore, authorizer: MarketplaceAuthorizer, signer: MarketplaceReleaseSigner) {
+    this.repository = repository; this.artifacts = artifacts; this.authorizer = authorizer; this.signer = signer;
+  }
   public_list(raw: unknown) { return this.repository.public_list(query(raw, false)); }
   async submissionAccess(actor: MarketplaceActor) { return { eligible: await this.authorizer.can_submit(actor) }; }
   async public_get(slug: string) { const item = await this.repository.public_get(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return item; }
@@ -62,7 +100,20 @@ export class LanguageMarketplaceService {
   async submissions(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.admin_list({ ...query(raw, true), owner_user_id: actor.user_id }, context(actor)); }
   async admin_list(actor: MarketplaceActor, raw: unknown) { if (!await this.authorizer.can_manage(actor, 'view')) throw new MarketplaceForbiddenError(); return this.repository.admin_list(query(raw, true), context(actor)); }
   async create(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.create(actor, languageInput(raw), context(actor)); }
-  async submitRelease(actor: MarketplaceActor, slug: string, content: Buffer) { await this.requireSubmit(actor); const manifest = await inspectLanguageArchive(content); const artifact = await this.artifacts.put(content); return this.repository.create_release(actor, key(slug), manifest, artifact, this.signer.sign(attestationInput('language', manifest, artifact)), context(actor)); }
+  async submitRelease(actor: MarketplaceActor, slug: string, content: Buffer) {
+    await this.requireSubmit(actor);
+    const targetSlug = key(slug);
+    const scope = context(actor);
+    const target = await this.repository.release_target(actor, targetSlug, scope);
+    const manifest = await inspectLanguageArchive(content);
+    if (target.key !== manifest.key) throw new MarketplaceConflictError('The release manifest does not match this Marketplace entry.');
+    if (target.locale !== manifest.locale || target.flag_emoji !== manifest.flagEmoji) {
+      throw new MarketplaceConflictError('The release Language metadata does not match this Marketplace entry.');
+    }
+    // Content-addressed objects may already be shared. Failed commits require reference-safe recovery, not deletion here.
+    const artifact = await this.artifacts.put(content);
+    return this.repository.create_release(actor, targetSlug, manifest, artifact, this.signer.sign(attestationInput('language', manifest, artifact)), scope);
+  }
   async review(actor: MarketplaceActor, releaseId: string, raw: unknown) { if (!await this.authorizer.can_manage(actor, 'review')) throw new MarketplaceForbiddenError(); const input = reviewInput(raw); return this.repository.review(actor, id(releaseId), input.decision, input.note, context(actor)); }
   private async requireSubmit(actor: MarketplaceActor) { if (!await this.authorizer.can_submit(actor)) throw new MarketplaceForbiddenError(); }
 }
@@ -108,18 +159,20 @@ function themeInput(value: unknown): Pick<ThemeMarketplaceEntry, 'theme_key' | '
 }
 function languageInput(value: unknown): Pick<LanguageMarketplaceEntry, 'language_key' | 'slug' | 'name' | 'summary' | 'description' | 'locale' | 'flag_emoji'> {
   const raw = inputObject(value, 'language_key', ['locale', 'flag_emoji']);
-  if (typeof raw.locale !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(raw.locale) || typeof raw.flag_emoji !== 'string' || raw.flag_emoji.length < 2 || raw.flag_emoji.length > 8 || raw.flag_emoji.trim() !== raw.flag_emoji) invalid();
-  return { language_key: extensionInput(value, 'language_key').key, ...commonInput(value, 'language_key', ['locale', 'flag_emoji']), locale: raw.locale, flag_emoji: raw.flag_emoji };
+  if (!validLanguageLocale(raw.locale) || !validLanguageFlagEmoji(raw.flag_emoji)) invalid();
+  return { language_key: extensionInput(value, 'language_key', ['locale', 'flag_emoji']).key, ...commonInput(value, 'language_key', ['locale', 'flag_emoji']), locale: raw.locale, flag_emoji: raw.flag_emoji };
 }
-function extensionInput(value: unknown, keyName: 'plugin_key' | 'theme_key' | 'language_key'): { key: string } {
-  const raw = inputObject(value, keyName);
-  if (typeof raw[keyName] !== 'string' || !KEY.test(raw[keyName])) invalid();
+function extensionInput(value: unknown, keyName: 'plugin_key' | 'theme_key' | 'language_key', extras: readonly string[] = []): { key: string } {
+  const raw = inputObject(value, keyName, extras);
+  if (!validExtensionKey(raw[keyName])) invalid();
   return { key: raw[keyName] };
 }
 function commonInput(value: unknown, keyName: 'plugin_key' | 'theme_key' | 'language_key', extras: readonly string[] = []) {
   const raw = inputObject(value, keyName, extras);
-  if (typeof raw.slug !== 'string' || typeof raw.name !== 'string' || typeof raw.summary !== 'string' || typeof raw.description !== 'string' || !KEY.test(raw.slug) || raw.name.trim() !== raw.name || !raw.name || raw.name.length > 160 || raw.summary.trim() !== raw.summary || !raw.summary || raw.summary.length > 500 || raw.description.trim() !== raw.description || raw.description.length > 100_000) invalid();
-  return { slug: raw.slug, name: raw.name, summary: raw.summary, description: raw.description };
+  if (typeof raw.name !== 'string' || typeof raw.summary !== 'string' || typeof raw.description !== 'string' || raw.name.trim() !== raw.name || !raw.name || raw.name.length > 160 || raw.summary.trim() !== raw.summary || !raw.summary || raw.summary.length > 500 || raw.description.trim() !== raw.description || raw.description.length > 100_000) invalid();
+  const slug = key(raw.slug);
+  if (slug === 'submissions' || slug === 'submission-access') invalid();
+  return { slug, name: raw.name, summary: raw.summary, description: raw.description };
 }
 function inputObject(value: unknown, keyName: 'plugin_key' | 'theme_key' | 'language_key', extras: readonly string[] = []): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
@@ -129,8 +182,8 @@ function inputObject(value: unknown, keyName: 'plugin_key' | 'theme_key' | 'lang
   return raw;
 }
 function reviewInput(value: unknown): { decision: 'approved' | 'rejected'; note: string } { if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(); const raw = value as Record<string, unknown>; if ((raw.decision !== 'approved' && raw.decision !== 'rejected') || typeof raw.note !== 'string' || raw.note.length > 1000) invalid(); return { decision: raw.decision, note: raw.note }; }
-function key(value: string): string { if (!KEY.test(value)) invalid(); return value; }
-function id(value: string): string { if (!ID.test(value)) invalid(); return value; }
+function key(value: unknown): string { if (typeof value !== 'string' || value.length > 160 || !KEY.test(value)) invalid(); return value; }
+function id(value: unknown): string { if (typeof value !== 'string' || !ID.test(value) || BigInt(value) > 9_223_372_036_854_775_807n) invalid(); return value; }
 function bounded(value: unknown, minimum: number, maximum: number, fallback: number): number { if (value === undefined) return fallback; const number = typeof value === 'number' ? value : Number(value); if (!Number.isSafeInteger(number) || number < minimum || number > maximum) invalid(); return number; }
 function context(actor: MarketplaceActor) { return { userId: actor.user_id, networkId: actor.network_id, siteId: actor.site_id, platformAdmin: actor.platform_admin, networkAdmin: actor.network_admin }; }
 function invalid(): never { throw new InvalidMarketplaceInputError('The Marketplace request is invalid.'); }

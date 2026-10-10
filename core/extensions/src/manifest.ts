@@ -147,8 +147,8 @@ export function parseThemeManifest(value: unknown): ThemeManifest {
 export function parseLanguageManifest(value: unknown): LanguageManifest {
   const input = validateIdentityValue(value, 'Language');
   assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'locale', 'flagEmoji', 'pathSegment', 'catalogs'], 'Language');
-  if (typeof input.locale !== 'string' || !LOCALE.test(input.locale)
-    || typeof input.flagEmoji !== 'string' || !/^\p{Regional_Indicator}{2}$/u.test(input.flagEmoji)
+  if (!validLanguageLocale(input.locale)
+    || !validLanguageFlagEmoji(input.flagEmoji)
     || typeof input.pathSegment !== 'string' || !PATH_SEGMENT.test(input.pathSegment)
     || !Array.isArray(input.catalogs) || input.catalogs.length > MAX_LANGUAGE_CATALOGS) invalid('Language', input.key);
   const domains = new Set<string>();
@@ -168,6 +168,14 @@ export function parseLanguageManifest(value: unknown): LanguageManifest {
 }
 
 export const validateThemeManifest = parseThemeManifest;
+
+export function validLanguageLocale(value: unknown): value is string {
+  return typeof value === 'string' && LOCALE.test(value);
+}
+
+export function validLanguageFlagEmoji(value: unknown): value is string {
+  return typeof value === 'string' && /^\p{Regional_Indicator}{2}$/u.test(value);
+}
 
 export function hasLanguageCatalog(manifest: LanguageManifest): boolean {
   return manifest.catalogs.length > 0;

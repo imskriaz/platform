@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { compareExtensionVersions, extensionVersionChannel, newestExtensionRelease, parseLanguageManifest, parsePluginManifest, validExtensionVersion, validateExtensionDependencyGraph, validateExtensionIdentity, validateThemeManifest } from './manifest.ts';
+import { compareExtensionVersions, extensionVersionChannel, newestExtensionRelease, parseLanguageManifest, parsePluginManifest, validExtensionVersion, validLanguageFlagEmoji, validLanguageLocale, validateExtensionDependencyGraph, validateExtensionIdentity, validateThemeManifest } from './manifest.ts';
 const manifest = (key: string, dependencies: readonly { key: string; version: string }[] = []) => ({ key, name: key, summary: 'Extension', author: 'Platform Core Team', version: '1.0.0', hostApi: 1, allowedScopes: ['site'] as const, dependencies, translation: { textDomain: key, sourceRoots: ['src'] as const } });
+
+test('Language authoring and manifests share exact locale and regional flag validation', () => {
+  for (const locale of ['bn', 'bn-BD', 'eng']) assert.equal(validLanguageLocale(locale), true);
+  for (const locale of [null, 4, '', 'bn_BD', 'BN-bd', 'bangla', 'bn\n']) assert.equal(validLanguageLocale(locale), false);
+  for (const flag of ['🇧🇩', '🇺🇸']) assert.equal(validLanguageFlagEmoji(flag), true);
+  for (const flag of [null, 4, '', 'ab', '🏳️', '🇧', '🇧🇩🇧', ' 🇧🇩', '🇧🇩\n']) assert.equal(validLanguageFlagEmoji(flag), false);
+});
 
 test('extension versions consume the entire canonical semver without whitespace normalization', () => {
   for (const value of ['0.0.0', '1.0.0', '12.34.56', '1.0.0-beta.1', '1.0.0-RC.1']) assert.equal(validExtensionVersion(value), true);

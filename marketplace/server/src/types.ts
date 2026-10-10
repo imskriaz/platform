@@ -26,6 +26,7 @@ export type MarketplaceInstallArtifact = { artifact_object_key: string; artifact
 export type MarketplaceTransactionRunner = <T>(context: MarketplaceTransactionContext, operation: (client: MarketplaceDatabaseClient) => Promise<T>) => Promise<T>;
 export type MarketplaceAuthorizer = { can_submit(actor: MarketplaceActor): Promise<boolean>; can_manage(actor: MarketplaceActor, action: 'view' | 'review' | 'install' | 'suspend'): Promise<boolean> };
 export type MarketplaceSubmitterEligibility = { eligible(actor: MarketplaceActor): Promise<boolean> };
+export type MarketplaceReleaseTarget = { id: string; key: string; owner_user_id: string; locale?: string; flag_emoji?: string };
 
 export interface PluginMarketplaceRepository {
   public_list(query: PluginMarketplaceQuery): Promise<PluginMarketplacePage>;
@@ -34,6 +35,7 @@ export interface PluginMarketplaceRepository {
   public_dependency(key: string, version: string): Promise<(PluginInstallCandidate & { marketplace_slug: string }) | undefined>;
   admin_list(query: PluginMarketplaceQuery, context: MarketplaceTransactionContext): Promise<PluginMarketplacePage>;
   create(actor: MarketplaceActor, input: Pick<PluginMarketplaceEntry, 'plugin_key' | 'slug' | 'name' | 'summary' | 'description'>, context: MarketplaceTransactionContext): Promise<PluginMarketplaceEntry>;
+  release_target(actor: MarketplaceActor, slug: string, context: MarketplaceTransactionContext): Promise<MarketplaceReleaseTarget>;
   create_release(actor: MarketplaceActor, slug: string, manifest: PluginManifest, artifact: StoredMarketplaceArtifact, attestation: MarketplaceReleaseAttestation, context: MarketplaceTransactionContext): Promise<PluginMarketplaceRelease>;
   review(actor: MarketplaceActor, releaseId: string, decision: 'approved' | 'rejected', note: string, context: MarketplaceTransactionContext): Promise<PluginMarketplaceRelease>;
 }
@@ -44,6 +46,7 @@ export interface ThemeMarketplaceRepository {
   public_dependency(key: string, version: string): Promise<(ThemeInstallCandidate & { marketplace_slug: string }) | undefined>;
   admin_list(query: ThemeMarketplaceQuery, context: MarketplaceTransactionContext): Promise<ThemeMarketplacePage>;
   create(actor: MarketplaceActor, input: Pick<ThemeMarketplaceEntry, 'theme_key' | 'slug' | 'name' | 'summary' | 'description'>, context: MarketplaceTransactionContext): Promise<ThemeMarketplaceEntry>;
+  release_target(actor: MarketplaceActor, slug: string, context: MarketplaceTransactionContext): Promise<MarketplaceReleaseTarget>;
   create_release(actor: MarketplaceActor, slug: string, manifest: ThemeManifest, artifact: StoredMarketplaceArtifact, attestation: MarketplaceReleaseAttestation, context: MarketplaceTransactionContext): Promise<ThemeMarketplaceRelease>;
   review(actor: MarketplaceActor, releaseId: string, decision: 'approved' | 'rejected', note: string, context: MarketplaceTransactionContext): Promise<ThemeMarketplaceRelease>;
 }
@@ -54,6 +57,7 @@ export interface LanguageMarketplaceRepository {
   public_dependency(key: string, version: string): Promise<(LanguageInstallCandidate & { marketplace_slug: string }) | undefined>;
   admin_list(query: LanguageMarketplaceQuery, context: MarketplaceTransactionContext): Promise<LanguageMarketplacePage>;
   create(actor: MarketplaceActor, input: Pick<LanguageMarketplaceEntry, 'language_key' | 'slug' | 'name' | 'summary' | 'description' | 'locale' | 'flag_emoji'>, context: MarketplaceTransactionContext): Promise<LanguageMarketplaceEntry>;
+  release_target(actor: MarketplaceActor, slug: string, context: MarketplaceTransactionContext): Promise<MarketplaceReleaseTarget>;
   create_release(actor: MarketplaceActor, slug: string, manifest: LanguageManifest, artifact: StoredMarketplaceArtifact, attestation: MarketplaceReleaseAttestation, context: MarketplaceTransactionContext): Promise<LanguageMarketplaceRelease>;
   review(actor: MarketplaceActor, releaseId: string, decision: 'approved' | 'rejected', note: string, context: MarketplaceTransactionContext): Promise<LanguageMarketplaceRelease>;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PostgreSQLMarketplaceSubmitterEligibility } from './eligibility.ts';
+import { marketplaceSubmitterMemberTypeKey, PostgreSQLMarketplaceSubmitterEligibility } from './eligibility.ts';
 
 const actor = {
   user_id: '41',
@@ -40,4 +40,13 @@ test('rejects an invalid configured Member Type key', () => {
     () => new PostgreSQLMarketplaceSubmitterEligibility('../developer', async () => false as never),
     /MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY is invalid/u,
   );
+});
+
+test('publisher database and eligibility share bounded Member Type configuration', () => {
+  for (const value of ['developer', 'publisher_team', 'publisher.team', 'publisher-team', 'x'.repeat(100)]) {
+    assert.equal(marketplaceSubmitterMemberTypeKey(value), value);
+  }
+  for (const value of ['', null, 4, '../developer', ' Developer', 'x'.repeat(101)]) {
+    assert.throws(() => marketplaceSubmitterMemberTypeKey(value), /MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY is invalid/u);
+  }
 });

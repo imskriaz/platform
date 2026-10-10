@@ -1,5 +1,26 @@
 # Current coordination
 
+## Verified D0/D4 Marketplace prerequisites (2026-10-11)
+
+Publisher factories now own bounded startup, transactions, diagnostics and cleanup.
+Current Core eligibility, tenant/account revocation and all nine forced-RLS tables
+admit owner drafts/submissions without review or identity escalation. Additive
+Marketplace migration 00012 guards metadata/identity recovery; Core history remains
+separate (99 files, maximum version 100). Public labels keep users/email RLS intact;
+Language identity uses shared manifest rules, and review/submission lock order agrees.
+Exact staged source passes 171 focused checks (2 live-env skips), 16/16 fresh-database
+cases including real HTTP persistence, concurrency and two CLI restarts, plus 91 root
+and 2,209 workspace checks (45 env skips), types/lint/build with no build warnings.
+Twenty-four query cases produce 36 app_runtime plans over 2,000 entries/4,000 approved
+releases per family: maximum 22.444 ms, no spills or observed blocking at 20 ms sampling.
+RLS search scans are explained by non-leakproof catalog facts and identical owner
+GIN control plans; no production-volume or cryptographic trust claim from SQL fixtures.
+Owned database/process cleanup and unchanged 1,499 exported sources/13 protected files
+pass. Canonical ready/info/login remain 200; offline frozen install downloads nothing.
+Evidence stays under ignored output/adonis-implementation/marketplace-*. Broader
+quota/orphan/security, browser publisher authentication and matched human D5 journeys
+remain open; 12 human timing records are blank and the 30% target is unmeasured.
+
 ## Verified D0 password admission (2026-10-11)
 
 Root publishes only the three `api/src/core/auth/rate-limit*` files and this entry.

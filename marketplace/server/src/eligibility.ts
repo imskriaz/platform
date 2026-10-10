@@ -14,6 +14,14 @@ type MarketplaceEligibilityTransactionRunner = <T>(
 
 export const DEFAULT_MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY = 'developer';
 
+export function marketplaceSubmitterMemberTypeKey(value: unknown = process.env.MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY
+  ?? DEFAULT_MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY): string {
+  if (typeof value !== 'string' || value.length > 100 || !MEMBER_TYPE_KEY.test(value)) {
+    throw new Error('MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY is invalid.');
+  }
+  return value;
+}
+
 export class PostgreSQLMarketplaceSubmitterEligibility implements MarketplaceSubmitterEligibility {
   readonly #memberTypeKey: string;
   readonly #runTransaction: MarketplaceEligibilityTransactionRunner;
@@ -23,10 +31,7 @@ export class PostgreSQLMarketplaceSubmitterEligibility implements MarketplaceSub
       ?? DEFAULT_MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY,
     runTransaction: MarketplaceEligibilityTransactionRunner,
   ) {
-    if (!MEMBER_TYPE_KEY.test(memberTypeKey)) {
-      throw new Error('MARKETPLACE_SUBMITTER_MEMBER_TYPE_KEY is invalid.');
-    }
-    this.#memberTypeKey = memberTypeKey;
+    this.#memberTypeKey = marketplaceSubmitterMemberTypeKey(memberTypeKey);
     this.#runTransaction = runTransaction;
   }
 
