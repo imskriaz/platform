@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import test from 'node:test';
 import { Pool, type PoolClient } from 'pg';
 import { openPostgreSQLTestDatabase } from '../../database/postgresql-test-database.mts';
@@ -24,12 +26,15 @@ test('disposable PostgreSQL limiter proves atomic multi-session admission and fo
   let poolFailure: Error | undefined;
   pool.on('error', (error) => { poolFailure ??= error; });
   const failures: unknown[] = [];
+  fixture.owner.on('error', error => { failures.push(error); });
+  fixture.runtime.on('error', error => { failures.push(error); });
   const suffix = randomUUID().replaceAll('-', '');
   const networkName = `Rate limit disposable ${suffix}`;
-  const urls = Array.from({ length: 5 }, (_, index) => `https://rate-limit-${suffix}-${index}.example.test`);
+  const urls = Array.from({ length: 9 }, (_, index) => `https://rate-limit-${suffix}-${index}.example.test`);
   const expectedNetworkId = '9223372036854775807';
   const expectedSiteIds = ['9007199254740992', '9007199254740993',
-    '9223372036854775805', '9223372036854775806', '9223372036854775807'];
+    '9223372036854775805', '9223372036854775806', '9223372036854775807',
+    '9007199254740994', '9007199254740995', '9007199254740996', '9007199254740997'];
   let networkId: string | undefined;
   let siteIds: string[] = [];
   const backendIds = new Set<number>();
@@ -103,6 +108,14 @@ test('disposable PostgreSQL limiter proves atomic multi-session admission and fo
     assert.equal(networkId, expectedNetworkId);
     assert.deepEqual(siteIds, expectedSiteIds);
     const [site, clientSite, siteRace, clientRace, capacitySite] = siteIds as [string, string, string, string, string];
+    const [storageSite, cleanupSite, legacySite, rollbackSite] = siteIds.slice(5) as [string, string, string, string];
+    const seedClients = (siteId: string, count: number, timestamp: number, retained?: string) =>
+      transaction({ networkId, siteId, authentication: true }, async client => {
+        const keys = Array.from({ length: count }, (_, index) => digest(`client:${index === 0 && retained ? retained : `stored-${index}`}`));
+        await client.query(`INSERT INTO public.runtime_rate_limit_buckets (site_id, bucket_key, window_started_at, request_count)
+          SELECT $1::BIGINT, key, $3::TIMESTAMPTZ, 1 FROM unnest($2::TEXT[]) AS key`, [siteId, keys, new Date(timestamp).toISOString()]);
+      });
+    const rowCount = async (siteId: string) => (await counts(siteId)).length;
 
     await suite.test('exact site limit, sustained denial, reset and no client writes after site rejection', async () => {
       let now = 100_000;
@@ -166,6 +179,138 @@ test('disposable PostgreSQL limiter proves atomic multi-session admission and fo
       assert.deepEqual(await counts(capacitySite), [100_000]);
     });
 
+    await suite.test('full client storage preserves active clients, denies new keys and recovers at expiry', async () => {
+      let now = 1_000_000;
+      await seedClients(storageSite, 4096, now, 'retained-client');
+      const limiter = new PostgresPasswordAttemptLimiter(transaction, undefined, undefined, undefined, undefined, { now: () => now });
+      assert.deepEqual(await limiter.consume(storageSite, 'new-client', networkId), { allowed: false, retryAfterSeconds: 300 });
+      assert.equal(await rowCount(storageSite), 4097);
+      for (let attempt = 0; attempt < 19; attempt++) assert.equal((await limiter.consume(storageSite, 'retained-client', networkId)).allowed, true);
+      assert.deepEqual(await limiter.consume(storageSite, 'retained-client', networkId), { allowed: false, retryAfterSeconds: 300 });
+      now -= 60_000;
+      assert.equal((await limiter.consume(storageSite, 'retained-client', networkId)).allowed, false, 'Clock regression cannot delete or revive an active rejection.');
+      assert.equal(await rowCount(storageSite), 4097);
+      now = 1_299_999;
+      assert.equal((await limiter.consume(storageSite, 'new-client', networkId)).allowed, false);
+      now++;
+      assert.equal((await limiter.consume(storageSite, 'new-client', networkId)).allowed, true);
+      assert.equal(await rowCount(storageSite), 4034, 'One request deletes at most64 clients, then adds one.');
+      assert.equal((await limiter.consume(storageSite, 'retained-client', networkId)).allowed, true);
+    });
+
+    await suite.test('concurrent PostgreSQL instances share the last storage slot without active eviction', async () => {
+      const now = 2_000_000;
+      const foreignRows = await rowCount(storageSite);
+      await seedClients(cleanupSite, 4095, now);
+      const limiters = [0, 1].map(() => new PostgresPasswordAttemptLimiter(transaction, undefined, undefined, undefined, undefined, { now: () => now }));
+      backendIds.clear();
+      const admissions = await race(Array.from({ length: 30 }, (_, index) => limiters[index % 2]!.consume(cleanupSite, `last-slot-${index}`, networkId)));
+      assert.ok(backendIds.size >= 2);
+      assert.equal(admissions.filter(admission => admission.allowed).length, 1);
+      assert.equal(await rowCount(cleanupSite), 4097);
+      assert.equal((await limiters[0]!.consume(cleanupSite, 'stored-0', networkId)).allowed, true);
+      assert.equal(await rowCount(storageSite), foreignRows, 'Storage recovery remains independent across Sites.');
+      const script = `
+        import assert from 'node:assert/strict';
+        assert.match(new URL(process.env.DATABASE_URL).pathname, /^\\/platform_acceptance_[a-f0-9]{32}$/u);
+        const { withTransaction, closeDatabasePool } = await import(${JSON.stringify(new URL('../../database/pool.ts', import.meta.url).href)});
+        const { PostgresPasswordAttemptLimiter } = await import(${JSON.stringify(new URL('./rate-limit.ts', import.meta.url).href)});
+        const runner = (context, operation) => withTransaction(context, async client => {
+          await client.query('SET LOCAL ROLE app_runtime'); return operation(client);
+        });
+        try {
+          const limiter = new PostgresPasswordAttemptLimiter(runner, undefined, undefined, undefined, undefined, { now: () => ${now} });
+          assert.deepEqual(await limiter.consume('${cleanupSite}', 'restart-new-client', '${networkId}'), { allowed: false, retryAfterSeconds: 300 });
+          assert.equal((await limiter.consume('${cleanupSite}', 'stored-0', '${networkId}')).allowed, true);
+          console.log(JSON.stringify({ pid: process.pid, preserved: true }));
+        } finally { await closeDatabasePool(); }
+      `;
+      const child = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], {
+        env: { ...process.env, DATABASE_URL: fixture.runtimeConnectionString }, timeout: 30_000, maxBuffer: 64 * 1024, windowsHide: true,
+      });
+      assert.equal(child.stderr, '');
+      const restart = JSON.parse(child.stdout);
+      assert.notEqual(restart.pid, process.pid); assert.equal(restart.preserved, true);
+      assert.equal(await rowCount(cleanupSite), 4097, 'A fresh Node process must retain capacity and existing-client admission.');
+    });
+
+    await suite.test('legacy overflow drains in bounded batches while existing keys reset and indexed discovery stays bounded', async () => {
+      let now = 3_000_000;
+      await seedClients(legacySite, 20_000, now, 'legacy-retained');
+      let cleanup: { sql: string; values: readonly unknown[] } | undefined;
+      let capacity: { sql: string; values: readonly unknown[] } | undefined;
+      const observe = async <T,>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>): Promise<T> => transaction(context, async client => {
+        const original = client.query;
+        client.query = function (this: PoolClient, sql: string, values: readonly unknown[]) {
+          if (sql.includes('WITH candidates')) cleanup = { sql, values };
+          if (sql.includes('AS available')) capacity = { sql, values };
+          return (original as unknown as (sql: string, values: readonly unknown[]) => Promise<unknown>).call(this, sql, values);
+        } as typeof client.query;
+        try { return await operation(client); } finally { client.query = original; }
+      });
+      const limiter = new PostgresPasswordAttemptLimiter(observe, undefined, undefined, undefined, undefined, { now: () => now });
+      assert.equal((await limiter.consume(legacySite, 'new-legacy-client', networkId)).allowed, false);
+      assert.equal(await rowCount(legacySite), 20_001, 'Existing active overflow must be preserved.');
+      assert.ok(cleanup && capacity);
+      const activeCleanup = cleanup;
+      const fullCapacity = capacity;
+      now += 300_000;
+      assert.equal((await limiter.consume(legacySite, 'legacy-retained', networkId)).allowed, true, 'An existing expired client resets in place even during legacy overflow.');
+      assert.equal(await rowCount(legacySite), 19_937);
+      assert.ok(cleanup);
+      await fixture.owner.query('ANALYZE public.runtime_rate_limit_buckets');
+      await transaction({ networkId, siteId: legacySite, authentication: true }, async client => {
+        const explain = async (query: { sql: string; values: readonly unknown[] }) => {
+          await client.query('SAVEPOINT retention_plan');
+          const plan = (await client.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${query.sql}`, query.values as unknown[])).rows[0]['QUERY PLAN'][0];
+          await client.query('ROLLBACK TO SAVEPOINT retention_plan');
+          await client.query('RELEASE SAVEPOINT retention_plan');
+          return plan;
+        };
+        const activePlan = await explain(activeCleanup!);
+        const capacityPlan = await explain(fullCapacity!);
+        const plan = await explain(cleanup!);
+        const nodes: Record<string, unknown>[] = [];
+        const walk = (node: Record<string, unknown>) => { nodes.push(node); if (Array.isArray(node.Plans)) for (const child of node.Plans) walk(child); };
+        walk(plan.Plan);
+        assert.ok(nodes.some(node => node['Node Type'] === 'Tid Scan'), 'Deletion must target only selected tuple IDs, never scan the oversized table.');
+        assert.ok(nodes.some(node => node['Node Type'] === 'Index Scan' && node['Index Name'] === 'runtime_rate_limit_buckets_pkey'));
+        const candidatePage = nodes.find(node => node['Subplan Name'] === 'CTE candidates');
+        const candidateRows = candidatePage?.['Actual Rows'];
+        assert.ok(typeof candidateRows === 'number' && candidateRows > 0 && candidateRows <= 4097);
+        const activeNodes: Record<string, unknown>[] = [];
+        const collect = (node: Record<string, unknown>, result: Record<string, unknown>[]) => {
+          result.push(node); if (Array.isArray(node.Plans)) for (const child of node.Plans) collect(child, result);
+        };
+        collect(activePlan.Plan, activeNodes);
+        assert.equal(activeNodes.find(node => node['Subplan Name'] === 'CTE candidates')?.['Actual Rows'], 4097);
+        const capacityNodes: Record<string, unknown>[] = [];
+        collect(capacityPlan.Plan, capacityNodes);
+        assert.ok(capacityNodes.some(node => node['Node Type'] === 'Limit' && node['Actual Rows'] === 4097));
+        assert.ok(capacityNodes.some(node => node['Index Name'] === 'runtime_rate_limit_buckets_pkey'));
+        assert.ok([...nodes, ...activeNodes, ...capacityNodes].every(node => node['Node Type'] !== 'Seq Scan'));
+        assert.ok([plan, activePlan, capacityPlan].every(result => result['Execution Time'] < 250));
+        assert.ok(nodes.every(node => !node['Temp Read Blocks'] && !node['Temp Written Blocks']));
+        console.log(JSON.stringify({ retentionPlan: plan, activePlan, capacityPlan, fixtureRows: 19_937, role: 'app_runtime', rolledBack: true }));
+      });
+      assert.equal(await rowCount(legacySite), 19_937, 'EXPLAIN mutation must be rolled back.');
+    });
+
+    await suite.test('dependency failure rolls back cleanup, Site counters and client admission before retry', async () => {
+      const now = 4_000_000;
+      await seedClients(rollbackSite, 100, now - 300_000);
+      const failing = async <T,>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>): Promise<T> => transaction(context, async client => {
+        await operation(client);
+        throw new Error('owned retention failure');
+      });
+      await assert.rejects(new PostgresPasswordAttemptLimiter(failing, undefined, undefined, undefined, undefined, { now: () => now })
+        .consume(rollbackSite, 'retry-client', networkId), /owned retention failure/u);
+      assert.equal(await rowCount(rollbackSite), 100);
+      assert.equal((await new PostgresPasswordAttemptLimiter(transaction, undefined, undefined, undefined, undefined, { now: () => now })
+        .consume(rollbackSite, 'retry-client', networkId)).allowed, true);
+      assert.equal(await rowCount(rollbackSite), 38);
+    });
+
     await suite.test('FORCE RLS denies foreign Site and unauthenticated reads, inserts and upserts', async () => {
       const isRlsViolation = (error: unknown) => Boolean(error && typeof error === 'object' && 'code' in error && error.code === '42501');
       const insert = `INSERT INTO public.runtime_rate_limit_buckets (site_id, bucket_key, window_started_at, request_count)
@@ -174,6 +319,7 @@ test('disposable PostgreSQL limiter proves atomic multi-session admission and fo
         await transaction(authority, async (client) => {
           assert.equal((await client.query('SELECT site_id FROM public.runtime_rate_limit_buckets WHERE site_id=$1::BIGINT', [clientRace])).rowCount, 0);
           assert.equal((await client.query('UPDATE public.runtime_rate_limit_buckets SET request_count=request_count WHERE site_id=$1::BIGINT', [clientRace])).rowCount, 0);
+          assert.equal((await client.query('DELETE FROM public.runtime_rate_limit_buckets WHERE site_id=$1::BIGINT', [clientRace])).rowCount, 0);
           for (const [index, sql] of [insert, `${insert} ON CONFLICT (site_id, bucket_key) DO UPDATE SET request_count=runtime_rate_limit_buckets.request_count+1`].entries()) {
             await client.query('SAVEPOINT denied_bucket');
             try {

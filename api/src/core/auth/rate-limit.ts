@@ -8,6 +8,7 @@ const CLIENT_WINDOW_MS = 5 * 60_000;
 const CLIENT_ATTEMPTS = 20;
 const MAXIMUM_SITE_BUCKETS = 1_024;
 const MAXIMUM_CLIENT_BUCKETS = 4_096;
+const POSTGRES_CLEANUP_BATCH_SIZE = 64;
 
 type AttemptBucket = { timestamps: number[] };
 type AttemptClock = { now(): number };
@@ -101,6 +102,9 @@ export class PostgresPasswordAttemptLimiter implements PasswordAttemptLimiterCon
     if (siteLimit >= 100_000 || clientLimit >= 100_000) {
       throw new Error('Password attempt limits exceed the PostgreSQL bucket capacity.');
     }
+    if (siteWindowMs > CLIENT_WINDOW_MS || clientWindowMs > CLIENT_WINDOW_MS) {
+      throw new Error('PostgreSQL password attempt windows exceed the five-minute retention bound.');
+    }
     this.#runTransaction = runTransaction;
     this.#siteLimit = siteLimit;
     this.#siteWindowMs = siteWindowMs;
@@ -123,7 +127,34 @@ export class PostgresPasswordAttemptLimiter implements PasswordAttemptLimiterCon
       async (client) => {
         const site = await consumePostgresBucket(client, siteId, digest('site'), now, this.#siteLimit, this.#siteWindowMs);
         if (!site.allowed) return site;
-        return consumePostgresBucket(client, siteId, digest(`client:${boundedKey(clientKey)}`), now, this.#clientLimit, this.#clientWindowMs);
+        const clientBucket = digest(`client:${boundedKey(clientKey)}`);
+        // The Site upsert holds the shared lock through cleanup and capacity admission.
+        await client.query(`
+          WITH candidates AS MATERIALIZED (
+            SELECT ctid, bucket_key, window_started_at FROM runtime_rate_limit_buckets
+            WHERE site_id = $1::BIGINT ORDER BY bucket_key LIMIT $4::INTEGER
+          )
+          DELETE FROM runtime_rate_limit_buckets
+          WHERE site_id = $1::BIGINT AND ctid = ANY (ARRAY (
+            SELECT ctid FROM candidates
+            WHERE bucket_key <> $2 AND bucket_key <> $6 AND window_started_at <= $3::TIMESTAMPTZ
+            LIMIT $5::INTEGER
+          ))
+        `, [siteId, digest('site'), new Date(now.getTime() - CLIENT_WINDOW_MS).toISOString(),
+          MAXIMUM_CLIENT_BUCKETS + 1, POSTGRES_CLEANUP_BATCH_SIZE, clientBucket]);
+        const capacity = await client.query<{ available: boolean }>(`
+          SELECT EXISTS (
+            SELECT 1 FROM runtime_rate_limit_buckets WHERE site_id = $1::BIGINT AND bucket_key = $2
+          ) OR (
+            SELECT COUNT(*) FROM (
+              SELECT 1 FROM runtime_rate_limit_buckets WHERE site_id = $1::BIGINT ORDER BY bucket_key LIMIT $3::INTEGER
+            ) AS bounded
+          ) < $3::INTEGER AS available
+        `, [siteId, clientBucket, MAXIMUM_CLIENT_BUCKETS + 1]);
+        if (capacity.rows[0]?.available !== true) {
+          return { allowed: false, retryAfterSeconds: Math.ceil(CLIENT_WINDOW_MS / 1_000) };
+        }
+        return consumePostgresBucket(client, siteId, clientBucket, now, this.#clientLimit, this.#clientWindowMs);
       },
     );
   }

@@ -41,6 +41,18 @@ must receive host-established forwarding metadata; it is not another listener.
 Missing or invalid resolved addresses share the existing unattributed partition.
 Client addresses stay out of diagnostics; Site admission remains authoritative.
 
+PostgreSQL password admission keeps the existing 120/minute Site and 20/five-minute
+client limits. New inserts are capped at 4,096 client buckets per Site plus its Site
+bucket; existing clients remain usable without evicting active rejection windows.
+After admitted Site checks, cleanup examines at most 4,097 primary-key candidates
+and deletes at most 64 clients whose five-minute window has ended. The requesting
+client and Site buckets are preserved; existing Site locking serializes admission
+and cleanup across processes. Older excess rows drain in these batches, and dormant
+Sites reclaim rows when admission resumes. Capacity denial uses the existing 429
+contract with a 300-second retry; database failures roll back the whole admission.
+PostgreSQL constructor windows cannot exceed five minutes. This is a per-Site
+envelope, not a global storage limit or scheduled deletion guarantee.
+
 pnpm is the pinned workspace installation/verification tool. The checked-in
 `pnpm-workspace.yaml` uses pnpm's hoisted linker, so the repository and developer Plugin
 workspaces install through one root `node_modules` tree instead of duplicating

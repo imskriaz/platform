@@ -34,6 +34,8 @@ test('shares atomic site and client admission through PostgreSQL bucket updates'
     let count = 0;
     const client = { query: async (sql: string, values: readonly unknown[]) => {
       queries.push({ sql, values });
+      if (sql.includes('WITH candidates')) return { rows: [] };
+      if (sql.includes('AS available')) return { rows: [{ available: true }] };
       count += 1;
       return { rows: [{ window_started_at: new Date(1_000), request_count: count }] };
     } };
@@ -41,10 +43,10 @@ test('shares atomic site and client admission through PostgreSQL bucket updates'
   };
   const limiter = new PostgresPasswordAttemptLimiter(runner as never, 3, 1_000, 2, 5_000, { now: () => 1_000 });
   assert.deepEqual(await limiter.consume('31', '192.0.2.1', '3'), { allowed: true, retryAfterSeconds: 0 });
-  assert.equal(queries.length, 2);
+  assert.equal(queries.length, 4);
   assert.match(queries[0]!.sql, /runtime_rate_limit_buckets/u);
   assert.equal(queries[0]!.values[0], '31');
-  assert.match(String(queries[1]!.values[1]), /^[0-9a-f]{64}$/u);
+  assert.match(String(queries.at(-1)!.values[1]), /^[0-9a-f]{64}$/u);
 });
 
 // This is a deterministic row simulator, not PostgreSQL concurrency/RLS proof.
@@ -56,11 +58,25 @@ function simulatedPostgresBuckets() {
   const runTransaction = async <T,>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>): Promise<T> => {
     contexts.push(context);
     const client = { query: async (sql: string, values: readonly unknown[]) => {
+      queries.push({ sql, values });
+      if (sql.includes('WITH candidates')) {
+        const [siteId, siteBucket, cutoff, maximum, batch, clientBucket] = values as [string, string, string, number, number, string];
+        const candidates = [...rows.entries()].filter(([key]) => key.startsWith(`${siteId}:`))
+          .sort(([left], [right]) => left.localeCompare(right)).slice(0, maximum);
+        const expired = candidates.filter(([key, row]) => key !== `${siteId}:${siteBucket}` && key !== `${siteId}:${clientBucket}`
+          && row.window_started_at.getTime() <= new Date(cutoff).getTime()).slice(0, batch);
+        for (const [key] of expired) rows.delete(key);
+        return { rows: [] };
+      }
+      if (sql.includes('AS available')) {
+        const [siteId, bucketKey, maximum] = values as [string, string, number];
+        return { rows: [{ available: rows.has(`${siteId}:${bucketKey}`)
+          || [...rows.keys()].filter(key => key.startsWith(`${siteId}:`)).length < maximum }] };
+      }
       assert.match(sql, /ON CONFLICT \(site_id, bucket_key\) DO UPDATE/u);
       assert.match(sql, /WHEN runtime_rate_limit_buckets\.request_count <= \$5::INTEGER\s+THEN runtime_rate_limit_buckets\.request_count \+ 1/u);
       assert.match(sql, /ELSE runtime_rate_limit_buckets\.request_count/u);
       assert.match(sql, /RETURNING window_started_at, request_count/u);
-      queries.push({ sql, values });
       const [siteId, bucketKey, timestamp, windowMs, limit] = values as [string, string, string, number, number];
       const key = `${siteId}:${bucketKey}`;
       const now = new Date(timestamp);
@@ -86,7 +102,7 @@ test('PostgreSQL site admission rejects limit+1 and sustained attempts until exa
   for (let index = 0; index < 10; index += 1) {
     assert.deepEqual(await limiter.consume('31', '192.0.2.2', '3'), { allowed: false, retryAfterSeconds: 3 });
   }
-  assert.equal(database.queries.length, 16, 'site denial must not consume the client bucket');
+  assert.equal(database.queries.filter(query => query.sql.includes('INSERT INTO')).length, 16, 'site denial must not consume the client bucket');
   assert.equal(Math.max(...Array.from(database.rows.values(), (row) => row.request_count)), 4);
   assert.ok(database.contexts.every((context) => context.networkId === '3' && context.siteId === '31' && context.authentication === true));
   now = 3_499;
@@ -177,4 +193,24 @@ test('PostgreSQL limits reserve a rejection count within the schema capacity', (
   assert.doesNotThrow(() => new PostgresPasswordAttemptLimiter(database.runTransaction, 99_999, 1_000, 99_999, 5_000));
   assert.throws(() => new PostgresPasswordAttemptLimiter(database.runTransaction, 100_000), /bucket capacity/u);
   assert.throws(() => new PostgresPasswordAttemptLimiter(database.runTransaction, 3, 1_000, 100_000), /bucket capacity/u);
+  assert.doesNotThrow(() => new PostgresPasswordAttemptLimiter(database.runTransaction, 120, 300_000, 20, 300_000));
+  assert.throws(() => new PostgresPasswordAttemptLimiter(database.runTransaction, 120, 300_001), /retention bound/u);
+  assert.throws(() => new PostgresPasswordAttemptLimiter(database.runTransaction, 120, 60_000, 20, 300_001), /retention bound/u);
+});
+
+test('PostgreSQL client capacity denial and a missing capacity result fail closed before client writes', async () => {
+  for (const rows of [[{ available: false }], []]) {
+    let inserts = 0;
+    const runner = async <T,>(_context: TransactionContext, operation: (client: PoolClient) => Promise<T>): Promise<T> => operation({
+      query: async (sql: string) => {
+        if (sql.includes('AS available')) return { rows };
+        if (sql.includes('WITH candidates')) return { rows: [] };
+        inserts++;
+        return { rows: [{ window_started_at: new Date(1_000), request_count: 1 }] };
+      },
+    } as unknown as PoolClient);
+    const limiter = new PostgresPasswordAttemptLimiter(runner, undefined, undefined, undefined, undefined, { now: () => 1_000 });
+    assert.deepEqual(await limiter.consume('31', 'client', '3'), { allowed: false, retryAfterSeconds: 300 });
+    assert.equal(inserts, 1);
+  }
 });
