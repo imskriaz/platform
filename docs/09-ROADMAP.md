@@ -50,8 +50,10 @@ validation from OpenAPI, standardize context/errors/config/diagnostics, consolid
 lifecycle/test fixtures, then measure complete matched feature journeys. First
 pilot: all five AdminTerms operations and their existing editors, paired with a
 supported Plugin lifecycle. Implementation, latest build and live database/browser
-pilot gates pass; exact source is verified and published in `425d1184`.
-Matched human journeys and measured speed improvement remain open. Standalone
+pilot gates pass; exact implementation is published through `2c474fdb`.
+Twelve user-delegated Codex walkthroughs and their exact-output live journeys
+pass. Measured gains miss the proposed 30% target; broader rollout stays paused,
+and human speed remains unmeasured. See the owning plan for results. Standalone
 packages and borrowed code require demonstrated replacement value and provenance;
 current API, tenancy, extension, queue and UI authorities remain owning contracts.
 The separate audit document and its outstanding release gates retain their owner;

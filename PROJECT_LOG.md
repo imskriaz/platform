@@ -1,27 +1,26 @@
 # Current coordination
 
-## Verified D2 Terms producer parity (2026-10-11)
+## Verified delegated adoption walkthrough (2026-10-11)
 
-OpenAPI-derived limits reach validators, services and every Terms producer.
-Unicode names/descriptions use canonical code-point bounds; combined raw and
-escaped maxima fit a field-derived bounded JSON reader. Automatic Terms
-slugs are bounded and support names without ASCII. Choices use bounded search,
-paging, retained actual writes and existing Post snapshots; parent/default
-choices outside page one use one current-policy detail read. Pending fields
-lock; partial tag failures preserve successes and unfinished names for retry.
-Exact isolated source: 91 focused, 113 root, 2,261 workspace pass,
-45 environment skips; types/lint/build and contract/OpenAPI drift pass.
-All 1,505 source and 13 protected hashes unchanged. Chrome: 127 states, four
-widths, 250 catalog fixtures, eight paging cases, sixteen held writes and actual
-partial tag retry without duplicates; native cancellation, keyboard/overflow,
-save/reload/default effect and canonical restart/live reconnect pass. Owned
-fixture/auth removed; eight maximum-Unicode rows inspected at four widths.
-One dev listener, ready/info/login200, env unchanged.
-Raw-response reservations release on completion; pending dependencies retain admission.
-No schema or dependency change. Ignored terms-producer-* owns exact evidence.
-Prior accepted scaffold/worker/RLS gates remain in Git and their owning evidence.
-Human records 0/12 and the 30% target remain open; broader audit release gates
-retain their owners. File claims released after this bounded acceptance.
+User delegated execution to Codex; twelve actual authoring runs pass common
+acceptance. Six exact Plugin outputs pass real Marketplace submission/signing,
+reviewer approval/download, install/invoke/update, persisted activation/restart
+and fault recovery. Six exact historical/current Terms references pass all-five
+routes, live forced RLS, concurrency and post-write rollback/retry. 48 live
+checks pass without skips; owned temporary databases/artifacts are removed.
+Agent-assisted medians: Plugin 25.35s/19.65s (22.5%);
+API 43.24s/39.75s (8.1%), manual/generated. Proposed 30% target
+unmet; broader templates/framework/ORM rollout paused. Warm reference reuse and
+uncontrolled load limit inference; human speed remains unmeasured. Raw times,
+exact hashes, two adapter failures and recovery stay in ignored agent-walkthrough.
+Fresh Chrome: 127 states/four widths, cancellation, bounded choices, held writes,
+partial retry, offline/stale recovery, keyboard/overflow, save/reload/default
+effect and canonical restart/live reconnect pass; fixture/auth removed. Fresh
+root 113 and workspace 2,261 pass, with 45 existing environment skips. Prior
+91 focused and types/lint/build/drift apply to unchanged implementation. Baseline
+36 overlays/archive and 13 protected files remain unchanged; audit paragraph stays
+local. Owning docs09/docs33 record acceptance and limits. Claims released after
+verified coherent publication; separate audit/release gates retain their owners.
 
 ## Active notifications provider package
 

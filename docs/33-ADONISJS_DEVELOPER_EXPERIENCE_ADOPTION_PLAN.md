@@ -1,6 +1,6 @@
 # AdonisJS developer experience adoption plan
 
-**Decision date:** 2026-10-10. **Status:** implementation published (2026-10-11); matched human journeys and speed measurements remain open.
+**Decision date:** 2026-10-10. **Status:** implementation published; delegated walkthroughs complete (2026-10-11). Proposed 30% speed target unmet; broader rollout paused.
 
 **Planning review:** 2026-10-11. Source present in the worktree is not an accepted
 milestone. The concrete first pilot and remaining gates below guide completion.
@@ -94,6 +94,10 @@ Adonis. Do not create a miniature Adonis framework inside Core.
 
 ### ORM decision
 
+The completed walkthrough measures scaffold wiring, not comparative query
+authoring; it supplies no evidence that installing an ORM would help. Retain the
+existing repository/transaction seam for a future bounded comparison.
+
 An ORM is not part of the first pilot. Lucid is coupled to Adonis Core's lifecycle
 and transaction integration, while this platform intentionally keeps Fastify,
 direct `pg`, trusted request context and forced-RLS transactions. Adding Lucid
@@ -186,16 +190,40 @@ an excuse to broaden this plan into an unrelated whole-repository rewrite.
 ## Current evidence and next actions
 
 Evidence checked on 2026-10-11. Source implementation and acceptance are recorded
-separately; remaining gates keep each milestone open.
+separately. Delegated acceptance closes the bounded walkthrough; broader rollout
+and audit gates remain explicit.
 
-| Milestone | Current evidence | Work remaining before acceptance |
+| Milestone | Current evidence | Acceptance decision and remaining gates |
 | --- | --- | --- |
-| D0 | Exact Git baseline plus all36 pre-adoption dirty overlays recovered and hashed in an isolated checkout. Owning contracts and package decisions reconciled. Published password admission passes7/7 live PostgreSQL cases with exact bigint Network/Site identities through the canonical upper bound; Marketplace authority/schema prerequisites pass16/16, including real HTTP, current revocation, concurrency and restart. Measured pre-cleanup distinct-client growth informs the published per-Site resource envelope. Admission caps new client rows at 4,096 and reclaims at most 64 expired clients from 4,097 indexed candidates. Eleven live PostgreSQL cases cover active retention, last-slot concurrency, fresh-process persistence, 20,000-client legacy overflow, rollback and foreign deletion. Three forced-RLS plans peak at 3.999 ms without sequential scans or spills; owned database removed. | Human baseline API implementation is missing; do not substitute current fixtures or claim a matched historical API result. Per-Site admission/retention verified. Legacy excess drains in bounded batches; dormant Sites reclaim on renewed admission. Aggregate production-volume storage remains unverified. Broader quotas/orphan recovery, security and publisher browser acceptance remain open with their owners. Separate audit publication remains independent. |
-| D1 | Generated Plugin/Theme/Language checks and packaging execute; signed Plugin install/invoke/upgrade/restart/deactivation pass in disposable PostgreSQL. Exact-source focused 100/100 and root 113/113 pass. Real child-process disk-full/write/sync/close and rollback faults preserve foreign outputs and original failures; concurrent token recovery/retry remains exclusive. Marker removal followed by lock cleanup failure reports inspection-only recovery, never a valid-token success. | Finish matched human workflows. Global contract calls do not become Site-disable fenced. |
-| D2 | OpenAPI generates frozen authoring limits consumed by standalone validators, the domain service and all Terms producers. Full 160-code-point names and 4,000-code-point descriptions round-trip together; the field-derived bounded body reader accepts raw and escaped Unicode while rejecting oversized input. Bounded Terms slugs handle long and Unicode-only names. Bounded search/paging, actual created-term retention, saved Post labels and one parent/default detail read preserve choices beyond page one. Inputs stay locked through pending writes; partial tag failure retains successful IDs and retries only unfinished names. Exact-source focused 91/91 plus complete regression pass. Chrome passes 127 states/four widths with 125 Categories and 125 Tags, eight Next/Previous cases, sixteen held actual-write responses, partial failure/retry without duplicates, save/reload/default effects, stale/offline retry, keyboard/overflow and four native cancellation/late-response cases. Raw middleware completion releases request/body admission; disconnects and timeouts retain unfinished dependency work until settlement. Eight maximum-Unicode Category/Tag rows are captured and inspected across the same four widths. Retained PostgreSQL/RLS/query-plan evidence remains scoped to unchanged authorities. | Pilot behavior verified; further family rollout waits for measured D5. |
+| D0 | Exact Git baseline plus all36 pre-adoption dirty overlays recovered and hashed in an isolated checkout. Owning contracts and package decisions reconciled. Published password admission passes7/7 live PostgreSQL cases with exact bigint Network/Site identities through the canonical upper bound; Marketplace authority/schema prerequisites pass16/16, including real HTTP, current revocation, concurrency and restart. Measured pre-cleanup distinct-client growth informs the published per-Site resource envelope. Admission caps new client rows at 4,096 and reclaims at most 64 expired clients from 4,097 indexed candidates. Eleven live PostgreSQL cases cover active retention, last-slot concurrency, fresh-process persistence, 20,000-client legacy overflow, rollback and foreign deletion. Three forced-RLS plans peak at 3.999 ms without sequential scans or spills; owned database removed. | Codex authored the historical source-module reference and bounded SQL fixture, then executed common and live PostgreSQL acceptance. It adds no historical public SDK seam. Per-Site admission/retention verified. Legacy excess drains in bounded batches; dormant Sites reclaim on renewed admission. Aggregate production-volume storage remains unverified. Broader quotas/orphan recovery, security and publisher browser acceptance remain open with their owners. Separate audit publication remains independent. |
+| D1 | Generated Plugin/Theme/Language checks and packaging execute; signed Plugin install/invoke/upgrade/restart/deactivation pass in disposable PostgreSQL. Exact-source focused 100/100 and root 113/113 pass. Real child-process disk-full/write/sync/close and rollback faults preserve foreign outputs and original failures; concurrent token recovery/retry remains exclusive. Marker removal followed by lock cleanup failure reports inspection-only recovery, never a valid-token success. | Six delegated Plugin runs and their exact-output publication/install/recovery journeys pass. Global contract calls do not become Site-disable fenced. |
+| D2 | OpenAPI generates frozen authoring limits consumed by standalone validators, the domain service and all Terms producers. Full 160-code-point names and 4,000-code-point descriptions round-trip together; the field-derived bounded body reader accepts raw and escaped Unicode while rejecting oversized input. Bounded Terms slugs handle long and Unicode-only names. Bounded search/paging, actual created-term retention, saved Post labels and one parent/default detail read preserve choices beyond page one. Inputs stay locked through pending writes; partial tag failure retains successful IDs and retries only unfinished names. Exact-source focused 91/91 plus complete regression pass. Chrome passes 127 states/four widths with 125 Categories and 125 Tags, eight Next/Previous cases, sixteen held actual-write responses, partial failure/retry without duplicates, save/reload/default effects, stale/offline retry, keyboard/overflow and four native cancellation/late-response cases. Raw middleware completion releases request/body admission; disconnects and timeouts retain unfinished dependency work until settlement. Eight maximum-Unicode Category/Tag rows are captured and inspected across the same four widths. Retained PostgreSQL/RLS/query-plan evidence remains scoped to unchanged authorities. | Pilot behavior verified; further family rollout waits for the unmet speed target. |
 | D3 | Native env/context/request lifetime and diagnostics checks pass, including cancellation, expiry, bounded input and failing sinks. The shared host replaces raw client forwarding headers with Fastify's configured socket/proxy address. Ten trust-chain cases and real HTTP through the actual auth route prove sustained rejection before credential work and window recovery; focused29/29 pass. Types/lint/build and canonical200 probes pass. One127.0.0.1:3000 listener; earlier post-journey OS snapshot Web684MiB/worker89MiB. | Terms pilot, host client provenance and shared bigint context validation verified. Trusted edges must supply observed addresses as documented in Operations. V8 old-space bounds managed heap, not RSS; the OS snapshot is observational. |
 | D4 | Production worker orchestration runs in actual isolated child processes with substituted provider boundaries: partial startup, repeated stop, pending loop/read, deadline, cleanup failure, foreign heartbeat and fresh-process recovery pass. The existing deadline of 10 seconds starts on signal/fatal loop/startup failure and never extends; running operator drains retain task/batch bounds. Process tests scale the deadline and emit signals through IPC; they do not prove Windows OS signal delivery or physical provider behavior. Canonical stop/dev preserves authenticated session, post, term, defaults and live reconnect in the browser journey. Published Marketplace bounded lifecycle and 16 live PostgreSQL cases retain their owning evidence. | Pilot/factory lifecycle gates verified. Publisher browser authentication, aggregate quota/orphan recovery and broader audit release gates remain open. |
-| D5 | Latest exact isolated source passes 91 focused, 113 root and 2,261 workspace checks, with 45 environment skips; types/lint/full build and both contract drift commands pass. All 1,505 source and 13 protected hashes remain unchanged through those gates. Frozen offline install downloads nothing. Latest 127-state/four-width browser journey records source identity, cancellation, paging, pending edits, partial retry, keyboard/overflow, mutations/reload and runtime restart; owned fixture/auth removed. Retained migration/security/resource gates remain scoped to unchanged authorities. Historical command medians: Plugin 2.522s manual/3.029s generated; API absolute 7.525s. | Human records remain 0/12; command timings do not meet 30%. User will perform three paired runs per workflow using the walkthrough/template. Compare common acceptance separately from added safety and full live journeys. Matched human journeys and the separate audit dependency remain open. |
+| D5 | Exact implementation retains 91 focused, 113 root and 2,261 workspace passes with 45 environment skips; types/lint/build and contract/OpenAPI drift pass. Twelve Codex authoring runs pass common acceptance; all six API references also pass type checking. Current safety and historical rollback checks remain separate. All twelve exact outputs pass live journeys (48 checks, no skips), including actual Marketplace submission/signing/reviewer approval/download, install/use/update/activation restart, and Terms forced RLS, all-five routes, reconstructed-service reload, concurrency and post-write rollback/retry. Fresh canonical Chrome acceptance passes 127 states/four widths, cancellation, paging, held writes, partial retry, offline/stale recovery, keyboard/overflow, save/reload/default effects and listener restart/reconnect; owned fixtures/auth removed. | Delegated walkthrough complete. Measured medians miss 30% for both workflows; no broader generator, framework or ORM rollout. Human development speed remains unmeasured. Separate audit release gates retain their owners. |
+
+The user delegated walkthrough execution to Codex. Three matched pairs per
+workflow alternate manual/generated order; each workflow keeps one operator,
+requirements, dataset and installed dependency set.
+
+| Agent-assisted authoring through common acceptance | Manual median | Generated median | Reduction |
+| --- | --- | --- | --- |
+| Plugin | 25.35s | 19.65s | 22.5% |
+| AdminTerms | 43.24s | 39.75s | 8.1% |
+
+Manual Plugin wiring touches four files; API reference wiring touches five.
+Generated packages need no source edits. Warm manual runs reuse reviewed code;
+wall time includes agent/tool overhead and concurrent machine load was not
+controlled. These are proxy measurements, not human speed proof. Command waits
+are recorded separately; live migration/publication/recovery/cleanup and browser
+journeys are outside the focused comparison. Two live adapter failures (CommonJS
+import and historical defaults/error expectations) remain in the evidence;
+comparison timers were not rewritten. Exact outputs, commands, hashes and raw
+measurements live under ignored `output/adonis-implementation/agent-walkthrough/`.
+
+Retain the small supported scaffolds and accepted safety fixes. Keep the rollout
+bounded to AdminTerms and reject broader templates or standalone framework/ORM
+additions until they demonstrate benefit. The proposed 30% target has not passed.
 
 The measured growth experiment uses controlled logical time with unchanged default
 admission limits; recent `updated_at` values do not establish wall-aged cleanup.
@@ -213,7 +241,8 @@ HTTP streaming, installed-Plugin behavior or rendered UI acceptance.
 
 The next candidate is the existing AdminPosts family: inventory its complete
 operations, rich-content/field contracts and editor consumers before deriving
-validators. Expansion waits for the measured D5 pilot decision and preserves
+validators. Expansion remains paused because the measured target was unmet;
+it preserves
 Post-owned policies, transactions and projections.
 
 ## Acceptance and recovery matrix
@@ -275,7 +304,13 @@ Automation timing from `tools/scaffold-benchmark.mjs` measures the command
 runbook. Record human reading, edits and decisions separately; file-copy timing
 cannot prove the 30% development-time target. Keep requirements and environment
 identities with the results, using ignored evidence files for raw measurements.
-The prepared human walkthrough and twelve blank records live under
+At the user's request, Codex executed the walkthrough as an explicitly labeled
+agent-assisted proxy. Keep actual UTC starts/ends, command waits, disclosed code
+reuse and source/dependency identities. Residual wall time includes reading,
+editing and orchestration; never label it human thinking/typing time. The same
+common acceptance and stronger current safety gates apply. The proxy does not
+replace human speed evidence or turn an unmet target into a pass.
+The optional human walkthrough and twelve blank records remain under
 `output/adonis-implementation/benchmark-human-*`. AdminTerms common acceptance
 uses `check`, `check-types`, then `node --test common.test.mts`; record the current
 extra `example.test.mts` safety suite separately. Default generated tests run
