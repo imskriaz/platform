@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const counters = ['manualFiles', 'registrationEdits', 'infrastructureLines', 'failedSetupAttempts', 'docsLookups'];
 const phases = ['prepareMs', 'focusedAcceptanceMs', 'cleanupMs', 'environmentMs'];
 
-/** The caller performs the real runbook; no generated file-copy time is labelled human authoring time. */
+/** The caller performs the real runbook; command waits do not measure agent authoring time. */
 export async function measureScaffoldWorkflow({ workflow, mode, run, requirementsHash, environment,
   environmentMs = 0, prepare, focusedAcceptance, cleanup }) {
   const record = { workflow, mode, run, requirementsHash, environment, environmentMs,
@@ -58,10 +58,10 @@ export function summarizeScaffoldRuns(runs) {
       ? (manual.medianThroughFocusedAcceptanceMs - generated.medianThroughFocusedAcceptanceMs) / manual.medianThroughFocusedAcceptanceMs * 100 : null;
     return { workflow, manual, generated, commandRunbookReductionPercent: reductionPercent,
       commandRunbookTargetMet: manual.passed && generated.passed && reductionPercent !== null && reductionPercent >= 30,
-      authoredTimeMeasured: false, developerSpeedGate: 'open: human authored time was not measured' };
+      authoredTimeMeasured: false, developerSpeedGate: 'open: end-to-end authoring time is not measured by this command runbook' };
   });
   return Object.freeze({ workflows, targetPercent: 30, fullRegressionIncluded: false,
-    limitation: 'Measures actual supplied command/runbook callbacks. It does not establish human authoring speed, browser/RLS acceptance or final resource/regression gates.' });
+    limitation: 'Measures actual supplied command/runbook callbacks. It does not establish end-to-end authoring speed, browser/RLS acceptance or final resource/regression gates.' });
 }
 
 function validateRun(run) {

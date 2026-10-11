@@ -52,8 +52,12 @@ pilot: all five AdminTerms operations and their existing editors, paired with a
 supported Plugin lifecycle. Implementation, latest build and live database/browser
 pilot gates pass; exact implementation is published through `2c474fdb`.
 Twelve user-delegated Codex walkthroughs and their exact-output live journeys
-pass. Measured gains miss the proposed 30% target; broader rollout stays paused,
-and human speed remains unmeasured. See the owning plan for results. Standalone
+pass. Measured gains miss the original 30% aspiration. Development is Codex-only;
+the user authorized continued measured improvements to agent authoring and
+repeat verification, without a human stopwatch gate. See the owning plan for
+results. The accepted repeat API typechecking slice improves matched edited
+checks from 8.19s to 3.73s (54.4%) with unchanged full gates; cold checks
+and the original authoring results are separate. Standalone
 packages and borrowed code require demonstrated replacement value and provenance;
 current API, tenancy, extension, queue and UI authorities remain owning contracts.
 The separate audit document and its outstanding release gates retain their owner;

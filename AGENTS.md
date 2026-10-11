@@ -14,6 +14,9 @@
 - Resolve routine implementation choices autonomously within the owning contracts.
   Scope work by outcomes and acceptance gates; do not seek approval for reversible
   work already authorized. Durable preferences belong here and in their owning guide.
+- Development is performed through Codex. Optimize supported agent authoring and
+  verification workflows; measure Codex runs with command waits and reuse disclosed.
+  Human stopwatch walkthroughs are optional and never a delivery dependency.
 
 ## Non-negotiable boundaries
 

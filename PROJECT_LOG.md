@@ -1,26 +1,23 @@
 # Current coordination
 
-## Verified delegated adoption walkthrough (2026-10-11)
+## Verified Codex development verification (2026-10-11)
 
-User delegated execution to Codex; twelve actual authoring runs pass common
-acceptance. Six exact Plugin outputs pass real Marketplace submission/signing,
-reviewer approval/download, install/invoke/update, persisted activation/restart
-and fault recovery. Six exact historical/current Terms references pass all-five
-routes, live forced RLS, concurrency and post-write rollback/retry. 48 live
-checks pass without skips; owned temporary databases/artifacts are removed.
-Agent-assisted medians: Plugin 25.35s/19.65s (22.5%);
-API 43.24s/39.75s (8.1%), manual/generated. Proposed 30% target
-unmet; broader templates/framework/ORM rollout paused. Warm reference reuse and
-uncontrolled load limit inference; human speed remains unmeasured. Raw times,
-exact hashes, two adapter failures and recovery stay in ignored agent-walkthrough.
-Fresh Chrome: 127 states/four widths, cancellation, bounded choices, held writes,
-partial retry, offline/stale recovery, keyboard/overflow, save/reload/default
-effect and canonical restart/live reconnect pass; fixture/auth removed. Fresh
-root 113 and workspace 2,261 pass, with 45 existing environment skips. Prior
-91 focused and types/lint/build/drift apply to unchanged implementation. Baseline
-36 overlays/archive and 13 protected files remain unchanged; audit paragraph stays
-local. Owning docs09/docs33 record acceptance and limits. Claims released after
-verified coherent publication; separate audit/release gates retain their owners.
+Development is Codex-only; human stopwatch runs are optional. Generated API
+references now reuse native full-graph TypeScript incremental checks, with a
+disposable local cache and CLI typecheck command. Three matched edited checks:
+8.19s to 3.73s (54.4% lower command wait); cold 7.57s/7.29s remains
+separate. No end-to-end authoring or retrospective D5 saving is claimed.
+Focused 36 and root 114 pass; workspace 2,261 pass with 45 existing environment
+skips. Types/lint/build/contracts/OpenAPI drift pass. Cache invalidation, relocation,
+concurrent publication, disk-full/close/rename/cleanup faults, foreign collisions
+and retry pass. Two Windows failures and the corrected path/preload remain in
+ignored evidence. Accepted dependencies are reused; fresh installation is unclaimed.
+Prior twelve authoring/live journeys and Terms browser acceptance remain valid;
+the original 30% aspiration remains unmet. Further Codex improvements are authorized
+under docs33; framework/ORM additions still need replacement evidence. No SQL,
+dependency, runtime or UI behavior changed. Protected audit files/paragraph remain
+unchanged. Exact source, measurements and full gates are under ignored codex-dx-*.
+Claims released after coherent publication; separate audit/release gates retain owners.
 
 ## Active notifications provider package
 

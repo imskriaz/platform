@@ -16,7 +16,7 @@ test('matched command reports separate test/setup/cleanup and leave authored spe
     assert.equal(workflow.generated.medianThroughFocusedAcceptanceMs, 50);
     assert.equal(workflow.commandRunbookTargetMet, true);
     assert.equal(workflow.authoredTimeMeasured, false);
-    assert.match(workflow.developerSpeedGate, /^open/u);
+    assert.match(workflow.developerSpeedGate, /^open: end-to-end authoring time/u);
   }
 });
 
