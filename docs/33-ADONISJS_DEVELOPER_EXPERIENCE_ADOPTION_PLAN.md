@@ -100,23 +100,49 @@ Adonis. Do not create a miniature Adonis framework inside Core.
 
 ### ORM decision
 
-The completed walkthrough measures scaffold wiring, not comparative query
-authoring; it supplies no evidence that installing an ORM would help. Retain the
-existing repository/transaction seam for a future bounded comparison.
+Drizzle ORM integration accepted on 2026-10-12.
 
-An ORM is not part of the first pilot. Lucid is coupled to Adonis Core's lifecycle
-and transaction integration, while this platform intentionally keeps Fastify,
-direct `pg`, trusted request context and forced-RLS transactions. Adding Lucid
-would create a second database authority without removing an existing boundary.
-If the pilot shows that query authoring, rather than UI wiring, is the bottleneck,
-run a bounded AdminTerms comparison in a separate milestone: evaluate Kysely as a
-compile-only query builder first, or Drizzle as the true ORM candidate. Either
-must execute through the existing checked-out `PoolClient`, preserve exact string
-IDs, error/date values, RLS settings, revision projections and rollback behavior,
-and pass the same query-plan, resource, security and browser gates. Do not add a
-runtime dependency until that comparison replaces meaningful maintenance work and
-records its exact version, license, Node/ESM support, dependency audit and two
-real consumers.
+Canonical runtime acceptance also requires reliable Windows process ownership
+inspection. The existing launcher tries installed PowerShell 7 before Windows
+PowerShell, with a five-second bound per reader; empty, failed or unavailable
+inspection still preserves the record and refuses process actions.
+The owning HTTP host also treats missing Content-Length and Transfer-Encoding
+as a zero-length HTTP/1 body; overlapping autosave/post DELETE operations no
+longer consume two maximum body reservations. Unknown/chunked bodies retain
+their full reservation through cancellation until physical work settles.
+Use stable exact `drizzle-orm@0.45.4` for Terms create/update/delete. Typed table
+builders replace three positional SQL mutation definitions, with named write
+fields and a migration-verified partial table mapping. The same checked-out
+`PoolClient` executes compiled SQL through `executeOrm`; native errors, string
+BIGINT IDs, date parsers, RLS, authorization, revision locks and safe projections
+stay with their existing owners. The [database authoring contract](27-CORE_AND_SHARED_PACKAGES.md#typed-database-authoring)
+owns usage and maintenance.
+
+Drizzle supports the existing `pg` driver independently of an application
+framework. Lucid would require lifecycle/transaction integration with Adonis.
+This scope adopts ORM query authoring while retaining the current runtime and
+migration authority. No comparative ORM authoring-speed improvement is claimed;
+the original scaffold timings remain unchanged. This removes positional mutation
+wiring and catches field/value type mistakes through the compiler.
+
+The package declares Apache-2.0 and ESM exports, with optional driver peers and
+no runtime dependency graph beyond existing `pg`/types. Verify exact pin and lock
+integrity, Node 24, license, dependency security, native failure identity,
+mapping parity, live forced RLS/rollback/concurrency/query plans, root/full
+regression and the existing Terms browser journey before publication. Direct ORM
+execution, another pool/transaction/cache/retry owner and generated migrations
+are outside this bounded contract. API owns upgrades and future family cutovers.
+
+The existing 250ms inherited-read gate exposed repeated guarded ancestor checks
+under forced Term RLS. Migration `00101_term_read_ancestor_set.sql` centralizes
+that same guard in `app_network_ancestor_ids()` and lets the Term read policy
+materialize the authorized set once per statement. The scalar helper delegates
+to that authority; public relationship reads and write policies are unchanged.
+Verify equivalence under valid/missing/malformed/foreign scopes, migration
+up/down, inherited content/reparent behavior and captured plans. This removes
+repeated read work without changing the budget or introducing an ORM migration.
+
+Acceptance: 60 ORM/process focused, 15 host focused and 117 root passes; full workspace 2265 passes with 45 existing environment skips. Types, lint, build, contract/OpenAPI drift and dependency audit pass. Disposable PostgreSQL 13 checks plus descendant editing/reparenting pass without skips: mapping/default/identity parity, native string BIGINT/date/errors, forced RLS, concurrency, stale/foreign access, rollback/retry, cancellation/timeout/reconnect and unchanged query-plan bounds. Migration 00101 reuses the existing ancestry authority once per Terms read statement; policy equivalence and up/down/up pass. Captured inherited count: 608 ms before, 49 ms after, within the unchanged 250 ms budget. Canonical Chrome passes four viewports, save/reload/default effects, paging, keyboard/overflow, held/partial/offline/stale recovery and restart/reconnect; owned fixtures/auth removed. Bodyless HTTP/1 requests reserve zero body bytes; chunked work retains its budget through cancellation until physical settlement. Bounded Windows ownership inspection still refuses unknown processes. The harness waits at most 15s for editor mount before unchanged 5s value assertions. Shutdown read failures require exact native closing responses during stop and recovered authenticated reads; normal console/request failures remain fatal. Failed admission/readiness, WebSocket buffer and contended timing attempts remain in ignored evidence. Pinned installed packages use frozen workspace imports; all 757 resolutions stayed unchanged after correcting alias placement. Fresh cold installation and ORM authoring-speed gains remain unclaimed.
 
 For any proposed external package, record the exact version, Node 24/ESM support,
 transitive dependencies, license, security status, removed local code and two

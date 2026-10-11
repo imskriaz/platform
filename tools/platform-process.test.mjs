@@ -3,12 +3,50 @@ import test from 'node:test';
 
 import {
   processCommandLine,
+  powershellProcessCommandLine,
   processCommandMatchesRecord,
   processMatchesRecord,
   pidIsRunning,
   lockOwnerIsActive,
   cleanupFailedRuntimeStart,
 } from './platform.mjs';
+
+test('PowerShell process inspection accepts only successful nonempty native output', () => {
+  const calls = [];
+  const line = '"C:\\Program Files\\nodejs\\node.exe" D:\\platform\\server.mjs';
+  assert.equal(powershellProcessCommandLine(1234, (command, args, options) => {
+    calls.push(command);
+    assert.equal(options.timeout, 5000); assert.equal(options.windowsHide, true);
+    assert(args.includes('Hidden')); assert(args.at(-1).includes('ProcessId = 1234'));
+    return { status: 0, stdout: ` ${line}\r\n` };
+  }), line);
+  assert.deepEqual(calls, ['pwsh.exe']);
+});
+
+test('unavailable, timed-out and empty PowerShell 7 inspection falls back once', () => {
+  for (const first of [{ status: null, error: { code: 'ENOENT' }, stdout: 'untrusted' },
+    { status: null, error: { code: 'ETIMEDOUT' }, stdout: 'untrusted' }, { status: 0, stdout: '  ' },
+    new Error('inspection failed')]) {
+    const calls = [];
+    assert.equal(powershellProcessCommandLine(1234, (command, _args, options) => {
+      calls.push(command); assert.equal(options.timeout, 5000);
+      if (calls.length === 1) { if (first instanceof Error) throw first; return first; }
+      return { status: 0, stdout: 'node server.mjs' };
+    }), 'node server.mjs');
+    assert.deepEqual(calls, ['pwsh.exe', 'powershell.exe']);
+  }
+});
+
+test('failed readers preserve unknown ownership and malformed PIDs never invoke a reader', () => {
+  let calls = 0;
+  assert.equal(powershellProcessCommandLine(process.pid, () => { calls++; return { status: 1, stdout: 'untrusted' }; }), '');
+  assert.equal(calls, 2);
+  assert.throws(() => processMatchesRecord({ pid: process.pid, command: 'node', args: ['server.mjs'] },
+    () => powershellProcessCommandLine(process.pid, () => ({ status: 1, stdout: 'untrusted' }))), /cannot verify ownership/u);
+  for (const pid of [undefined, null, '1', '1;exit', 0, -1, 1.5, NaN, Infinity, 2_147_483_648]) {
+    assert.equal(powershellProcessCommandLine(pid, () => { throw new Error('must not invoke'); }), '');
+  }
+});
 
 test('process ownership requires the complete recorded command and arguments', () => {
   const record = {

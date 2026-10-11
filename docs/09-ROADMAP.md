@@ -57,7 +57,9 @@ the user authorized continued measured improvements to agent authoring and
 repeat verification, without a human stopwatch gate. See the owning plan for
 results. The accepted repeat API typechecking slice improves matched edited
 checks from 8.19s to 3.73s (54.4%) with unchanged full gates; cold checks
-and the original authoring results are separate. Standalone
+and the original authoring results are separate. The explicitly requested ORM
+slice adds Drizzle typed Terms mutations through the existing transaction client;
+its scoped acceptance is recorded in the owning plan. Standalone
 packages and borrowed code require demonstrated replacement value and provenance;
 current API, tenancy, extension, queue and UI authorities remain owning contracts.
 The separate audit document and its outstanding release gates retain their owner;

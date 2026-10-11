@@ -12,6 +12,9 @@ import type {
   UpdatePostInput,
 } from '@platform/api-client';
 import type { PoolClient } from 'pg';
+import { and, eq, sql } from 'drizzle-orm';
+import { transactionOrm, executeOrm } from '../../database/orm.ts';
+import { termTable } from './term-table.ts';
 import { withTransaction, assertTransactionContext, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type {
@@ -748,11 +751,11 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
       await validateParent(client, tenant.network_id, input.taxonomy, input.locale, '', parentTermId);
       let result;
       try {
-        result = await client.query<{ id: string }>(`
-          INSERT INTO term (network_id, parent_term_id, taxonomy, locale, translation_group_id, name, slug, description, sort_order)
-          VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5::BIGINT, $6, $7, NULLIF($8, ''), $9)
-          RETURNING id::TEXT AS id
-        `, [tenant.network_id, parentTermId, input.taxonomy, input.locale, translationGroupId, input.name, input.slug, input.description, input.sort_order]);
+        result = await executeOrm<{ id: string }>(client, transactionOrm(client).insert(termTable).values({
+          networkId: tenant.network_id, parentTermId, taxonomy: input.taxonomy, locale: input.locale,
+          translationGroupId, name: input.name, slug: input.slug,
+          description: input.description === '' ? null : input.description, sortOrder: input.sort_order,
+        }).returning({ id: sql<string>`${termTable.id}::TEXT` }));
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
@@ -792,16 +795,11 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
         : (await materializeTermIDs(client, tenant.network_id, current.taxonomy, current.locale, [input.parent_term_id], []))[0] ?? null;
       await validateParent(client, tenant.network_id, current.taxonomy, current.locale, termId, parentTermId);
       try {
-        await client.query(`
-          UPDATE term
-          SET parent_term_id = $3::BIGINT,
-              name = $4,
-              slug = $5,
-              description = NULLIF($6, ''),
-              sort_order = $7,
-              status = $8
-          WHERE network_id = $1::BIGINT AND id = $2::BIGINT
-        `, [tenant.network_id, termId, parentTermId, input.name, input.slug, input.description, input.sort_order, input.status]);
+        await executeOrm(client, transactionOrm(client).update(termTable).set({
+          parentTermId, name: input.name, slug: input.slug,
+          description: input.description === '' ? null : input.description,
+          sortOrder: input.sort_order, status: input.status,
+        }).where(and(eq(termTable.networkId, tenant.network_id), eq(termTable.id, termId))));
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
@@ -824,7 +822,8 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
       `, [tenant.network_id, termId]);
       if (Number(children.rows[0]?.count ?? 0) !== 0) throw new AdminContentInUseError();
       try {
-        await client.query(`DELETE FROM term WHERE network_id = $1::BIGINT AND id = $2::BIGINT`, [tenant.network_id, termId]);
+        await executeOrm(client, transactionOrm(client).delete(termTable)
+          .where(and(eq(termTable.networkId, tenant.network_id), eq(termTable.id, termId))));
       } catch (error) {
         if (databaseErrorCode(error) === '23503') throw new AdminContentInUseError();
         throw error;

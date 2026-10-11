@@ -1,5 +1,26 @@
 # Current coordination
 
+## Verified ORM integration (2026-10-12)
+
+Drizzle 0.45.4 provides typed Terms create/update/delete through the existing
+checked-out pg transaction client. Migrations, forced RLS, requester policy,
+revision locks, native errors/string IDs/date projections retain their owners.
+Windows ownership inspection uses bounded native readers; unknown
+processes remain protected. Canonical stop/dev and reconnect acceptance pass.
+Bodyless requests no longer reserve the maximum body budget; normal overlapping
+post/autosave deletes pass, while chunked cancellation retains admission.
+Migration 00101 evaluates the existing ancestry set once per Terms read statement;
+policy equivalence and up/down/up reversal pass with the unchanged 250 ms budget.
+60 ORM/process and 15 host focused, 117 root and 2265 workspace passes (45 existing skips);
+types/lint/build/drift/security pass. 13 disposable live checks plus
+descendant editing/reparenting pass without skips; four-width canonical Chrome
+acceptance and owned fixture/auth cleanup pass. Initial fixture failures, repeated
+ancestor-read plan, browser admission/readiness, contended database timing and tooling failures remain in ignored
+orm-* evidence; source/dependency/protected ownership is recorded.
+Installed pinned packages reused with frozen workspace links; fresh cold install
+and authoring-speed gain remain unclaimed. API owns later query-family acceptance.
+Claims released after publication; separate audit/release gates retain owners.
+
 ## Verified Codex development verification (2026-10-11)
 
 Development is Codex-only; human stopwatch runs are optional. Generated API

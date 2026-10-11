@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { Pool, type Client, type PoolClient } from 'pg';
 import type { AdminTerm, CreateAdminTermInput, UpdateAdminTermInput } from '@platform/api-client';
 import { readOperationQuery, validateOperationResponse } from '@platform/api-client/validation';
@@ -11,6 +12,8 @@ import { RoleAuthorizationService } from '../roles/service.ts';
 import type { RoleActor } from '../roles/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { PostgresAdminTermRepository } from './repository.ts';
+import { getTableConfig } from 'drizzle-orm/pg-core';
+import { termTable } from './term-table.ts';
 import { DefaultAdminTermService } from './service.ts';
 import { requireTaxonomyCapability } from './taxonomy-policy.ts';
 import { AdminContentConflictError, AdminContentForbiddenError, AdminContentInUseError,
@@ -64,7 +67,7 @@ test('Terms PostgreSQL acceptance uses real policy, forced RLS, concurrent clien
         if (key === 'query') return async (...args: unknown[]) => {
           const sql = String(args[0]);
           const result = await Reflect.apply(target.query, target, args);
-          if (/\b(?:INSERT INTO|UPDATE|DELETE FROM) term\b/u.test(sql)) effects++;
+          if (/\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+"?term"?(?=\s|\()/iu.test(sql)) effects++;
           await afterStatement?.(sql, Array.isArray(args[1]) ? structuredClone(args[1]) : []);
           return result;
         };
@@ -93,6 +96,30 @@ test('Terms PostgreSQL acceptance uses real policy, forced RLS, concurrent clien
     } catch (error) { await fixture.owner.query('ROLLBACK'); throw error; }
   };
   try {
+    await t.test('ORM write mapping matches the migrated columns and forced RLS authority', async () => {
+      const columns = await fixture.owner.query<{ name: string; type: string; not_null: boolean; identity: string; default_value: string | null }>(`
+        SELECT attribute.attname AS name, format_type(attribute.atttypid, attribute.atttypmod) AS type,
+          attribute.attnotnull AS not_null, attribute.attidentity AS identity,
+          pg_get_expr(defaults.adbin, defaults.adrelid) AS default_value
+        FROM pg_attribute AS attribute
+        LEFT JOIN pg_attrdef AS defaults ON defaults.adrelid=attribute.attrelid AND defaults.adnum=attribute.attnum
+        WHERE attribute.attrelid='term'::regclass AND attribute.attnum>0 AND NOT attribute.attisdropped
+      `);
+      const actual = new Map(columns.rows.map(column => [column.name, column]));
+      for (const column of getTableConfig(termTable).columns) {
+        const migrated = actual.get(column.name);
+        assert.ok(migrated, `Missing migrated ORM column: ${column.name}`);
+        assert.equal(migrated.type.replace('character varying', 'varchar'), column.getSQLType());
+        assert.equal(migrated.not_null, column.notNull);
+        if (column.name === 'id') assert.equal(migrated.identity, 'd');
+        else if (column.hasDefault) {
+          assert.equal(migrated.default_value, typeof column.default === 'number' ? String(column.default) : `'${column.default}'::character varying`);
+        }
+      }
+      const rls = await fixture.owner.query<{ enabled: boolean; forced: boolean }>(
+        "SELECT relrowsecurity AS enabled, relforcerowsecurity AS forced FROM pg_class WHERE oid='term'::regclass");
+      assert.deepEqual(rls.rows, [{ enabled: true, forced: true }]);
+    });
     let userId = '', editorId = '', roleId = '';
     const tenants: TenantContext[] = [];
     await ownerChange(async (owner) => {
@@ -127,6 +154,61 @@ test('Terms PostgreSQL acceptance uses real policy, forced RLS, concurrent clien
     const count = (slug: string) => ownerChange(async (owner) => Number((await owner.query<{ count: string }>(
       'SELECT COUNT(*)::TEXT AS count FROM term WHERE slug=$1', [slug])).rows[0]!.count));
 
+    await t.test('ancestor-set policy preserves guarded ancestry across scopes and migration reversal', async () => {
+      const migration = await readFile(new URL('../../../db/migrations/00101_term_read_ancestor_set.sql', import.meta.url), 'utf8');
+      const [up, down] = migration.split('-- +migrate Down'); assert.ok(up && down);
+      const seedIds: string[] = [];
+      await ownerChange(async owner => {
+        for (const scope of tenants) seedIds.push((await owner.query<{ id: string }>(
+          "INSERT INTO term(network_id,taxonomy,locale,name,slug) VALUES($1,'tag','en','Policy parity','policy-parity') RETURNING id::TEXT",
+          [scope.network_id])).rows[0]!.id);
+      });
+      const check = async () => {
+        for (const [index, scope] of tenants.entries()) {
+          await run(context(scope), async client => {
+            const visible = await client.query<{ id: string }>('SELECT id::TEXT AS id FROM term WHERE id=ANY($1::BIGINT[]) ORDER BY id', [seedIds]);
+            assert.deepEqual(visible.rows.map(row => row.id).sort(), (index === 2 ? [seedIds[0]!,seedIds[2]!] : [seedIds[index]!]).sort());
+            const comparison = await client.query<{ id: string; old_allowed: boolean; allowed: boolean }>(`
+              SELECT candidate::TEXT AS id,
+                CASE WHEN NULLIF(current_setting('app.network_id',TRUE),'') ~ '^[1-9][0-9]*$'
+                  THEN EXISTS (SELECT 1 FROM network_ancestor_chain(NULLIF(current_setting('app.network_id',TRUE),'')::BIGINT) AS ancestor WHERE ancestor.network_id=candidate)
+                  ELSE FALSE END AS old_allowed,
+                app_network_ancestor_matches(candidate) AS allowed
+              FROM unnest($1::BIGINT[]) AS candidate
+            `, [tenants.map(value => value.network_id)]);
+            for (const row of comparison.rows) assert.equal(row.allowed, row.old_allowed, row.id);
+            for (const invalid of ['', 'bad', '0', '9223372036854775807']) {
+              await client.query("SELECT set_config('app.network_id',$1,true)", [invalid]);
+              assert.equal((await client.query<{ allowed: boolean }>('SELECT app_network_ancestor_matches($1) AS allowed', [scope.network_id])).rows[0]!.allowed, false);
+            }
+          });
+        }
+      };
+      await check();
+      await fixture.owner.query('BEGIN');
+      try {
+        await fixture.owner.query(down);
+        await fixture.owner.query('COMMIT');
+      } catch (error) { await fixture.owner.query('ROLLBACK'); throw error; }
+      try { await check(); }
+      finally {
+        await fixture.owner.query('BEGIN');
+        try { await fixture.owner.query(up); await fixture.owner.query('COMMIT'); }
+        catch (error) { await fixture.owner.query('ROLLBACK'); throw error; }
+      }
+      await check();
+      await run(context(child), async client => {
+        const members = await client.query<{ id: string }>('SELECT app_network_ancestor_ids()::TEXT AS id');
+        assert.deepEqual(members.rows.map(value => value.id).sort(), [tenant.network_id,child.network_id].sort());
+        const grants = await client.query<{ public: boolean }>(`SELECT EXISTS (
+          SELECT 1 FROM aclexplode(COALESCE(proacl,acldefault('f',proowner))) AS grant_entry
+          WHERE grant_entry.grantee=0 AND grant_entry.privilege_type='EXECUTE'
+        ) AS public FROM pg_proc WHERE oid='app_network_ancestor_ids()'::regprocedure`);
+        assert.equal(grants.rows[0]!.public, false);
+      });
+      await ownerChange(async owner => { await owner.query('DELETE FROM term WHERE id=ANY($1::BIGINT[])', [seedIds]); });
+    });
+
     await t.test('runtime role cannot bypass forced row security and CRUD persists canonical defaults', async () => {
       await run(context(), async (client) => {
         const role = (await client.query<{ role: string; rolsuper: boolean; rolbypassrls: boolean }>(
@@ -155,6 +237,28 @@ test('Terms PostgreSQL acceptance uses real policy, forced RLS, concurrent clien
       await assert.rejects(terms.get(tenant, actor(), updated.id, context()), AdminContentNotFoundError);
       await assert.rejects(terms.update(tenant, actor(), updated.id, replacement(updated), context()), AdminContentNotFoundError);
       await assert.rejects(terms.delete(tenant, actor(), updated.id, updated.revision, context()), AdminContentNotFoundError);
+    });
+
+    await t.test('ORM mutations preserve maximum BIGINT identity, null description and native date revisions', async () => {
+      const id = '9223372036854775807';
+      await ownerChange(async owner => {
+        await owner.query(`INSERT INTO term(id,network_id,taxonomy,locale,name,slug,description)
+          VALUES($1,$2,'category','en','Large identity','orm-large-id','Initial')`, [id, tenant.network_id]);
+      });
+      const current = await terms.get(tenant, actor(), id, context());
+      assert.equal(current.id, id);
+      const updated = await terms.update(tenant, actor(), id, replacement(current, { description: '', status: 'inactive' }), context());
+      assert.equal(updated.id, id); assert.equal(updated.description, ''); assert.equal(updated.status, 'inactive');
+      assert.notEqual(updated.revision, current.revision);
+      const native = await ownerChange(async owner => owner.query<{ origin_term_id: string; description: null; updated_at: Date }>(
+        'SELECT origin_term_id::TEXT,description,updated_at FROM term WHERE id=$1', [id]));
+      assert.equal(native.rows[0]!.origin_term_id, id);
+      assert.equal(native.rows[0]!.description, null);
+      assert.ok(native.rows[0]!.updated_at instanceof Date);
+      assert.equal(updated.updated_at, native.rows[0]!.updated_at.toISOString());
+      assert.deepEqual(await service().get(tenant, actor(), id, context()), updated);
+      await terms.delete(tenant, actor(), id, updated.revision, context());
+      assert.equal(await count('orm-large-id'), 0);
     });
 
     await t.test('concurrent duplicate creates and stale updates commit exactly one winner without replay', async () => {
@@ -273,7 +377,7 @@ test('Terms PostgreSQL acceptance uses real policy, forced RLS, concurrent clien
         let live = true;
         let fired = false;
         const faulty = service(runner((sql) => {
-          if (!fired && /INSERT INTO term\b/u.test(sql)) {
+          if (!fired && /INSERT INTO\s+"?term"?(?=\s|\()/iu.test(sql)) {
             fired = true;
             if (mode === 'storage') throw Object.assign(new Error('Injected disk full.'), { code: '53100' });
             if (mode === 'cancel') controller.abort(new DOMException('Cancelled before commit.', 'AbortError'));

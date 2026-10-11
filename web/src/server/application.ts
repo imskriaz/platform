@@ -89,7 +89,11 @@ export async function createApplication(dependencies: ApplicationDependencies) {
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Request-Id', request.id);
     const rawLength = request.headers['content-length'];
-    const contentLength = rawLength === undefined ? configuration.maxBodyBytes : Number(rawLength);
+    // HTTP/1 requests without Content-Length or Transfer-Encoding have no body.
+    // Chunked/unknown framing retains the maximum reservation until settlement.
+    const contentLength = rawLength === undefined
+      ? request.headers['transfer-encoding'] === undefined ? 0 : configuration.maxBodyBytes
+      : Number(rawLength);
     const reservation = ['GET', 'HEAD'].includes(request.method) ? 0 : 2 * Math.min(configuration.maxBodyBytes, contentLength);
     if (!Number.isSafeInteger(contentLength) || contentLength < 0) {
       diagnostics.record('warn', 'request_rejected', { requestId: request.id, status: 400 });

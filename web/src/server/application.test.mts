@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createConnection, type Socket } from 'node:net';
 import middie from '@fastify/middie';
 import { createApplication } from './application.ts';
 import { liveConfiguration, trustedProxyMatcher, webConfiguration } from './configuration.ts';
@@ -94,6 +95,73 @@ test('client disconnect retains admission for unfinished dependency work and rel
   pending.resolve(Response.json({}));
   await new Promise<void>((resolve) => setImmediate(resolve));
   for (let attempt = 0; attempt < 3; attempt += 1) assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
+});
+
+test('bodyless HTTP deletes share admission while unknown bodies retain their budget through cancellation', { timeout: 10_000 }, async (t) => {
+  const started = Promise.withResolvers<void>();
+  const aborted = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<Response>();
+  const sockets: Socket[] = [];
+  let dispatched = 0;
+  const app = await createApplication({ configuration: {
+    ...webConfiguration({ WEB_MAX_BODY_BYTES: '1024', WEB_MAX_REQUESTS: '8' }), maxBufferedBodyBytes: 2048,
+  }, diagnosticSink: () => true, ready: async () => true,
+  dispatch: async (request) => {
+    dispatched += 1;
+    const path = new URL(request.url).pathname;
+    const body = await request.text();
+    if (request.method === 'DELETE') {
+      assert.equal(request.headers.get('content-length'), null);
+      assert.equal(request.headers.get('transfer-encoding'), null);
+      assert.equal(body, '');
+      return new Response(null, { status: 204 });
+    }
+    assert.equal(request.headers.get('transfer-encoding'), 'chunked');
+    assert.equal(body, 'body');
+    if (path.endsWith('/held')) {
+      request.signal.addEventListener('abort', () => aborted.resolve(), { once: true });
+      started.resolve();
+      return pending.promise;
+    }
+    return Response.json({ recovered: true });
+  }, render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  t.after(async () => { pending.resolve(Response.json({})); for (const socket of sockets) socket.destroy(); await app.close(); });
+  const address = new URL(await app.listen({ host: '127.0.0.1', port: 0 }));
+  const send = (method: string, path: string, chunked = false) => {
+    const socket = createConnection({ host: address.hostname, port: Number(address.port) });
+    sockets.push(socket);
+    const response = new Promise<{ status: number; body: string }>((resolve, reject) => {
+      let bytes = '';
+      socket.on('data', (chunk) => { bytes += chunk; if (bytes.length > 8192) socket.destroy(new Error('Fixture response exceeded its bound')); });
+      socket.once('error', reject);
+      socket.once('end', () => {
+        const status = /^HTTP\/1\.1 (\d+)/u.exec(bytes)?.[1];
+        if (!status) reject(new Error('Fixture connection ended without an HTTP response'));
+        else resolve({ status: Number(status), body: bytes.slice(bytes.indexOf('\r\n\r\n') + 4) });
+      });
+      socket.once('close', () => { if (!bytes) reject(new Error('Fixture connection closed without an HTTP response')); });
+    });
+    // Observe rejection immediately, including cleanup following an assertion failure.
+    void response.catch(() => undefined);
+    socket.once('connect', () => socket.write(`${method} ${path} HTTP/1.1\r\nHost: ${address.host}\r\nConnection: close\r\n`
+      + (chunked ? 'Content-Type: text/plain\r\nTransfer-Encoding: chunked\r\n' : '')
+      + '\r\n' + (chunked ? '4\r\nbody\r\n0\r\n\r\n' : '')));
+    return { socket, response };
+  };
+  const held = send('POST', '/api/v1/held', true);
+  await started.promise;
+  const deletes = await Promise.all(['/api/v1/first', '/api/v1/second'].map(path => send('DELETE', path).response));
+  assert.deepEqual(deletes, [{ status: 204, body: '' }, { status: 204, body: '' }]);
+  assert.equal(dispatched, 3);
+  const full = await send('POST', '/api/v1/full', true).response;
+  assert.equal(full.status, 503); assert.match(full.body, /request_capacity/u);
+  held.socket.destroy(); await assert.rejects(held.response); await aborted.promise;
+  const canceled = await send('POST', '/api/v1/still-full', true).response;
+  assert.equal(canceled.status, 503); assert.equal(dispatched, 3);
+  pending.resolve(Response.json({})); await new Promise<void>(resolve => setImmediate(resolve));
+  const recovered = await send('POST', '/api/v1/recovered', true).response;
+  assert.equal(recovered.status, 200); assert.match(recovered.body, /recovered/u);
+  assert.equal(dispatched, 4);
 });
 
 test('untrusted peers cannot choose the request scheme through forwarded headers', async (t) => {

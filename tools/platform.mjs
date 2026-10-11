@@ -153,6 +153,21 @@ export function processCommandMatchesRecord(record, commandLine) {
     && requiredParts.every((part) => normalizedCommandLine.includes(part));
 }
 
+export function powershellProcessCommandLine(pid, inspect = spawnSync) {
+  if (!Number.isInteger(pid) || pid < 1 || pid > 2_147_483_647) return '';
+  for (const command of ['pwsh.exe', 'powershell.exe']) {
+    try {
+      const result = inspect(command, ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden',
+        '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}').CommandLine`], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5_000, windowsHide: true,
+      });
+      const line = result.status === 0 ? String(result.stdout || '').trim() : '';
+      if (line) return line;
+    } catch { /* Try the next bounded native reader; unknown ownership stays unknown. */ }
+  }
+  return '';
+}
+
 export function processCommandLine(pid) {
   if (!pidIsRunning(pid)) return '';
   try {
@@ -182,19 +197,7 @@ export function processCommandLine(pid) {
           if (commandLine) return commandLine;
         }
       }
-      const result = spawnSync('powershell.exe', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-WindowStyle',
-        'Hidden',
-        '-Command',
-        `(Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}').CommandLine`,
-      ], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-        timeout: 5_000,
-      });
-      return result.status === 0 ? String(result.stdout || '').trim() : '';
+      return powershellProcessCommandLine(pid);
     }
     const procPath = `/proc/${pid}/cmdline`;
     return String(existsSync(procPath)

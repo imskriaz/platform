@@ -22,6 +22,35 @@ provider adapters for email, SMS, and CRM/webhook transports; adapters register
 through the Core driver registry and never add a second queue or delivery
 ledger.
 
+## Typed database authoring
+
+`@platform/api/database/orm` provides `transactionOrm(client)` and
+`executeOrm(client, builder)` using exact `drizzle-orm@0.45.4`. Within the
+existing authorized transaction, build a typed query and execute its compiled
+SQL on that same checked-out `PoolClient`:
+
+```ts
+const query = transactionOrm(client).update(termTable)
+  .set({ name: input.name })
+  .where(and(eq(termTable.networkId, tenant.network_id), eq(termTable.id, termId)));
+await executeOrm(client, query);
+```
+
+Terms create/update/delete are the initial consumers. Table mappings describe
+only their owned write fields; compare them with migrated PostgreSQL metadata
+in acceptance. SQL migrations own identity/defaults, constraints, triggers and
+forced RLS. Existing repository policies, locks and safe response projections
+remain authoritative. Use `executeOrm` to preserve native PostgreSQL errors,
+string BIGINT values and date parsers. Direct Drizzle execution, connection or
+transaction creation, schema generation and ORM migrations are outside this
+contract. Adopt further owning query families with complete scoped acceptance.
+
+The stable package is Apache-2.0, supplies ESM exports and has no runtime
+dependencies beyond optional driver peers; this integration uses existing `pg`
+and its types on Node 24. Package/lock integrity and dependency audit are checked
+at acceptance. The API owner maintains the pin and mapping parity; no upstream
+source is copied. See [ORM acceptance](33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md#orm-decision).
+
 ## Shared packages own reusable product-neutral behavior
 
 Put repeated behavior in one package under `core/` when two or more extensions need the same typed contract or implementation. Prefer extending an existing package over creating another one. A shared package must have one owner, a narrow public API, no tenant-specific branching, and focused contract tests. Examples are `@platform/extensions`, `@platform/plugin-ui-sdk`, `@platform/api-client`, `@platform/field`, `@platform/i18n`, and notification contracts.

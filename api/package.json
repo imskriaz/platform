@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./database": "./src/database/pool.ts",
+    "./database/orm": "./src/database/orm.ts",
     "./tenancy": "./src/core/tenancy/resolver.ts",
     "./http": "./src/http/response.ts"
   },
@@ -38,6 +39,7 @@
     "@platform/notifications": "workspace:*",
     "@platform/theme-community": "workspace:*",
     "@platform/theme-twentytwentyfive": "workspace:*",
+    "drizzle-orm": "0.45.4",
     "pg": "^8.23.0"
   },
   "devDependencies": {
