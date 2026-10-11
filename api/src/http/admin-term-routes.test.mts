@@ -51,6 +51,40 @@ test('the full HTTP Terms family validates, saves, reloads and rejects stale cha
   await missing.body?.cancel();
 });
 
+test('maximum Unicode Terms fields round-trip together in raw and escaped JSON while body growth stays bounded', async () => {
+  const { fixture, call } = dispatcher();
+  const maximum = { ...body, name: '😀'.repeat(160), slug: 't'.repeat(120), description: '😀'.repeat(4000) };
+  const createdResponse = await call(request('POST', '', maximum));
+  assert.equal(createdResponse.status, 201);
+  const created = await createdResponse.json();
+  assert.equal(created.name, maximum.name);
+  assert.equal(created.description, maximum.description);
+  const replacement = { name: maximum.name, slug: maximum.slug, description: maximum.description,
+    sort_order: 1000000, status: 'active', revision: created.revision };
+  const escaped = JSON.stringify(replacement).replace(/[\u007f-\uffff]/g,
+    (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  assert.ok(Buffer.byteLength(escaped) > 48 * 1024);
+  const updatedResponse = await call(new Request(`https://fixture.invalid/api/v1/admin/terms/${created.id}`, {
+    method: 'PUT', headers: { host: 'fixture.invalid', 'content-type': 'application/json' }, body: escaped,
+  }), ['admin', 'terms', created.id]);
+  assert.equal(updatedResponse.status, 200);
+  const updated = await updatedResponse.json();
+  const reloaded = await (await call(request('GET', `/${created.id}`), ['admin', 'terms', created.id])).json();
+  assert.deepEqual(reloaded, updated);
+  assert.equal(reloaded.name, maximum.name);
+  assert.equal(reloaded.description, maximum.description);
+  for (const declared of [false, true]) {
+    const oversized = await call(new Request('https://fixture.invalid/api/v1/admin/terms', {
+      method: 'POST', headers: { host: 'fixture.invalid', 'content-type': 'application/json',
+        ...(declared ? { 'content-length': String(64 * 1024) } : {}) }, body: ' '.repeat(64 * 1024),
+    }));
+    assert.equal(oversized.status, 400);
+    await oversized.body?.cancel();
+    assert.equal(fixture.size(), 1);
+  }
+  assert.equal((await call(request('GET', `/${created.id}`), ['admin', 'terms', created.id])).status, 200);
+});
+
 test('auth precedes parsing; unsupported inputs, expired sessions and revoked requester cannot mutate', async () => {
   const { fixture, call } = dispatcher();
   fixture.options.authenticated = false;

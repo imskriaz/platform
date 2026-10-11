@@ -1,24 +1,27 @@
 # Current coordination
 
-## Verified D1/D2/D4 recovery slice (2026-10-11)
+## Verified D2 Terms producer parity (2026-10-11)
 
-Terms/detail/Site-settings reads forward native cancellation; seven operational
-query cases cover shared observers, key change, unmount, late body and retry.
-Scaffold child faults preserve original/write/close/cleanup errors, foreign data
-and exclusive recovery; missing recovery metadata requires inspection. Worker
-shutdown starts one deadline of 10 seconds on signal/failure and never extends it; running
-operator drains retain existing task/batch bounds. Real child orchestration
-checks use substituted providers and scaled IPC signals, not OS delivery proof.
-Exact isolated source: focused 100, root 113, workspace 2,248 pass/45 env skips;
-types/lint/build pass, 1,502 source/13 protected hashes unchanged. Chrome passes
-101 rendered states/four widths, four native cancellation/late-response cases,
-keyboard/overflow/save/reload and canonical restart/live reconnect. Browser
-records actual working hashes; protected membership overlays are unrelated.
-Owned fixture/auth removed; ready/info/login200, one dev listener, env unchanged.
-Writing fields reuse Core NativeSelect and fit long labels at phone width.
-No migration or dependency change. Ignored recovery-* owns evidence.
-Human records0/12 and 30% target remain open; broader audit owners retain release
-gates. Agent file claims are released after this bounded acceptance.
+OpenAPI-derived limits reach validators, services and every Terms producer.
+Unicode names/descriptions use canonical code-point bounds; combined raw and
+escaped maxima fit a field-derived bounded JSON reader. Automatic Terms
+slugs are bounded and support names without ASCII. Choices use bounded search,
+paging, retained actual writes and existing Post snapshots; parent/default
+choices outside page one use one current-policy detail read. Pending fields
+lock; partial tag failures preserve successes and unfinished names for retry.
+Exact isolated source: 91 focused, 113 root, 2,261 workspace pass,
+45 environment skips; types/lint/build and contract/OpenAPI drift pass.
+All 1,505 source and 13 protected hashes unchanged. Chrome: 127 states, four
+widths, 250 catalog fixtures, eight paging cases, sixteen held writes and actual
+partial tag retry without duplicates; native cancellation, keyboard/overflow,
+save/reload/default effect and canonical restart/live reconnect pass. Owned
+fixture/auth removed; eight maximum-Unicode rows inspected at four widths.
+One dev listener, ready/info/login200, env unchanged.
+Raw-response reservations release on completion; pending dependencies retain admission.
+No schema or dependency change. Ignored terms-producer-* owns exact evidence.
+Prior accepted scaffold/worker/RLS gates remain in Git and their owning evidence.
+Human records 0/12 and the 30% target remain open; broader audit release gates
+retain their owners. File claims released after this bounded acceptance.
 
 ## Active notifications provider package
 

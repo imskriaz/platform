@@ -4,7 +4,6 @@ import {
   ApiError,
   type SiteBehaviorSettings,
   type SiteSettings,
-  useAdminTerms,
   useSiteSettings,
   useUpdateSiteSettings,
 } from '@platform/api-client';
@@ -16,6 +15,8 @@ import { AdminScreenMeta } from './AdminScreenMeta';
 import { useAdminTranslations } from './adminLocalization';
 import { SiteSettingsTabs, type SiteSettingsSection } from './SiteSettingsTabs';
 import { useUnsavedChanges } from './useUnsavedChanges';
+import { useAdminTermChoices } from './adminTermChoices';
+import { AdminTermChoiceControls } from './AdminTermChoiceControls';
 
 type BehaviorSection = Extract<SiteSettingsSection, 'writing' | 'reading' | 'discussion'>;
 
@@ -23,11 +24,9 @@ export function SiteBehaviorSettingsWorkspace({ section }: { section: BehaviorSe
   const __ = useAdminTranslations();
   const settings = useSiteSettings({ retry: false });
   const update = useUpdateSiteSettings();
-  const categories = useAdminTerms(
-    { taxonomy: 'category', locale: settings.data?.primary_locale ?? 'en', status: 'active', limit: 100, offset: 0 },
-    { enabled: section === 'writing' && Boolean(settings.data) },
-  );
   const [draft, setDraft] = useState<SiteBehaviorSettings>();
+  const categories = useAdminTermChoices('category', settings.data?.primary_locale ?? '',
+    section === 'writing' && Boolean(settings.data), draft?.default_post_category_term_id ?? '', true);
 
   useEffect(() => {
     if (settings.data && !draft) setDraft(settings.data.behavior);
@@ -49,7 +48,8 @@ export function SiteBehaviorSettingsWorkspace({ section }: { section: BehaviorSe
         aria-busy={update.isPending}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!dirty || update.isPending) return;
+          if (!dirty || update.isPending || section === 'writing' && draft.default_post_category_term_id
+            && !categories.items.some(term => term.id === draft.default_post_category_term_id)) return;
           update.mutate(toUpdateInput(settings.data, draft), { onSuccess: (saved) => setDraft(saved.behavior) });
         }}
       >
@@ -57,14 +57,18 @@ export function SiteBehaviorSettingsWorkspace({ section }: { section: BehaviorSe
           <Card>
             <CardHeader><CardTitle>{__('Writing defaults')}</CardTitle><CardDescription>{__('Choose the starting Category and format for new Posts.')}</CardDescription></CardHeader>
             <CardContent className="grid gap-4">
-              <SettingSelect label={__('Default Post Category')} value={draft.default_post_category_term_id ?? ''} onChange={(value) => setDraft({ ...draft, default_post_category_term_id: value || null })} disabled={categories.isLoading}>
+              <SettingSelect label={__('Default Post Category')} value={draft.default_post_category_term_id ?? ''} onChange={(value) => {
+                const selected = categories.items.find(term => term.id === value); if (selected) categories.remember(selected);
+                setDraft({ ...draft, default_post_category_term_id: value || null });
+              }} disabled={categories.loading || update.isPending}>
                 <option value="">{__('None')}</option>
-                {(categories.data?.items ?? []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                {draft.default_post_category_term_id && !categories.items.some(term => term.id === draft.default_post_category_term_id) && <option value={draft.default_post_category_term_id} disabled>{__('Categories could not be loaded.')}</option>}
+                {categories.items.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </SettingSelect>
-              <SettingSelect label={__('Default Post Format')} value={draft.default_post_format} onChange={(value) => setDraft({ ...draft, default_post_format: value as SiteBehaviorSettings['default_post_format'] })}>
+              <AdminTermChoiceControls choices={categories} taxonomy="category" disabled={update.isPending} />
+              <SettingSelect label={__('Default Post Format')} value={draft.default_post_format} disabled={update.isPending} onChange={(value) => setDraft({ ...draft, default_post_format: value as SiteBehaviorSettings['default_post_format'] })}>
                 {POST_FORMATS.map((format) => <option key={format} value={format}>{__(titleCase(format))}</option>)}
               </SettingSelect>
-              {categories.error && <p className="text-xs text-[var(--danger)]" role="alert">{__('Categories could not be loaded.')}</p>}
             </CardContent>
           </Card>
         )}
@@ -72,8 +76,8 @@ export function SiteBehaviorSettingsWorkspace({ section }: { section: BehaviorSe
           <Card>
             <CardHeader><CardTitle>{__('Reading')}</CardTitle><CardDescription>{__('Control the public Posts list and search-engine indexing.')}</CardDescription></CardHeader>
             <CardContent className="grid gap-4">
-              <SettingNumber label={__('Posts per page')} value={draft.posts_per_page} minimum={1} maximum={100} onChange={(value) => setDraft({ ...draft, posts_per_page: value })} />
-              <SettingCheckbox label={__('Allow search engines to index this Site')} checked={draft.search_engine_visibility} onChange={(checked) => setDraft({ ...draft, search_engine_visibility: checked })} />
+              <SettingNumber label={__('Posts per page')} disabled={update.isPending} value={draft.posts_per_page} minimum={1} maximum={100} onChange={(value) => setDraft({ ...draft, posts_per_page: value })} />
+              <SettingCheckbox label={__('Allow search engines to index this Site')} disabled={update.isPending} checked={draft.search_engine_visibility} onChange={(checked) => setDraft({ ...draft, search_engine_visibility: checked })} />
               <p className="text-xs leading-5 text-[var(--text-secondary)]">{__('Home Page and Posts Page are presentation choices managed in the Customiser.')}</p>
               <Button asChild size="sm" variant="outline"><Link href="/admin/customiser">{__('Open Customiser')}</Link></Button>
             </CardContent>
@@ -83,14 +87,15 @@ export function SiteBehaviorSettingsWorkspace({ section }: { section: BehaviorSe
           <Card>
             <CardHeader><CardTitle>{__('Discussion')}</CardTitle><CardDescription>{__('Set the default comment behavior for new Posts.')}</CardDescription></CardHeader>
             <CardContent className="grid gap-4">
-              <SettingCheckbox label={__('Allow comments on new Posts')} checked={draft.comments_enabled} onChange={(checked) => setDraft({ ...draft, comments_enabled: checked })} />
-              <SettingNumber label={__('Maximum reply depth')} value={draft.comment_thread_depth} minimum={1} maximum={8} onChange={(value) => setDraft({ ...draft, comment_thread_depth: value })} />
+              <SettingCheckbox label={__('Allow comments on new Posts')} disabled={update.isPending} checked={draft.comments_enabled} onChange={(checked) => setDraft({ ...draft, comments_enabled: checked })} />
+              <SettingNumber label={__('Maximum reply depth')} disabled={update.isPending} value={draft.comment_thread_depth} minimum={1} maximum={8} onChange={(value) => setDraft({ ...draft, comment_thread_depth: value })} />
               <p className="text-xs leading-5 text-[var(--text-secondary)]">{__('New comments continue to enter moderation before they appear publicly.')}</p>
             </CardContent>
           </Card>
         )}
         <div className="flex items-center gap-3 border-t border-[var(--border)] pt-4">
-          <Button type="submit" size="sm" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
+          <Button type="submit" size="sm" disabled={!dirty || update.isPending || Boolean(section === 'writing' && draft.default_post_category_term_id
+            && !categories.items.some(term => term.id === draft.default_post_category_term_id))}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
           {dirty && !update.isPending && <button type="button" className="min-h-9 px-2 text-[var(--link)] hover:underline" onClick={() => { setDraft(settings.data?.behavior); update.reset(); }}>{__('Discard changes')}</button>}
         </div>
       </form>
@@ -124,12 +129,12 @@ function SettingSelect({ label, value, disabled, onChange, children }: { label: 
   return <label className="grid min-w-0 w-full max-w-md gap-1.5 font-medium">{label}<NativeSelect className="font-normal" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>{children}</NativeSelect></label>;
 }
 
-function SettingNumber({ label, value, minimum, maximum, onChange }: { label: string; value: number; minimum: number; maximum: number; onChange: (value: number) => void }) {
-  return <label className="grid max-w-xs gap-1.5 font-medium">{label}<input className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" type="number" min={minimum} max={maximum} value={value} onChange={(event) => onChange(Math.min(maximum, Math.max(minimum, Number(event.target.value) || minimum)))} /></label>;
+function SettingNumber({ label, value, minimum, maximum, onChange, disabled }: { label: string; value: number; minimum: number; maximum: number; onChange: (value: number) => void; disabled?: boolean }) {
+  return <label className="grid max-w-xs gap-1.5 font-medium">{label}<input className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" type="number" min={minimum} max={maximum} disabled={disabled} value={value} onChange={(event) => onChange(Math.min(maximum, Math.max(minimum, Number(event.target.value) || minimum)))} /></label>;
 }
 
-function SettingCheckbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label className="flex min-h-10 items-center gap-2 font-medium"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />{label}</label>;
+function SettingCheckbox({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+  return <label className="flex min-h-10 items-center gap-2 font-medium"><input type="checkbox" disabled={disabled} checked={checked} onChange={(event) => onChange(event.target.checked)} />{label}</label>;
 }
 
 function Notice({ kind, children }: { kind: 'success' | 'error'; children: React.ReactNode }) {

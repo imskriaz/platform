@@ -9,12 +9,14 @@ import {
   useDeleteAdminTerm,
   useUpdateAdminTerm,
 } from '@platform/api-client';
-import { Button, ErrorState, Input } from '@platform/ui';
-import { useState } from 'react';
+import { adminTermFieldLimits } from '@platform/api-client/validation';
+import { Button, ErrorState, Input, NativeSelect, Textarea } from '@platform/ui';
+import { useEffect, useRef, useState } from 'react';
 import {
   AdminListBottomControls,
   type AdminListColumn,
   AdminListEmpty,
+  AdminListMeta,
   AdminListPagination,
   AdminListPrimaryAction,
   AdminListRowActions,
@@ -23,7 +25,9 @@ import {
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
-import { contentSlug } from './contentModel';
+import { termSlug } from './contentModel';
+import { useAdminTermChoices } from './adminTermChoices';
+import { AdminTermChoiceControls } from './AdminTermChoiceControls';
 import { useAdminLocale, useAdminTranslations } from './adminLocalization';
 
 type Taxonomy = 'category' | 'tag';
@@ -53,12 +57,19 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   const [editing, setEditing] = useState<AdminTerm | null>(null);
   const [draft, setDraft] = useState(emptyTermDraft);
   const [notice, setNotice] = useState('');
+  const [bulkPending, setBulkPending] = useState(false);
   const list = useAdminTerms({ taxonomy, locale, search: search || undefined, limit: pageSize, offset }, { enabled: Boolean(locale) && localeAvailable });
-  const availableParents = useAdminTerms({ taxonomy: 'category', locale, limit: 100, offset: 0 }, { enabled: Boolean(locale) && localeAvailable });
+  const availableParents = useAdminTermChoices('category', locale, taxonomy === 'category' && localeAvailable, draft.parentTermID);
+  const identity = `${availableParents.identity}:${taxonomy}`;
+  const scope = useRef(identity); scope.current = identity;
   const create = useCreateAdminTerm();
   const update = useUpdateAdminTerm();
   const remove = useDeleteAdminTerm();
-  const pending = create.isPending || update.isPending || remove.isPending;
+  const pending = create.isPending || update.isPending || remove.isPending || bulkPending;
+
+  useEffect(() => {
+    setEditing(null); setDraft(emptyTermDraft); setSelected([]); setOffset(0); setNotice('');
+  }, [identity]);
 
   function resetForm() {
     setEditing(null);
@@ -78,10 +89,11 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   }
 
   async function saveTerm() {
-    if (!localeAvailable) return;
+    if (!localeAvailable || pending) return;
     const name = draft.name.trim();
-    const slug = contentSlug(draft.slug || name);
+    const slug = termSlug(draft.slug || name);
     if (!name || !slug) return;
+    const submittedScope = identity;
     try {
       if (editing) {
         await update.mutateAsync({
@@ -96,6 +108,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
             status: editing.status,
           },
         });
+        if (scope.current !== submittedScope) return;
         setNotice(`${singular} updated.`);
       } else {
         await create.mutateAsync({
@@ -108,6 +121,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
           description: draft.description.trim(),
           sort_order: 0,
         });
+        if (scope.current !== submittedScope) return;
         setNotice(`${singular} added.`);
       }
       resetForm();
@@ -117,8 +131,11 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   }
 
   async function deleteTerm(term: AdminTerm) {
+    if (pending) return;
+    const submittedScope = identity;
     try {
       await remove.mutateAsync({ termId: term.id, revision: term.revision });
+      if (scope.current !== submittedScope) return;
       setSelected((current) => current.filter((id) => id !== term.id));
       if (editing?.id === term.id) resetForm();
       setNotice(`${singular} deleted.`);
@@ -128,16 +145,20 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   }
 
   async function applyBulkAction() {
-    if (bulkAction !== 'delete' || selected.length === 0 || !list.data) return;
+    if (pending || bulkAction !== 'delete' || selected.length === 0 || !list.data) return;
+    setBulkPending(true);
+    const submittedScope = identity;
     const selectedTerms = list.data.items.filter((term) => selected.includes(term.id));
     const failedIds: string[] = [];
     for (const term of selectedTerms) {
+      if (scope.current !== submittedScope) break;
       try {
         await remove.mutateAsync({ termId: term.id, revision: term.revision });
       } catch {
         failedIds.push(term.id);
       }
     }
+    if (scope.current !== submittedScope) { setBulkPending(false); return; }
     const succeeded = selectedTerms.length - failedIds.length;
     if (failedIds.length > 0) {
       setSelected(failedIds);
@@ -148,6 +169,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       if (editing && selected.includes(editing.id)) resetForm();
     }
     setBulkAction('');
+    setBulkPending(false);
   }
 
   const bulkControls = (
@@ -178,7 +200,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       render: (term) => (
         <>
             <AdminListPrimaryAction>
-            {(term.inherited && !term.translation_missing) ? <span>{term.name}</span> : <button type="button" className={term.translation_missing ? 'text-[var(--text-secondary)] opacity-70' : undefined} onClick={() => editTerm(term)}>{term.name}</button>}
+            {(term.inherited && !term.translation_missing) ? <span>{term.name}</span> : <button type="button" disabled={pending} className={term.translation_missing ? 'text-[var(--text-secondary)] opacity-70' : undefined} onClick={() => editTerm(term)}>{term.name}</button>}
             </AdminListPrimaryAction>
           {term.translation_missing && <p className="text-xs text-[var(--text-secondary)]">{__('Primary-language fallback; save to create this translation')}</p>}
           {term.inherited && <p className="text-xs text-[var(--text-secondary)]">{__('Inherited from an ancestor Network')}</p>}
@@ -187,7 +209,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
               <span className="text-[var(--text-secondary)]">{__('Managed by its owning Network')}</span>
             ) : (
               <>
-                <button type="button" onClick={() => editTerm(term)}>{__(term.translation_missing ? 'Translate' : 'Edit')}</button>
+                <button type="button" disabled={pending} onClick={() => editTerm(term)}>{__(term.translation_missing ? 'Translate' : 'Edit')}</button>
                 {!term.translation_missing && <button type="button" className="text-[var(--danger)]" disabled={pending} onClick={() => deleteTerm(term)}>{__('Delete')}</button>}
               </>
             )}
@@ -195,7 +217,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
         </>
       ),
     },
-    { key: 'description', header: 'Description', headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top text-[var(--text-secondary)]', render: (term) => term.description || '—' },
+    { key: 'description', header: 'Description', headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top', render: (term) => <AdminListMeta><span className="line-clamp-3">{term.description || '—'}</span></AdminListMeta> },
     { key: 'slug', header: 'Slug', headerClassName: 'h-9 w-44 px-3', className: 'px-3 py-2 align-top font-mono text-xs', render: (term) => term.slug },
     { key: 'count', header: 'Count', headerClassName: 'h-9 w-20 px-3 text-right', className: 'px-3 py-2 text-right align-top', render: (term) => term.post_count },
   ];
@@ -208,13 +230,13 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       screenOptions={(
         <label className="grid gap-1 text-xs font-semibold text-[var(--text-primary)]">
           {__('Items per page')}
-          <select className="h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
+          <select className="h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8" disabled={pending} value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
             <option value={25}>25</option>
             <option value={50}>50</option>
           </select>
         </label>
       )}
-      searchControls={<AdminListSearch label={label} value={searchInput} onChange={setSearchInput} onSearch={() => { setSearch(searchInput.trim()); setOffset(0); setSelected([]); }} />}
+      searchControls={<AdminListSearch label={label} maxLength={adminTermFieldLimits.search * 2} value={searchInput} onChange={setSearchInput} onSearch={() => { setSearch(searchInput.trim()); setOffset(0); setSelected([]); }} />}
     >
       {notice && <p className="mb-3 border-l-4 border-[var(--success-border)] bg-[var(--success-surface)] px-3 py-2 text-sm" role="status">{notice}</p>}
       {error && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(taxonomyError(error))}</p>}
@@ -226,7 +248,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
           taxonomy={taxonomy}
           editing={editing}
           draft={draft}
-          parents={availableParents.data?.items ?? []}
+          parents={availableParents}
           pending={pending}
           onCancel={resetForm}
           onChange={setDraft}
@@ -240,9 +262,9 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
           {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={`Add the first ${singular.toLowerCase()} or change the current search.`} />}
           {list.data && list.data.items.length > 0 && (
             <>
-            <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (term) => term.name, isDisabled: (term) => term.inherited || term.translation_missing === true }} className="min-w-[620px]" />
+            <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (term) => term.name, isDisabled: (term) => term.inherited || term.translation_missing === true }} className="min-w-[620px] table-fixed" />
               <AdminListBottomControls actions={bulkControls}>
-                <AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelected([]); }} embedded />
+                <AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} maximumOffset={adminTermFieldLimits.offset} onOffsetChange={(nextOffset) => { if (!pending) { setOffset(nextOffset); setSelected([]); } }} embedded />
               </AdminListBottomControls>
             </>
           )}
@@ -266,7 +288,7 @@ function TermForm({
   taxonomy: Taxonomy;
   editing: AdminTerm | null;
   draft: typeof emptyTermDraft;
-  parents: AdminTerm[];
+  parents: ReturnType<typeof useAdminTermChoices>;
   pending: boolean;
   onCancel: () => void;
   onChange: (draft: typeof emptyTermDraft) => void;
@@ -281,27 +303,32 @@ function TermForm({
       <div className="space-y-4">
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-name">
           {__('Name')}
-          <Input id="term-name" className="h-10 rounded-none bg-[var(--surface)] font-normal" maxLength={160} required disabled={disabled} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
+          <Input id="term-name" className="rounded-none bg-[var(--surface)] font-normal" maxLength={adminTermFieldLimits.name * 2} required disabled={disabled || pending} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The name is how it appears on your Site.')}</span>
         </label>
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-slug">
           {__('Slug')}
-          <Input id="term-slug" className="h-10 rounded-none bg-[var(--surface)] font-mono font-normal" maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" disabled={disabled} value={draft.slug} onChange={(event) => onChange({ ...draft, slug: contentSlug(event.target.value) })} />
+          <Input id="term-slug" className="rounded-none bg-[var(--surface)] font-mono font-normal" maxLength={adminTermFieldLimits.slug} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" disabled={disabled || pending} value={draft.slug} onChange={(event) => onChange({ ...draft, slug: termSlug(event.target.value) })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The slug is the URL-friendly version of the name.')}</span>
         </label>
         {taxonomy === 'category' && (
-          <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-parent">
-            {__('Parent Category')}
-            <select id="term-parent" className="h-10 max-w-56 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" disabled={disabled} value={draft.parentTermID} onChange={(event) => onChange({ ...draft, parentTermID: event.target.value })}>
+          <div className="grid min-w-0 gap-1 text-[13px] font-semibold">
+            <label htmlFor="term-parent">{__('Parent Category')}</label>
+            <NativeSelect id="term-parent" className="rounded-none font-normal" disabled={disabled || pending || parents.loading} value={draft.parentTermID} onChange={(event) => {
+              const selected = parents.items.find(term => term.id === event.target.value); if (selected) parents.remember(selected);
+              onChange({ ...draft, parentTermID: event.target.value });
+            }}>
               <option value="">{__('None')}</option>
-              {parents.filter((term) => term.id !== editing?.id).map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
-            </select>
+              {draft.parentTermID && !parents.items.some(term => term.id === draft.parentTermID) && <option value={draft.parentTermID} disabled>{__('Categories could not be loaded.')}</option>}
+              {parents.items.filter((term) => term.id !== editing?.id).map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
+            </NativeSelect>
             <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('Categories may be arranged in a hierarchy.')}</span>
-          </label>
+            <AdminTermChoiceControls choices={parents} taxonomy="category" label="Parent Category" disabled={disabled || pending} />
+          </div>
         )}
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-description">
           {__('Description')}
-          <textarea id="term-description" className="min-h-28 resize-y rounded-none border border-[var(--border-strong)] bg-[var(--surface)] p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" disabled={disabled} maxLength={2000} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+          <Textarea id="term-description" className="min-h-28 rounded-none font-normal" disabled={disabled || pending} maxLength={adminTermFieldLimits.description * 2} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The description is optional and may be shown by the active theme.')}</span>
         </label>
         <div className="flex items-center gap-2">

@@ -119,16 +119,28 @@ export function operationValidationSchemas(document) {
     if (Object.keys(definitions).length >= 128) throw new Error('Schema compilation exceeds 128 definitions.');
     definitions[name] = convert(resolve({ $ref: `#/components/schemas/${name}` }));
   }
-  return { schemas, operations, definitions };
+  const fieldLimits = {};
+  for (const field of ['name', 'slug', 'description']) {
+    const create = definitions.CreateAdminTerm?.properties?.[field]?.maxLength;
+    const update = definitions.UpdateAdminTerm?.properties?.[field]?.maxLength;
+    if (!Number.isSafeInteger(create) || create < 1 || create > 100_000 || create !== update) throw new Error(`AdminTerm ${field} limits must agree in create and update.`);
+    fieldLimits[field] = create;
+  }
+  for (const [field, keyword] of [['search', 'maxLength'], ['offset', 'maximum']]) {
+    const maximum = operations.listAdminTerms.query[field]?.[keyword];
+    if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > 100_000) throw new Error(`AdminTerm ${field} limit is invalid.`);
+    fieldLimits[field] = maximum;
+  }
+  return { schemas, operations, definitions, fieldLimits };
 }
 
 export async function generateValidationArtifact(document) {
-  const { schemas, operations, definitions } = operationValidationSchemas(document);
+  const { schemas, operations, definitions, fieldLimits } = operationValidationSchemas(document);
   const ajv = new Ajv2020({ strict: true, allErrors: false, ownProperties: true, coerceTypes: false, useDefaults: false, removeAdditional: false, inlineRefs: false, code: { source: true, esm: true }, validateFormats: true });
   addFormats(ajv);
   ajv.addSchema({ $id: 'urn:platform:validation', $defs: { ...definitions, ...schemas } });
   const exports = Object.fromEntries(Object.keys(schemas).map((name) => [name, `urn:platform:validation#/$defs/${name}`]));
-  const source = standaloneCode(ajv, exports) + `\nexport const validationOperations = ${JSON.stringify(operations)};\n`;
+  const source = standaloneCode(ajv, exports) + `\nexport const validationOperations = ${JSON.stringify(operations)};\nexport const adminTermFieldLimits = Object.freeze(${JSON.stringify(fieldLimits)});\n`;
   const result = await build({ stdin: { contents: source, resolveDir: apiRoot, sourcefile: 'compiled-openapi-validation.js' }, bundle: true, platform: 'browser', format: 'esm', target: 'es2022', write: false, minify: true, legalComments: 'inline', metafile: true });
   if (Object.values(result.metafile.outputs).some((output) => output.imports.length)) throw new Error('Standalone browser validators must have no external runtime imports.');
   const notices = await Promise.all(['ajv', 'ajv-formats'].map(async (name) => {

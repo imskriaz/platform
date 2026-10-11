@@ -7,6 +7,7 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
 import { isPositiveContentId, normalizeCreateTerm } from './mutation-validation.ts';
+import { adminTermFieldLimits } from '@platform/api-client/validation';
 
 const tenant: TenantContext = {
   network_id: '7', network_name: 'Network', site_id: '8', site_name: 'Site', site_icon_url: null,
@@ -224,4 +225,19 @@ test('content identifiers enforce PostgreSQL bigint bounds without parsing unbou
   }
   assert.equal(state.effects, 0);
   assert.equal(state.contexts.length, 0);
+});
+
+test('Terms domain accepts full Unicode authoring bounds and rejects overflow without repository effects', async () => {
+  const input = { taxonomy: 'category' as const, locale: 'en', name: '😀'.repeat(adminTermFieldLimits.name),
+    slug: 's'.repeat(adminTermFieldLimits.slug), description: '😀'.repeat(adminTermFieldLimits.description) };
+  const { service, state } = termServiceFixture();
+  await service.create(tenant, termActor, input);
+  assert.equal(state.created?.name, input.name);
+  assert.equal(state.created?.description, input.description);
+  const acceptedEffects = state.effects;
+  for (const field of ['name', 'slug', 'description'] as const) {
+    await assert.rejects(() => service.create(tenant, termActor, { ...input,
+      [field]: input[field] + (field === 'slug' ? 's' : '😀') }), InvalidAdminContentInputError);
+  }
+  assert.equal(state.effects, acceptedEffects);
 });

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AdminListPagination, AdminListSearch } from './AdminList.tsx';
+import { adminTermFieldLimits } from '@platform/api-client/validation';
 
 const sourceURL = new URL('./AdminList.tsx', import.meta.url);
 const stylesURL = new URL('../../app/globals.css', import.meta.url);
@@ -14,6 +18,25 @@ const sharedSelectionWorkspaceURLs = [
   new URL('./TaxonomyWorkspace.tsx', import.meta.url),
   userWorkspacesURL,
 ];
+
+test('rendered list controls respect owning native-input and pagination boundaries', () => {
+  for (const [offset, capped, disabled] of [[9950, true, false], [10000, true, true], [10000, false, false]] as const) {
+    const html = renderToStaticMarkup(createElement(AdminListPagination, { label: 'Categories', limit: 50, offset,
+      total: 11000, onOffsetChange: () => {}, ...(capped ? { maximumOffset: adminTermFieldLimits.offset } : {}) }));
+    const buttons = [...html.matchAll(/<button\b([^>]*)>(.*?)<\/button>/gu)];
+    assert.equal(buttons.length, 2);
+    assert.equal(buttons[1][2], 'Next');
+    assert.equal(/\bdisabled=/u.test(buttons[1][1]), disabled);
+  }
+  for (const maximum of [undefined, adminTermFieldLimits.search * 2]) {
+    const html = renderToStaticMarkup(createElement(AdminListSearch, { label: 'Categories', value: '', onChange: () => {},
+      onSearch: () => {}, ...(maximum === undefined ? {} : { maxLength: maximum }) }));
+    assert.match(html, new RegExp(`maxLength="${maximum ?? 100}"`, 'u'));
+  }
+  const pending = renderToStaticMarkup(createElement(AdminListPagination, { label: 'Categories', limit: 100,
+    offset: 100, total: 300, onOffsetChange: () => {}, disabled: true }));
+  assert.equal([...pending.matchAll(/<button\b[^>]*\bdisabled=/gu)].length, 2);
+});
 
 test('keeps one shared administration list primitive contract', async () => {
   const source = await readFile(sourceURL, 'utf8');

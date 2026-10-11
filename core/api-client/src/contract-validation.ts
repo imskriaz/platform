@@ -1,4 +1,5 @@
 import * as compiled from './generated/validators.ts';
+export { adminTermFieldLimits } from './generated/validators.ts';
 
 export type ContractOperationId = keyof typeof compiled.validationOperations;
 export type OperationRequest = { path: Record<string, unknown>; query: Record<string, unknown>; body?: unknown };

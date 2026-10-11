@@ -105,12 +105,15 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     const controller = new AbortController();
     controllers.set(request, controller);
     request.raw.once('aborted', () => controller.abort());
+    // Development middleware can finish the raw response without onResponse.
+    reply.raw.once('finish', () => {
+      responsesFinished.add(request);
+      release(request);
+    });
     reply.raw.once('close', () => {
-      if (!reply.raw.writableFinished) {
-        controller.abort();
-        responsesFinished.add(request);
-        release(request);
-      }
+      if (!reply.raw.writableFinished) controller.abort();
+      responsesFinished.add(request);
+      release(request);
     });
   });
   app.addHook('onResponse', async (request, reply) => {

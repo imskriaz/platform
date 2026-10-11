@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ContractValidationError, contractOperationForRequest, isContractOperation, readOperationPath, readOperationQuery, validateOperationRequest, validateOperationResponse } from './contract-validation.ts';
+import { adminTermFieldLimits, ContractValidationError, contractOperationForRequest, isContractOperation, readOperationPath, readOperationQuery, validateOperationRequest, validateOperationResponse } from './contract-validation.ts';
 
 const term = { id: '1', network_id: '2', inherited: false, translation_group_id: '1', parent_term_id: null,
   taxonomy: 'category', locale: 'en', name: 'Example', slug: 'example', description: '', sort_order: 0,
   status: 'active', post_count: 0, created_at: '2026-10-11T00:00:00Z', updated_at: '2026-10-11T00:00:00Z', revision: 'a'.repeat(43) };
 const invalid = (kind: string) => (error: unknown) => error instanceof ContractValidationError && error.kind === kind;
+
+test('Terms authoring bounds accept whole Unicode code points and reject one extra before dispatch', () => {
+  assert.equal(Object.isFrozen(adminTermFieldLimits), true);
+  const body = { taxonomy: 'category', locale: 'en', name: '😀'.repeat(adminTermFieldLimits.name),
+    slug: 's'.repeat(adminTermFieldLimits.slug), description: '😀'.repeat(adminTermFieldLimits.description) };
+  validateOperationRequest('createAdminTerm', { path: {}, query: {}, body });
+  validateOperationRequest('updateAdminTerm', { path: { termId: term.id }, query: {},
+    body: { name: body.name, slug: body.slug, description: body.description, status: 'active', sort_order: 0, revision: term.revision } });
+  for (const field of ['name', 'slug', 'description'] as const) {
+    assert.throws(() => validateOperationRequest('createAdminTerm', { path: {}, query: {},
+      body: { ...body, [field]: body[field] + (field === 'slug' ? 's' : '😀') } }), invalid('request'));
+  }
+  const query = { taxonomy: 'category', locale: 'en', search: '😀'.repeat(adminTermFieldLimits.search),
+    limit: 100, offset: adminTermFieldLimits.offset };
+  validateOperationRequest('listAdminTerms', { path: {}, query });
+  assert.throws(() => validateOperationRequest('listAdminTerms', { path: {}, query: { ...query, search: query.search + '😀' } }), invalid('request'));
+  assert.throws(() => validateOperationRequest('listAdminTerms', { path: {}, query: { ...query, offset: query.offset + 1 } }), invalid('request'));
+});
 
 test('compiled family validates complete CRUD, canonical query defaults and nullable IDs without mutating bodies', () => {
   const query = readOperationQuery('listAdminTerms', new URLSearchParams('taxonomy=category&locale=en&limit=100'));

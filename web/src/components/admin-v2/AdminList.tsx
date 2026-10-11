@@ -567,12 +567,14 @@ export function AdminListSearch({
   value,
   onChange,
   onSearch,
+  maxLength = 100,
 }: {
   id?: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   onSearch: () => void;
+  maxLength?: number;
 }) {
   const __ = useAdminTranslations();
   const inputId = id ?? searchInputId(label);
@@ -592,7 +594,7 @@ export function AdminListSearch({
       <Input
         id={inputId}
         className="h-11 min-w-0 flex-1 rounded-none sm:h-8 sm:w-44 sm:flex-none"
-        maxLength={100}
+        maxLength={maxLength}
         placeholder={`${__('Search')} ${translatedLabel}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -698,6 +700,8 @@ export function AdminListPagination({
   total,
   onOffsetChange,
   embedded = false,
+  maximumOffset = Number.MAX_SAFE_INTEGER,
+  disabled = false,
 }: {
   label: string;
   limit: number;
@@ -705,6 +709,8 @@ export function AdminListPagination({
   total: number;
   onOffsetChange: (offset: number) => void;
   embedded?: boolean;
+  maximumOffset?: number;
+  disabled?: boolean;
 }) {
   const __ = useAdminTranslations();
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.max(1, Math.trunc(limit)) : 1;
@@ -726,7 +732,7 @@ export function AdminListPagination({
       <button
         type="button"
         className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
-        disabled={safeOffset === 0}
+        disabled={disabled || safeOffset === 0}
         onClick={() => onOffsetChange(Math.max(0, safeOffset - safeLimit))}
       >
         {__('Previous')}
@@ -734,7 +740,7 @@ export function AdminListPagination({
       <button
         type="button"
         className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
-        disabled={safeOffset + safeLimit >= safeTotal}
+        disabled={disabled || safeOffset + safeLimit >= safeTotal || safeOffset + safeLimit > maximumOffset}
         onClick={() => onOffsetChange(safeOffset + safeLimit)}
       >
         {__('Next')}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import middie from '@fastify/middie';
 import { createApplication } from './application.ts';
 import { liveConfiguration, trustedProxyMatcher, webConfiguration } from './configuration.ts';
 import { serializedBootstrap } from './document.ts';
@@ -44,6 +45,55 @@ test('rejects over-limit bodies and drains request admission after errors', asyn
   assert.equal(response.statusCode, 413);
   assert.doesNotMatch(response.body, /protected diagnostic/);
   assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
+});
+
+test('raw middleware responses release request and body admission through finish and close', async (t) => {
+  for (const configuration of [webConfiguration({ WEB_MAX_REQUESTS: '1' }),
+    { ...webConfiguration({ WEB_MAX_REQUESTS: '8' }), maxBufferedBodyBytes: 8 }]) {
+    const app = await createApplication({ configuration, diagnosticSink: () => true,
+      ready: async () => true, dispatch: async () => Response.json({}),
+      render: async () => { throw new Error('Middleware must own this response.'); } });
+    t.after(() => app.close());
+    await app.register(middie);
+    app.use((request, response, next) => {
+      if (request.url !== '/raw') return next();
+      request.resume();
+      response.end('raw response');
+    });
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const response = await fetch(`${address}/raw`, { method: 'POST', body: 'body', signal: AbortSignal.timeout(5000) });
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), 'raw response');
+      assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
+    }
+  }
+});
+
+test('client disconnect retains admission for unfinished dependency work and releases it after settlement', async (t) => {
+  const started = Promise.withResolvers<void>();
+  const aborted = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<Response>();
+  const app = await createApplication({ configuration: webConfiguration({ WEB_MAX_REQUESTS: '1' }),
+    diagnosticSink: () => true, ready: async () => true,
+    dispatch: (request) => {
+      request.signal.addEventListener('abort', () => aborted.resolve(), { once: true });
+      started.resolve();
+      return pending.promise;
+    }, render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  t.after(async () => { pending.resolve(Response.json({})); await app.close(); });
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  const controller = new AbortController();
+  const response = fetch(`${address}/api/v1/info`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) });
+  await started.promise;
+  controller.abort();
+  await assert.rejects(response);
+  await aborted.promise;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal((await app.inject({ url: '/health' })).statusCode, 503);
+  pending.resolve(Response.json({}));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  for (let attempt = 0; attempt < 3; attempt += 1) assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
 });
 
 test('untrusted peers cannot choose the request scheme through forwarded headers', async (t) => {

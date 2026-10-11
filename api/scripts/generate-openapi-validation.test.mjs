@@ -31,6 +31,23 @@ test('generation rejects unknown keywords, missing references, nullable and miss
   assert.throws(() => operationValidationSchemas(missingOperation), /operation is missing/u);
 });
 
+test('authoring bounds come from the same create/update and query contracts', () => {
+  const { fieldLimits } = operationValidationSchemas(document);
+  assert.deepEqual(fieldLimits, { name: 160, slug: 120, description: 4000, search: 100, offset: 10000 });
+  const changed = structuredClone(document);
+  changed.components.schemas.CreateAdminTerm.properties.description.maxLength = 5000;
+  changed.components.schemas.UpdateAdminTerm.properties.description.maxLength = 5000;
+  assert.equal(operationValidationSchemas(changed).fieldLimits.description, 5000);
+  for (const maximum of [undefined, 0, 1.5, 100001]) {
+    const invalid = structuredClone(document);
+    invalid.components.schemas.CreateAdminTerm.properties.name.maxLength = maximum;
+    assert.throws(() => operationValidationSchemas(invalid), /limits must agree/u);
+  }
+  const mismatch = structuredClone(document);
+  mismatch.components.schemas.UpdateAdminTerm.properties.slug.maxLength = 121;
+  assert.throws(() => operationValidationSchemas(mismatch), /limits must agree/u);
+});
+
 test('schema expansion rejects shared YAML aliases, sparse arrays and excessive scalar bytes before compilation', () => {
   const aliases = structuredClone(document);
   let alias = { type: 'string' };

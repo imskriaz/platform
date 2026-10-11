@@ -1,10 +1,13 @@
 import type { CreateAdminTermInput, UpdateAdminTermInput } from '@platform/api-client';
 import { readOperationQuery, validateOperationRequest, validateOperationResponse,
-  isContractOperation, type ContractOperationId } from '@platform/api-client/validation';
+  adminTermFieldLimits, isContractOperation, type ContractOperationId } from '@platform/api-client/validation';
 import type { AdminRequestContext } from '../core/admin-control/types.ts';
 import type { AdminTermService, AdminTermListInput } from '../core/admin-content/types.ts';
 import { readJSONObject, InvalidRequestError } from './input.ts';
 import { jsonResponse } from './response.ts';
+
+// A code point can occupy two JSON-escaped UTF-16 units; allow bounded envelope overhead.
+const termBodyLimit = 12 * (adminTermFieldLimits.name + adminTermFieldLimits.slug + adminTermFieldLimits.description) + 1024;
 
 export function isAdminTermOperation(operationId: string): operationId is ContractOperationId {
   return isContractOperation(operationId);
@@ -21,7 +24,7 @@ export async function routeAdminTermOperation(operationId: ContractOperationId, 
     throw new InvalidRequestError('This operation does not accept a request body.');
   }
   const query = readOperationQuery(operationId, new URL(request.url).searchParams);
-  const body = acceptsBody ? await readJSONObject(request) : undefined;
+  const body = acceptsBody ? await readJSONObject(request, termBodyLimit) : undefined;
   validateOperationRequest(operationId, { path: { ...pathParameters }, query, ...(body === undefined ? {} : { body }) }, request.signal);
   let value: unknown;
   let status = 200;

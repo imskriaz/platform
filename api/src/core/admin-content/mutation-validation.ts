@@ -1,4 +1,5 @@
 import { postCommandExpiry } from '@platform/api-client/post-creation-command';
+import { adminTermFieldLimits } from '@platform/api-client/validation';
 import type {
   CreateAdminTermInput,
   CreatePostInput,
@@ -162,9 +163,9 @@ function validateTermText(
 ): void {
   if (
     characterCount(name) < 1
-    || characterCount(name) > 160
-    || characterCount(description) > 4_000
-    || !validSlug(slug, 120)
+    || characterCount(name) > adminTermFieldLimits.name
+    || characterCount(description) > adminTermFieldLimits.description
+    || !validSlug(slug, adminTermFieldLimits.slug)
   ) invalid();
   if (parentTermId !== null && parentTermId !== undefined && !idPattern.test(parentTermId)) invalid();
   if (taxonomy === 'tag' && parentTermId !== null && parentTermId !== undefined) invalid();

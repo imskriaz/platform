@@ -15,6 +15,7 @@ import {
   useAdminPostEditorOptions,
   useAdminPosts,
   useAdminPostTypes,
+  useAdminTerm,
   useCreatePost,
   useDeleteAdminPost,
   useSiteSettings,
@@ -404,6 +405,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [searchParameters] = useSearchParams();
   const siteHref = useSiteHref();
   const environment = useAdminEnvironment();
+  const siteSettings = useSiteSettings({ retry: false });
   const postTypes = useAdminPostTypes();
   const detail = useAdminPost(postId ?? '', { enabled: Boolean(postId) });
   const create = useCreatePost();
@@ -424,6 +426,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [provisionalItem, setProvisionalItem] = useState<{ scope: string; post: Post; baselineRevision?: string }>();
   const [blockDirty, setBlockDirty] = useState(false);
   const [savingBlocks, setSavingBlocks] = useState(false);
+  const [savingTerms, setSavingTerms] = useState(false);
   const [translationStarted, setTranslationStarted] = useState(false);
   const [baseRevision, setBaseRevision] = useState('');
   const [baseCategoryIds, setBaseCategoryIds] = useState<string[]>([]);
@@ -449,6 +452,11 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const definition = findPostTypeDefinition(postTypes.data?.items, resolvedContentType);
   const typeText = usePostTypeTranslations(definition);
   const editorFeatures = contentListFeatures(definition);
+  const defaultCategoryID = siteSettings.data?.behavior.default_post_category_term_id ?? '';
+  const defaultCategory = useAdminTerm(defaultCategoryID, {
+    enabled: !item && editorFeatures.categories && Boolean(defaultCategoryID),
+    retry: false,
+  });
   const { singular: label } = contentTypeLabels(definition, resolvedContentType);
   const editorOptions = useAdminPostEditorOptions({
     post_type: resolvedContentType,
@@ -456,7 +464,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     exclude_post_id: postId,
     limit: 50,
   });
-  const pending = create.isPending || update.isPending || remove.isPending || savingBlocks;
+  const pending = create.isPending || update.isPending || remove.isPending || savingBlocks || savingTerms;
   const fallbackTranslation = item && item.locale !== editorOptions.data?.primary_locale
     ? item.translations.find((translation) => translation.locale === editorOptions.data?.primary_locale) : undefined;
   const primaryFallback = useAdminPost(fallbackTranslation?.post_id ?? '', {
@@ -561,6 +569,15 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   }, [draft.locale, editorOptions.data, item, selectedLanguage]);
 
   useEffect(() => {
+    if (item || !editorFeatures.categories || !defaultCategory.data || draft.category_term_ids.length > 0) return;
+    if (defaultCategory.data.taxonomy !== 'category' || defaultCategory.data.status !== 'active'
+      || (draft.locale && defaultCategory.data.locale !== draft.locale)) return;
+    setDraft((current) => current.category_term_ids.length > 0
+      ? current
+      : { ...current, category_term_ids: [defaultCategory.data.id] });
+  }, [defaultCategory.data, draft.category_term_ids.length, draft.locale, editorFeatures.categories, item]);
+
+  useEffect(() => {
     if (!environment.data || (postId && !item) || (item && !creatingTranslation) || creationRecoveryScope.current === scope) return;
     creationRecoveryScope.current = scope;
     try {
@@ -588,6 +605,18 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     } : {}) }));
     setDirty(true);
     setNotice('');
+  }
+
+  function beginTermMutation() {
+    if (scopeRef.current !== scope || mutationAdmission.current) return false;
+    mutationAdmission.current = true;
+    setSavingTerms(true);
+    return true;
+  }
+
+  function endTermMutation() {
+    mutationAdmission.current = false;
+    setSavingTerms(false);
   }
 
   async function save(status: ContentStatus) {
@@ -852,13 +881,13 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     ...(editorFeatures.categories ? [
       {
         id: 'categories', title: __('Categories'), region: 'sidebar' as const,
-        content: <PostCategoriesPanel locale={draft.locale} value={draft.category_term_ids} onChange={(value) => change('category_term_ids', value)} />,
+        content: <PostCategoriesPanel locale={draft.locale} value={draft.category_term_ids} scope={scope} beginMutation={beginTermMutation} endMutation={endTermMutation} references={item?.locale === draft.locale ? item.category_terms : []} disabled={pending} onChange={(value) => { if (scopeRef.current === scope) change('category_term_ids', value); }} />,
       },
     ] : []),
     ...(editorFeatures.tags ? [
       {
         id: 'tags', title: __('Tags'), region: 'sidebar' as const,
-        content: <PostTagsPanel locale={draft.locale} value={draft.tag_term_ids} onChange={(value) => change('tag_term_ids', value)} />,
+        content: <PostTagsPanel locale={draft.locale} value={draft.tag_term_ids} scope={scope} beginMutation={beginTermMutation} endMutation={endTermMutation} references={item?.locale === draft.locale ? item.tag_terms : []} disabled={pending} onChange={(value) => { if (scopeRef.current === scope) change('tag_term_ids', value); }} />,
       },
     ] : []),
   ];
