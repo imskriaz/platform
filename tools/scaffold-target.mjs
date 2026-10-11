@@ -52,7 +52,7 @@ export async function createScaffold(root, files, { signal } = {}) {
       if (markerWritten) await recoverScaffold(root, marker.token, { ownProcess: true });
       else await rmdir(root);
     } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], `Scaffold failed; owned partial output remains at ${root}. Run status, then recover with its token.`);
+      throw new AggregateError([error, cleanupError], `Scaffold failed; partial output remains at ${root}. Inspect status; recover only with a valid ownership token. Preserve invalid metadata for inspection.`);
     }
     throw error;
   }
@@ -63,10 +63,14 @@ async function writeExclusive(filename, content) {
   let identity;
   let failure;
   try { identity = await handle.stat(); await handle.writeFile(content); await handle.sync(); } catch (error) { failure = error; }
-  finally { await handle.close().catch((error) => { failure ??= error; }); }
+  finally { await handle.close().catch((error) => { failure = failure ? new AggregateError([failure, error], 'Scaffold write and close failed.') : error; }); }
   if (failure) {
-    const current = await lstat(filename);
-    if (identity && current.dev === identity.dev && current.ino === identity.ino && !current.isSymbolicLink()) await unlink(filename);
+    try {
+      const current = await lstat(filename);
+      if (identity && current.dev === identity.dev && current.ino === identity.ino && !current.isSymbolicLink()) await unlink(filename);
+    } catch (cleanupError) {
+      if (cleanupError.code !== 'ENOENT') throw new AggregateError([failure, cleanupError], 'Scaffold write failed and its partial file could not be removed.');
+    }
     throw failure;
   }
 }
@@ -96,6 +100,7 @@ export async function recoverScaffold(root, token, { ownProcess = false } = {}) 
   if (!state.partial || state.token !== token || state.active && !(ownProcess && state.marker.pid === process.pid)) throw new Error('Recovery requires the matching partial scaffold token and an inactive creator.');
   const identity = await lstat(root);
   await acquireRecoveryLock(root, identity, token);
+  let markerRemoved = false;
   try {
     const allowed = new Map(state.marker.files.map(({ name, content }) => [name, Buffer.from(content, 'base64')]));
     const directories = new Set(['']);
@@ -137,12 +142,18 @@ export async function recoverScaffold(root, token, { ownProcess = false } = {}) 
     }
     await assertRoot(root, identity);
     await unlink(path.join(root, scaffoldMarker));
+    markerRemoved = true;
     await unlink(path.join(root, recoveryLock)).catch((cleanupError) => { if (cleanupError.code !== 'ENOENT') throw cleanupError; });
     await rmdir(root);
     return Object.freeze({ root, recovered: true });
   } catch (error) {
-    await assertRoot(root, identity);
-    await unlink(path.join(root, recoveryLock)).catch((cleanupError) => { if (cleanupError.code !== 'ENOENT') throw cleanupError; });
+    const errors = [error];
+    try {
+      await assertRoot(root, identity);
+      await unlink(path.join(root, recoveryLock)).catch((cleanupError) => { if (cleanupError.code !== 'ENOENT') throw cleanupError; });
+    } catch (cleanupError) { errors.push(cleanupError); }
+    if (markerRemoved) throw new AggregateError(errors, `Scaffold recovery failed after removing its ownership marker at ${root}. Preserve any remaining target for inspection; token recovery is unavailable.`);
+    if (errors.length > 1) throw new AggregateError(errors, `Scaffold recovery failed at ${root}; inspect the target and recover only with a valid ownership marker.`);
     throw error;
   }
 }

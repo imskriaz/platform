@@ -81,6 +81,14 @@ Queue Retry/Replay controls cannot regenerate managed connection attempts.
 Raw replay of Plugin-authority Tasks is also rejected; use their owning feature
 so requester, release, generation and original deadline remain authoritative.
 
+Notification-worker signals start the existing ten-second stop deadline immediately,
+including during pending startup or loop work; repeated signals cannot extend it.
+Startup checks cancellation between dependencies. Operator drain retains the current
+batch's task deadlines and cancellation grace; it stops admission without aborting
+that batch. Once drain settles, disposal has ten seconds. A stuck forced stop or
+disposal retires isolated Plugin children and exits unsuccessfully; the launcher
+owns process replacement. Cleanup failures remain failures and preserve their causes.
+
 ## Coding preferences
 
 Installed execution budgets are owned by `supervisor-configuration.ts`.

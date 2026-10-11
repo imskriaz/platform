@@ -55,7 +55,21 @@ export async function runNotificationDeliveryWorkerProcess(
   let ownsRuntime = false;
   const controller = new AbortController();
   const drainController = new AbortController();
-  const stop = () => controller.abort();
+  let shutdownTimeout: NodeJS.Timeout | undefined;
+  let running = false;
+  let heartbeatFailure: unknown;
+  const beginShutdown = () => {
+    if (shutdownTimeout) return;
+    shutdownTimeout = setTimeout(() => {
+      diagnostics.record('error', 'runtime_stop_timeout');
+      fatalExit();
+    }, 10_000);
+  };
+  const stop = (reason?: unknown) => { beginShutdown(); controller.abort(reason); };
+  const stoppedDuringStartup = () => {
+    if (heartbeatFailure !== undefined) throw heartbeatFailure;
+    return controller.signal.aborted || drainController.signal.aborted;
+  };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   let drainRequested = false;
@@ -63,12 +77,19 @@ export async function runNotificationDeliveryWorkerProcess(
   const shutdownWatcher = setInterval(() => {
     if (drainRequested || shutdownReading) return;
     shutdownReading = shutdownRequested(environment).then((requested) => {
-      if (requested) { drainRequested = true; drainController.abort(); }
+      if (requested) {
+        drainRequested = true;
+        // Installed work retains its task/batch bounds; a cold start has no batch to drain.
+        if (!running) beginShutdown();
+        drainController.abort();
+      }
+    }).catch((error: unknown) => {
+      heartbeatFailure ??= error;
+      stop(error);
     }).finally(() => { shutdownReading = undefined; });
   }, 250);
   shutdownWatcher.unref();
   let heartbeat: NodeJS.Timeout | undefined;
-  let heartbeatFailure: unknown;
   let pool: ReturnType<typeof databasePool> | undefined;
   let assetTask: ReturnType<typeof assetStorageRecoveryTask> | undefined;
   let attachmentTask: ReturnType<typeof formAttachmentRecoveryTask> | undefined;
@@ -82,9 +103,13 @@ export async function runNotificationDeliveryWorkerProcess(
       fatalExit();
     });
     ownsRuntime = true;
+    if (stoppedDuringStartup()) return;
     await extensionStorage().recover();
+    if (stoppedDuringStartup()) return;
     let catalog = await reconciledPluginRegistry();
+    if (stoppedDuringStartup()) return;
     let languageCatalog = await reconciledLanguageRegistry();
+    if (stoppedDuringStartup()) return;
     let drivers = coreNotificationDrivers(
       catalog.notificationDriverRegistrations(),
       environment,
@@ -96,7 +121,7 @@ export async function runNotificationDeliveryWorkerProcess(
     );
     pool = databasePool();
     await pool.query('SELECT 1');
-    if (controller.signal.aborted) return;
+    if (stoppedDuringStartup()) return;
     const reportHealthy = () => writeNotificationWorkerHeartbeat(environment);
     reportHealthy();
     heartbeat = setInterval(() => {
@@ -104,7 +129,7 @@ export async function runNotificationDeliveryWorkerProcess(
         reportHealthy();
       } catch (error) {
         heartbeatFailure = error;
-        stop();
+        stop(error);
       }
     }, configuration.heartbeatMs);
     heartbeat.unref();
@@ -171,7 +196,6 @@ export async function runNotificationDeliveryWorkerProcess(
     const repository = new TaskRepository(resources);
     const scheduler = new TaskScheduler(schedules, repository);
     const taskWorker = new TaskWorker({ queueKey: TASK_QUEUE_KEY, batchSize: configuration.batchSize, registry, repository, resources });
-    diagnostics.record('info', 'worker_ready');
     const connections = new ManagedConnectionTaskService(() => catalog, environment);
     const connectionRegistry = new TaskRegistry();
     connectionRegistry.register(connections.definition());
@@ -195,10 +219,12 @@ export async function runNotificationDeliveryWorkerProcess(
       maxErrorBackoffMs: 30_000,
       onError: () => diagnostics.record('warn', 'worker_retry'),
     });
+    running = true;
+    diagnostics.record('info', 'worker_ready');
     // A fatal lane aborts siblings before shared registry/database cleanup.
     const loops = [serverLoop, ...connectionLoops].map((run) => run().catch((error: unknown) => {
+      stop(error);
       if (error instanceof TaskHandlerUnresponsiveError) reportRuntimeFailure('task_handler_unresponsive');
-      controller.abort(error);
       throw error;
     }));
     const settled = await Promise.allSettled(loops);
@@ -207,20 +233,19 @@ export async function runNotificationDeliveryWorkerProcess(
     if (heartbeatFailure) throw heartbeatFailure;
   } catch (error) {
     processFailure = error;
+    stop(error);
     diagnostics.record('error', 'worker_failed');
     // Stop live uncooperative work before any asynchronous cleanup or lease
     // reclaim. The registered process supervisor terminates immediately.
     if (error instanceof TaskHandlerUnresponsiveError) reportRuntimeFailure('task_handler_unresponsive');
     throw error;
   } finally {
+    beginShutdown();
     clearInterval(shutdownWatcher);
     if (heartbeat) clearInterval(heartbeat);
-    if (ownsRuntime) removeOwnedNotificationWorkerHeartbeat(environment);
-    const timeout = setTimeout(() => {
-      diagnostics.record('error', 'runtime_stop_timeout');
-      fatalExit();
-    }, 10_000);
     try {
+      try { if (ownsRuntime) removeOwnedNotificationWorkerHeartbeat(environment); }
+      catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
       await shutdownReading;
       if (ownsRuntime) await removeOwnedShutdownRequest(environment);
       try { await attachmentTask?.recovery.close(); } catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
@@ -230,7 +255,7 @@ export async function runNotificationDeliveryWorkerProcess(
       try { if (ownsRuntime) await closeDatabasePool(); } catch (error) { cleanupFailed = true; cleanupErrors.push(error); }
       diagnostics.record(cleanupFailed ? 'error' : 'info', cleanupFailed ? 'runtime_stop_failed' : 'worker_stopped');
     } finally {
-      clearTimeout(timeout); unregisterFailure(); output.close();
+      clearTimeout(shutdownTimeout); unregisterFailure(); output.close();
       process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);
     }
     if (cleanupFailed) throw new AggregateError([...(processFailure === undefined ? [] : [processFailure]), ...cleanupErrors], 'Background worker cleanup failed.');

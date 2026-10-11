@@ -1514,7 +1514,7 @@ export function useAdminTerms(
   parameters.set('offset', String(normalized.offset ?? 0));
   return useQuery({
     queryKey: queryKeys.adminTermList(normalized),
-    queryFn: () => browserApi.request<AdminTermPage>(`/api/v1/admin/terms?${parameters}`),
+    queryFn: ({ signal }) => browserApi.request<AdminTermPage>(`/api/v1/admin/terms?${parameters}`, { signal }),
     ...options,
   });
 }
@@ -1525,7 +1525,7 @@ export function useAdminTerm(
 ) {
   return useQuery({
     queryKey: queryKeys.adminTerm(termId),
-    queryFn: () => browserApi.request<AdminTerm>(`/api/v1/admin/terms/${encodeURIComponent(termId)}`),
+    queryFn: ({ signal }) => browserApi.request<AdminTerm>(`/api/v1/admin/terms/${encodeURIComponent(termId)}`, { signal }),
     enabled: Boolean(termId),
     ...options,
   });
@@ -2108,7 +2108,7 @@ export function useSiteSettings(
 ) {
   return useQuery({
     queryKey: queryKeys.siteSettings,
-    queryFn: () => browserApi.request<SiteSettings>('/api/v1/admin/site/settings'),
+    queryFn: ({ signal }) => browserApi.request<SiteSettings>('/api/v1/admin/site/settings', { signal }),
     ...options,
   });
 }

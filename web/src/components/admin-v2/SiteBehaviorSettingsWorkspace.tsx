@@ -8,7 +8,7 @@ import {
   useSiteSettings,
   useUpdateSiteSettings,
 } from '@platform/api-client';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ErrorState } from '@platform/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, ErrorState, NativeSelect } from '@platform/ui';
 import { useEffect, useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AdminPageHeader } from './AdminPageHeader';
@@ -121,7 +121,7 @@ function SettingsShell({ section, children }: { section: SiteSettingsSection; ch
 }
 
 function SettingSelect({ label, value, disabled, onChange, children }: { label: string; value: string; disabled?: boolean; onChange: (value: string) => void; children: React.ReactNode }) {
-  return <label className="grid max-w-md gap-1.5 font-medium">{label}<select className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>{children}</select></label>;
+  return <label className="grid min-w-0 w-full max-w-md gap-1.5 font-medium">{label}<NativeSelect className="font-normal" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>{children}</NativeSelect></label>;
 }
 
 function SettingNumber({ label, value, minimum, maximum, onChange }: { label: string; value: number; minimum: number; maximum: number; onChange: (value: number) => void }) {

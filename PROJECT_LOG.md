@@ -1,147 +1,24 @@
 # Current coordination
 
-## Verified D0 password bucket resources (2026-10-11)
+## Verified D1/D2/D4 recovery slice (2026-10-11)
 
-Admission caps new inserts at 4,096 clients per Site plus its Site row. Shared
-Site locking protects cleanup/capacity across processes; active and requesting
-client buckets remain intact. At most 64 expired rows are reclaimed from 4,097
-indexed candidates per admitted request. Legacy excess drains in batches; dormant
-Sites reclaim on renewed admission. PostgreSQL windows fit the existing five-minute
-maximum; defaults and 429/503 contracts remain unchanged. No schema/global cap.
-Exact isolated source passes 32 focused, 11 fresh PostgreSQL, 91 root and 2,213
-workspace checks (45 env skips), types/lint/build without warnings; 1,499 source
-and 13 protected hashes unchanged. Live capacity/concurrency/expiry/backward-clock/
-fresh-process/rollback/RLS cases and three oversized-fixture plans pass; maximum
-3.999 ms, no sequential scans or spills. Owned fixture removed, canonical stop/dev probes 200.
-Evidence: ignored bucket-retention-*; pre-cleanup growth remains in Git/ignored
-bucket-growth-*. No rendered composition changed. Human records remain 0/12;
-30% saving, aggregate production volume and broader audit release gates stay open.
-
-## Verified D0/D3 bigint context (2026-10-11)
-
-Password admission reuses the existing transaction validator and preserves
-canonical bigint Site/Network strings; valid IDs above Number.MAX_SAFE_INTEGER
-are admitted without rounding. Malformed/missing/out-of-range IDs never acquire
-a transaction. Adjacent-ID units and7/7 fresh PostgreSQL cases prove exact bounds,
-sustained rejection, concurrency, expiry and forced RLS through bigint maximum.
-Exact isolated source passes focused31/31, root91/91, workspace2,212/45
-database-env skips, types/lint/build with zero warnings;1,499 source and13 protected
-hashes remain unchanged. Canonical dev is refreshed and ready/info/login return200.
-No schema, query, budget or retention change; fixtures drop only their own UUID
-database. Ignored bigint-context-* owns evidence. Human records remain0/12;
-matched journeys,30% speed target and broader retention/release gates stay open.
-
-## Verified D3 client provenance (2026-10-11)
-
-Shared Web dispatch now derives password client identity from the existing
-Fastify socket/proxy authority; raw X-Forwarded-For and X-Real-IP cannot select
-an untrusted peer's partition. Operations documents trusted-edge provenance.
-Ten address cases plus real HTTP through the actual authentication route prove
-sustained rejection before credential work and expiry recovery. Exact isolated
-source passes focused29/29, root91/91, workspace2,211/45 database-env skips,
-types/lint/build with zero warnings and1,499 source/13 protected hashes unchanged.
-Canonical launcher-owned runtime probes remain200; no schema, dependency or UI
-composition changes. Evidence: ignored client-provenance-*. Human timing records
-remain0/12; matched journeys,30% speed target and broader release gates stay open.
-
-## Verified D0/D4 Marketplace prerequisites (2026-10-11)
-
-Publisher factories now own bounded startup, transactions, diagnostics and cleanup.
-Current Core eligibility, tenant/account revocation and all nine forced-RLS tables
-admit owner drafts/submissions without review or identity escalation. Additive
-Marketplace migration 00012 guards metadata/identity recovery; Core history remains
-separate (99 files, maximum version 100). Public labels keep users/email RLS intact;
-Language identity uses shared manifest rules, and review/submission lock order agrees.
-Exact staged source passes 171 focused checks (2 live-env skips), 16/16 fresh-database
-cases including real HTTP persistence, concurrency and two CLI restarts, plus 91 root
-and 2,209 workspace checks (45 env skips), types/lint/build with no build warnings.
-Twenty-four query cases produce 36 app_runtime plans over 2,000 entries/4,000 approved
-releases per family: maximum 22.444 ms, no spills or observed blocking at 20 ms sampling.
-RLS search scans are explained by non-leakproof catalog facts and identical owner
-GIN control plans; no production-volume or cryptographic trust claim from SQL fixtures.
-Owned database/process cleanup and unchanged 1,499 exported sources/13 protected files
-pass. Canonical ready/info/login remain 200; offline frozen install downloads nothing.
-Evidence stays under ignored output/adonis-implementation/marketplace-*. Broader
-quota/orphan/security, browser publisher authentication and matched human D5 journeys
-remain open; 12 human timing records are blank and the 30% target is unmeasured.
-
-## Verified D0 password admission (2026-10-11)
-
-Root publishes only the three `api/src/core/auth/rate-limit*` files and this entry.
-PostgreSQL buckets retain a rejection sentinel at limit+1, with constructor limits
-within schema capacity. The live fixture reuses the owning fresh UUID database,
-settles concurrent calls, observes connection errors and preserves cleanup errors;
-permanent primary Sites and configured databases are never deleted or reset.
-Verified: focused authentication18/18; disposable PostgreSQL7/7 with all100
-migrations, exact boundaries, independent partitions, concurrent backend sessions
-and forced RLS. Exact staged source passes tooling91/91, workspace2,086/43 API
-environment skips, types/lint/full build; all1,491 tracked source hashes unchanged.
-Preserve21 other audit/product files. Broader audit acceptance, matched human
-journeys and the30% speed target remain open; no complete-D0 or release claim.
-
-## AdonisJS plan publication (2026-10-11)
-
-Root claims the doc33 audit-reference/status hunks, the AdonisJS section of doc09,
-only the doc33 navigation row in doc00, this entry, and removal of completed local
-Adonis claims whose source is now published. Publish the adoption plan
-independently; the separate local doc32 audit and its outstanding release gates
-retain their owner. Preserve every unrelated source and audit navigation change.
-The source milestone is `425d1184`; this documentation change adds no runtime behavior.
-Verified: exact staged ownership, five published local links/anchors, unique new
-headings, whitespace and 24 protected-file hashes. Human timings remain 0, with 12 blank records;
-matched journeys and the 30% target remain open. No production-release claim.
-
-## Verified AdonisJS conventions and pilot (2026-10-11)
-
-Root publishes the coherent generator/contract/context/configuration/lifecycle
-source closure and integrated launcher/lock prerequisites. Native Node env
-parsing, portable scaffolds, canonical Terms validation, typed errors/policies,
-trusted requester lifetimes, bounded diagnostics and reusable fixtures preserve
-the existing runtime/extension boundaries. No copied upstream framework code.
-Exact staged source: offline frozen install, tooling91/91, workspace2,080 passes
-with42 API environment skips, types/lint/full build pass; no tracked-source drift.
-Separate targeted Terms/Post/signed-Plugin PostgreSQL and migration/plan gates
-pass. Chrome89 states/four widths verifies save/reload, stale/offline explicit
-retry, focus and authenticated restart/live reconnect; fixtures/auth removed.
-Final400 reads pass, posts p95=152.8ms; one listener and readiness/info/login200.
-OS memory is observed, not an RSS ceiling. Actual human timings/full matched
-journeys and planning publication stay open. Preserve separate pre-existing
-audit/product overlays; this milestone does not close their release gates.
-
-## Verified modal focus and mutation recovery (2026-10-11)
-
-Root publishes only the shared Dialog/focus helper and tests, the application
-QueryClient factory/test and this entry. Controlled modal dialogs restore their
-opener while respecting custom handlers and intervening focus. Offline writes
-fail promptly and require explicit retry after reconnect; cached reads hydrate.
-Verified: worktree regression 2,178 passes/43 API environment skips, workspace
-types/lint and production build. One authenticated Chrome context passes 89
-rendered states at 1920/1440/1024/390, save/reload, conflict/offline recovery,
-keyboard focus and runtime restart persistence/live reconnect. No unexpected
-console/requests; owned fixtures/auth removed. Human speed acceptance stays open.
-
-## Verified catalog and test-discovery prerequisites (2026-10-11)
-
-Root publishes only Bangla `platform.pot`/`platform-bn.mo`, the TwentyTwentyFive
-test script and this entry. These prior audit fixes are separate prerequisites
-for reproducible adoption regression: regenerate stale artifacts from the
-unchanged PO authority and discover the existing Theme semantic suites.
-No translated source or Theme behavior changes. The full worktree regression
-passes 2,178 tests, including deterministic gettext/coverage checks and all four
-Theme tests; workspace types/lint and production build pass. Preserve other
-audit, Forms and planning work. Human developer-speed acceptance stays open.
-
-## Verified Plugin contract cancellation (2026-10-11)
-
-Root owns publication of only `api/src/core/plugins/contracts.ts`, its test and
-this entry. Calls now settle on pre-abort, caller cancellation or timeout;
-completion releases the child lifetime and caller resources. Late rejections
-remain observed, and independent concurrent calls keep separate signals.
-Trusted handlers must cooperate; isolated RPC remains the effect-fencing owner.
-Verified: operational cancellation checks, recursive regression 2,176 passes
-with 43 API environment skips, workspace types/lint and latest production build.
-Generated signed Plugin PostgreSQL lifecycle acceptance passes separately.
-Broader adoption and matched human speed acceptance remain open.
+Terms/detail/Site-settings reads forward native cancellation; seven operational
+query cases cover shared observers, key change, unmount, late body and retry.
+Scaffold child faults preserve original/write/close/cleanup errors, foreign data
+and exclusive recovery; missing recovery metadata requires inspection. Worker
+shutdown starts one deadline of 10 seconds on signal/failure and never extends it; running
+operator drains retain existing task/batch bounds. Real child orchestration
+checks use substituted providers and scaled IPC signals, not OS delivery proof.
+Exact isolated source: focused 100, root 113, workspace 2,248 pass/45 env skips;
+types/lint/build pass, 1,502 source/13 protected hashes unchanged. Chrome passes
+101 rendered states/four widths, four native cancellation/late-response cases,
+keyboard/overflow/save/reload and canonical restart/live reconnect. Browser
+records actual working hashes; protected membership overlays are unrelated.
+Owned fixture/auth removed; ready/info/login200, one dev listener, env unchanged.
+Writing fields reuse Core NativeSelect and fit long labels at phone width.
+No migration or dependency change. Ignored recovery-* owns evidence.
+Human records0/12 and 30% target remain open; broader audit owners retain release
+gates. Agent file claims are released after this bounded acceptance.
 
 ## Active notifications provider package
 
