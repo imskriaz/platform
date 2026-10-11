@@ -1,5 +1,9 @@
 # Block Editor Project
 
+Ready-library research and proposed adoption gates are in the
+[builder library evaluation](34-BUILDER_LIBRARY_EVALUATION_PLAN.md). This document
+continues to own the block and Theme authoring contracts.
+
 This project brings a structured, block-first editor to Pages and other content types. It takes the useful editor concepts documented in the [Theme Handbook](https://developer.wordpress.org/themes/) and the [Gutenberg project](https://wordpress.org/gutenberg/) as inspiration, while keeping Platform’s own contracts, namespace, authorization, and storage authorities.
 
 ## Outcomes

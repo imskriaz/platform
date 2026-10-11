@@ -653,3 +653,15 @@ tests are updated. Full API regression passes 1179 with 39 environment skips;
 OpenAPI parity is 226/226 and full Web regression passes 427/427. Migration
 smoke applies and resets 00098, but its existing managed-channel runtime-role
 probe still fails in this environment before template-specific assertions.
+
+## Builder library planning (2026-10-12)
+
+Root owns `docs/34-BUILDER_LIBRARY_EVALUATION_PLAN.md`, the title cross-links in
+docs17/docs29 and this paragraph only. Research recommends a Puck Page proof of
+fit and a restricted Form.io authoring comparison against the shared builder;
+SurveyJS Creator is commercial, while JSON Forms/rjsf are renderers. Dashem is
+interpreted as managed EmDash hosting. Proposed owners, lossless mapping,
+accessibility, recovery and full adoption gates are recorded in the plan.
+Planning only: no packages installed, runtime/browser prototypes or regression
+suites run. Documentation links and diff hygiene pass. Existing dirty
+implementation/audit/ORM claims remain unchanged; implementation gates stay open.

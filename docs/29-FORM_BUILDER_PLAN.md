@@ -1,5 +1,9 @@
 # Form Builder Product and Delivery Plan
 
+Ready-library research and proposed adoption gates are in the
+[builder library evaluation](34-BUILDER_LIBRARY_EVALUATION_PLAN.md). This document
+continues to own Forms capabilities and acceptance.
+
 ## Bounded outcome
 
 The Site administrator can create, configure, publish, preview, and operate a
