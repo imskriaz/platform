@@ -57,6 +57,13 @@
   establish visual or functional acceptance. Follow the owning [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
 - Define the bounded outcome, owners, dependencies, exclusions and acceptance matrix
   before implementation. Finish the whole slice before starting tests.
+- Prefer larger end-to-end batches that complete UI, UX, layout, flows, persistence,
+  recovery and testing together. Delegate independent work with exact ownership;
+  root reconciles once before combined acceptance. Audit contracts and edge cases
+  upfront and inspect the rendered result to achieve production-quality delivery
+  and prevent avoidable rework. Speed comes from reuse, parallel work and batching,
+  never reduced scope or weaker checks. Use smaller slices when required to isolate
+  a regression or protect data; do not call a batch complete with known gaps.
 - Audit normal, offline, stale, missing, partial, reconnect, retry, duplicate/concurrent,
   queue/storage-full, reboot, timeout, cancellation and dependency-failure paths.
   Include recovery, cleanup, authorization, tenancy, malformed input and expiry;
