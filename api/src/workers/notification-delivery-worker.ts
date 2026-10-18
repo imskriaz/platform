@@ -30,6 +30,7 @@ import {PluginBoundedHostServices} from '../core/plugins/application-host-servic
 import {pluginHostMessageResolver} from '../core/plugins/application-host-messages.ts';
 import { registerRuntimeFailureHandler, reportRuntimeFailure } from '../core/platform/runtime-failure.ts';
 import { terminateIsolatedPluginChildren } from '../core/plugins/supervisor.ts';
+import { workerStartupFailureCode } from '../core/platform/worker-startup-failure.ts';
 import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from '../core/roles/index.ts';
 import { ManagedConnectionTaskService } from '../core/channels/connection-tasks.ts';
 import { CONNECTION_TASK_QUEUE } from '../core/channels/connection-task-configuration.ts';
@@ -96,18 +97,22 @@ export async function runNotificationDeliveryWorkerProcess(
   let cleanupFailed = false;
   const cleanupErrors: unknown[] = [];
   let processFailure: unknown;
+  let operationId = 'recoverExtensionStorage';
+  const startupStarted = performance.now();
 
   try {
-    unregisterFailure = registerRuntimeFailureHandler(() => {
-      diagnostics.record('error', 'provider_unresponsive');
+    unregisterFailure = registerRuntimeFailureHandler((failureCode) => {
+      diagnostics.record('error', 'provider_unresponsive', { failureCode });
       fatalExit();
     });
     ownsRuntime = true;
     if (stoppedDuringStartup()) return;
     await extensionStorage().recover();
     if (stoppedDuringStartup()) return;
+    operationId = 'registerWorkerPlugins';
     let catalog = await reconciledPluginRegistry();
     if (stoppedDuringStartup()) return;
+    operationId = 'registerWorkerLanguages';
     let languageCatalog = await reconciledLanguageRegistry();
     if (stoppedDuringStartup()) return;
     let drivers = coreNotificationDrivers(
@@ -119,9 +124,11 @@ export async function runNotificationDeliveryWorkerProcess(
       () => drivers,
       environment,
     );
+    operationId = 'pingWorkerDatabase';
     pool = databasePool();
     await pool.query('SELECT 1');
     if (stoppedDuringStartup()) return;
+    operationId = 'writeWorkerHeartbeat';
     const reportHealthy = () => writeNotificationWorkerHeartbeat(environment);
     reportHealthy();
     heartbeat = setInterval(() => {
@@ -133,6 +140,7 @@ export async function runNotificationDeliveryWorkerProcess(
       }
     }, configuration.heartbeatMs);
     heartbeat.unref();
+    operationId = 'prepareWorkerTasks';
     const updateUserId = environment.PLATFORM_UPDATE_USER_ID;
     const registry = new TaskRegistry();
     assetTask = assetStorageRecoveryTask(environment);
@@ -220,6 +228,7 @@ export async function runNotificationDeliveryWorkerProcess(
       onError: () => diagnostics.record('warn', 'worker_retry'),
     });
     running = true;
+    operationId = 'executeWorkerTasks';
     diagnostics.record('info', 'worker_ready');
     // A fatal lane aborts siblings before shared registry/database cleanup.
     const loops = [serverLoop, ...connectionLoops].map((run) => run().catch((error: unknown) => {
@@ -234,7 +243,9 @@ export async function runNotificationDeliveryWorkerProcess(
   } catch (error) {
     processFailure = error;
     stop(error);
-    diagnostics.record('error', 'worker_failed');
+    diagnostics.record('error', 'worker_failed', { operationId, ...(!running ? {
+      startupFailureCode: workerStartupFailureCode(error), durationMs: performance.now() - startupStarted,
+    } : {}) });
     // Stop live uncooperative work before any asynchronous cleanup or lease
     // reclaim. The registered process supervisor terminates immediately.
     if (error instanceof TaskHandlerUnresponsiveError) reportRuntimeFailure('task_handler_unresponsive');

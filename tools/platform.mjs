@@ -43,6 +43,7 @@ const logDirectory = path.join(stateRoot, 'logs');
 const statePath = path.join(stateRoot, 'processes.json');
 const webFingerprintPath = path.join(stateRoot, 'web-build.fingerprint');
 const startLockPath = path.join(stateRoot, 'start.lock');
+const DEFAULT_DATABASE_POOL_WARM = 8;
 const notificationWorkerReadyPath = path.join(stateRoot, 'notification-worker.ready.json');
 const notificationWorkerShutdownPath = path.join(stateRoot, 'notification-worker.shutdown');
 const webShutdownPath = path.join(stateRoot, 'web.shutdown');
@@ -212,6 +213,13 @@ export function processCommandLine(pid) {
   }
 }
 
+export class ProcessOwnershipUnavailableError extends Error {
+  constructor(pid) {
+    super(`cannot verify ownership of live process ${pid}; preserving its record`);
+    this.name = 'ProcessOwnershipUnavailableError';
+  }
+}
+
 export function processMatchesRecord(record, inspect = processCommandLine) {
   if (!record || !pidIsRunning(record.pid)) return false;
   if (typeof record.command !== 'string' || !record.command.trim()
@@ -221,7 +229,7 @@ export function processMatchesRecord(record, inspect = processCommandLine) {
   }
   const commandLine = inspect(record.pid);
   if (!String(commandLine || '').trim()) {
-    throw new Error(`cannot verify ownership of live process ${record.pid}; preserving its record`);
+    throw new ProcessOwnershipUnavailableError(record.pid);
   }
   return processCommandMatchesRecord(record, commandLine);
 }
@@ -569,6 +577,15 @@ export function cleanupFailedRuntimeStart(state, previousProcesses, {
   if (failures.length > 0) console.warn(`Could not fully clean up failed startup: ${failures.join('; ')}`);
 }
 
+export function cleanupFailedRuntimeReadiness(state, name, failure, cleanup = cleanupFailedRuntimeStart) {
+  try {
+    cleanup(state, { ...state.processes, [name]: undefined });
+  } catch (cleanupFailure) {
+    throw new AggregateError([failure, cleanupFailure], `${name} readiness failed; startup cleanup is incomplete.`, { cause: failure });
+  }
+  throw failure;
+}
+
 function tcpReady(host, port, timeoutMs = 800) {
   return new Promise((resolve) => {
     const socket = net.createConnection({ host, port: Number(port) });
@@ -760,6 +777,9 @@ export function discoverStaticPageRoutes(appRoot = path.join(repositoryRoot, 'we
     const publicSegments = segments.filter((segment) => !segment.startsWith('(') && !segment.startsWith('@'));
     routes.push(publicSegments.length === 0 ? '/' : `/${publicSegments.join('/')}`);
   }
+  // Compile the public list path before readiness so the first real request
+  // observes application startup, rather than Vite's lazy module transform.
+  routes.push('/api/v1/posts?limit=50&offset=0');
   return [...new Set(routes)].sort();
 }
 
@@ -964,19 +984,24 @@ function notificationWorkerShutdownPending(identity) {
   }
 }
 
-function notificationWorkerReady(worker) {
-  return processMatchesRecord(worker.record)
-    && notificationWorkerHealthy(worker.environment, undefined, worker.record.pid);
+export function notificationWorkerReady(worker, {
+  matches = processMatchesRecord, healthy = notificationWorkerHealthy,
+} = {}) {
+  try {
+    return matches(worker.record)
+      && healthy(worker.environment, undefined, worker.record.pid);
+  } catch (error) {
+    // A missing inspection can recover within the existing readiness deadline.
+    if (error instanceof ProcessOwnershipUnavailableError) return false;
+    throw error;
+  }
 }
 
 async function waitForNotificationWorker(state, worker) {
   try {
     await waitForNotificationWorkerReadiness(() => notificationWorkerReady(worker));
   } catch (error) {
-    stopProcess(worker.record);
-    delete state.processes['notification-worker'];
-    saveState(state);
-    throw error;
+    cleanupFailedRuntimeReadiness(state, 'notification-worker', error);
   }
 }
 
@@ -1044,10 +1069,7 @@ async function ensureWebRuntime(state, env, mode, identity, waitForReady = true)
       () => waitForReady ? monolithReady(applicationURL, 5000, env.PLATFORM_URL) : tcpReady(env.WEB_HOST, env.WEB_PORT), timeoutMs);
     return record;
   } catch (error) {
-    stopProcess(record);
-    delete state.processes.web;
-    saveState(state);
-    throw error;
+    cleanupFailedRuntimeReadiness(state, 'web', error);
   }
 }
 
@@ -1097,6 +1119,11 @@ async function warmDevelopmentRoutes(env) {
   };
   const workerCount = Math.min(developmentRouteWarmConcurrency, routes.length);
   await Promise.all(Array.from({ length: workerCount }, () => warmWorker()));
+  // Establish the normal public-list connection/plan set before readiness. A
+  // single warmed request leaves the remaining pool connections cold, which
+  // makes the first concurrent public read pay connection setup repeatedly.
+  const publicPostsRoute = '/api/v1/posts?limit=50&offset=0';
+  await Promise.all(Array.from({ length: DEFAULT_DATABASE_POOL_WARM }, () => warmRoute(publicPostsRoute)));
   console.log(`Prepared ${routes.length} development routes in ${((Date.now() - started) / 1000).toFixed(1)}s.`);
 }
 

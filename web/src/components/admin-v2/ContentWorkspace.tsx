@@ -1,9 +1,13 @@
 'use client';
 
 import { beginPostCreation, completePostCreation, pendingPostCreation, samePostCreation, discardPostCreation, PostCreationRecoveryError } from './postCreationRecovery';
+import { validatePostResponse } from '@platform/api-client/validation';
 
 import {
   ApiError,
+  apiRequest,
+  validateBlockTreeResponse,
+  type BlockTree,
   type Post,
   type PostRevision,
   type PostEditorOptions,
@@ -83,6 +87,7 @@ import { useAdminLanguageSelection } from './adminLanguageContext';
 import { useAdminTranslations } from './adminLocalization';
 import { usePostTypeTranslations } from './postTypeLocalization';
 import { confirmedPost, newPostTranslation, primaryPostFallback } from './contentTranslation';
+import { savedPostMatchesInput } from './contentPersistence';
 
 const emptyDraft = {
   locale: '',
@@ -408,13 +413,14 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const siteSettings = useSiteSettings({ retry: false });
   const postTypes = useAdminPostTypes();
   const detail = useAdminPost(postId ?? '', { enabled: Boolean(postId) });
-  const create = useCreatePost();
-  const update = useUpdateAdminPost();
+  const create = useCreatePost({ retry: false, networkMode: 'always' });
+  const update = useUpdateAdminPost({ retry: false, networkMode: 'always' });
   const remove = useDeleteAdminPost();
   const autosaveQuery = useAdminPostAutosave(postId ?? '', { enabled: Boolean(postId) });
   const revisionsQuery = useAdminPostRevisions(postId ?? '', { enabled: Boolean(postId) });
-  const replaceAutosave = useReplaceAdminPostAutosave();
-  const deleteAutosave = useDeleteAdminPostAutosave();
+  const replaceAutosave = useReplaceAdminPostAutosave({ retry: false, networkMode: 'always' });
+  const deleteAutosave = useDeleteAdminPostAutosave({ retry: false, networkMode: 'always' });
+  const writeAutosave = replaceAutosave.mutateAsync;
   const [draft, setDraft] = useState(emptyDraft);
   const [notice, setNotice] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -425,6 +431,17 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [slugInput, setSlugInput] = useState('');
   const [provisionalItem, setProvisionalItem] = useState<{ scope: string; post: Post; baselineRevision?: string }>();
   const [blockDirty, setBlockDirty] = useState(false);
+  const [blockDraft, setBlockDraft] = useState<BlockTree>();
+  const [autosaveNotice, setAutosaveNotice] = useState('');
+  const [autosavePaused, setAutosavePaused] = useState(false);
+  const [autosaveEpoch, setAutosaveEpoch] = useState(0);
+  const lastAutosaveSnapshot = useRef('');
+  const [documentRecovery, setDocumentRecovery] = useState<{ postId: string; input: UpdatePostInput; blocks?: BlockTree; kind: 'conflict' | 'uncertain'; latest?: Post; latestBlocks?: BlockTree }>();
+  const [checkingDocument, setCheckingDocument] = useState(false);
+  const [discardDocumentOpen, setDiscardDocumentOpen] = useState(false);
+  const autosaveAbort = useRef<AbortController | undefined>(undefined);
+  const autosavePending = useRef<Promise<unknown> | undefined>(undefined);
+  const documentAbort = useRef<AbortController | undefined>(undefined);
   const [savingBlocks, setSavingBlocks] = useState(false);
   const [savingTerms, setSavingTerms] = useState(false);
   const [translationStarted, setTranslationStarted] = useState(false);
@@ -443,7 +460,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const previousScope = useRef(scope);
   const receipt = provisionalItem?.scope === scope ? provisionalItem.post : undefined;
   const item = confirmedPost(detail.data, receipt, provisionalItem?.scope === scope ? provisionalItem.baselineRevision : undefined);
-  const existingTranslation = item?.translations.find((translation) => translation.locale === requestedLocale);
+  const existingTranslation = item?.translations?.find((translation) => translation.locale === requestedLocale);
   const creatingTranslation = Boolean(item
     && requestedLocale
     && requestedLocale !== item.locale
@@ -464,9 +481,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     exclude_post_id: postId,
     limit: 50,
   });
-  const pending = create.isPending || update.isPending || remove.isPending || savingBlocks || savingTerms;
+  const pending = create.isPending || update.isPending || remove.isPending || savingBlocks || savingTerms || checkingDocument;
+  const blockRecoveryPending = resolvedContentType === 'page' && (!blockDraft || blockDraft.post_id !== item?.id);
   const fallbackTranslation = item && item.locale !== editorOptions.data?.primary_locale
-    ? item.translations.find((translation) => translation.locale === editorOptions.data?.primary_locale) : undefined;
+    ? item.translations?.find((translation) => translation.locale === editorOptions.data?.primary_locale) : undefined;
   const primaryFallback = useAdminPost(fallbackTranslation?.post_id ?? '', {
     enabled: creatingTranslation && Boolean(fallbackTranslation), retry: false,
   });
@@ -477,7 +495,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     siteID: environment.data?.site_id ?? null,
   });
 
-  navigationDirty.current = dirty || blockDirty || pending;
+  navigationDirty.current = dirty || blockDirty || pending || Boolean(documentRecovery);
   useUnsavedChanges(() => navigationDirty.current, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
 
   useEffect(() => {
@@ -485,11 +503,15 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     return () => { scopeRef.current = ''; };
   }, [scope]);
 
+  useEffect(() => () => { autosaveAbort.current?.abort(); documentAbort.current?.abort(); }, [scope]);
+
   useEffect(() => {
     if (previousScope.current === scope) return;
     previousScope.current = scope;
     draftIdentity.current = '';
     setDraft(emptyDraft); setDirty(false); setBlockDirty(false);
+    setBlockDraft(undefined); setAutosaveNotice(''); setAutosavePaused(false); setDocumentRecovery(undefined); setCheckingDocument(false); setDiscardDocumentOpen(false);
+    lastAutosaveSnapshot.current = '';
     setTranslationStarted(false); setSavingBlocks(false); setDeleteOpen(false);
     setCreationRecoveryBlocked(false); setNewCreationOpen(false);
     setNotice(''); setProvisionalItem(undefined);
@@ -497,10 +519,20 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   }, [scope]);
 
   useEffect(() => {
-    if (!item || !dirty || pending || creatingTranslation) return;
+    if (!item || (!dirty && !blockDirty) || pending || creatingTranslation || autosavePaused || documentRecovery) return;
+    if (resolvedContentType === 'page' && !blockDraft) return;
+    const autosaveScope = scope;
     const timer = window.setTimeout(() => {
-      replaceAutosave.mutate({
+      if (scopeRef.current !== autosaveScope || autosavePending.current || mutationAdmission.current) return;
+      if (!navigator.onLine) { setAutosavePaused(true); setAutosaveNotice('Autosave paused. Your changes remain in this editor.'); return; }
+      const snapshotBlocks = resolvedContentType === 'page' ? blockEditorRef.current?.getDraft() : undefined;
+      if (resolvedContentType === 'page' && (!snapshotBlocks || snapshotBlocks.post_id !== item.id)) return;
+      const controller = new AbortController();
+      autosaveAbort.current = controller;
+      setAutosaveNotice('Saving autosave…');
+      const command = {
         postId: item.id,
+        signal: controller.signal,
         input: { base_revision: baseRevision || item.revision, snapshot: {
           revision: baseRevision || item.revision, locale: draft.locale, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order,
           template_key: draft.template_key, post_format: draft.post_format, translation_post_id: draft.translation_post_id,
@@ -508,11 +540,26 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
           expected_category_term_ids: baseCategoryIds, expected_tag_term_ids: baseTagIds,
           category_term_ids: draft.category_term_ids, tag_term_ids: draft.tag_term_ids, distribution_site_ids: draft.distribution_site_ids,
           status: draft.status, visibility: draft.visibility, published_at: draft.published_at,
+          ...(snapshotBlocks ? { blocks: { revision: snapshotBlocks.revision, blocks: snapshotBlocks.blocks } } : {}),
         } },
+      };
+      const identity = JSON.stringify(command.input);
+      if (lastAutosaveSnapshot.current === identity) { autosaveAbort.current = undefined; setAutosaveNotice('Autosave saved.'); return; }
+      const operation = writeAutosave(command).then(() => {
+        if (scopeRef.current === autosaveScope) lastAutosaveSnapshot.current = identity;
+        if (scopeRef.current === autosaveScope) setAutosaveNotice('Autosave saved.');
+      }).catch(() => {
+        if (scopeRef.current !== autosaveScope || controller.signal.aborted) return;
+        setAutosavePaused(true); setAutosaveNotice('Autosave paused. Your changes remain in this editor.');
+      }).finally(() => {
+        if (autosavePending.current === operation) autosavePending.current = undefined;
+        if (autosaveAbort.current === controller) autosaveAbort.current = undefined;
+        if (scopeRef.current === autosaveScope) setAutosaveEpoch((current) => current + 1);
       });
+      autosavePending.current = operation;
     }, 8_000);
     return () => window.clearTimeout(timer);
-  }, [draft, dirty, item, pending, creatingTranslation, replaceAutosave, baseRevision, baseCategoryIds, baseTagIds]);
+  }, [draft, dirty, blockDirty, blockDraft, item, pending, creatingTranslation, writeAutosave, baseRevision, baseCategoryIds, baseTagIds, scope, resolvedContentType, autosavePaused, documentRecovery, autosaveEpoch]);
 
   useEffect(() => {
     if (!item || !existingTranslation || existingTranslation.post_id === item.id) return;
@@ -594,6 +641,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   }, [scope, environment.data, item, postId, creatingTranslation]);
 
   function change<Key extends keyof typeof draft>(key: Key, value: (typeof draft)[Key]) {
+    if (mutationAdmission.current || documentRecovery || checkingDocument) return;
     if (key === 'locale' && item && typeof value === 'string' && value !== draft.locale) {
       const query = new URLSearchParams({ locale: value });
       if (resolvedContentType !== 'post' && resolvedContentType !== 'page') query.set('post_type', resolvedContentType);
@@ -619,23 +667,57 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     setSavingTerms(false);
   }
 
-  async function save(status: ContentStatus) {
-    if (creatingTranslation && !translationStarted) return;
-    if (mutationAdmission.current) return;
+  async function creationLocale(): Promise<string> {
+    let locale = draft.locale || selectedLanguage?.locale || editorOptions.data?.primary_locale;
+    if (!locale) {
+      const refreshed = await editorOptions.refetch();
+      locale = draft.locale || selectedLanguage?.locale || refreshed.data?.primary_locale;
+    }
+    if (!locale) throw new Error('Select a language before creating the draft.');
+    return locale;
+  }
+
+  async function acceptDocument(saved: Post, submittedBlocks?: BlockTree): Promise<boolean> {
+    setProvisionalItem({ scope, post: saved, baselineRevision: detail.data?.revision });
+    setBaseRevision(saved.revision); setBaseCategoryIds(saved.category_term_ids); setBaseTagIds(saved.tag_term_ids);
+    setDraft({ locale: saved.locale, translation_post_id: null, visibility: saved.visibility, published_at: saved.published_at ?? null, distribution_site_ids: saved.distribution_site_ids, title: saved.title, slug: saved.slug, excerpt: saved.excerpt ?? '', body_markdown: saved.body_markdown, parent_post_id: saved.parent_post_id, menu_order: saved.menu_order, template_key: saved.template_key ?? 'default', post_format: saved.post_format ?? 'standard', status: saved.status as ContentStatus, category_term_ids: saved.category_term_ids, tag_term_ids: saved.tag_term_ids });
+    setDirty(false);
+    if (submittedBlocks && saved.id !== submittedBlocks.post_id) {
+      setBlockDirty(false); setDocumentRecovery(undefined); navigationDirty.current = false;
+      navigate(siteHref(`${contentCollectionPath(saved.post_type)}/${saved.id}`), { replace: true });
+      return true;
+    }
+    const blocksAccepted = !submittedBlocks || await blockEditorRef.current?.acceptSaved(submittedBlocks) === true;
+    if (scopeRef.current !== scope) return false;
+    if (!blocksAccepted) { setNotice('Your page was saved. Check the saved version before continuing.'); return false; }
+    setBlockDirty(false); setDocumentRecovery(undefined); setAutosavePaused(false); setAutosaveNotice('');
+    deleteAutosave.mutate({ postId: saved.id }, { onError: () => { if (scopeRef.current === scope) setAutosaveNotice('The previous autosave could not be removed.'); } });
+    setNotice(`${label} updated.`);
+    return true;
+  }
+
+  async function save(status: ContentStatus): Promise<boolean> {
+    if (creatingTranslation && !translationStarted) return false;
+    if (mutationAdmission.current || documentRecovery) return false;
     mutationAdmission.current = true;
+    setSavingBlocks(true);
     navigationDirty.current = true;
     const mutationScope = scope;
     let confirmedDraft: Post | undefined;
+    let pendingUpdate: UpdatePostInput | undefined;
+    let submittedBlocks: BlockTree | undefined;
+    const controller = new AbortController(); documentAbort.current = controller;
     try {
-      if (resolvedContentType === 'page' && item && !creatingTranslation && blockDirty) {
-        setSavingBlocks(true);
-        const blocksSaved = await blockEditorRef.current?.save();
-        if (scopeRef.current !== mutationScope) return;
-        setSavingBlocks(false);
-        if (blocksSaved === false) return;
-      }
       const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
-      const normalizedDraft = { ...draft, slug };
+      const locale = (!item || creatingTranslation) ? await creationLocale() : draft.locale;
+      if ((!item || creatingTranslation) && !locale) throw new Error('Select a language before creating the draft.');
+      const normalizedDraft = { ...draft, slug, locale: locale || draft.locale };
+      autosaveAbort.current?.abort();
+      await autosavePending.current;
+      if (scopeRef.current !== mutationScope) return false;
+      if (!navigator.onLine) throw new Error('offline');
+      submittedBlocks = resolvedContentType === 'page' && item && !creatingTranslation ? blockEditorRef.current?.getDraft() : undefined;
+      if (resolvedContentType === 'page' && item && !creatingTranslation && !submittedBlocks) throw new Error('Page content is unavailable.');
       if (!item || creatingTranslation) {
         // Preserve the user-facing slug; the durable command owns replay identity.
         setDraft(normalizedDraft);
@@ -643,35 +725,37 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
         const command = beginPostCreation(mutationScope, desiredCreation, window.sessionStorage);
         const created = await create.mutateAsync(command);
         confirmedDraft = created;
-        if (scopeRef.current !== mutationScope) return;
+        if (scopeRef.current !== mutationScope) return false;
         if (status !== 'draft' || !samePostCreation(command, desiredCreation)) {
           confirmedDraft = await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...normalizedDraft }, status, created) });
         }
-        if (scopeRef.current !== mutationScope) return;
+        if (scopeRef.current !== mutationScope) return false;
         completePostCreation(mutationScope, command.command_key, window.sessionStorage);
         navigationDirty.current = false;
         setDirty(false); setBlockDirty(false);
         navigate(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${resolvedContentType === 'post' || resolvedContentType === 'page' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`}`), { replace: true });
-        return;
+        return true;
       }
-      const saved = await update.mutateAsync({ postId: item.id, input: { revision: baseRevision || item.revision, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, published_at: normalizedDraft.published_at, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, status, expected_category_term_ids: baseCategoryIds, expected_tag_term_ids: baseTagIds, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] } });
-      if (scopeRef.current !== mutationScope) return;
-      setProvisionalItem({ scope: mutationScope, post: saved, baselineRevision: detail.data?.revision });
-      setBaseRevision(saved.revision);
-      setBaseCategoryIds(saved.category_term_ids);
-      setBaseTagIds(saved.tag_term_ids);
-      setDraft({ locale: saved.locale, translation_post_id: null, visibility: saved.visibility, published_at: saved.published_at ?? null, distribution_site_ids: saved.distribution_site_ids, title: saved.title, slug: saved.slug, excerpt: saved.excerpt ?? '', body_markdown: saved.body_markdown, parent_post_id: saved.parent_post_id, menu_order: saved.menu_order, template_key: saved.template_key ?? 'default', post_format: saved.post_format ?? 'standard', status: saved.status as ContentStatus, category_term_ids: saved.category_term_ids, tag_term_ids: saved.tag_term_ids });
-      setDirty(false);
-      deleteAutosave.mutate({ postId: saved.id });
-      setNotice(`${label} updated.`);
-      if (!postId) {
+      pendingUpdate = { revision: baseRevision || item.revision, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, published_at: normalizedDraft.published_at, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, status, expected_category_term_ids: baseCategoryIds, expected_tag_term_ids: baseTagIds, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [], ...(submittedBlocks ? { blocks: { revision: submittedBlocks.revision, blocks: submittedBlocks.blocks } } : {}) };
+      const saved = await update.mutateAsync({ postId: item.id, input: pendingUpdate, signal: controller.signal });
+      if (scopeRef.current !== mutationScope) return false;
+      const accepted = await acceptDocument(saved, submittedBlocks);
+      if (scopeRef.current !== mutationScope) return false;
+      if (!accepted) setDocumentRecovery({ postId: saved.id, input: pendingUpdate, blocks: submittedBlocks, kind: 'uncertain' });
+      if (!postId && accepted) {
         const command = pendingPostCreation(mutationScope, window.sessionStorage);
         if (command) completePostCreation(mutationScope, command.command_key, window.sessionStorage);
         navigationDirty.current = false;
         const query = resolvedContentType === 'post' || resolvedContentType === 'page' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`;
         navigate(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${saved.id}${query}`), { replace: true });
       }
+      return accepted;
     } catch (error) {
+      if (scopeRef.current !== mutationScope) return false;
+      if (pendingUpdate && item && (!(error instanceof ApiError) || error.status === 409 || error.status >= 500
+        || error.status === 0 && error.code !== 'invalid_request')) {
+        setDocumentRecovery({ postId: item.id, input: pendingUpdate, blocks: submittedBlocks, kind: error instanceof ApiError && error.status === 409 ? 'conflict' : 'uncertain' });
+      }
       setCreationRecoveryBlocked(error instanceof PostCreationRecoveryError
         || (error instanceof ApiError && [404, 409].includes(error.status) && (!item || creatingTranslation)));
       setNotice(error instanceof PostCreationRecoveryError ? 'Review your drafts before starting another.' : contentError(error));
@@ -684,8 +768,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
         setBaseCategoryIds(confirmedDraft.category_term_ids); setBaseTagIds(confirmedDraft.tag_term_ids);
         setDirty(true); setTranslationStarted(false);
       }
+      return false;
     } finally {
       mutationAdmission.current = false;
+      if (documentAbort.current === controller) documentAbort.current = undefined;
       if (scopeRef.current === mutationScope) setSavingBlocks(false);
     }
   }
@@ -693,27 +779,29 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   async function createEditorDraft(openFeaturedMedia: boolean) {
     if (creatingTranslation && !translationStarted) throw new Error('Start this translation before creating its draft.');
     if (item && !creatingTranslation) return item.id;
+    const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
+    const locale = await creationLocale();
+    const normalizedDraft = { ...draft, slug, locale };
     if (mutationAdmission.current) throw new Error('A draft save is already in progress.');
     mutationAdmission.current = true;
     navigationDirty.current = true;
     const mutationScope = scope;
     let confirmedDraft: Post | undefined;
     try {
-      const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
-      setDraft((current) => ({ ...current, slug }));
-      const desiredCreation = { post_type: resolvedContentType, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, template_key: draft.template_key, post_format: draft.post_format, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] };
+      setDraft(normalizedDraft);
+      const desiredCreation = { post_type: resolvedContentType, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] };
       const command = beginPostCreation(mutationScope, desiredCreation, window.sessionStorage);
       let created = await create.mutateAsync(command);
       confirmedDraft = created;
       if (scopeRef.current !== mutationScope) throw new Error('The editor changed while saving its draft.');
       if (!samePostCreation(command, desiredCreation)) {
-        created = await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...draft, slug }, 'draft', created) });
+        created = await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...normalizedDraft }, 'draft', created) });
         confirmedDraft = created;
       }
       if (scopeRef.current !== mutationScope) throw new Error('The editor changed while saving its draft.');
       completePostCreation(mutationScope, command.command_key, window.sessionStorage);
       setProvisionalItem({ scope: mutationScope, post: created, baselineRevision: detail.data?.revision });
-      setDraft((current) => ({ ...current, slug: created.slug }));
+      setDraft((current) => ({ ...current, locale: created.locale, slug: created.slug }));
       setDirty(false);
       setBlockDirty(false);
       navigationDirty.current = false;
@@ -744,6 +832,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   }
 
   function loadSnapshot(snapshot: UpdatePostInput, message: string) {
+    if (pending || !item || documentRecovery || blockRecoveryPending) return;
+    if (snapshot.blocks && !blockEditorRef.current?.restoreDraft({ post_id: item.id, ...snapshot.blocks })) {
+      setNotice('The saved blocks could not be loaded. Your changes remain in this editor.'); return;
+    }
     setDraft((current) => ({
       ...current,
       locale: snapshot.locale,
@@ -772,6 +864,41 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     loadSnapshot(autosaveQuery.data.snapshot, __('Autosave loaded. Review your changes, then save.'));
   }
 
+  async function checkSavedDocument(discard = false) {
+    const recovery = documentRecovery;
+    if (!recovery || mutationAdmission.current || checkingDocument) return;
+    const checkingScope = scope;
+    const controller = new AbortController(); documentAbort.current = controller;
+    setCheckingDocument(true);
+    try {
+      const path = `/api/v1/admin/posts/${encodeURIComponent(recovery.postId)}`;
+      const latest = await apiRequest<Post>(path, { signal: controller.signal });
+      await validatePostResponse(latest, recovery.postId, controller.signal);
+      const tree = recovery.input.blocks ? await apiRequest<BlockTree>(`${path}/blocks`, { signal: controller.signal }) : undefined;
+      if (tree) validateBlockTreeResponse(tree, recovery.postId);
+      const confirmed = tree ? await apiRequest<Post>(path, { signal: controller.signal }) : latest;
+      await validatePostResponse(confirmed, recovery.postId, controller.signal);
+      if (scopeRef.current !== checkingScope) return;
+      if (confirmed.revision !== latest.revision) { setNotice('The saved version changed during comparison. Check it again.'); return; }
+      if (discard) {
+        if (resolvedContentType === 'page' && !await blockEditorRef.current?.reloadDraft(tree)) { setNotice('The saved blocks could not be loaded. Your changes remain in this editor.'); return; }
+        if (scopeRef.current !== checkingScope) return;
+        await acceptDocument(confirmed);
+      } else if (savedPostMatchesInput(confirmed, recovery.input, tree)) {
+        const accepted = await acceptDocument(confirmed, recovery.blocks);
+        if (!accepted) setDocumentRecovery((current) => current && { ...current, latest: confirmed });
+      } else {
+        setDocumentRecovery({ ...recovery, kind: 'conflict', latest: confirmed, latestBlocks: tree });
+        setNotice('The saved version differs from your changes. Review it before discarding your local work.');
+      }
+    } catch (error) {
+      if (scopeRef.current === checkingScope && !controller.signal.aborted) setNotice(contentError(error));
+    } finally {
+      if (documentAbort.current === controller) documentAbort.current = undefined;
+      if (scopeRef.current === checkingScope) setCheckingDocument(false);
+    }
+  }
+
   if ((postId && detail.isLoading) || postTypes.isLoading) return <main className="p-5 text-sm text-[var(--text-secondary)]">{__('Loading')} {typeText(label)}…</main>;
   if ((postId && detail.error) || postTypes.error) return <main className="p-5"><ErrorState title={`${typeText(label)} ${__('unavailable')}`} onRetry={() => { void detail.refetch(); void postTypes.refetch(); }} /></main>;
   if (postTypes.data && !definition) return <main className="p-5"><ErrorState title={__('Content type unavailable')} onRetry={() => postTypes.refetch()} /></main>;
@@ -791,7 +918,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }}>{__('Add translation')}</Button>
     <h2>{fallbackSource.title}</h2>
     {fallbackSource.excerpt && <p>{fallbackSource.excerpt}</p>}
-    {resolvedContentType === 'page' ? <BlockEditorPanel key={fallbackSource.id} postId={fallbackSource.id} markdown={fallbackSource.body_markdown} disabled
+    {resolvedContentType === 'page' ? <BlockEditorPanel key={fallbackSource.id} postId={fallbackSource.id} markdown={fallbackSource.body_markdown} title={fallbackSource.title} templateKey={fallbackSource.template_key ?? 'default'} disabled
       onCreateDraft={() => Promise.reject(new Error('The primary-language fallback is read-only.'))} /> : <p className="whitespace-pre-wrap">{fallbackSource.body_markdown}</p>}
   </AdminWorkspace>;
 
@@ -800,10 +927,12 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const listQuery = resolvedContentType === 'post' || resolvedContentType === 'page'
     ? ''
     : `?post_type=${encodeURIComponent(resolvedContentType)}`;
+  const publishedURL = !creatingTranslation && item?.status === 'published' && environment.data?.site_url
+    ? `${environment.data.site_url.replace(/\/$/, '')}${item.permalink_path}` : undefined;
   const panels = [
     ...(editorFeatures.editor ? [{
       id: 'content', title: `${typeText(label)} ${__('content')}`, immovable: true,
-      content: <div className="p-3">{resolvedContentType === 'page' ? <BlockEditorPanel ref={blockEditorRef} postId={item && !creatingTranslation ? item.id : undefined} markdown={draft.body_markdown} disabled={pending} onCreateDraft={() => createEditorDraft(false)} onDirtyChange={setBlockDirty} /> : <RichContentEditor value={draft.body_markdown} onChange={(value) => change('body_markdown', value)} />}</div>,
+      content: <div className="p-3"><RichContentEditor value={draft.body_markdown} onChange={(value) => change('body_markdown', value)} /></div>,
     }] : []),
     ...(editorFeatures.excerpt ? [{
       id: 'excerpt', title: __('Excerpt'), description: __('A short summary used in lists and search results.'),
@@ -811,7 +940,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }] : []),
     ...(item && !creatingTranslation ? [{
       id: 'post-fields', title: __('Post Fields'),
-      content: <PostFieldsPanel postId={item.id} />,
+      content: <PostFieldsPanel key={scope} postId={item.id} postType={item.post_type} disabled={pending || Boolean(documentRecovery)} />,
     }] : []),
     {
       id: 'publish', title: __('Publish'), region: 'sidebar' as const,
@@ -821,8 +950,9 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
           savedStatus={creatingTranslation ? undefined : item?.status as ContentStatus | undefined}
           visibility={draft.visibility}
           publishedAt={draft.published_at}
-          previewURL={!creatingTranslation && item?.status === 'published' && environment.data?.site_url ? `${environment.data.site_url.replace(/\/$/, '')}${item.permalink_path}` : undefined}
+          previewURL={publishedURL}
           pending={pending}
+          showActions={resolvedContentType !== 'page'}
           onStatusChange={(nextStatus) => change('status', nextStatus)}
           onVisibilityChange={(visibility) => change('visibility', visibility)}
           onPublishedAtChange={(publishedAt) => change('published_at', publishedAt)}
@@ -876,7 +1006,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }] : []),
     ...(item && !creatingTranslation ? [{
       id: 'revisions', title: __('Revisions'), region: 'sidebar' as const,
-      content: <ContentRevisionsPanel revisions={revisionsQuery.data?.items ?? []} loading={revisionsQuery.isLoading} onLoad={(snapshot) => loadSnapshot(snapshot, __('Revision loaded. Review your changes, then save.'))} />,
+      content: revisionsQuery.error ? <ErrorState title={__('Revisions unavailable')} onRetry={() => void revisionsQuery.refetch()} /> : <ContentRevisionsPanel revisions={revisionsQuery.data?.items ?? []} loading={revisionsQuery.isLoading} disabled={pending || Boolean(documentRecovery) || blockRecoveryPending} onLoad={(snapshot) => loadSnapshot(snapshot, __('Revision loaded. Review your changes, then save.'))} />,
     }] : []),
     ...(editorFeatures.categories ? [
       {
@@ -892,63 +1022,90 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     ] : []),
   ];
 
+  const resetTranslationAction = item && fallbackTranslation && !creatingTranslation
+    ? <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setDeleteOpen(true)}>{__('Reset translation')}</Button>
+    : undefined;
+  const documentActions = item ? <div className="theme-row">
+      {resetTranslationAction}
+      <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>
+    </div> : undefined;
+  const titleField = editorFeatures.title ? <>
+    <label className="sr-only" htmlFor="content-title">{__('Title')}</label>
+    <Input
+      id="content-title"
+      autoFocus={resolvedContentType === 'page'}
+      className="h-11 rounded-none border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xl"
+      placeholder={__('Add title')}
+      maxLength={300}
+      disabled={pending || Boolean(documentRecovery)}
+      value={draft.title}
+      onChange={(event) => change('title', event.target.value)}
+      onBlur={() => {
+        if (!draft.slug) change('slug', contentSlug(draft.title));
+      }}
+    />
+  </> : <label className="grid gap-1 text-sm font-semibold" htmlFor="content-slug">
+    {__('Address slug')}
+    <Input id="content-slug" required maxLength={180} disabled={pending || Boolean(documentRecovery)} value={draft.slug} onChange={(event) => change('slug', contentSlug(event.target.value))} />
+  </label>;
+  const permalinkField = environment.data?.site_url && (
+    <ContentPermalinkEditor
+      editing={editingSlug}
+      postId={item?.id}
+      siteURL={environment.data.site_url}
+      permalinkPath={item?.permalink_path}
+      slug={draft.slug}
+      slugInput={slugInput}
+      onCancel={() => {
+        setSlugInput(draft.slug);
+        setEditingSlug(false);
+      }}
+      onEdit={() => {
+        setSlugInput(draft.slug);
+        setEditingSlug(true);
+      }}
+      onInputChange={setSlugInput}
+      onSave={() => {
+        const nextSlug = contentSlug(slugInput || draft.title);
+        if (!nextSlug) return;
+        change('slug', nextSlug);
+        setSlugInput(nextSlug);
+        setEditingSlug(false);
+      }}
+    />
+  );
+
+  const pageSettings = <fieldset disabled={pending || Boolean(documentRecovery)} className="min-w-0 space-y-2">{resetTranslationAction}{titleField}{permalinkField}{panels.filter((panel) => panel.id !== 'content').map((panel) => <details key={panel.id} className="border-b border-[var(--border)]" open={panel.id === 'publish'}>
+    <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold">{panel.title}</summary>
+    {panel.content}
+  </details>)}</fieldset>;
+  const editorPanels = resolvedContentType === 'page' ? [{ id: 'content', title: `${typeText(label)} ${__('content')}`, immovable: true,
+    content: <BlockEditorPanel ref={blockEditorRef} postId={item && !creatingTranslation ? item.id : undefined} markdown={draft.body_markdown}
+      title={draft.title || __('Untitled')} templateKey={draft.template_key} backHref={`${listPath}${listQuery}`} disabled={pending || Boolean(documentRecovery)}
+      published={!creatingTranslation && item?.status === 'published'} viewHref={item?.visibility === 'public' ? publishedURL : undefined}
+      help={__(`Enter the ${label.toLowerCase()} title and content, then save a draft or publish it.`)}
+      draftFields={<fieldset disabled={pending || Boolean(documentRecovery)} className="min-w-0 space-y-2">{titleField}{permalinkField}</fieldset>}
+      onCreateDraft={() => createEditorDraft(false)} onDirtyChange={setBlockDirty} onDraftChange={setBlockDraft}
+      documentDirty={dirty} documentSaving={create.isPending || update.isPending || savingBlocks} pageSettings={pageSettings} onSaveDocument={() => save(item?.status === 'published' ? draft.status : 'draft')}
+      onPublishDocument={() => save(item?.status === 'archived' ? 'draft' : item?.status === 'published' ? draft.status : 'published')} publishLabel={__(item?.status === 'published' ? 'Update' : item?.status === 'archived' ? 'Restore' : 'Publish')} />,
+  }] : panels;
+
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
-      <AdminScreenMeta help={__(`Enter the ${label.toLowerCase()} title and content, then save a draft or publish it.`)} />
+      {resolvedContentType !== 'page' && <AdminScreenMeta help={__(`Enter the ${label.toLowerCase()} title and content, then save a draft or publish it.`)} />}
       <AdminEditor
+        layout={resolvedContentType === 'page' ? 'canvas' : 'panels'}
         ariaLabel={`${typeText(label)} ${__('editor')}`}
         heading={(
           <>
-            <AdminPageHeader
-              title={`${__(item ? 'Edit' : 'Add New')} ${typeText(label)}`}
-              action={item ? <div className="theme-row">
-                {fallbackTranslation && !creatingTranslation && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setDeleteOpen(true)}>{__('Reset translation')}</Button>}
-                <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>
-              </div> : undefined}
-            />
-            {editorFeatures.title ? <>
-              <label className="sr-only" htmlFor="content-title">{__('Title')}</label>
-              <Input
-                id="content-title"
-                className="h-11 rounded-none border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xl"
-                placeholder={__('Add title')}
-                maxLength={300}
-                value={draft.title}
-                onChange={(event) => change('title', event.target.value)}
-                onBlur={() => {
-                  if (!draft.slug) change('slug', contentSlug(draft.title));
-                }}
+            {resolvedContentType !== 'page' && <>
+              <AdminPageHeader
+                title={`${__(item ? 'Edit' : 'Add New')} ${typeText(label)}`}
+                action={documentActions}
               />
-            </> : <label className="grid gap-1 text-sm font-semibold" htmlFor="content-slug">
-              {__('Address slug')}
-              <Input id="content-slug" required maxLength={180} value={draft.slug} onChange={(event) => change('slug', contentSlug(event.target.value))} />
-            </label>}
-            {environment.data?.site_url && (
-              <ContentPermalinkEditor
-                editing={editingSlug}
-                postId={item?.id}
-                siteURL={environment.data.site_url}
-                pathPrefix={languagePathPrefix(draft.locale, editorOptions.data)}
-                slug={draft.slug}
-                slugInput={slugInput}
-                onCancel={() => {
-                  setSlugInput(draft.slug);
-                  setEditingSlug(false);
-                }}
-                onEdit={() => {
-                  setSlugInput(draft.slug);
-                  setEditingSlug(true);
-                }}
-                onInputChange={setSlugInput}
-                onSave={() => {
-                  const nextSlug = contentSlug(slugInput || draft.title);
-                  if (!nextSlug) return;
-                  change('slug', nextSlug);
-                  setSlugInput(nextSlug);
-                  setEditingSlug(false);
-                }}
-              />
-            )}
+              {titleField}
+              {permalinkField}
+            </>}
             {creatingTranslation && <p role="status">{__('Saving creates this {locale} translation. Leaving without saving creates nothing.', { locale: draft.locale })}</p>}
             {item?.inherited && <p className="mt-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text-primary)]">{__('Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.')}</p>}
             {notice && <p className="mt-2" role="status">{__(notice)}</p>}
@@ -956,12 +1113,27 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               <Link href={`${listPath}${listQuery}`}>{__('Review drafts')}</Link>
               <Button variant="secondary" disabled={pending} onClick={() => setNewCreationOpen(true)}>{__('Start another draft')}</Button>
             </div>}
-            {autosaveQuery.data && !creatingTranslation && !dirty && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
+            {autosaveQuery.data && !creatingTranslation && !dirty && !blockDirty && !documentRecovery && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" disabled={pending || blockRecoveryPending} onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
+            {autosaveNotice && <div className="flex flex-wrap items-center gap-2 text-sm" role="status"><span>{__(autosaveNotice)}</span>{autosavePaused && <Button type="button" variant="outline" disabled={pending || Boolean(documentRecovery)} onClick={() => { lastAutosaveSnapshot.current = ''; setAutosavePaused(false); setAutosaveNotice(''); }}>{__('Retry autosave')}</Button>}</div>}
+            {autosaveQuery.error && <div role="alert" className="text-sm"><span>{__('Autosave recovery is unavailable. Your current changes are kept here.')}</span><Button type="button" variant="outline" disabled={pending} onClick={() => void autosaveQuery.refetch()}>{__('Retry')}</Button></div>}
+            {documentRecovery && <div className="mt-2 space-y-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm" role="alert">
+              <p>{__(documentRecovery.kind === 'uncertain' ? 'The save result is uncertain. Check the saved version before saving again.' : 'This page changed elsewhere. Your local changes are kept here.')}</p>
+              {documentRecovery.latest && <p>{__('Saved title')}: {documentRecovery.latest.title || __('Untitled')} — {__(contentStatusLabel(documentRecovery.latest.status))}</p>}
+              {documentRecovery.latest && <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">{__('Compare changes')}</summary><div className="grid min-w-0 gap-3 md:grid-cols-2">
+                <label className="grid min-w-0 gap-1">{__('Your changes')}<textarea readOnly className="min-h-40 w-full border border-[var(--border)] bg-[var(--surface)] p-2" value={JSON.stringify(documentRecovery.input, null, 2)} /></label>
+                <label className="grid min-w-0 gap-1">{__('Saved version')}<textarea readOnly className="min-h-40 w-full border border-[var(--border)] bg-[var(--surface)] p-2" value={JSON.stringify({ ...documentRecovery.latest, ...(documentRecovery.latestBlocks ? { blocks: documentRecovery.latestBlocks.blocks } : {}) }, null, 2)} /></label>
+              </div></details>}
+              <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={pending} onClick={() => void checkSavedDocument()}>{__('Check saved version')}</Button><Button type="button" variant="outline" disabled={pending} onClick={() => setDiscardDocumentOpen(true)}>{__('Discard local changes and reload')}</Button></div>
+            </div>}
             {error && <p className="mt-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(contentError(error))}</p>}
           </>
         )}
-        panels={panels}
+        panels={editorPanels}
       />
+      <Dialog open={discardDocumentOpen} onOpenChange={(open) => !pending && setDiscardDocumentOpen(open)}><DialogContent closeDisabled={pending}>
+        <DialogHeader><DialogTitle>{__('Discard local changes?')}</DialogTitle><DialogDescription>{__('The saved page will replace your local document and block changes.')}</DialogDescription></DialogHeader>
+        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => setDiscardDocumentOpen(false)}>{__('Cancel')}</Button><Button type="button" disabled={pending} onClick={() => { setDiscardDocumentOpen(false); void checkSavedDocument(true); }}>{__('Reload saved page')}</Button></DialogFooter>
+      </DialogContent></Dialog>
       <Dialog open={newCreationOpen} onOpenChange={(open) => !pending && setNewCreationOpen(open)}>
         <DialogContent>
           <DialogHeader>
@@ -1147,7 +1319,7 @@ function ContentParentPanel({
   const rows = arrangeContentHierarchy(candidates, true);
   return (
     <div className="p-3 text-[13px]">
-      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option></select></label>}
+      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option>{!['default', 'page'].includes(templateKey) && <option value={templateKey}>{templateKey}</option>}</select></label>}
       {showFormat && <ContentFormatPanel value={postFormat} onChange={onFormatChange} />}
       <label className="grid gap-1 font-semibold" htmlFor="content-parent">
         {__('Parent')}
@@ -1190,18 +1362,18 @@ function ContentFormatPanel({ value, onChange }: { value: Post['post_format']; o
   return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
 }
 
-function ContentRevisionsPanel({ revisions, loading, onLoad }: { revisions: PostRevision[]; loading: boolean; onLoad: (snapshot: UpdatePostInput) => void }) {
+function ContentRevisionsPanel({ revisions, loading, disabled, onLoad }: { revisions: PostRevision[]; loading: boolean; disabled: boolean; onLoad: (snapshot: UpdatePostInput) => void }) {
   const __ = useAdminTranslations();
   if (loading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading')}…</p>;
   if (revisions.length === 0) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('No revisions yet.')}</p>;
-  return <ul className="divide-y divide-[var(--border)] text-[13px]">{revisions.map((revision) => <li key={revision.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><span className="block font-semibold">{formatMediumDateTime(revision.created_at)}</span><span className="text-xs text-[var(--text-secondary)]">{revision.author_display_name || __('Unknown author')}</span></span><button type="button" className="shrink-0 text-[var(--link)] hover:underline" onClick={() => onLoad(revision.snapshot)}>{__('Load')}</button></li>)}</ul>;
+  return <ul className="divide-y divide-[var(--border)] text-[13px]">{revisions.map((revision) => <li key={revision.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><span className="block font-semibold">{formatMediumDateTime(revision.created_at)}</span><span className="text-xs text-[var(--text-secondary)]">{revision.author_display_name || __('Unknown author')}</span></span><button type="button" disabled={disabled} className="min-h-11 shrink-0 text-[var(--link)] hover:underline disabled:opacity-50" onClick={() => onLoad(revision.snapshot)}>{__('Load')}</button></li>)}</ul>;
 }
 
 function ContentPermalinkEditor({
   editing,
   postId,
   siteURL,
-  pathPrefix,
+  permalinkPath,
   slug,
   slugInput,
   onCancel,
@@ -1212,7 +1384,7 @@ function ContentPermalinkEditor({
   editing: boolean;
   postId?: string;
   siteURL: string;
-  pathPrefix: string;
+  permalinkPath?: string;
   slug: string;
   slugInput: string;
   onCancel: () => void;
@@ -1221,18 +1393,28 @@ function ContentPermalinkEditor({
   onSave: () => void;
 }) {
   const __ = useAdminTranslations();
-  const baseURL = `${siteURL.replace(/\/$/, '')}/${pathPrefix}`;
-  if (!postId || !slug) return <div className="min-h-8" aria-hidden="true" />;
+  const editButton = useRef<HTMLButtonElement>(null);
+  const previousEditing = useRef({ editing, postId, siteURL });
+  useEffect(() => {
+    const previous = previousEditing.current;
+    if (previous.editing && !editing && previous.postId === postId && previous.siteURL === siteURL) {
+      editButton.current?.focus();
+    }
+    previousEditing.current = { editing, postId, siteURL };
+  }, [editing, postId, siteURL]);
+  if (!postId || !slug || !permalinkPath) return null;
+  const permalinkURL = `${siteURL.replace(/\/$/, '')}${permalinkPath}`;
   return (
-    <div className="flex min-h-8 flex-wrap items-center gap-1 px-2 text-xs text-[var(--text-secondary)]">
+    <div data-content-permalink className="flex min-h-11 flex-wrap items-center gap-1 px-2 text-xs text-[var(--text-secondary)]">
       <span>{__('Permalink')}:</span>
-      <span className="break-all">{baseURL}</span>
+      <span className="break-all">{permalinkURL}</span>
       {editing ? (
         <>
-          <label className="sr-only" htmlFor="content-slug">{__('Slug')}</label>
+          <label className="sr-only" htmlFor="permalink-slug">{__('Slug')}</label>
           <Input
-            id="content-slug"
-            className="h-7 min-w-48 flex-1 rounded-none px-2 font-mono text-xs sm:max-w-sm"
+            id="permalink-slug"
+            autoFocus
+            className="h-11 min-w-48 flex-1 rounded-none px-2 font-mono text-xs sm:max-w-sm"
             required
             maxLength={180}
             pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -1248,23 +1430,16 @@ function ContentPermalinkEditor({
               }
             }}
           />
-          <Button type="button" size="sm" variant="outline" className="h-7 rounded-none px-2" onClick={onSave}>{__('Save')}</Button>
-          <button type="button" className="px-1 text-[var(--link)] hover:underline" onClick={onCancel}>{__('Cancel')}</button>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-none px-2" onClick={onSave}>{__('Save')}</Button>
+          <button type="button" className="min-h-11 min-w-11 px-1 text-[var(--link)] hover:underline" onClick={onCancel}>{__('Cancel')}</button>
         </>
       ) : (
         <>
-          <span className="break-all text-[var(--link)]">{slug}/</span>
-          <Button type="button" size="sm" variant="outline" className="h-7 rounded-none px-2" onClick={onEdit}>{__('Edit')}</Button>
+          <Button ref={editButton} type="button" size="sm" variant="outline" className="min-h-11 rounded-none px-2" onClick={onEdit}>{__('Edit')}</Button>
         </>
       )}
     </div>
   );
-}
-
-function languagePathPrefix(locale: string, options?: PostEditorOptions) {
-  if (!locale || locale === options?.primary_locale) return '';
-  const segment = options?.languages.find((language) => language.locale === locale)?.path_segment;
-  return segment ? `${segment}/` : '';
 }
 
 function postUpdate(item: Pick<Post, 'revision' | 'parent_post_id' | 'menu_order' | 'locale' | 'visibility' | 'distribution_site_ids' | 'title' | 'slug' | 'excerpt' | 'body_markdown' | 'category_term_ids' | 'tag_term_ids'> & { published_at?: string | null }, status: ContentStatus, baseline: Pick<Post, 'category_term_ids' | 'tag_term_ids'> = item): UpdatePostInput {

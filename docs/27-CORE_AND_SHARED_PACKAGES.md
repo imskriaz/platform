@@ -16,6 +16,10 @@ Core may contain a capability only when it is required by multiple product areas
 
 Core must not own community records, product policy, customer content, route-specific UI, or a Plugin's business tables.
 
+The Web host uses `@platform/api/diagnostics` and
+`@platform/api/request-configuration` for server primitives without loading
+the API router and extension registries. The public API root retains its exports.
+
 Core owns notification contracts, credential binding, durable outbox state,
 idempotency, retry, and delivery workers. The `notifications` Plugin owns
 provider adapters for email, SMS, and CRM/webhook transports; adapters register
@@ -58,7 +62,8 @@ Put repeated behavior in one package under `core/` when two or more extensions n
 Do not split a shared package merely to shorten a file or mirror a screen. Add a package only when it removes duplication, has an independent authority, and can be versioned and tested independently.
 
 The JSON field builder uses existing shared packages: `@platform/field` owns
-schema editing and validation; `@platform/ui` exports `FieldSchemaBuilder`.
+schema editing and validation; `@platform/ui/field-schema-builder` exports
+`FieldSchemaBuilder` separately from the shared runtime UI.
 Consumers provide `definition`, `onChange`, `mode`, `schemaLabel`, and their
 translation function. Forms, Profile and Post Fields own persistence and policy.
 Schema JSON can be validated and reused without a stored Form identity.
@@ -66,7 +71,7 @@ Schema JSON can be validated and reused without a stored Form identity.
 A consumer imports the existing package exports and keeps its JSON in host state:
 
 ```tsx
-import { FieldSchemaBuilder } from '@platform/ui';
+import { FieldSchemaBuilder } from '@platform/ui/field-schema-builder';
 import { validateFieldSchemaDefinition } from '@platform/field';
 
 <FieldSchemaBuilder

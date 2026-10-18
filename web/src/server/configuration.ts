@@ -1,6 +1,7 @@
 import { BlockList, isIP } from 'node:net';
 import { LIVE_CONTENT_DEFAULTS, LIVE_CONTENT_BOUNDS } from '@platform/extensions/live-events';
-import { diagnosticConfiguration, requestLifetimeConfiguration, type DiagnosticConfiguration } from '@platform/api';
+import { diagnosticConfiguration, type DiagnosticConfiguration } from '@platform/api/diagnostics';
+import { requestLifetimeConfiguration } from '@platform/api/request-configuration';
 
 export type WebConfiguration = Readonly<{
   host: string; port: number; requestTimeoutMs: number; shutdownTimeoutMs: number;

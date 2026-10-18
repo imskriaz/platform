@@ -32,11 +32,13 @@ import type {
   PostTypeCatalog,
   SitePostTypeProvider,
   RoleAuthorization,
+  PreparePostBlocks,
 } from './types.ts';
 import type { RoleActor, RoleScope } from '../roles/types.ts';
 import { publishedPostPermalink } from '../posts/permalink.ts';
 import type { PublishedPostRecord } from '../posts/types.ts';
 import {
+  AdminContentConflictError,
   AdminContentForbiddenError,
   AdminContentNotFoundError,
   InvalidAdminContentInputError,
@@ -50,9 +52,10 @@ import {
   normalizeUpdatePost,
   normalizeUpdateTerm,
 } from './mutation-validation.ts';
-import { authorizeCurrentPostEffect } from './current-post-authorization.ts';
+import { authorizeCurrentPostEffect, type PostEffectOwner } from './current-post-authorization.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 import { runPostCommitAction } from '../extensions/post-commit.ts';
+import type { BlockService } from '../blocks/types.ts';
 
 export {
   AdminContentConflictError,
@@ -73,6 +76,7 @@ export class DefaultAdminPostService implements AdminPostService {
   private readonly sitePostTypes?: SitePostTypeProvider;
   private readonly languages: ActiveLanguageProvider;
   private readonly hooks?: CoreHooks;
+  private readonly blocks?: BlockService;
   constructor(
     repository: AdminPostRepository,
     roles: RoleAuthorization,
@@ -80,7 +84,8 @@ export class DefaultAdminPostService implements AdminPostService {
     languages: ActiveLanguageProvider,
     hooks?: CoreHooks,
     sitePostTypes?: SitePostTypeProvider,
-  ) { this.repository = repository; this.roles = roles; this.postTypes = postTypes; this.languages = languages; this.hooks = hooks; this.sitePostTypes = sitePostTypes; }
+    blocks?: BlockService,
+  ) { this.repository = repository; this.roles = roles; this.postTypes = postTypes; this.languages = languages; this.hooks = hooks; this.sitePostTypes = sitePostTypes; this.blocks = blocks; }
 
   async list(tenant: TenantContext, actor: RoleActor, input: AdminPostListInput): Promise<AdminPostPage> {
     const definition = await this.definition(tenant, input.post_type);
@@ -177,7 +182,12 @@ export class DefaultAdminPostService implements AdminPostService {
     const normalized = normalizeUpdatePost(input.snapshot);
     if (input.base_revision !== normalized.revision) throw new InvalidAdminContentInputError();
     if (!this.repository.replaceAutosave) throw new AdminContentNotFoundError();
-    return this.repository.replaceAutosave(tenant, actor.userId, postId, input.base_revision, normalized as UpdatePostInput, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'edit', normalized, false); }, signal);
+    if (normalized.blocks !== undefined && (owner.postType !== 'page' || !this.blocks)) throw new InvalidAdminContentInputError();
+    const prepareBlocks = this.documentBlocks(tenant, actor, postId, normalized, true);
+    return this.repository.replaceAutosave(tenant, actor.userId, postId, input.base_revision, normalized as UpdatePostInput, async (client, owner) => {
+      await this.authorizeEffect(client, tenant, actor, owner, 'edit', normalized, false);
+      await prepareBlocks?.(client);
+    }, signal, prepareBlocks);
   }
 
   async deleteAutosave(tenant: TenantContext, actor: RoleActor, postId: string, signal?: AbortSignal) {
@@ -233,11 +243,12 @@ export class DefaultAdminPostService implements AdminPostService {
     const current = await repository.getForMutation(tenant, postId);
     if (!current) throw new AdminContentNotFoundError();
     const definition = await this.definition(tenant, current.post_type);
+    if (normalized.blocks !== undefined && (current.post_type !== 'page' || !this.blocks)) throw new InvalidAdminContentInputError();
     if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)
       || !definitionSupportsAssignments(definition, normalized.expected_category_term_ids, normalized.expected_tag_term_ids)) {
       throw new InvalidAdminContentInputError();
     }
-    requireSupportedContent(definition, normalized);
+    requireSupportedContent(definition, normalized, current);
     if (!definition.hierarchical && normalized.parent_post_id !== null) {
       throw new InvalidAdminContentInputError();
     }
@@ -252,7 +263,15 @@ export class DefaultAdminPostService implements AdminPostService {
     if (normalized.status === 'archived' && current.status !== 'archived') {
       await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
     }
-    const result = await this.withPermalink(tenant, repository.update(tenant, actor.userId, postId, normalized, async (client, owner) => { await this.authorizeEffect(client, tenant, actor, owner, 'edit', normalized); }, signal), definition);
+    const prepareBlocks = this.documentBlocks(tenant, actor, postId, normalized);
+    const result = await this.withPermalink(tenant, repository.update(tenant, actor.userId, postId, normalized, async (client, owner) => {
+      await this.authorizeEffect(client, tenant, actor, owner, 'edit', normalized);
+      await prepareBlocks?.(client);
+    }, signal, prepareBlocks), definition);
+    if (normalized.blocks !== undefined) await runPostCommitAction(async () => {
+      const tree = await this.blocks!.get(tenant, actor, result.id);
+      await this.hooks?.doAction('core.block.saved', tenant, actor, result.id, tree);
+    });
     await runPostCommitAction(() => this.hooks?.doAction('core.posts.updated', tenant, actor, result));
     return result;
   }
@@ -316,10 +335,11 @@ export class DefaultAdminPostService implements AdminPostService {
   }
 
   private async authorizeEffect(client: PoolClient, tenant: TenantContext, actor: RoleActor,
-    owner: { author_user_id: string; post_type: string; status?: string }, action: string, input?: UpdatePostInput, publication = true) {
+    owner: PostEffectOwner, action: string, input?: UpdatePostInput, publication = true) {
     const definition = await authorizeCurrentPostEffect(client, tenant, actor, owner, action, this.roles, this.postTypes, this.sitePostTypes);
     if (input) {
-      requireSupportedContent(definition, input);
+      requireSupportedContent(definition, input, owner);
+      if (input.blocks !== undefined && !definition.editor_features.includes('editor')) throw new InvalidAdminContentInputError();
       if (!definitionSupportsAssignments(definition, input.category_term_ids, input.tag_term_ids)
         || (!definition.hierarchical && input.parent_post_id !== null)
         || (!definition.editor_features.includes('page-attributes') && input.menu_order !== 0)) throw new InvalidAdminContentInputError();
@@ -327,6 +347,19 @@ export class DefaultAdminPostService implements AdminPostService {
       if (publication && input.status === 'archived' && owner.status !== 'archived') await authorizeCurrentPostEffect(client, tenant, actor, owner, 'delete', this.roles, this.postTypes, this.sitePostTypes);
     }
     return definition;
+  }
+
+  private documentBlocks(tenant: TenantContext, actor: RoleActor, postId: string, input: UpdatePostInput, autosave = false): PreparePostBlocks | undefined {
+    if (input.blocks === undefined) return undefined;
+    let prepared: ReturnType<PreparePostBlocks> | undefined;
+    let transactionClient: PoolClient | undefined;
+    return (client) => {
+      if (transactionClient && transactionClient !== client) throw new InvalidAdminContentInputError();
+      transactionClient = client;
+      // Acquire the compiled catalog's Site lock before the Post row lock.
+      return prepared ??= autosave ? this.blocks!.validateDraft(tenant, input.blocks!, client, postId)
+        : this.blocks!.prepareDraft(tenant, actor, postId, input.blocks!, client);
+    };
   }
 
   private async definition(tenant: TenantContext, key: string, client?: PoolClient) {
@@ -561,12 +594,14 @@ function definitionSupportsAssignments(
 
 function requireSupportedContent(
   definition: PostTypeDefinition,
-  input: Pick<UpdatePostInput, 'title' | 'excerpt' | 'body_markdown'>,
+  input: Pick<UpdatePostInput, 'title' | 'excerpt' | 'body_markdown'> & Partial<Pick<UpdatePostInput, 'revision'>>,
+  previous?: Partial<Pick<Post, 'title' | 'excerpt' | 'body_markdown' | 'revision'>>,
 ): void {
   const features = new Set(definition.editor_features);
-  if ((!features.has('title') && input.title !== '')
-    || (!features.has('editor') && input.body_markdown !== '')
-    || (!features.has('excerpt') && (input.excerpt ?? '') !== '')) {
+  if ((!features.has('title') && input.title !== (previous ? previous.title : ''))
+    || (!features.has('editor') && input.body_markdown !== (previous ? previous.body_markdown : ''))
+    || (!features.has('excerpt') && (input.excerpt ?? '') !== (previous?.excerpt ?? ''))) {
+    if (previous?.revision && input.revision && previous.revision !== input.revision) throw new AdminContentConflictError();
     throw new InvalidAdminContentInputError();
   }
 }
@@ -608,6 +643,7 @@ function toPermalinkRecord(post: AdminPostPage['items'][number], primaryLocale: 
     authorUserId: post.author_user_id,
     authorSlug: '',
     postType: post.post_type,
+    templateKey: post.template_key ?? 'default',
     sourceSiteId: post.site_id,
     locale: post.locale,
     primaryLocale,

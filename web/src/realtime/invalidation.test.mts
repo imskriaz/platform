@@ -5,7 +5,7 @@ import { liveInvalidationKeys } from './invalidation.ts';
 
 test('owner catalog, descriptors and presentation resync through canonical prefixes rather than parallel live data', () => {
   const keys = liveInvalidationKeys('extensions');
-  for (const key of [queryKeys.activeLanguages, queryKeys.blockTypes, queryKeys.adminPlugins, queryKeys.activeThemeAssets, queryKeys.sitePresentation]) assert.ok(keys.includes(key));
+  for (const key of [queryKeys.posts, queryKeys.adminPosts, queryKeys.activeLanguages, queryKeys.blockTypes, queryKeys.adminPlugins, queryKeys.activeThemeAssets, queryKeys.sitePresentation]) assert.ok(keys.includes(key));
   assert.equal(keys.includes(queryKeys.notifications), false);
   const domainCatalog = queryKeys.languageCatalog('bn', 'text-analysis');
   assert.ok(keys.some((key) => key.every((value, index) => domainCatalog[index] === value)));

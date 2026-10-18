@@ -7,6 +7,7 @@ import {
   type FieldInputSettings,
   type FieldValue,
   type FieldValueMap,
+  type FieldConditionValueKinds,
 } from '@platform/field';
 
 export type FormMode = 'edit' | 'read';
@@ -39,8 +40,9 @@ export function resolveFormField(
   values: FieldValueMap,
   mode: FormMode,
   audience: FormAudience = emptyFormAudience,
+  kinds?: FieldConditionValueKinds,
 ): ResolvedFormField {
-  const effective = resolveEffectiveFieldState(field, values, audience);
+  const effective = resolveEffectiveFieldState(field, values, audience, kinds);
   const readOnly = mode === 'read' || effective.access !== 'editable';
 
   return {

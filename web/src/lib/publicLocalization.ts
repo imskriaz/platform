@@ -1,5 +1,11 @@
 import type { ActiveLanguage } from '@platform/api-client';
 
+/** Explicit active Language paths take precedence over browser preferences. */
+export function resolvePathLocale(languages: readonly ActiveLanguage[], path: string): string | undefined {
+  const segment = path.replace(/^\/+|\/+$/gu, '').split('/')[0];
+  return languages.find((language) => language.path_segment === segment)?.locale;
+}
+
 export function resolveBrowserLocale(
   languages: readonly ActiveLanguage[],
   browserLanguages: readonly string[],

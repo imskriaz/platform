@@ -18,6 +18,7 @@ import {
   type FieldSubmissionAnswer,
   type FieldValueMap,
   type FieldAudienceContext,
+  type FieldConditionValueKinds,
 } from '@platform/field';
 import type { CoreFieldContext, CoreHooks } from '../extensions/core-hooks.ts';
 
@@ -59,8 +60,9 @@ export class FieldRuntime {
     field: FieldDefinition,
     values: FieldValueMap,
     context: CoreFieldContext,
+    kinds?: FieldConditionValueKinds,
   ): Promise<readonly FieldConditionImpact[]> {
-    const result = resolveConditionImpacts(field.conditions, values);
+    const result = resolveConditionImpacts(field.conditions, values, kinds);
     return this.hooks
       ? this.hooks.applyFilters('core.field.conditions.evaluate', result, field, values, context)
       : result;
@@ -83,8 +85,9 @@ export class FieldRuntime {
     values: FieldValueMap,
     audience: FieldAudienceContext,
     context: CoreFieldContext,
+    kinds?: FieldConditionValueKinds,
   ): Promise<EffectiveFieldState> {
-    const result = resolveEffectiveFieldState(field, values, audience);
+    const result = resolveEffectiveFieldState(field, values, audience, kinds);
     return this.hooks
       ? this.hooks.applyFilters('core.field.state.resolve', result, field, values, audience, context)
       : result;

@@ -28,7 +28,7 @@ export type AssetActor = {
 
 export type AssetListRepository = {
   list(client: PoolClient, tenant: TenantContext, input: AssetListInput): Promise<AssetPage>;
-  active(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined>;
+  active(client: PoolClient, tenant: TenantContext, assetId: string, includePresentationLogo?: boolean): Promise<AssetMetadata | undefined>;
 };
 
 export type AssetUploadInput = {

@@ -12,14 +12,15 @@ export const PopoverClose = PopoverPrimitive.Close;
 export const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
->(({ align = 'end', className, sideOffset = 8, ...props }, ref) => (
-  <PopoverPrimitive.Portal>
+>(({ align = 'end', className, sideOffset = 8, collisionPadding = 8, ...props }, ref) => (
+  <PopoverPrimitive.Portal container={typeof document === 'undefined' ? undefined : document.fullscreenElement as HTMLElement | null}>
     <PopoverPrimitive.Content
       ref={ref}
       align={align}
       sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
       className={cn(
-        'z-[70] rounded-lg border border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] text-[var(--text-primary,#1d2327)] shadow-xl outline-none',
+        'z-[70] max-h-[var(--radix-popover-content-available-height,calc(100dvh-1rem))] max-w-[var(--radix-popover-content-available-width,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-lg border border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] text-[var(--text-primary,#1d2327)] shadow-xl outline-none',
         'data-[state=open]:animate-in data-[state=closed]:animate-out',
         'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',

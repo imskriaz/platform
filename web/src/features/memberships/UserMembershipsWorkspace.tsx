@@ -54,21 +54,21 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
   const [notice, setNotice] = useState('');
 
   const list = useAdminResource(
-    () => access.canView ? service.listMemberships({
+    (signal) => access.canView ? service.listMemberships({
       search,
       status: filter === 'all' ? undefined : filter,
       offset,
       limit: MEMBERSHIP_PAGE_SIZE,
-    }) : Promise.resolve({ items: [], total: 0 }),
+    }, signal) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, search, filter, offset],
   );
   const plans = useAdminResource(
-    () => access.canView ? service.listPlans({ search: planSearch, status: 'active', offset: 0, limit: 100 }) : Promise.resolve({ items: [], total: 0 }),
+    (signal) => access.canView ? service.listPlans({ search: planSearch, status: 'active', offset: 0, limit: 100 }, signal) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, planSearch],
   );
   const userResults = useAdminResource(
-    () => access.canManage && draft && !draft.membershipId && userQuery.length >= 2
-      ? service.searchUsers(userQuery)
+    (signal) => access.canManage && draft && !draft.membershipId && userQuery.length >= 2
+      ? service.searchUsers(userQuery, signal)
       : Promise.resolve([]),
     [service, access.canManage, Boolean(draft && !draft.membershipId), userQuery],
   );

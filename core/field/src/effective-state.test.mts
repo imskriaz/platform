@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createFieldDefinition,
+  fieldConditionValueKinds,
   projectFieldSchemaForAudience,
   resolveEffectiveFieldState,
 } from './index.ts';
@@ -26,6 +27,23 @@ test('resolves conditional settings and value deterministically', () => {
   assert.equal(state.field.input.required, true);
   assert.equal(state.field.general.width, 6);
   assert.equal(state.value, 'Platform');
+});
+
+test('effective form state uses declared numeric kinds for exact condition effects', () => {
+  const amount = createFieldDefinition({ key: 'amount', label: 'Amount', field_type: 'number', value_kind: 'decimal' });
+  const dependent = createFieldDefinition({
+    key: 'dependent',
+    label: 'Dependent',
+    conditions: [{
+      key: 'large-amount',
+      match: 'all',
+      rules: [{ field_key: 'amount', operator: 'greater_than', value: '1000000000000.000000000001' }],
+      impacts: [{ setting: 'display.visible', value: false }],
+    }],
+  });
+  const kinds = fieldConditionValueKinds([amount, dependent]);
+  assert.equal(resolveEffectiveFieldState(dependent, { amount: '1000000000000.000000000002' }, undefined, kinds).visible, false);
+  assert.equal(resolveEffectiveFieldState(dependent, { amount: '1000000000000.000000000001' }, undefined, kinds).visible, true);
 });
 
 test('combines matching audience rules using the most restrictive access', () => {

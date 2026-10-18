@@ -131,6 +131,21 @@ body {
   max-width: none;
 }
 
+.admin-customiser-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .admin-customiser-layout--controls-visible {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .admin-customiser-layout--controls-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Navigation states pair their own surface with inverse text, independently
    of the content panel palette. */
 .admin-shell .admin-navigation-item:not([aria-current='page']):hover,
@@ -637,10 +652,55 @@ body {
     min-height: 44px;
   }
 
-  .admin-rich-editor [role='toolbar'] {
+  .admin-rich-editor.mdxeditor {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-rich-editor.mdxeditor [role='toolbar'] {
     min-height: 44px;
+    max-width: 100%;
     overflow-x: auto;
     flex-wrap: nowrap;
+  }
+
+  .admin-rich-editor [role='toolbar'] :is(button, [role='radio'], [role='combobox']),
+  .admin-rich-editor.mdxeditor-popup-container [class*='linkDialogPopoverContent_'] :is(button, input, [data-testid='link-dialog-preview']) {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .admin-rich-editor [role='toolbar'] :is(button, [role='radio'], [role='combobox']),
+  .admin-rich-editor.mdxeditor-popup-container [class*='linkDialogPopoverContent_'] button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .admin-rich-editor [role='toolbar'] :is(button, [role='radio'], [role='combobox']):focus-visible,
+  .admin-rich-editor.mdxeditor-popup-container [class*='linkDialogPopoverContent_'] :is(button, input, a):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* MDX copies the editor class onto its portalled popup container. */
+  .admin-rich-editor.mdxeditor-popup-container [class*='linkDialogPopoverContent_'] {
+    max-width: calc(100vw - 2 * var(--spacing-2));
+  }
+
+  .admin-rich-editor.mdxeditor-popup-container [class*='linkDialogPopoverContent_'] form {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-rich-editor.mdxeditor-popup-container [class*='linkDialogPopoverContent_'] input {
+    width: 100%;
+  }
+
+  .admin-rich-editor.mdxeditor-popup-container [data-testid='link-dialog-preview'] {
+    flex: 1 1 auto;
   }
 
   .admin-rich-editor-content {
@@ -894,4 +954,24 @@ body {
 
 .asset-picker-dashboard--active .uppy-Dashboard-inner {
   border: 1px solid var(--border);
+}
+
+@media print {
+  /* A modal may be portaled to body or nested inside its fullscreen owner. */
+  body:has([data-form-print-root]) *:not([data-form-print-root]):not([data-form-print-root] *):not(:has([data-form-print-root])) {
+    display: none !important;
+  }
+
+  body:has([data-form-print-root]),
+  body:has([data-form-print-root]) *:has([data-form-print-root]) {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
 }

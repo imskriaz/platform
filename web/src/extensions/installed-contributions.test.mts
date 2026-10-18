@@ -53,10 +53,10 @@ test('multiple widget instances retain independent identity, location, order and
 
 test('source selection preserves children and denies hidden, missing, replaced and cyclic ancestors', () => {
   const source: BlockTree = { post_id: '12', revision: '1', blocks: [
-    { client_id: 'parent', block_type: 'core.text', parent_client_id: null, sort_order: 0, content: {} },
-    { client_id: 'callout', block_type: 'text-analysis.callout', parent_client_id: 'parent', sort_order: 0, content: {} },
-    { client_id: 'child', block_type: 'core.text', parent_client_id: 'callout', sort_order: 0, content: {} },
-    { client_id: 'unrelated', block_type: 'core.text', parent_client_id: null, sort_order: 1, content: {} },
+    { metadata: {}, client_id: 'parent', block_type: 'core.text', parent_client_id: null, sort_order: 0, content: {} },
+    { metadata: {}, client_id: 'callout', block_type: 'text-analysis.callout', parent_client_id: 'parent', sort_order: 0, content: {} },
+    { metadata: {}, client_id: 'child', block_type: 'core.text', parent_client_id: 'callout', sort_order: 0, content: {} },
+    { metadata: {}, client_id: 'unrelated', block_type: 'core.text', parent_client_id: null, sort_order: 1, content: {} },
   ] };
   const selected = widgetSourceTree(source, placement, 'text-analysis.callout')!;
   assert.deepEqual(selected.blocks.map(({ client_id }) => client_id), ['callout', 'child']);
@@ -67,8 +67,26 @@ test('source selection preserves children and denies hidden, missing, replaced a
   const hidden: BlockTree = { ...source, blocks: source.blocks.map((block) => block.client_id === 'parent' ? { ...block,
     content: { conditions: [{ match: 'all', rules: [{ field_key: 'member', operator: 'is_empty' }], visible: false }] } } : block) };
   assert.equal(widgetSourceTree(hidden, placement, 'text-analysis.callout'), undefined);
-  const inactiveCondition: BlockTree = { ...source, blocks: source.blocks.map((block) => block.client_id === 'parent' ? { ...block,
+  const invalidCondition: BlockTree = { ...source, blocks: source.blocks.map((block) => block.client_id === 'parent' ? { ...block,
     content: { conditions: [{ match: 'all', rules: [], visible: false }] } } : block) };
-  assert.ok(widgetSourceTree(inactiveCondition, placement, 'text-analysis.callout'));
+  assert.equal(widgetSourceTree(invalidCondition, placement, 'text-analysis.callout'), undefined);
+  const unmatchedCondition: BlockTree = { ...source, blocks: source.blocks.map((block) => block.client_id === 'parent' ? { ...block,
+    content: { conditions: [{ match: 'all', rules: [{ field_key: 'member', operator: 'is_not_empty' }], visible: false }] } } : block) };
+  assert.ok(widgetSourceTree(unmatchedCondition, placement, 'text-analysis.callout'));
   assert.equal(widgetSourceTree({ ...source, blocks: source.blocks.map((block) => block.client_id === 'parent' ? { ...block, parent_client_id: 'callout' } : block) }, placement, 'text-analysis.callout'), undefined);
+});
+
+test('widget extraction respects source and ancestor device visibility without rewriting opaque content', () => {
+  const source: BlockTree = { post_id: '12', revision: 'a'.repeat(43), blocks: [
+    { metadata: { visibility: { mobile: false, tablet: true, desktop: true } }, client_id: 'parent', block_type: 'core.container', parent_client_id: null, sort_order: 0, content: {} },
+    { metadata: { name: 'Callout', visibility: { mobile: true, tablet: false, desktop: true } }, client_id: 'callout', block_type: 'text-analysis.callout', parent_client_id: 'parent', sort_order: 0, content: { opaque: 'Do not read' } },
+  ] };
+  const original = structuredClone(source);
+  assert.equal(widgetSourceTree(source, placement, 'text-analysis.callout', 'mobile'), undefined);
+  assert.equal(widgetSourceTree(source, placement, 'text-analysis.callout', 'tablet'), undefined);
+  assert.equal(widgetSourceTree(source, placement, 'text-analysis.callout'), undefined);
+  assert.deepEqual(widgetSourceTree(source, placement, 'text-analysis.callout', 'desktop')?.blocks[0]?.content, source.blocks[1]?.content);
+  assert.deepEqual(source, original);
+  const hidden = { ...source, blocks: source.blocks.map((block) => ({ ...block, metadata: { visibility: { mobile: false, tablet: false, desktop: false } } })) };
+  assert.equal(widgetSourceTree(hidden, placement, 'text-analysis.callout', 'desktop'), undefined);
 });

@@ -7,7 +7,7 @@ import type { IsolatedPluginProcess } from './supervisor.ts';
 import { applicationManifest as manifest, applicationDatabase, applicationContext } from './application-test-fixture.mts';
 import type { PluginTransactionRunner } from './types.ts';
 
-const page = { items: [{ id: '1', title: 'First private-shaped field', body_markdown: 'not sent' }, { id: '2', title: 'Second' }],
+const page = { items: [{ id: '1', title: 'First private-shaped field', body_markdown: 'not sent', comments_enabled: false }, { id: '2', title: 'Second', comments_enabled: true }],
   page: { limit: 2, offset: 0, total: 2 }, archive_context: { template: 'search', label: 'Results' } } as PublishedPostPage;
 const input = { limit: 2, offset: 0 };
 
@@ -29,6 +29,7 @@ test('installed safe filter receives IDs only and preserves authorized objects, 
   const reordered = await filter();
   assert.deepEqual(reordered.items.map(({ id }) => id), ['2', '1']);
   assert.equal(reordered.items[1], page.items[0]); assert.equal(reordered.page, page.page);
+  assert.deepEqual(reordered.items.map(({ comments_enabled }) => comments_enabled), [true, false]);
   assert.equal(reordered.archive_context, page.archive_context);
   assert.deepEqual(invocations[0]!.args, [{ ids: ['1', '2'] }, { version: manifest.version }]);
   assert.equal(invocations[0]!.target, 'pluginHook'); assert.equal(invocations[0]!.hostCall, undefined);

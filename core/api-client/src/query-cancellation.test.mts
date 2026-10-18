@@ -29,9 +29,9 @@ function payload(family: Family, identity = 'initial'): unknown {
       motion_preset: 'standard', transition_duration: 150 };
     return { site_title: identity === 'initial' ? 'Example' : identity, tagline: '', administration_email: '', phone: '', status: 'public', primary_locale: 'en',
       language_paths: [], timezone: 'UTC', date_format: 'F j, Y', icon_asset_id: null, icon_url: null, browser_locale_fallback: true,
-      design_system: design, design_system_overrides: Object.fromEntries(Object.keys(design).map(key => [key, null])),
+      design_system: design, design_system_defaults: design, design_system_overrides: Object.fromEntries(Object.keys(design).map(key => [key, null])),
       design_system_sources: {}, design_system_is_network_default: true,
-      presentation: { homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null,
+      presentation: { tagline: '', homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null,
         posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10,
         archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' }, navigation_items: [], widgets: [], active_plugin_keys: [], revision },
       behavior: { time_format: 'g:i a', week_starts_on: 0, default_post_category_term_id: null, default_post_format: 'standard',

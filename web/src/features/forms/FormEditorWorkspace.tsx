@@ -28,16 +28,17 @@ import {
   Tabs,
   TabsContent,
 } from '@platform/ui';
-import { CheckCircle2, Circle, CircleAlert, FileDown, LoaderCircle, Plus } from 'lucide-react';
+import { CheckCircle2, Circle, CircleAlert, ClipboardList, FileDown, LoaderCircle, Plus, Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { FIELD_CARD_DRAG_TYPE, FIELD_GROUP_DRAG_TYPE, FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder, readFieldPaletteDrag } from '@platform/ui';
+import { FIELD_CARD_DRAG_TYPE, FIELD_GROUP_DRAG_TYPE, FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder, readFieldPaletteDrag } from '@platform/ui/field-schema-builder';
 import { addFieldPreset, addPage, findField, findGroup, moveFieldToGroup, moveGroupToParent } from '@platform/field';
-import { FormApiError, saveFormTemplate } from './api';
-import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
+import { FormApiError, getAdminForm, saveFormTemplate } from './api';
+import { formQueryKeys, useAdminForm, useAdminForms, useUpdateForm } from './hooks';
 import type { FormConfirmation, FormConfirmationCondition, FormConfirmationRule, FormDefinition, FormNotification, FormStatus, UpdateFormInput } from './types';
 import { PdfExportPreview } from './PdfExportPreview';
 import { FormRespondentPreview } from './FormRespondentPreview';
@@ -54,9 +55,11 @@ function editorSectionFromSearch(searchParams: URLSearchParams): EditorSection {
 }
 
 export function FormEditorWorkspace({ formId }: { formId: string }) {
+  const moveBoundaryRef = useRef<HTMLElement | null>(null);
   const __ = useAdminTranslations();
   const navigate = useNavigate();
   const siteHref = useSiteHref();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = useAdminForm(formId);
   const formsQuery = useAdminForms({ limit: 100, offset: 0 });
@@ -76,7 +79,19 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [activePageKey, setActivePageKey] = useState<string | undefined>(requestedPageKey);
   const latestDraft = useRef(draft);
   const saveInFlight = useRef(false);
+  const reloadInFlight = useRef<AbortController | undefined>(undefined);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState(false);
+  const mounted = useRef(false);
+  const owner = siteHref(`/admin/forms/${encodeURIComponent(formId)}`);
+  const scope = useRef({ owner, version: 0 });
+  if (scope.current.owner !== owner) scope.current = { owner, version: scope.current.version + 1 };
+  const scopeVersion = scope.current.version;
   latestDraft.current = draft;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; reloadInFlight.current?.abort(); reloadInFlight.current = undefined; };
+  }, []);
   useEffect(() => {
     const readKeys = (storageKey: string, maximum: number) => {
       try {
@@ -97,7 +112,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     try { window.localStorage.setItem('platform.form-builder.favorite-fields', JSON.stringify(next)); } catch { /* optional browser preference */ }
     return next;
   });
-  const resetUpdate = () => { if (!saveInFlight.current) update.reset(); };
+  const conflict = update.error instanceof FormApiError && update.error.status === 409;
+  const resetUpdate = () => { if (!saveInFlight.current && !conflict) update.reset(); };
 
   useEffect(() => {
     setActivePageKey(requestedPageKey);
@@ -136,16 +152,42 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     }
   }, [activePageKey, draft]);
 
-  const dirty = Boolean(draft && query.data && !sameForm(draft, query.data));
+  const dirty = Boolean(conflict || draft && query.data && !sameForm(draft, query.data));
   const publishing = draft?.status === 'published' && query.data?.status !== 'published';
   const publishIssues = draft ? fieldSubmissionSchemaIssues(draft.schema as FieldSchemaDefinition, { capabilities: { files: true } }) : [];
   const publishReady = Boolean(draft && flattenFields(draft.schema.groups as FieldGroupDefinition[]).length > 0 && publishIssues.length === 0);
   useUnsavedChanges(dirty, __('Discard your unsaved form changes?'), false);
 
   const save = () => {
-    if (!draft || !responsePolicyValid(draft) || saveInFlight.current) return;
+    if (!draft || !responsePolicyValid(draft) || saveInFlight.current || reloadInFlight.current || conflict) return;
     saveInFlight.current = true;
     update.mutate({ formId, input: updateInput(draft) }, { onSettled: () => { saveInFlight.current = false; } });
+  };
+
+  const reload = async () => {
+    if (!mounted.current || scope.current.owner !== owner || scope.current.version !== scopeVersion || reloadInFlight.current || saveInFlight.current) return;
+    const retained = latestDraft.current;
+    if (!retained || retained.id !== formId) return;
+    if (dirty && !window.confirm(__('Discard your unsaved form changes?'))) return;
+    const token = new AbortController(); reloadInFlight.current = token; setReloading(true); setReloadError(false);
+    const current = () => mounted.current && scope.current.owner === owner && scope.current.version === scopeVersion && reloadInFlight.current === token;
+    try {
+      if (!navigator.onLine) throw new Error('offline');
+      await queryClient.cancelQueries({ queryKey: formQueryKeys.adminDetail(formId), exact: true });
+      if (!current()) return;
+      const saved = await getAdminForm(formId, token.signal);
+      if (!current()) return;
+      // The API validates the full reply; a conflict cannot recover its rejected revision.
+      if (!saved || saved.id !== formId || conflict && saved.revision === retained.revision
+        || !latestDraft.current || !sameForm(latestDraft.current, retained)) throw new Error('unavailable');
+      queryClient.setQueryData(formQueryKeys.adminDetail(formId), saved);
+      latestDraft.current = saved; setDraft(saved); update.reset();
+    } catch {
+      if (current()) setReloadError(true);
+    } finally {
+      token.abort();
+      if (reloadInFlight.current === token) { reloadInFlight.current = undefined; if (mounted.current) setReloading(false); }
+    }
   };
 
   const switchForm = (nextFormId: string) => {
@@ -163,10 +205,10 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     setSection('edit', result.groupKey);
   };
 
-  if (query.isLoading || (!draft && !query.error)) {
+  if (!draft && (query.isLoading || !query.error)) {
     return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><p className="border border-[var(--border-strong)] bg-[var(--surface)] py-12 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading form…')}</p></main>;
   }
-  if (query.error || !draft) {
+  if (!draft) {
     return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><ErrorState title={__('Form unavailable')} onRetry={() => query.refetch()} /></main>;
   }
   const formOptions = formsQuery.data?.items.some((form) => form.id === formId)
@@ -175,7 +217,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
   return (
     <>
-    <main id="admin-main" tabIndex={-1} className={`relative p-2 sm:p-3${pdfPreviewOpen ? ' print:hidden' : ''}`}>
+    <main ref={moveBoundaryRef} id="admin-main" tabIndex={-1} className={`relative p-2 sm:p-3${pdfPreviewOpen ? ' print:hidden' : ''}`}>
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
         <h1 className="sr-only">{__('Edit form')}</h1>
         <FormWorkspaceHeader
@@ -199,14 +241,16 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
           />}
           actions={<>
             <SettingsMenu section={section} onSelect={setSection} />
-            <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>{__('Entries')}</Link>
-            <div className="inline-flex shrink-0 items-center gap-1"><Button size="sm" className="min-h-11 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || !responsePolicyValid(draft) || update.isPending} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
-            <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} hasPublishIssues={publishIssues.length > 0} onReload={() => { if (query.data) setDraft(query.data); resetUpdate(); }} /></div>
+            <Link href={`/admin/forms/${formId}/submissions`} aria-label={__('Entries')} title={__('Entries')} className={toolbarItemClass(false)}><ClipboardList className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{__('Entries')}</span></Link>
+            <div className="inline-flex shrink-0 items-center gap-1"><Button size="sm" aria-label={__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')} className="min-h-11 rounded-md border border-[var(--teal-700)] px-3 shadow-sm" disabled={!dirty || !responsePolicyValid(draft) || update.isPending || reloading || conflict} onClick={() => publishing ? setReviewOpen(true) : save()}><Save className="mr-1.5 size-4" aria-hidden="true" /><span className="sm:hidden">{__(update.isPending ? 'Saving…' : publishing ? 'Publish' : 'Save')}</span><span className="hidden sm:inline">{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</span></Button>
+            <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} hasPublishIssues={publishIssues.length > 0} onReload={reload} reloading={reloading} /></div>
           </>}
         />
 
+        {reloadError && <p role="alert" className="text-[13px] text-[var(--danger)]">{__('Form unavailable')}</p>}
+
         <TabsContent value="edit" className="mx-auto max-w-[var(--site-content-width)]">
-          <FieldSchemaBuilder translate={__} capabilities={{ files: true }}
+          <FieldSchemaBuilder translate={__} capabilities={{ files: true }} moveBoundaryRef={moveBoundaryRef}
             recentFieldKeys={recentFieldKeys}
             onRecentFieldKey={rememberRecentField}
             favoriteFieldKeys={favoriteFieldKeys}
@@ -275,7 +319,7 @@ function PageToolbar({ activePageKey, active, groups, onAdd, onSelect, onReorder
           {group.label || __('Page {number}', { number: group.sort_order + 1 })}
         </button>
       ))}
-      <button type="button" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-[2px] text-[var(--link)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label={__('Add page')} title={__('Add page')} onClick={onAdd}>
+      <button type="button" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-[2px] text-[var(--link)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" aria-label={__('Add page')} title={__('Add page')} onClick={onAdd}>
         <Plus className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
@@ -297,9 +341,9 @@ function FormNotifications({ draft, onChange }: { draft: FormDefinition; onChang
       {notifications.map((notification, index) => <AccordionItem key={notification.key} open={notification.key === newNotificationKey}>
         <AccordionTrigger className="min-h-11 break-words px-0 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"><span>{notification.subject || __('Notifications')}</span><span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">{__(notification.enabled ? 'Enabled' : 'Inactive')}{notification.condition && <> · {notification.condition.conditions.length} {__(notification.condition.match === 'all' ? 'All conditions' : 'Any condition')}</>}</span></AccordionTrigger>
         <AccordionContent className="px-0 py-3">
-        <div className="flex items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.enabled} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} />{__('Enabled')}</label><button type="button" className="min-h-11 text-xs text-[var(--danger)] underline sm:min-h-9" onClick={() => setNotifications(notifications.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove notification')}</button></div>
+        <div className="flex items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.enabled} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, enabled: event.target.checked } : item))} />{__('Enabled')}</label><button type="button" className="min-h-11 text-xs text-[var(--danger)] underline" onClick={() => setNotifications(notifications.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove notification')}</button></div>
         <label htmlFor={`${notification.key}-recipients`} className="mt-3 block text-[13px] font-semibold">{__('Recipients')}</label><NotificationRecipientsInput id={`${notification.key}-recipients`} value={notification.to} onChange={(to) => updateNotification(index, { ...notification, to })} />
-        <label htmlFor={`${notification.key}-subject`} className="mt-3 block text-[13px] font-semibold">{__('Subject')}</label><Input id={`${notification.key}-subject`} className="mt-1 min-h-11 rounded-[2px] sm:min-h-10" value={notification.subject} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, subject: event.target.value } : item))} />
+        <label htmlFor={`${notification.key}-subject`} className="mt-3 block text-[13px] font-semibold">{__('Subject')}</label><Input id={`${notification.key}-subject`} className="mt-1 min-h-11 rounded-[2px]" value={notification.subject} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, subject: event.target.value } : item))} />
         <label htmlFor={`${notification.key}-body`} className="mt-3 block text-[13px] font-semibold">{__('Body')}</label><textarea id={`${notification.key}-body`} className="mt-1 min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={notification.body} onChange={(event) => setNotifications(notifications.map((item, itemIndex) => itemIndex === index ? { ...item, body: event.target.value } : item))} />
         <label className="mt-3 flex min-h-11 items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={notification.condition !== undefined} onChange={(event) => {
           if (event.target.checked) updateNotification(index, { ...notification, condition: { match: 'all', conditions: [] } });
@@ -309,7 +353,7 @@ function FormNotifications({ draft, onChange }: { draft: FormDefinition; onChang
         </AccordionContent>
       </AccordionItem>)}
     </Accordion>
-    <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px] sm:min-h-9" disabled={notifications.length >= 20} onClick={() => { const key = `notification-${crypto.randomUUID()}`; setNewNotificationKey(key); setNotifications([...notifications, { key, enabled: true, to: [''], subject: '', body: '' }]); }}>{__('Add notification')}</Button>
+    <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px]" disabled={notifications.length >= 20} onClick={() => { const key = `notification-${crypto.randomUUID()}`; setNewNotificationKey(key); setNotifications([...notifications, { key, enabled: true, to: [''], subject: '', body: '' }]); }}>{__('Add notification')}</Button>
   </section>;
 }
 
@@ -323,7 +367,7 @@ function NotificationRecipientsInput({ id, value, onChange }: { id: string; valu
       setText(value.join(', '));
     }
   }, [value]);
-  return <Input id={id} className="mt-1 min-h-11 rounded-[2px] sm:min-h-10" value={text} onChange={(event) => {
+  return <Input id={id} className="mt-1 min-h-11 rounded-[2px]" value={text} onChange={(event) => {
     const nextText = event.target.value;
     const next = nextText.split(',').map((recipient) => recipient.trim()).filter(Boolean);
     latestValue.current = JSON.stringify(next);
@@ -354,14 +398,14 @@ function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChang
         {rules.map((rule, index) => <AccordionItem key={rule.key} open={rule.key === newRuleKey}>
           <AccordionTrigger className="min-h-11 break-words px-0 py-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">{rule.name}<span className="ml-2 text-xs font-normal text-[var(--text-secondary)]">{__('Rule {number} · evaluated in order', { number: index + 1 })} · {rule.conditions.length} {__(rule.match === 'all' ? 'All conditions' : 'Any condition')}</span></AccordionTrigger>
           <AccordionContent className="px-0 py-3">
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><Input aria-label={__('Confirmation rule name')} value={rule.name} className="min-h-11 rounded-[2px] font-semibold sm:min-h-10" onChange={(event) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /></div><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)] sm:min-h-9" onClick={() => updateRules(rules.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove')}</Button></div>
-          <div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" disabled={index === 0} onClick={() => updateRules(moveConfirmationRule(rules, index, -1))}>{__('Move up')}</Button><Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" disabled={index === rules.length - 1} onClick={() => updateRules(moveConfirmationRule(rules, index, 1))}>{__('Move down')}</Button></div>
+          <div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><Input aria-label={__('Confirmation rule name')} value={rule.name} className="min-h-11 rounded-[2px] font-semibold" onChange={(event) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /></div><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)]" onClick={() => updateRules(rules.filter((_, itemIndex) => itemIndex !== index))}>{__('Remove')}</Button></div>
+          <div className="mt-3 flex gap-2"><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={index === 0} onClick={() => updateRules(moveConfirmationRule(rules, index, -1))}>{__('Move up')}</Button><Button type="button" size="sm" variant="outline" className="min-h-11" disabled={index === rules.length - 1} onClick={() => updateRules(moveConfirmationRule(rules, index, 1))}>{__('Move down')}</Button></div>
           <ConditionGroupEditor prefix={rule.key} group={rule} fields={fields} onChange={(group) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, ...group } : item))} />
           <ConfirmationEditor prefix={rule.key} confirmation={rule.confirmation} fields={fields} onChange={(next) => updateRules(rules.map((item, itemIndex) => itemIndex === index ? { ...item, confirmation: next } : item))} />
           </AccordionContent>
         </AccordionItem>)}
       </Accordion>
-      <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px] sm:min-h-9" onClick={addRule} disabled={rules.length >= 20}>{__('Add conditional confirmation')}</Button>
+      <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px]" onClick={addRule} disabled={rules.length >= 20}>{__('Add conditional confirmation')}</Button>
     </section>
   );
 }
@@ -374,41 +418,41 @@ function MergeTagHints({ fields }: { fields: Array<{ key: string; label: string 
   return <Accordion className="mt-3 border border-[var(--border)]"><AccordionItem>
     <AccordionTrigger>{__('Merge tags')}</AccordionTrigger><AccordionContent>
     <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Copy a tag into a message, email subject or body. Links and recipients stay unchanged.')}</p>
-    <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label={__('Select a merge tag')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-10" value={value} onChange={(event) => setSelected(event.target.value)}>{tags.map((tag) => <option key={tag.value} value={tag.value}>{tag.label}</option>)}</select><Input aria-label={__('Merge tag')} readOnly className="min-h-11 min-w-0 rounded-[2px] sm:min-h-10" value={value} onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} /></div>
+    <div className="mt-2 grid gap-2 sm:grid-cols-2"><select aria-label={__('Select a merge tag')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={value} onChange={(event) => setSelected(event.target.value)}>{tags.map((tag) => <option key={tag.value} value={tag.value}>{tag.label}</option>)}</select><Input aria-label={__('Merge tag')} readOnly className="min-h-11 min-w-0 rounded-[2px]" value={value} onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} /></div>
   </AccordionContent></AccordionItem></Accordion>;
 }
 
 function ConditionGroupEditor({ prefix, group, fields, onChange }: { prefix: string; group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }; fields: Array<{ key: string; label: string }>; onChange: (group: { match: 'all' | 'any'; conditions: FormConfirmationCondition[] }) => void }) {
   const __ = useAdminTranslations();
   return <div>
-    <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor={`${prefix}-match`} className="text-[13px] font-semibold">{__('Match')}</label><select id={`${prefix}-match`} className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-9" value={group.match} onChange={(event) => onChange({ ...group, match: event.target.value as 'all' | 'any' })}><option value="all">{__('All conditions')}</option><option value="any">{__('Any condition')}</option></select></div>
+    <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor={`${prefix}-match`} className="text-[13px] font-semibold">{__('Match')}</label><select id={`${prefix}-match`} className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={group.match} onChange={(event) => onChange({ ...group, match: event.target.value as 'all' | 'any' })}><option value="all">{__('All conditions')}</option><option value="any">{__('Any condition')}</option></select></div>
     {group.conditions.length === 0 && <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Add a condition. Empty rules do not match any response.')}</p>}
     <div className="mt-3 grid gap-2">{group.conditions.map((condition, index) => <ConditionEditor key={`${prefix}-${index}`} condition={condition} fields={fields} onChange={(next) => onChange({ ...group, conditions: group.conditions.map((entry, entryIndex) => entryIndex === index ? next : entry) })} onRemove={() => onChange({ ...group, conditions: group.conditions.filter((_, entryIndex) => entryIndex !== index) })} />)}</div>
-    <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px] sm:min-h-9" onClick={() => onChange({ ...group, conditions: [...group.conditions, { field_key: fields[0]?.key ?? '', operator: 'equals', value: '' }] })} disabled={!fields.length || group.conditions.length >= 20}>{__('Add condition')}</Button>
+    <Button type="button" size="sm" variant="outline" className="mt-3 min-h-11 rounded-[2px]" onClick={() => onChange({ ...group, conditions: [...group.conditions, { field_key: fields[0]?.key ?? '', operator: 'equals', value: '' }] })} disabled={!fields.length || group.conditions.length >= 20}>{__('Add condition')}</Button>
   </div>;
 }
 
 function ConditionEditor({ condition, fields, onChange, onRemove }: { condition: FormConfirmationCondition; fields: Array<{ key: string; label: string }>; onChange: (condition: FormConfirmationCondition) => void; onRemove: () => void }) {
   const __ = useAdminTranslations();
-  return <div className="grid min-w-0 gap-2 border-b border-[var(--border)] pb-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center">
-    <select aria-label={__('Field')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-9" value={condition.field_key} onChange={(event) => onChange({ ...condition, field_key: event.target.value })}>
+  return <div className="grid min-w-0 grid-cols-2 items-center gap-2 border-b border-[var(--border)] pb-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
+    <select aria-label={__('Field')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={condition.field_key} onChange={(event) => onChange({ ...condition, field_key: event.target.value })}>
       {!fields.some((field) => field.key === condition.field_key) && <option value={condition.field_key}>{condition.field_key}</option>}
       {fields.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
     </select>
-    <select aria-label={__('Operator')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] sm:min-h-9" value={condition.operator} onChange={(event) => onChange(changeConfirmationOperator(condition, event.target.value as FormConfirmationCondition['operator']))}>
+    <select aria-label={__('Operator')} className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={condition.operator} onChange={(event) => onChange(changeConfirmationOperator(condition, event.target.value as FormConfirmationCondition['operator']))}>
       <option value="equals">{__('Equals')}</option><option value="not_equals">{__('Does not equal')}</option><option value="contains">{__('Contains')}</option><option value="is_empty">{__('Is empty')}</option><option value="is_not_empty">{__('Is not empty')}</option>
     </select>
-    {condition.operator !== 'is_empty' && condition.operator !== 'is_not_empty' ? <Input aria-label={__('Value')} className="min-h-11 min-w-0 rounded-[2px] sm:min-h-9" value={condition.value ?? ''} onChange={(event) => onChange({ ...condition, value: event.target.value })} placeholder={__('Value')} /> : <span className="text-xs text-[var(--text-secondary)]">{__('No value required')}</span>}
-    <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)] sm:min-h-9" onClick={onRemove}>{__('Remove')}</Button>
+    {condition.operator !== 'is_empty' && condition.operator !== 'is_not_empty' ? <Input aria-label={__('Value')} className="min-h-11 min-w-0 rounded-[2px]" value={condition.value ?? ''} onChange={(event) => onChange({ ...condition, value: event.target.value })} placeholder={__('Value')} /> : <span className="text-xs text-[var(--text-secondary)]">{__('No value required')}</span>}
+    <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)]" onClick={onRemove}>{__('Remove')}</Button>
   </div>;
 }
 
 function ConfirmationEditor({ prefix, confirmation, onChange }: { prefix: string; confirmation: FormConfirmation; fields: Array<{ key: string; label: string }>; onChange: (confirmation: FormConfirmation) => void }) {
   const __ = useAdminTranslations();
   return <div className={`mt-3 grid min-w-0 gap-3 ${confirmation.type === 'message' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-    <div className="min-w-0"><label htmlFor={`${prefix}-type`} className="text-[13px] font-semibold">{__('Confirmation type')}</label><select id={`${prefix}-type`} className="mt-1 min-h-11 w-full min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[14px] sm:min-h-10" value={confirmation.type} onChange={(event) => { const type = event.target.value as FormConfirmation['type']; onChange(type === 'page' ? { type, message: confirmation.message, page: confirmation.page ?? '/' } : type === 'redirect' ? { type, message: confirmation.message, url: confirmation.url ?? 'https://' } : { type: 'message', message: confirmation.message }); }}><option value="message">{__('Show message')}</option><option value="page">{__('Show page')}</option><option value="redirect">{__('Redirect')}</option></select></div>
-    {confirmation.type === 'page' && <div className="min-w-0"><label htmlFor={`${prefix}-page`} className="text-[13px] font-semibold">{__('Page path')}</label><Input id={`${prefix}-page`} className="mt-1 min-h-11 min-w-0 rounded-[2px] sm:min-h-10" value={confirmation.page ?? ''} onChange={(event) => onChange({ ...confirmation, page: event.target.value })} /></div>}
-    {confirmation.type === 'redirect' && <div className="min-w-0"><label htmlFor={`${prefix}-url`} className="text-[13px] font-semibold">{__('Redirect URL')}</label><Input id={`${prefix}-url`} className="mt-1 min-h-11 min-w-0 rounded-[2px] sm:min-h-10" type="url" value={confirmation.url ?? ''} onChange={(event) => onChange({ ...confirmation, url: event.target.value })} /></div>}
+    <div className="min-w-0"><label htmlFor={`${prefix}-type`} className="text-[13px] font-semibold">{__('Confirmation type')}</label><select id={`${prefix}-type`} className="mt-1 min-h-11 w-full min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[14px]" value={confirmation.type} onChange={(event) => { const type = event.target.value as FormConfirmation['type']; onChange(type === 'page' ? { type, message: confirmation.message, page: confirmation.page ?? '/' } : type === 'redirect' ? { type, message: confirmation.message, url: confirmation.url ?? 'https://' } : { type: 'message', message: confirmation.message }); }}><option value="message">{__('Show message')}</option><option value="page">{__('Show page')}</option><option value="redirect">{__('Redirect')}</option></select></div>
+    {confirmation.type === 'page' && <div className="min-w-0"><label htmlFor={`${prefix}-page`} className="text-[13px] font-semibold">{__('Page path')}</label><Input id={`${prefix}-page`} className="mt-1 min-h-11 min-w-0 rounded-[2px]" value={confirmation.page ?? ''} onChange={(event) => onChange({ ...confirmation, page: event.target.value })} /></div>}
+    {confirmation.type === 'redirect' && <div className="min-w-0"><label htmlFor={`${prefix}-url`} className="text-[13px] font-semibold">{__('Redirect URL')}</label><Input id={`${prefix}-url`} className="mt-1 min-h-11 min-w-0 rounded-[2px]" type="url" value={confirmation.url ?? ''} onChange={(event) => onChange({ ...confirmation, url: event.target.value })} /></div>}
     <div className="min-w-0 sm:col-span-2"><label htmlFor={prefix === 'default' ? 'form-confirmation-message' : `${prefix}-message`} className="text-[13px] font-semibold">{__('Message')}</label><textarea id={prefix === 'default' ? 'form-confirmation-message' : `${prefix}-message`} className="mt-1 min-h-24 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" value={confirmation.message} onChange={(event) => onChange({ ...confirmation, message: event.target.value })} /></div>
   </div>;
 }
@@ -427,7 +471,7 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
         <legend className="mb-2 text-sm font-semibold">{__('Response availability and privacy')}</legend>
         {(['opens_at', 'closes_at'] as const).map((key) => <div key={key} className="min-w-0">
           <adminFormAdapter.Label controlId={`form-settings-${key}`} id={`form-settings-${key}-label`} hidden={false} required={false}>{key === 'opens_at' ? __('Opens at (UTC)') : __('Closes at (UTC)')}</adminFormAdapter.Label>
-          <Input id={`form-settings-${key}`} className={adminFormAdapter.controlClassName} type="datetime-local" step="any" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999" value={draft[key]?.replace(/(?::00)?\.000Z$/u, '').replace(/Z$/u, '') ?? ''} onChange={(event) => {
+          <Input id={`form-settings-${key}`} className={`${adminFormAdapter.controlClassName} min-h-11`} type="datetime-local" step="any" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999" value={draft[key]?.replace(/(?::00)?\.000Z$/u, '').replace(/Z$/u, '') ?? ''} onChange={(event) => {
             const value = event.currentTarget.value;
             if (!value) onChange({ ...draft, [key]: null });
             else if (event.currentTarget.validity.valid) onChange({ ...draft, [key]: new Date(`${value}Z`).toISOString() });
@@ -435,14 +479,14 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
         </div>)}
         <div className="min-w-0">
           <adminFormAdapter.Label controlId="form-settings-response-limit" id="form-settings-response-limit-label" hidden={false} required={false}>{__('Total response limit')}</adminFormAdapter.Label>
-          <Input id="form-settings-response-limit" className={adminFormAdapter.controlClassName} type="number" min="1" max="1000000" step="1" value={draft.response_limit ?? ''} onChange={(event) => {
+          <Input id="form-settings-response-limit" className={`${adminFormAdapter.controlClassName} min-h-11`} type="number" min="1" max="1000000" step="1" value={draft.response_limit ?? ''} onChange={(event) => {
             if (!event.currentTarget.value) onChange({ ...draft, response_limit: null });
             else onChange({ ...draft, response_limit: Number(event.currentTarget.value) });
           }} />
         </div>
         <div className="min-w-0">
           <adminFormAdapter.Label controlId="form-settings-retention-days" id="form-settings-retention-days-label" hidden={false} required={false}>{__('Response retention (days)')}</adminFormAdapter.Label>
-          <Input id="form-settings-retention-days" className={adminFormAdapter.controlClassName} type="number" min="1" max="3650" step="1" value={draft.retention_days ?? ''} onChange={(event) => {
+          <Input id="form-settings-retention-days" className={`${adminFormAdapter.controlClassName} min-h-11`} type="number" min="1" max="3650" step="1" value={draft.retention_days ?? ''} onChange={(event) => {
             if (!event.currentTarget.value) onChange({ ...draft, retention_days: null });
             else onChange({ ...draft, retention_days: Number(event.currentTarget.value) });
           }} />
@@ -496,12 +540,12 @@ function FormPdfSettings({ draft, onPreview, onImport }: { draft: FormDefinition
         </p>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-      <Button type="button" size="sm" className="min-h-11 rounded-[2px] sm:min-h-9" onClick={onPreview}>
+      <Button type="button" size="sm" className="min-h-11 rounded-[2px]" onClick={onPreview}>
         <FileDown size={15} aria-hidden="true" /> {__('Preview and export PDF')}
       </Button>
-        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] sm:min-h-9" onClick={() => downloadFormDefinition(draft)}>{__('Export definition')}</Button>
-        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] sm:min-h-9" onClick={() => setTemplateOpen(true)}>{__('Save as template')}</Button>
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-[2px] border border-[var(--border-strong)] px-3 text-[13px] font-medium hover:bg-[var(--surface-2)] focus-within:ring-2 focus-within:ring-[var(--focus)] sm:min-h-9">{__('Import definition')}<input type="file" accept="application/json,.json" className="sr-only" disabled={importPending} aria-busy={importPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importDefinition(file); event.currentTarget.value = ''; }} /></label>
+        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" onClick={() => downloadFormDefinition(draft)}>{__('Export definition')}</Button>
+        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" onClick={() => setTemplateOpen(true)}>{__('Save as template')}</Button>
+        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-[2px] border border-[var(--border-strong)] px-3 text-[13px] font-medium hover:bg-[var(--surface-2)] focus-within:ring-2 focus-within:ring-[var(--focus)]">{__('Import definition')}<input type="file" accept="application/json,.json" className="sr-only" disabled={importPending} aria-busy={importPending} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importDefinition(file); event.currentTarget.value = ''; }} /></label>
       </div>
       {importError && <p className="mt-2 text-[13px] text-[var(--danger)]" role="alert">{__('Invalid form definition file')}</p>}
       <SaveTemplateDialog open={templateOpen} draft={draft} onOpenChange={setTemplateOpen} />
@@ -531,7 +575,7 @@ function SaveTemplateDialog({ open, draft, onOpenChange }: { open: boolean; draf
         <div><label htmlFor="form-template-description" className="text-[13px] font-semibold">{__('Description')}</label><textarea id="form-template-description" className="mt-1 min-h-20 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[14px]" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></div>
         {error && <p className="text-[13px] text-[var(--danger)]" role="alert">{__('The template could not be saved. Try again.')}</p>}
       </DialogBody>
-      <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Cancel')}</Button><Button type="button" disabled={pending || !name.trim()} onClick={() => void submit()}>{__(pending ? 'Saving…' : 'Save template')}</Button></DialogFooter>
+      <DialogFooter><Button className="min-h-11" type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Cancel')}</Button><Button className="min-h-11" type="button" disabled={pending || !name.trim()} onClick={() => void submit()}>{__(pending ? 'Saving…' : 'Save template')}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }
@@ -548,7 +592,7 @@ function PublishDialog({ open, pending, draft, issues, onOpenChange, onConfirm }
       <DialogContent closeDisabled={pending}>
         <DialogHeader><DialogTitle>{__('Publish {name}?', { name: draft.name })}</DialogTitle><DialogDescription>{__('The form will accept responses wherever it is embedded.')}</DialogDescription></DialogHeader>
         <DialogBody><dl className="grid grid-cols-2 gap-3 text-center"><Summary label="Sections" value={draft.schema.groups.length} /><Summary label="Fields" value={flattenFields(draft.schema.groups as FieldGroupDefinition[]).length} /></dl>{issues.length > 0 && <div className="mt-4 border border-[var(--warning-border)] bg-[var(--warning-surface)] p-3 text-sm text-[var(--warning)]" role="alert"><p className="font-semibold">{__('Resolve these field issues before publishing.')}</p><ul className="mt-2 list-disc pl-5">{issues.map((issue, index) => <li key={`${issue.field_key ?? 'schema'}-${index}`}>{issue.field_key ? `${issue.field_key}: ` : ''}{issue.code}</li>)}</ul></div>}</DialogBody>
-        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Keep editing')}</Button><Button type="button" disabled={pending || issues.length > 0} onClick={onConfirm}>{__(pending ? 'Publishing…' : 'Publish form')}</Button></DialogFooter>
+        <DialogFooter><Button className="min-h-11" type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Keep editing')}</Button><Button className="min-h-11" type="button" disabled={pending || issues.length > 0} onClick={onConfirm}>{__(pending ? 'Publishing…' : 'Publish form')}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -559,17 +603,17 @@ function Summary({ label, value }: { label: string; value: React.ReactNode }) {
   return <div className="min-w-0 border border-[var(--border)] bg-[var(--surface-2)] p-3"><dt className="text-xs text-[var(--text-secondary)]">{__(label)}</dt><dd className="mt-1 truncate text-sm font-semibold text-[var(--text-primary)]">{value}</dd></div>;
 }
 
-function SaveStateIcon({ error, saved, dirty, saving, blocked, hasPublishIssues, onReload }: { error: Error | null; saved: boolean; dirty: boolean; saving: boolean; blocked: boolean; hasPublishIssues: boolean; onReload: () => void }) {
+function SaveStateIcon({ error, saved, dirty, saving, blocked, hasPublishIssues, onReload, reloading = false }: { error: Error | null; saved: boolean; dirty: boolean; saving: boolean; blocked: boolean; hasPublishIssues: boolean; onReload: () => void; reloading?: boolean }) {
   const __ = useAdminTranslations();
   const state = saveState(error, saved, dirty, saving, blocked, hasPublishIssues);
   const Icon = state.icon;
   const conflict = error instanceof FormApiError && error.status === 409;
   return conflict ? (
-    <button type="button" className={`inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-xs font-medium sm:min-h-8 ${state.className}`} role="alert" aria-label={__('Reload server version')} title={__(state.message)} onClick={onReload}>
-      <Icon className="h-4 w-4" aria-hidden="true" /> {__('Reload')}
+    <button type="button" className={`inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-xs font-medium ${state.className}`} aria-label={__('Reload server version')} title={__(state.message)} disabled={reloading} onClick={onReload}>
+      <Icon className="h-4 w-4" aria-hidden="true" /> {__(reloading ? 'Reloading…' : 'Reload')}
     </button>
   ) : (
-    <span className={`grid min-h-11 min-w-11 shrink-0 place-items-center sm:min-h-8 sm:min-w-8 ${state.className}`} role={error ? 'alert' : 'status'} aria-label={__(state.message)} title={__(state.message)}>
+    <span className={`grid min-h-11 min-w-11 shrink-0 place-items-center ${state.className}`} role={error ? 'alert' : 'status'} aria-label={__(state.message)} title={__(state.message)}>
       <Icon className={`h-4 w-4 ${saving ? 'animate-spin' : ''}`} aria-hidden="true" />
     </span>
   );

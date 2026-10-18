@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { SiteArchiveBases, SiteBehaviorSettings, SitePermalinkSettings, SitePresentation, UpdateNetworkSettingsInput, UpdateSiteBehaviorSettings, UpdateSitePermalinkSettingsInput, UpdateSitePresentation, UpdateSiteSettingsInput } from '@platform/api-client';
 import { normalizeDesignSystem } from './design-system.ts';
 import { BLOCK_CLIENT_ID_PATTERN, MAX_SITE_WIDGET_PLACEMENTS, SITE_WIDGET_PLACEMENT_ID_PATTERN } from '@platform/extensions';
+import { emptyThemeLayout, parseThemeLayout, THEME_WIDGET_AREA_ID_PATTERN } from '@platform/extensions/theme-layout';
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
 const LANGUAGE_PATH_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
@@ -103,6 +104,7 @@ export function normalizePresentation(input: UpdateSitePresentation): UpdateSite
     privacy_policy_post_id: privacyPolicyPostID,
     navigation_items: normalizePlacements(input.navigation_items, 'item_key', 200),
     widgets: normalizeWidgetPlacements(input.widgets),
+    ...(input.theme_layout === undefined ? {} : { theme_layout: normalizeThemeLayout(input.theme_layout) }),
     revision: input.revision,
   };
 }
@@ -114,7 +116,7 @@ function normalizeWidgetPlacements(items: UpdateSitePresentation['widgets']): Up
   return items.map((item) => {
     if (!item || typeof item.placement_id !== 'string' || !SITE_WIDGET_PLACEMENT_ID_PATTERN.test(item.placement_id)
       || identities.has(item.placement_id) || typeof item.widget_key !== 'string' || item.widget_key.length > 160 || !PRESENTATION_KEY_PATTERN.test(item.widget_key)
-      || typeof item.sidebar_id !== 'string' || item.sidebar_id.length > 100 || !LOCATION_ID_PATTERN.test(item.sidebar_id)
+      || typeof item.sidebar_id !== 'string' || item.sidebar_id.length > 100 || !THEME_WIDGET_AREA_ID_PATTERN.test(item.sidebar_id)
       || !Number.isInteger(item.position) || item.position < 0 || item.position >= MAX_SITE_WIDGET_PLACEMENTS
       || typeof item.visible !== 'boolean' || positions.has(`${item.sidebar_id}\0${item.position}`)) throw new InvalidSettingsError('The widgets are invalid.');
     const sourcePostId = nullablePositiveID(item.source_post_id, 'widget source');
@@ -143,7 +145,12 @@ function normalizePlacements<T extends { position: number; visible: boolean }>(i
   }).sort((left, right) => left.position - right.position || String((left as T & Record<typeof keyField, unknown>)[keyField]).localeCompare(String((right as T & Record<typeof keyField, unknown>)[keyField])));
 }
 
-export function presentationRevision(value: Pick<SitePresentation, 'homepage_mode' | 'homepage_post_id' | 'cover_asset_id' | 'posts_post_id' | 'privacy_policy_post_id' | 'archive_bases' | 'navigation_items' | 'widgets'>): string {
+function normalizeThemeLayout(value: unknown) {
+  try { return parseThemeLayout(value); }
+  catch (error) { throw new InvalidSettingsError('The Theme layout is invalid.', { cause: error }); }
+}
+
+export function presentationRevision(value: Pick<SitePresentation, 'homepage_mode' | 'homepage_post_id' | 'cover_asset_id' | 'posts_post_id' | 'privacy_policy_post_id' | 'archive_bases' | 'navigation_items' | 'widgets' | 'theme_layout'>): string {
   return createHash('sha256').update(JSON.stringify({
     homepage_mode: value.homepage_mode,
     homepage_post_id: value.homepage_post_id,
@@ -153,6 +160,7 @@ export function presentationRevision(value: Pick<SitePresentation, 'homepage_mod
     archive_bases: value.archive_bases,
     navigation_items: value.navigation_items,
     widgets: value.widgets,
+    theme_layout: value.theme_layout ?? emptyThemeLayout(),
   })).digest('base64url');
 }
 

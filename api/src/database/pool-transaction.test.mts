@@ -48,6 +48,23 @@ test('transaction commit and read-only behavior keep existing context and releas
   });
 });
 
+test('owning snapshots select repeatable read before scoped SQL and reject invalid isolation before acquisition', async () => {
+  await fixture(async (events, releases) => {
+    assert.equal(await withReadOnlyTransaction({ networkId: '7', siteId: '9', isolation: 'repeatable-read' }, async () => 'snapshot'), 'snapshot');
+    assert.deepEqual(events, ['CONNECT', 'BEGIN ISOLATION LEVEL REPEATABLE READ', 'SET TRANSACTION READ ONLY', 'CONTEXT', 'COMMIT']);
+    assert.deepEqual(releases, [false]);
+  });
+  await fixture(async (events, releases) => {
+    await assert.rejects(withTransaction({ isolation: 'repeatable-read; COMMIT' } as unknown as Parameters<typeof withTransaction>[0], async () => 'unsafe'), /isolation/u);
+    assert.deepEqual(events, []); assert.deepEqual(releases, []);
+  });
+  await fixture(async (events, releases) => {
+    await assert.rejects(withTransaction({ isolation: 'repeatable-read' }, async () => { throw new Error('snapshot unavailable'); }), /snapshot unavailable/u);
+    assert.deepEqual(events, ['CONNECT', 'BEGIN ISOLATION LEVEL REPEATABLE READ', 'CONTEXT', 'ROLLBACK']);
+    assert.deepEqual(releases, [false]);
+  });
+});
+
 test('checked-out connection failure keeps callback ownership until settlement and permits a fresh transaction', async () => {
   let acquired: EventEmitter | undefined;
   const error = new Error('protected_connection_failure');

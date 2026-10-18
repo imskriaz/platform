@@ -8,9 +8,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./transport": "./src/transport.ts",
+    "./block-tree": "./src/block-tree.ts",
     "./validation": "./src/contract-validation.ts",
     "./mobile": "./src/mobile.ts",
     "./post-creation-command": "./src/post-creation-command.ts",
+    "./post-field-values": "./src/post-field-values.ts",
     "./form-draft-policy": "./src/form-draft-policy.ts",
     "./form-attachment-policy": "./src/form-attachment-policy.ts",
     "./form-creation-command": "./src/form-creation-command.ts",

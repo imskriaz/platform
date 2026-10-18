@@ -27,6 +27,7 @@ export function pendingPostCreation(scope: string, storage: CommandStorage): Cre
     || typeof (input as CreatePostInput).post_type !== 'string'
     || typeof (input as CreatePostInput).body_markdown !== 'string'
     || typeof (input as CreatePostInput).locale !== 'string'
+    || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test((input as CreatePostInput).locale)
     || typeof (input as CreatePostInput).title !== 'string'
     || typeof (input as CreatePostInput).slug !== 'string'
     || !['public', 'private'].includes((input as CreatePostInput).visibility)

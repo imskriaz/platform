@@ -13,10 +13,10 @@ import type {
 } from './types';
 
 export const memberTypeAdminService: MemberTypeAdminService = {
-  async list(scope, request) {
+  async list(scope, request, signal) {
     const values = scope === 'platform'
-      ? await apiRequest<MemberTypeDefinition[]>('/api/v1/admin/platform/member-types')
-      : await apiRequest<EffectiveMemberType[]>('/api/v1/admin/network/member-types');
+      ? await apiRequest<MemberTypeDefinition[]>('/api/v1/admin/platform/member-types', { signal })
+      : await apiRequest<EffectiveMemberType[]>('/api/v1/admin/network/member-types', { signal });
     const normalized = values.map((value) => memberType(value, scope));
     const search = request.search.trim().toLowerCase();
     const filtered = normalized.filter((value) => (

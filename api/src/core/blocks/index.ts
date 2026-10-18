@@ -2,5 +2,11 @@ export { compileBlocks, createBlockRegistry, registerCoreBlocks } from './regist
 export { normalizeBlockTree } from './validation.ts';
 export { DefaultBlockService } from './service.ts';
 export { PostgresBlockRepository } from './repository.ts';
+export { DefaultBlockPatternService } from './patterns-service.ts';
+export { DefaultBlockNoteService } from './notes-service.ts';
+export { PostgresBlockPatternRepository } from './patterns-repository.ts';
+export { PostgresBlockNoteRepository } from './notes-repository.ts';
+export * from './patterns-types.ts';
+export * from './notes-types.ts';
 export * from './errors.ts';
 export type * from './types.ts';

@@ -426,6 +426,10 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 100, default: 50}
         - {$ref: '#/components/parameters/Offset'}
+        - name: post_id
+          in: query
+          description: Exact visible published content ID for plain permalinks. Mutually exclusive with archive filters.
+          schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}
         - name: locale
           in: query
           description: Preferred content locale; falls back to the Site default when unavailable.
@@ -1794,6 +1798,29 @@ paths:
         '204': {description: Autosave removed.}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+  /admin/posts/{postId}/blocks/preview:
+    parameters: [{"$ref":"#/components/parameters/PostId"}]
+    post: {"operationId":"previewAdminPostBlocks","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReplaceBlocks"}}}},"responses":{"200":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockPreview"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /admin/posts/{postId}/block-patterns:
+    parameters: [{"$ref":"#/components/parameters/PostId"}]
+    get: {"operationId":"listAdminBlockPatterns","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"responses":{"200":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockPatternPage"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}},"parameters":[{"name":"locale","in":"query","required":true,"schema":{"type":"string","minLength":2,"maxLength":35,"pattern":"^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100,"default":20}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":10000,"default":0}}]}
+    post: {"operationId":"createAdminBlockPattern","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateBlockPatternInput"}}}},"responses":{"201":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockPattern"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /admin/posts/{postId}/block-patterns/{patternId}:
+    parameters: [{"$ref":"#/components/parameters/PostId"},{"name":"patternId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    get: {"operationId":"getAdminBlockPattern","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"responses":{"200":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockPattern"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    put: {"operationId":"updateAdminBlockPattern","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/UpdateBlockPatternInput"}}}},"responses":{"200":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockPattern"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    delete: {"operationId":"deleteAdminBlockPattern","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"responses":{"204":{"description":"Authoring resource removed."},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}},"parameters":[{"name":"revision","in":"query","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"}}]}
+  /admin/posts/{postId}/block-patterns/{patternId}/publish:
+    parameters: [{"$ref":"#/components/parameters/PostId"},{"name":"patternId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    post: {"operationId":"publishAdminBlockPattern","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockAuthoringRevisionInput"}}}},"responses":{"200":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockPattern"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /admin/posts/{postId}/block-notes:
+    parameters: [{"$ref":"#/components/parameters/PostId"}]
+    get: {"operationId":"listAdminBlockNotes","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"responses":{"200":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockAuthoringNotePage"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}},"parameters":[{"name":"client_id","in":"query","required":false,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_-]{1,100}$"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"offset","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":10000,"default":0}}]}
+    post: {"operationId":"createAdminBlockNote","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateBlockNoteInput"}}}},"responses":{"201":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockAuthoringNote"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+  /admin/posts/{postId}/block-notes/{noteId}:
+    parameters: [{"$ref":"#/components/parameters/PostId"},{"name":"noteId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    put: {"operationId":"updateAdminBlockNote","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/UpdateBlockNoteInput"}}}},"responses":{"200":{"description":"Authorized current authoring resource.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BlockAuthoringNote"}}}},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}}}
+    delete: {"operationId":"deleteAdminBlockNote","security":[{"sessionCookie":[]},{"bearerAuth":[]}],"responses":{"204":{"description":"Authoring resource removed."},"400":{"$ref":"#/components/responses/Error"},"401":{"$ref":"#/components/responses/Error"},"403":{"$ref":"#/components/responses/Error"},"404":{"$ref":"#/components/responses/Error"},"409":{"$ref":"#/components/responses/Error"},"503":{"$ref":"#/components/responses/Error"}},"parameters":[{"name":"revision","in":"query","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"}}]}
   /admin/posts/{postId}/blocks:
     parameters:
       - name: postId
@@ -4653,9 +4680,9 @@ components:
       type: object
       required: [network_id, network_name, site_id, site_name, site_icon_url, url, route_url, address_type, scope, status, theme_key, primary_locale, browser_locale_fallback, search_engine_visibility, design_system]
       properties:
-        network_id: {type: string}
+        network_id: {$ref: '#/components/schemas/Id'}
         network_name: {type: string}
-        site_id: {type: string}
+        site_id: {$ref: '#/components/schemas/Id'}
         site_name: {type: string}
         site_icon_url: {type: [string, 'null']}
         user_id: {type: string}
@@ -5739,10 +5766,14 @@ components:
     FormSubmissionAnswer:
       type: object
       additionalProperties: false
-      required: [field_key, occurrence_path, value_kind, value]
+      required: [field_key, field_label, occurrence_path, value_kind, value]
       properties:
         attachment: {$ref: '#/components/schemas/FormAttachment'}
         field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        field_label:
+          type: string
+          maxLength: 160
+          description: Current or last retained authored field label. Empty legacy labels use the stable field key for display.
         occurrence_path:
           type: array
           maxItems: 4
@@ -5931,7 +5962,7 @@ components:
                 properties:
                   key: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$', maxLength: 160}
                   label: {type: string, minLength: 1, maxLength: 160}
-                  sidebar_id: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$', maxLength: 100}
+                  sidebar_id: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*$', maxLength: 100}
     BlockEditorSchema:
       type: object
       additionalProperties: false
@@ -5950,13 +5981,200 @@ components:
     Block:
       type: object
       additionalProperties: false
-      required: [client_id, block_type, parent_client_id, sort_order, content]
+      required: [client_id, block_type, parent_client_id, sort_order, content, metadata]
       properties:
         client_id: {type: string, pattern: '^[a-zA-Z0-9_-]{1,100}$'}
         block_type: {type: string, pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$'}
         parent_client_id: {type: [string, 'null'], pattern: '^[a-zA-Z0-9_-]{1,100}$'}
         sort_order: {type: integer, minimum: 0, maximum: 500}
         content: {$ref: '#/components/schemas/BlockContent'}
+        metadata: {$ref: '#/components/schemas/BlockMetadata'}
+    BlockMetadata:
+      type: object
+      additionalProperties: false
+      maxProperties: 4
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: '^(?![\s\S]*[\u0000-\u001f\u007f\ud800-\udfff])\S(?:[\s\S]*\S)?$'
+        lock:
+          type: object
+          additionalProperties: false
+          required: [move, remove]
+          properties:
+            move: {type: boolean}
+            remove: {type: boolean}
+        visibility:
+          type: object
+          additionalProperties: false
+          required: [mobile, tablet, desktop]
+          properties:
+            mobile: {type: boolean}
+            tablet: {type: boolean}
+            desktop: {type: boolean}
+        style: {$ref: '#/components/schemas/BlockStyle'}
+    BlockStyleValues:
+      type: object
+      additionalProperties: false
+      maxProperties: 10
+      properties:
+        align: {type: string, enum: [start, center, end, wide, full]}
+        padding: {type: string, enum: [none, component, section, gutter, card]}
+        margin: {type: string, enum: [none, component, section, gutter, card]}
+        gap: {type: string, enum: [none, component, section, gutter, card]}
+        typography: {type: string, enum: [body, heading, mono]}
+        color: {type: string, enum: [text, muted, primary, secondary, accent]}
+        background: {type: string, enum: [none, background, surface, primary, secondary, accent]}
+        border: {type: string, enum: [none, standard]}
+        radius: {type: string, enum: [none, control, card]}
+        shadow: {type: string, enum: [none, card]}
+    BlockStyle:
+      type: object
+      additionalProperties: false
+      maxProperties: 11
+      properties:
+        align: {type: string, enum: [start, center, end, wide, full]}
+        padding: {type: string, enum: [none, component, section, gutter, card]}
+        margin: {type: string, enum: [none, component, section, gutter, card]}
+        gap: {type: string, enum: [none, component, section, gutter, card]}
+        typography: {type: string, enum: [body, heading, mono]}
+        color: {type: string, enum: [text, muted, primary, secondary, accent]}
+        background: {type: string, enum: [none, background, surface, primary, secondary, accent]}
+        border: {type: string, enum: [none, standard]}
+        radius: {type: string, enum: [none, control, card]}
+        shadow: {type: string, enum: [none, card]}
+        responsive:
+          type: object
+          additionalProperties: false
+          maxProperties: 3
+          properties:
+            mobile: {$ref: '#/components/schemas/BlockStyleValues'}
+            tablet: {$ref: '#/components/schemas/BlockStyleValues'}
+            desktop: {$ref: '#/components/schemas/BlockStyleValues'}
+    BlockPreview:
+      type: object
+      additionalProperties: false
+      required: [post_id, revision, source_revision, visible_client_ids, unavailable_client_ids, rendered_blocks]
+      properties:
+        post_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        source_revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        visible_client_ids: {type: array, maxItems: 500, uniqueItems: true, items: {type: string, pattern: '^[a-zA-Z0-9_-]{1,100}$'}}
+        unavailable_client_ids: {type: array, maxItems: 500, uniqueItems: true, items: {type: string, pattern: '^[a-zA-Z0-9_-]{1,100}$'}}
+        rendered_blocks: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Block'}}
+    BlockPattern:
+      type: object
+      additionalProperties: false
+      required: [id, translation_group_id, locale, name, description, mode, revision, published_revision, blocks, published_blocks, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        translation_group_id: {type: string, format: uuid}
+        locale: {type: string, minLength: 2, maxLength: 6, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 500}
+        mode: {type: string, enum: [copied, synced]}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        published_revision: {type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{43}$'}
+        blocks: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/Block'}}
+        published_blocks:
+          anyOf:
+            - {type: 'null'}
+            - {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/Block'}}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    BlockPatternPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/BlockPatternSummary'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    BlockPatternSummary:
+      type: object
+      additionalProperties: false
+      required: [id, translation_group_id, locale, name, description, mode, revision, published_revision, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        translation_group_id: {type: string, format: uuid}
+        locale: {type: string, minLength: 2, maxLength: 6, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 500}
+        mode: {type: string, enum: [copied, synced]}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        published_revision: {type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{43}$'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    CreateBlockPatternInput:
+      type: object
+      additionalProperties: false
+      required: [command_key, translation_group_id, locale, name, description, mode, blocks]
+      properties:
+        command_key: {type: string, format: uuid, pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
+        translation_group_id: {type: [string, 'null'], format: uuid}
+        locale: {type: string, minLength: 2, maxLength: 6, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 500}
+        mode: {type: string, enum: [copied, synced]}
+        blocks: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/Block'}}
+    UpdateBlockPatternInput:
+      type: object
+      additionalProperties: false
+      required: [revision, locale, name, description, mode, blocks]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        locale: {type: string, minLength: 2, maxLength: 6, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 500}
+        mode: {type: string, enum: [copied, synced]}
+        blocks: {type: array, minItems: 1, maxItems: 500, items: {$ref: '#/components/schemas/Block'}}
+    BlockAuthoringRevisionInput:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    BlockAuthoringNote:
+      type: object
+      additionalProperties: false
+      required: [id, post_id, client_id, author_user_id, author_display_name, body, reply_to, resolved, revision, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        post_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        client_id: {type: string, pattern: '^[a-zA-Z0-9_-]{1,100}$'}
+        author_user_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        author_display_name: {type: string, maxLength: 160}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        reply_to: {type: [string, 'null'], format: uuid}
+        resolved: {type: boolean}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    BlockAuthoringNotePage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/BlockAuthoringNote'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    CreateBlockNoteInput:
+      type: object
+      additionalProperties: false
+      required: [command_key, client_id, body, reply_to]
+      properties:
+        command_key: {type: string, format: uuid, pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
+        client_id: {type: string, pattern: '^[a-zA-Z0-9_-]{1,100}$'}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        reply_to: {type: [string, 'null'], format: uuid}
+    UpdateBlockNoteInput:
+      type: object
+      additionalProperties: false
+      required: [revision, body, resolved]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        resolved: {type: boolean}
     BlockContent:
       type: object
       additionalProperties: true
@@ -5972,7 +6190,9 @@ components:
       required: [match, rules, visible]
       properties:
         match: {type: string, enum: [all, any]}
-        visible: {type: boolean}
+        visible:
+          type: boolean
+          description: Visibility when the group matches. The first group's inverse is the default; later matching groups override it.
         rules:
           type: array
           minItems: 1
@@ -6117,10 +6337,14 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     PublishedPost:
       type: object
-      required: [id, post_type, source_site_id, locale, permalink_path, title, slug, body_markdown, category_term_ids, tag_term_ids, status, visibility, published_at, created_at, updated_at]
+      required: [id, post_type, template_key, comments_enabled, source_site_id, locale, permalink_path, title, slug, body_markdown, category_term_ids, tag_term_ids, status, visibility, published_at, created_at, updated_at]
       properties:
         id: {type: string}
         post_type: {$ref: '#/components/schemas/PostTypeKey'}
+        template_key: {$ref: '#/components/schemas/PostTemplateKey'}
+        comments_enabled:
+          type: boolean
+          description: Whether the effective Site post-type definition supports comments. Comment reads and writes retain their own visibility and authorization checks.
         source_site_id: {type: string, pattern: '^[1-9][0-9]*$'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         permalink_path: {type: string, maxLength: 500, pattern: '^/[^ #]*$'}
@@ -6459,6 +6683,7 @@ components:
       additionalProperties: false
       required: [revision, locale, parent_post_id, menu_order, translation_post_id, title, slug, body_markdown, expected_category_term_ids, expected_tag_term_ids, category_term_ids, tag_term_ids, distribution_site_ids, status, visibility, published_at]
       properties:
+        blocks: {$ref: '#/components/schemas/ReplaceBlocks'}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
@@ -7412,25 +7637,28 @@ components:
       properties:
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         path_segment: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', minLength: 1, maxLength: 40}
+    SiteColor:
+      type: string
+      pattern: '^#[0-9A-Fa-f]{6}$'
     SiteDesignSystem:
       type: object
       additionalProperties: false
       required: [logo_asset_id, primary_color, secondary_color, accent_color, background_color, surface_color, text_color, muted_text_color, border_color, link_color, focus_color, success_color, warning_color, danger_color, body_font, heading_font, base_font_size, heading_scale, body_line_height, heading_weight, letter_spacing, spacing_scale, page_gutter, section_gap, component_gap, card_padding, content_width, wide_content_width, header_height, navigation_width, control_radius, card_radius, border_width, shadow_preset, control_height, button_size, icon_size, input_density, focus_ring_width, card_treatment, navigation_treatment, field_treatment, button_treatment, motion_preset, transition_duration]
       properties:
         logo_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
-        primary_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        secondary_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        accent_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        background_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        surface_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        text_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        muted_text_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        border_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        link_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        focus_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        success_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        warning_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
-        danger_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        primary_color: {$ref: '#/components/schemas/SiteColor'}
+        secondary_color: {$ref: '#/components/schemas/SiteColor'}
+        accent_color: {$ref: '#/components/schemas/SiteColor'}
+        background_color: {$ref: '#/components/schemas/SiteColor'}
+        surface_color: {$ref: '#/components/schemas/SiteColor'}
+        text_color: {$ref: '#/components/schemas/SiteColor'}
+        muted_text_color: {$ref: '#/components/schemas/SiteColor'}
+        border_color: {$ref: '#/components/schemas/SiteColor'}
+        link_color: {$ref: '#/components/schemas/SiteColor'}
+        focus_color: {$ref: '#/components/schemas/SiteColor'}
+        success_color: {$ref: '#/components/schemas/SiteColor'}
+        warning_color: {$ref: '#/components/schemas/SiteColor'}
+        danger_color: {$ref: '#/components/schemas/SiteColor'}
         body_font: {type: string, enum: [system, sans, serif, mono]}
         heading_font: {type: string, enum: [system, sans, serif, mono]}
         base_font_size: {type: integer, minimum: 14, maximum: 20}
@@ -7533,7 +7761,7 @@ components:
       properties:
         placement_id: {type: string, format: uuid, minLength: 36, maxLength: 36, pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'}
         widget_key: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$', maxLength: 160}
-        sidebar_id: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$', maxLength: 100}
+        sidebar_id: {type: string, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*$', maxLength: 100}
         position: {type: integer, minimum: 0, maximum: 99}
         visible: {type: boolean}
         source_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
@@ -7541,17 +7769,46 @@ components:
     SiteHomepagePost:
       type: object
       additionalProperties: false
-      required: [id, title, slug, body_markdown]
+      required: [id, title, slug, body_markdown, template_key]
       properties:
         id: {type: string, pattern: '^[1-9][0-9]*$'}
         title: {type: string, maxLength: 500}
         slug: {type: string, maxLength: 200}
         body_markdown: {type: string, maxLength: 32768}
+        template_key: {$ref: '#/components/schemas/PostTemplateKey'}
+    SiteThemeLayoutPart:
+      type: object
+      additionalProperties: false
+      required: [slot, template_key]
+      properties:
+        slot: {type: string, enum: [header, footer, navigation]}
+        template_key: {type: string, pattern: '^(header|footer|navigation)\.[a-z][a-z0-9-]{0,47}$', maxLength: 64}
+    SiteThemeResponsiveLayout:
+      type: object
+      additionalProperties: false
+      required: [viewport, page_gutter, header_height, content_width, navigation_width]
+      properties:
+        viewport: {type: string, enum: [mobile, tablet, desktop]}
+        page_gutter: {type: [integer, 'null'], minimum: 12, maximum: 64}
+        header_height: {type: [integer, 'null'], minimum: 40, maximum: 120}
+        content_width: {type: [integer, 'null'], minimum: 640, maximum: 1600}
+        navigation_width: {type: [integer, 'null'], minimum: 180, maximum: 420}
+    SiteThemeLayout:
+      type: object
+      additionalProperties: false
+      required: [version, theme_key, theme_version, parts, responsive]
+      properties:
+        version: {type: integer, const: 1}
+        theme_key: {type: [string, 'null'], pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 64}
+        theme_version: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$', maxLength: 50}
+        parts: {type: array, maxItems: 3, items: {$ref: '#/components/schemas/SiteThemeLayoutPart'}}
+        responsive: {type: array, maxItems: 3, items: {$ref: '#/components/schemas/SiteThemeResponsiveLayout'}}
     SitePresentation:
       type: object
       additionalProperties: false
-      required: [homepage_mode, homepage_post_id, homepage_post, cover_asset_id, cover_url, posts_post_id, posts_post, privacy_policy_post_id, privacy_policy_post, posts_per_page, archive_bases, navigation_items, widgets, active_plugin_keys, revision]
+      required: [tagline, homepage_mode, homepage_post_id, homepage_post, cover_asset_id, cover_url, posts_post_id, posts_post, privacy_policy_post_id, privacy_policy_post, posts_per_page, archive_bases, navigation_items, widgets, active_plugin_keys, revision]
       properties:
+        tagline: {type: string, maxLength: 240, description: Saved Site tagline from the owning Site settings.}
         homepage_mode: {type: string, enum: [latest_posts, page]}
         homepage_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         homepage_post: {oneOf: [{$ref: '#/components/schemas/SiteHomepagePost'}, {type: 'null'}]}
@@ -7565,6 +7822,7 @@ components:
         archive_bases: {$ref: '#/components/schemas/SiteArchiveBases'}
         navigation_items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/SiteNavigationPlacement'}}
         widgets: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteWidgetPlacement'}}
+        theme_layout: {$ref: '#/components/schemas/SiteThemeLayout'}
         active_plugin_keys:
           type: array
           maxItems: 100
@@ -7592,10 +7850,11 @@ components:
         privacy_policy_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         navigation_items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/SiteNavigationPlacement'}}
         widgets: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteWidgetPlacement'}}
+        theme_layout: {$ref: '#/components/schemas/SiteThemeLayout'}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url, browser_locale_fallback, design_system, design_system_overrides, design_system_sources, design_system_is_network_default, presentation, behavior]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url, browser_locale_fallback, design_system, design_system_defaults, design_system_overrides, design_system_sources, design_system_is_network_default, presentation, behavior]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
@@ -7610,6 +7869,9 @@ components:
         icon_url: {type: [string, 'null']}
         browser_locale_fallback: {type: boolean, description: Prefer the browser language for public content and UI when that language is active; otherwise use the Site default.}
         design_system: {$ref: '#/components/schemas/SiteDesignSystem'}
+        design_system_defaults:
+          allOf: [{$ref: '#/components/schemas/SiteDesignSystem'}]
+          description: Canonical inherited Site style before local overrides; primary Sites expose factory tokens with the Site icon as the cleared-logo fallback.
         design_system_overrides: {$ref: '#/components/schemas/SiteDesignSystemInput'}
         design_system_sources: {$ref: '#/components/schemas/SiteDesignSystemSources'}
         design_system_is_network_default: {type: boolean}

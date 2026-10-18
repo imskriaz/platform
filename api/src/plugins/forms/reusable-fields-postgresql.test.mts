@@ -116,6 +116,19 @@ test('PostgreSQL reusable month and searchable choices persist through schema, d
     await assert.rejects(repo.getReceipt(tenant, foreign, saved.id, key, permit), FormSubmissionNotFoundError);
     await assert.rejects(repo.getReceipt(wrongTenant, wrongRequest, saved.id, key, permit), FormSubmissionNotFoundError);
     assert.deepEqual(await counts(), accepted);
+    assert.deepEqual((await repo.getSubmission(tenant, admin, saved.id, key)).answers.map(({ field_key, field_label }) => ({ field_key, field_label })), [
+      { field_key: 'started', field_label: 'Started edited' }, { field_key: 'topics', field_label: 'Topics edited' },
+    ]);
+    const renamed = await repo.replace(tenant, admin, saved.id, { ...edited, schema: { ...edited.schema,
+      groups: edited.schema.groups.map((group) => ({ ...group, fields: group.fields.map((field) => ({ ...field, general: { ...field.general, label: `${field.general.label} renamed` } })) })),
+    } });
+    const retained = await repo.getSubmission(tenant, admin, saved.id, key);
+    assert.equal(retained.answers[0]!.field_label, 'Started edited renamed', 'Entry labels follow the canonical field, without claiming a submission-time snapshot.');
+    await repo.replace(tenant, admin, saved.id, { ...renamed, schema: { ...renamed.schema,
+      groups: renamed.schema.groups.map((group) => ({ ...group, fields: group.fields.filter((field) => field.key !== 'started') })),
+    } });
+    assert.deepEqual((await repo.getSubmission(tenant, admin, saved.id, key)).answers, retained.answers, 'Retiring a field retains its last label and stored answer.');
+    await assert.rejects(repo.getSubmission(wrongTenant, wrongRequest, saved.id, key), FormNotFoundError);
   } finally { await client.query('ROLLBACK').catch(() => undefined); await fixture.close(); }
 });
 

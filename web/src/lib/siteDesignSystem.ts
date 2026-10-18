@@ -1,5 +1,6 @@
 import type { SiteDesignSystem } from '@platform/api-client';
 import type { CSSProperties } from 'react';
+import { parseThemeLayout, THEME_RESPONSIVE_FIELDS, type ThemeLayout } from '@platform/extensions/theme-layout';
 
 type SiteStyle = CSSProperties & Record<`--${string}`, string | number>;
 
@@ -22,7 +23,7 @@ const INPUT_PADDING = { compact: '0.625rem', comfortable: '0.75rem', spacious: '
 
 export function siteDesignSystemStyle(value: SiteDesignSystem | undefined): SiteStyle | undefined {
   if (!value) return undefined;
-  return {
+  const style: SiteStyle = {
     '--appearance-primary': value.primary_color,
     '--appearance-secondary': value.secondary_color,
     '--appearance-accent': value.accent_color,
@@ -83,17 +84,17 @@ export function siteDesignSystemStyle(value: SiteDesignSystem | undefined): Site
     '--site-heading-weight': value.heading_weight,
     '--site-letter-spacing': `${value.letter_spacing}em`,
     '--site-spacing-scale': value.spacing_scale,
-    '--site-page-gutter': `${value.page_gutter}px`,
+    '--site-page-gutter': `var(--site-responsive-page-gutter, ${value.page_gutter}px)`,
     '--site-section-gap': `${value.section_gap}px`,
     '--site-component-gap': `${value.component_gap}px`,
     '--site-card-padding': `${value.card_padding}px`,
-    '--site-content-width': `${value.content_width}px`,
+    '--site-content-width': `var(--site-responsive-content-width, ${value.content_width}px)`,
     '--site-wide-width': `${value.wide_content_width}px`,
-    '--site-header-height': `${value.header_height}px`,
-    '--site-navigation-width': `${value.navigation_width}px`,
-    '--site-menu-width': `calc(${value.navigation_width}px * 1.25)`,
-    '--site-search-width': `calc(${value.navigation_width}px * 1.5)`,
-    '--site-form-width': `calc(${value.navigation_width}px * 2)`,
+    '--site-header-height': `var(--site-responsive-header-height, ${value.header_height}px)`,
+    '--site-navigation-width': `var(--site-responsive-navigation-width, ${value.navigation_width}px)`,
+    '--site-menu-width': 'calc(var(--site-navigation-width) * 1.25)',
+    '--site-search-width': 'calc(var(--site-navigation-width) * 1.5)',
+    '--site-form-width': 'calc(var(--site-navigation-width) * 2)',
     '--site-control-radius': `${value.control_radius}px`,
     '--site-card-radius': `${value.card_radius}px`,
     '--site-border-width': `${value.border_width}px`,
@@ -122,4 +123,16 @@ export function siteDesignSystemStyle(value: SiteDesignSystem | undefined): Site
     color: 'var(--site-text)',
     backgroundColor: 'var(--site-background)',
   };
+  return { ...style, ...Object.fromEntries(Object.entries(style)
+    .filter(([key]) => key.startsWith('--site-'))
+    .map(([key, value]) => [`--platform${key.slice(1)}`, value])) };
+}
+
+export function themeResponsiveStyle(layout: ThemeLayout | undefined, themeKey?: string | null, version?: string): SiteStyle | undefined {
+  if (!layout || !themeKey || layout.theme_key !== themeKey || layout.theme_version !== version) return undefined;
+  const value = parseThemeLayout(layout);
+  return Object.fromEntries(value.responsive.flatMap((item) => Object.keys(THEME_RESPONSIVE_FIELDS).flatMap((field) => {
+    const number = item[field as keyof typeof THEME_RESPONSIVE_FIELDS];
+    return number === null ? [] : [[`--site-${item.viewport}-${field.replaceAll('_', '-')}`, `${number}px`]];
+  }))) as SiteStyle;
 }

@@ -60,7 +60,7 @@ function submissionColumns(__: ReturnType<typeof useAdminTranslations>, onView: 
   },
   {
     key: 'actions', header: 'Actions', kind: 'actions', align: 'end',
-    render: (submission) => <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={() => onView(submission.submission_key)}>{__('View')}</Button>,
+    render: (submission) => <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" onClick={() => onView(submission.submission_key)}>{__('View')}</Button>,
   },
 ]; }
 
@@ -70,7 +70,7 @@ function draftColumns(__: ReturnType<typeof useAdminTranslations>, onDelete: (id
   { key: 'answers', header: 'Saved answers', render: (draft) => draft.answer_count },
   { key: 'expires', header: 'Expires', render: (draft) => formatSubmissionTime(draft.expires_at) },
   { key: 'state', header: 'State', render: () => <span className="text-[var(--text-secondary)]">{__('In progress')}</span> },
-  { key: 'actions', header: 'Actions', kind: 'actions', align: 'end', render: (draft) => <Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" onClick={() => onDelete(draft.id)}>{__('Delete')}</Button> },
+  { key: 'actions', header: 'Actions', kind: 'actions', align: 'end', render: (draft) => <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)]" onClick={() => onDelete(draft.id)}>{__('Delete')}</Button> },
 ]; }
 
 export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
@@ -171,8 +171,8 @@ function FormResponses({ formId }: { formId: string }) {
       help="Responses are read-only. Each row shows when a response arrived and how many answers it contains."
       hidePageHeader
       header={<FormEntriesHeader formId={formId} form={form.data} />}
-      action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)] sm:min-h-8">{__('Edit form')}</Link>}
-      listControls={<div className="flex flex-wrap items-center gap-2"><Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(!showingDrafts)}>{__('Responses')}</Link><Link href={`/admin/forms/${formId}/submissions?view=drafts`} className={toolbarItemClass(showingDrafts)}>{__('Partial entries')}</Link><AdminListToolbar label={showingDrafts ? 'Partial entries' : 'Responses'} total={(showingDrafts ? drafts.data?.page.total : submissions.data?.page.total)} /><Input type="search" value={search} className="h-9 w-full rounded-[2px] sm:w-64" placeholder={__(showingDrafts ? 'Search member IDs' : 'Search responses')} aria-label={__(showingDrafts ? 'Search member IDs' : 'Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} />{!showingDrafts && <><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!submissions.data?.page.total || exportPending} onClick={() => void exportResponses()}><Download size={15} aria-hidden="true" /> {__(exportPending ? 'Exporting…' : 'Export all')}</Button>{exportPending && <Button type="button" size="sm" variant="ghost" className="rounded-[2px]" onClick={() => exportAbort.current?.abort()}>{__('Cancel')}</Button>}</>}</div>}
+      action={<Link href={`/admin/forms/${formId}`} className="inline-flex min-h-11 items-center border border-[var(--teal-600)] px-3 text-[13px] font-medium text-[var(--link)] hover:bg-[var(--accent-subtle)]">{__('Edit form')}</Link>}
+      listControls={<div className="flex flex-wrap items-center gap-2"><Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(!showingDrafts)}>{__('Responses')}</Link><Link href={`/admin/forms/${formId}/submissions?view=drafts`} className={toolbarItemClass(showingDrafts)}>{__('Partial entries')}</Link><AdminListToolbar label={showingDrafts ? 'Partial entries' : 'Responses'} total={(showingDrafts ? drafts.data?.page.total : submissions.data?.page.total)} /><Input type="search" value={search} className="min-h-11 w-full rounded-[2px] sm:w-64" placeholder={__(showingDrafts ? 'Search member IDs' : 'Search responses')} aria-label={__(showingDrafts ? 'Search member IDs' : 'Search responses')} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} />{!showingDrafts && <><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" disabled={!submissions.data?.page.total || exportPending} onClick={() => void exportResponses()}><Download size={15} aria-hidden="true" /> {__(exportPending ? 'Exporting…' : 'Export all')}</Button>{exportPending && <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-[2px]" onClick={() => exportAbort.current?.abort()}>{__('Cancel')}</Button>}</>}</div>}
     >
       {exportError && <p className="mb-3 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__('The response export could not be completed. Try again or narrow the search.')}</p>}
       {form.error ? (
@@ -211,7 +211,7 @@ function FormResponses({ formId }: { formId: string }) {
           <DialogHeader><DialogTitle>{__('Redact this response?')}</DialogTitle><DialogDescription>{__('This permanently removes the stored answers and marks the response as redacted. The action cannot be undone.')}</DialogDescription></DialogHeader>
           <DialogBody><p className="text-sm text-[var(--text-secondary)]">{selectedKey}</p></DialogBody>
           {redact.error && <p role="alert" className="px-4 text-sm text-[var(--danger)]">{__('The response could not be redacted. Retry to check its current state.')}</p>}
-          <DialogFooter><Button type="button" variant="outline" disabled={redact.isPending} onClick={() => setRedactTarget('')}>{__('Cancel')}</Button><Button type="button" variant="outline" className="text-[var(--danger)]" disabled={redact.isPending || !selectedKey || !detail.data?.can_redact || detail.data.state !== 'active'} onClick={() => {
+          <DialogFooter><Button className="min-h-11" type="button" variant="outline" disabled={redact.isPending} onClick={() => setRedactTarget('')}>{__('Cancel')}</Button><Button type="button" variant="outline" className="min-h-11 text-[var(--danger)]" disabled={redact.isPending || !selectedKey || !detail.data?.can_redact || detail.data.state !== 'active'} onClick={() => {
             const controller = new AbortController();
             redactAbort.current = controller;
             redact.mutate({ formId, submissionKey: selectedKey, signal: controller.signal }, {
@@ -225,7 +225,7 @@ function FormResponses({ formId }: { formId: string }) {
         <DialogContent closeDisabled={deleteDraft.isPending}>
           <DialogHeader><DialogTitle>{__('Delete partial entry?')}</DialogTitle><DialogDescription>{__('This removes the saved answers and resume link. The member can start a new saved response.')}</DialogDescription></DialogHeader>
           {deleteDraft.error && <p role="alert" className="px-4 text-sm text-[var(--danger)]">{__('The partial entry could not be deleted. Retry to check its current state.')}</p>}
-          <DialogFooter><Button type="button" variant="outline" disabled={deleteDraft.isPending} onClick={() => setDraftDeleteTarget('')}>{__('Cancel')}</Button><Button type="button" variant="outline" className="text-[var(--danger)]" disabled={deleteDraft.isPending} onClick={() => { const target = draftDeleteTarget; deleteDraft.mutate({ formId, draftId: target }, { onSuccess: () => setDraftDeleteTarget('') }); }}>{__(deleteDraft.isPending ? 'Deleting…' : 'Delete partial entry')}</Button></DialogFooter>
+          <DialogFooter><Button className="min-h-11" type="button" variant="outline" disabled={deleteDraft.isPending} onClick={() => setDraftDeleteTarget('')}>{__('Cancel')}</Button><Button type="button" variant="outline" className="min-h-11 text-[var(--danger)]" disabled={deleteDraft.isPending} onClick={() => { const target = draftDeleteTarget; deleteDraft.mutate({ formId, draftId: target }, { onSuccess: () => setDraftDeleteTarget('') }); }}>{__(deleteDraft.isPending ? 'Deleting…' : 'Delete partial entry')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </AdminWorkspace>
@@ -249,7 +249,7 @@ function FormEntriesHeader({ formId, form }: { formId: string; form?: FormDefini
     actions={<>
       <SettingsMenu section="edit" onSelect={(section) => navigate(siteHref(`${editHref}?section=${section}`))} />
       <span className={toolbarItemClass(true)} aria-current="page">{__('Entries')}</span>
-      <Button size="sm" className="min-h-11 rounded-[2px] px-3 sm:min-h-8" disabled>{__('Save form')}</Button>
+      <Button size="sm" className="min-h-11 rounded-[2px] px-3" disabled>{__('Save form')}</Button>
     </>}
   />;
 }
@@ -259,8 +259,8 @@ function SubmissionDetailPanel({ formId, submissionKey, detail, loading, error, 
   const [auditOffset, setAuditOffset] = useState(0);
   const audit = useFormSubmissionAudit(formId, submissionKey, auditOffset);
   return <section className="mt-3 border border-[var(--border-strong)] bg-[var(--surface)] p-4" aria-labelledby="submission-detail-heading">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><h2 id="submission-detail-heading" className="text-base font-semibold">{__('Response details')}</h2>{detail && <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${detail.state === 'redacted' ? 'border-[var(--danger-border)] text-[var(--danger)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)]'}`}>{__(detail.state === 'redacted' ? 'Redacted' : 'Active')}</span>}</div><div className="flex items-center gap-2">{detail?.can_redact && detail.state === 'active' && <Button type="button" size="sm" variant="outline" className="rounded-[2px] text-[var(--danger)]" disabled={redactPending} onClick={onRedact}>{__('Redact')}</Button>}<Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={onClose}>{__('Close')}</Button></div></div>
-    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? detail.state === 'redacted' ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('The answers were redacted and are no longer available.')}</p> : detail.answers.length === 0 ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('This response has no answers.')}</p> : <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{answer.attachment ? <AttachmentDownload attachment={answer.attachment} /> : formatAnswer(answer.value)}</dd></div>)}</dl> : null}
+    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><h2 id="submission-detail-heading" className="text-base font-semibold">{__('Response details')}</h2>{detail && <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${detail.state === 'redacted' ? 'border-[var(--danger-border)] text-[var(--danger)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)]'}`}>{__(detail.state === 'redacted' ? 'Redacted' : 'Active')}</span>}</div><div className="flex items-center gap-2">{detail?.can_redact && detail.state === 'active' && <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px] text-[var(--danger)]" disabled={redactPending} onClick={onRedact}>{__('Redact')}</Button>}<Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" onClick={onClose}>{__('Close')}</Button></div></div>
+    {loading ? <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">{__('Loading response…')}</p> : error ? <ErrorState title={__('Response unavailable')} onRetry={onRetry} /> : detail ? detail.state === 'redacted' ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('The answers were redacted and are no longer available.')}</p> : detail.answers.length === 0 ? <p className="mt-3 text-sm text-[var(--text-secondary)]">{__('This response has no answers.')}</p> : <dl className="mt-3 grid gap-2 text-sm">{detail.answers.map((answer) => <div key={`${answer.field_key}:${answer.occurrence_path.join('/')}`} className="grid gap-1 border-t border-[var(--border)] pt-2"><dt className="font-semibold">{answer.field_label.trim() ? answer.field_label : answer.field_key}</dt><dd className="break-words text-[var(--text-secondary)]">{answer.attachment ? <AttachmentDownload attachment={answer.attachment} /> : formatAnswer(answer.value)}</dd></div>)}</dl> : null}
     <div className="mt-4 border-t border-[var(--border)] pt-3" aria-labelledby="submission-audit-heading">
       <h3 id="submission-audit-heading" className="text-sm font-semibold">{__('Audit history')}</h3>
       {audit.isLoading ? <p className="mt-2 text-sm text-[var(--text-secondary)]" role="status">{__('Loading {label}…', { label: __('Audit history') })}</p>

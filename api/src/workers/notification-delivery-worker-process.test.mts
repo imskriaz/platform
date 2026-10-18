@@ -132,6 +132,23 @@ test('startup and heartbeat failures close every acquired resource and preserve 
         const rejected = await worker.event('rejected');
         assert.equal(rejected.signalsRemoved, true); assert.deepEqual(await worker.closed, { code: 1, signal: null });
         const failures = rejected.failures as string[]; assert.ok(failures.length > 0);
+        const operations: Record<string, string> = {
+          'fail:storage.open': 'recoverExtensionStorage',
+          'fail:plugins.open': 'registerWorkerPlugins',
+          'fail:languages.open': 'registerWorkerLanguages',
+          'fail:database.ping': 'pingWorkerDatabase',
+          'heartbeat-failure': 'writeWorkerHeartbeat',
+        };
+        const operationId = operations[scenario];
+        if (operationId) {
+          const failed = worker.output().stdout.trim().split('\n').map((line) => JSON.parse(line) as Event).find(({ event }) => event === 'worker_failed');
+          assert.ok(failed);
+          assert.deepEqual(Object.keys(failed).sort(), ['duration_ms', 'event', 'level', 'operation_id', 'startup_failure_code']);
+          assert.equal(failed.operation_id, operationId); assert.equal(failed.startup_failure_code, 'startup.failed');
+          assert.equal(failed.level, 'error');
+          assert.ok(typeof failed.duration_ms === 'number' && Number.isInteger(failed.duration_ms) && failed.duration_ms >= 0 && failed.duration_ms <= 120_000);
+          assert.doesNotMatch(worker.output().stdout, /fixture:|password|secret/iu);
+        }
         if (scenario === 'primary-and-cleanup') assert.deepEqual(failures, ['fixture:plugins.open', 'fixture:storage.close']);
         if (scenario === 'cleanup-failures') assert.deepEqual(failures, cleanup.slice(1).map((name) => `fixture:${name}`));
         const acquired = names(worker);

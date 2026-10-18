@@ -1,4 +1,5 @@
 import type { AdminTransactionRunner } from '../admin-content/types.ts';
+import { parseBlockMetadata } from '@platform/extensions';
 import { withTransaction } from '../../database/pool.ts';
 import { authorizeCurrentPostEffect } from '../admin-content/current-post-authorization.ts';
 import type { BlockTree, BlockTypePage, ReplaceBlocks, PublicBlockTree } from '@platform/api-client';
@@ -7,9 +8,10 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor, RoleScope } from '../roles/types.ts';
 import type { PostTypeCatalog, RoleAuthorization, SitePostTypeProvider } from '../admin-content/types.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
-import type { BlockCatalog, BlockRepository, BlockService, ScopedBlockCatalog } from './types.ts';
-import { normalizeBlockTree, normalizeBlockContentForType } from './validation.ts';
-import { BlockForbiddenError, BlockNotFoundError } from './errors.ts';
+import type { BlockCatalog, BlockRepository, BlockService, ScopedBlockCatalog, BlockRenderSources } from './types.ts';
+import { normalizeBlockTree, normalizeBlockContentForType, normalizeBlockConditions } from './validation.ts';
+import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError } from './errors.ts';
+import { resolveBlockConditions, publicConditionBlocks, type BlockConditionPreview } from './conditions.ts';
 
 export class DefaultBlockService implements BlockService {
   private readonly runTransaction: AdminTransactionRunner;
@@ -20,6 +22,7 @@ export class DefaultBlockService implements BlockService {
   private readonly hooks?: CoreHooks;
   private readonly sitePostTypes?: SitePostTypeProvider;
   private readonly scopedCatalog?: ScopedBlockCatalog;
+  private readonly renderSources?: BlockRenderSources;
   constructor(
     repository: BlockRepository,
     catalog: BlockCatalog,
@@ -29,6 +32,7 @@ export class DefaultBlockService implements BlockService {
     sitePostTypes?: SitePostTypeProvider,
     scopedCatalog?: ScopedBlockCatalog,
     runTransaction: AdminTransactionRunner = withTransaction,
+    renderSources?: BlockRenderSources,
   ) {
     this.runTransaction = runTransaction;
     this.repository = repository;
@@ -38,6 +42,7 @@ export class DefaultBlockService implements BlockService {
     this.hooks = hooks;
     this.sitePostTypes = sitePostTypes;
     this.scopedCatalog = scopedCatalog;
+    this.renderSources = renderSources;
   }
 
   async types(tenant: TenantContext): Promise<BlockTypePage> {
@@ -68,49 +73,94 @@ export class DefaultBlockService implements BlockService {
         await authorizeCurrentPostEffect(client, tenant, actor, { author_user_id: locked.authorUserId, post_type: locked.postType }, 'edit', this.roles, this.postTypes, this.sitePostTypes, () => new BlockForbiddenError());
       };
       await authorize(owner);
-      return this.withCatalog(tenant, async (catalog) => {
-      const validated = normalizeBlockTree(input, catalog);
-      const before = this.hooks ? await this.hooks.applyFilters('core.block.before_validate', validated, tenant, actor, postId, owner.postType) : validated;
-      const normalized = normalizeBlockTree(before, catalog);
-      await this.hooks?.doAction('core.block.validated', tenant, actor, postId, normalized);
-      const saving = this.hooks ? await this.hooks.applyFilters('core.block.before_save', normalized, tenant, actor, postId, owner.postType) : normalized;
-      const final = normalizeBlockTree(saving, catalog);
+      const final = await this.prepareDraft(tenant, actor, postId, input, client);
       return this.repository.replace(tenant, postId, input.revision, final.blocks, client, async (_client, locked) => authorize({ authorUserId: locked.author_user_id, postType: locked.post_type }));
-      }, client);
     });
     await this.hooks?.doAction('core.block.saved', tenant, actor, postId, result);
     return result;
   }
 
-  async getPublic(tenant: TenantContext, postId: string): Promise<PublicBlockTree> {
-    const tree = await this.repository.getPublic(tenant, postId);
+  async validateDraft(tenant: TenantContext, input: ReplaceBlocks, client?: PoolClient, postId?: string): Promise<ReplaceBlocks> {
+    return this.withCatalog(tenant, async (catalog) => normalizeBlockTree(input, catalog, postId ? (await this.repository.get(tenant, postId, client)).blocks : []), client);
+  }
+
+  async prepareDraft(tenant: TenantContext, actor: RoleActor, postId: string, input: ReplaceBlocks, client: PoolClient): Promise<ReplaceBlocks> {
+    const owner = await this.repository.postOwner(tenant, postId, client);
+    if (!owner) throw new BlockNotFoundError();
+    return this.withCatalog(tenant, async (catalog) => {
+      const stored = (await this.repository.get(tenant, postId, client)).blocks;
+      const validated = normalizeBlockTree(input, catalog, stored);
+      const before = this.hooks ? await this.hooks.applyFilters('core.block.before_validate', validated, tenant, actor, postId, owner.postType) : validated;
+      const normalized = normalizeBlockTree(before, catalog, stored);
+      await this.hooks?.doAction('core.block.validated', tenant, actor, postId, normalized);
+      const saving = this.hooks ? await this.hooks.applyFilters('core.block.before_save', normalized, tenant, actor, postId, owner.postType) : normalized;
+      return normalizeBlockTree(saving, catalog, stored);
+    }, client);
+  }
+
+  async getPublic(tenant: TenantContext, postId: string, signal?: AbortSignal): Promise<PublicBlockTree> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, signal, isolation: 'repeatable-read' }, async (client) => {
+    const tree = await this.repository.getPublic(tenant, postId, client);
     if (!tree) throw new BlockNotFoundError();
     const content_mode = tree.blocks.length ? 'blocks' : 'markdown';
-    const rendered = this.hooks ? await this.hooks.applyFilters('core.block.render', tree, tenant, postId) : tree;
+    const expanded = this.renderSources?.expandPatterns ? await this.renderSources.expandPatterns(tenant, tree, client, signal) : tree;
+    const rendered = this.hooks ? await this.hooks.applyFilters('core.block.render', expanded, tenant, postId) : expanded;
     return this.withCatalog(tenant, async (catalog) => {
-      const unavailable = new Set(rendered.blocks.filter((block) => {
+      const unsafe = new Set<string>();
+      const blocks = rendered.blocks.flatMap((block) => {
         const definition = catalog.get(block.block_type);
-        if (!definition) return true;
-        if (definition.presentation) {
-          try { normalizeBlockContentForType(block.content, definition); }
-          catch { return true; }
+        try {
+          const metadata = parseBlockMetadata(block.metadata);
+          if (!definition) {
+            // Keep structure and Core visibility, never unavailable Plugin values.
+            const content: Record<string, unknown> = block.content.conditions === undefined ? {} : { conditions: normalizeBlockConditions(block.content.conditions) };
+            return [{ ...block, content, metadata }];
+          }
+          normalizeBlockContentForType(block.content, definition);
+          return [{ ...block, metadata }];
+        } catch {
+          unsafe.add(block.client_id);
+          return [];
         }
-        return false;
-      }).map(({ client_id }) => client_id));
+      });
       const children = new Map<string, string[]>();
       for (const block of rendered.blocks) if (block.parent_client_id) {
         const siblings = children.get(block.parent_client_id) ?? []; siblings.push(block.client_id); children.set(block.parent_client_id, siblings);
       }
-      const pending = [...unavailable];
+      const pending = [...unsafe];
       for (let index = 0; index < pending.length; index += 1) for (const child of children.get(pending[index]!) ?? []) {
-        if (!unavailable.has(child)) { unavailable.add(child); pending.push(child); }
+        if (!unsafe.has(child)) { unsafe.add(child); pending.push(child); }
       }
-      return { ...rendered, content_mode, blocks: rendered.blocks.filter(({ client_id }) => !unavailable.has(client_id)) };
+      const safeBlocks = blocks.filter(({ client_id }) => !unsafe.has(client_id));
+      const conditions = await resolveBlockConditions(client, postId, safeBlocks);
+      return { ...rendered, content_mode, blocks: publicConditionBlocks(safeBlocks, conditions) };
+    // Visibility is read from this snapshot; a late row lock conflicts with concurrent Site edits.
+    }, client, 'none');
     });
   }
 
-  private withCatalog<T>(tenant: TenantContext, operation: (catalog: BlockCatalog, client?: PoolClient) => Promise<T>, client?: PoolClient): Promise<T> {
-    return this.scopedCatalog ? this.scopedCatalog.withCatalog(tenant, operation, client ? { client } : undefined) : operation(this.catalog, client);
+  async preview(tenant: TenantContext, actor: RoleActor, postId: string, input: ReplaceBlocks, signal?: AbortSignal): Promise<BlockConditionPreview> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, signal, isolation: 'repeatable-read' }, async (client) => {
+      const owner = await this.repository.postOwner(tenant, postId, client);
+      if (!owner) throw new BlockNotFoundError();
+      await authorizeCurrentPostEffect(client, tenant, actor, { author_user_id: owner.authorUserId, post_type: owner.postType }, 'edit', this.roles, this.postTypes, this.sitePostTypes, () => new BlockForbiddenError());
+      const stored = await this.repository.get(tenant, postId, client);
+      if (stored.revision !== input.revision) throw new BlockRevisionConflictError();
+      return this.withCatalog(tenant, async (catalog) => {
+        const draft = normalizeBlockTree(input, catalog, stored.blocks);
+        const tree: BlockTree = { ...stored, blocks: draft.blocks };
+        const expanded = this.renderSources?.expandPatterns ? await this.renderSources.expandPatterns(tenant, tree, client, signal) : tree;
+        signal?.throwIfAborted();
+        const conditions = await resolveBlockConditions(client, postId, expanded.blocks);
+        signal?.throwIfAborted();
+        return { post_id: postId, revision: input.revision, source_revision: conditions.sourceRevision,
+          visible_client_ids: [...conditions.visible], unavailable_client_ids: [...conditions.unavailable], rendered_blocks: publicConditionBlocks(expanded.blocks, conditions) };
+      }, client);
+    });
+  }
+
+  private withCatalog<T>(tenant: TenantContext, operation: (catalog: BlockCatalog, client?: PoolClient) => Promise<T>, client?: PoolClient, siteLock: 'share' | 'none' = 'share'): Promise<T> {
+    return this.scopedCatalog ? this.scopedCatalog.withCatalog(tenant, operation, { client, siteLock }) : operation(this.catalog, client);
   }
 
   private async authorizePost(tenant: TenantContext, actor: RoleActor, postId: string, mode: 'read' | 'edit') {

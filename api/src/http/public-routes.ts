@@ -262,7 +262,7 @@ export async function routePublicOperation(
       case 'getPublicPostBlocks': {
         assertNoQuery(request);
         const tree = await services.blocks.getPublic(tenant, pathParameters.postId ?? '');
-        return revisionResponse(request, tree, tree.revision, tenant);
+        return revisionResponse(request, tree, createHash('sha256').update(JSON.stringify(tree)).digest('base64url'), tenant);
       }
       case 'listActiveLanguages':
         assertNoQuery(request);
@@ -464,18 +464,18 @@ export async function routePublicOperation(
 }
 
 export function publicPresentationRevision(
-  presentation: Readonly<{ revision: string; active_plugin_keys: readonly string[] }>,
+  presentation: Readonly<Record<string, unknown> & { revision: string; active_plugin_keys: readonly string[] }>,
 ): string {
+  const projected = { ...presentation, active_plugin_keys: [...presentation.active_plugin_keys].sort() };
   return createHash('sha256')
-    .update(JSON.stringify([presentation.revision, [...presentation.active_plugin_keys].sort()]))
+    .update(JSON.stringify(projected))
     .digest('base64url');
 }
 
 function revisionResponse(request: Request, value: unknown, revision: string, tenant: TenantContext): Response {
   return conditionalResponse(request, jsonResponse(value), revision, {
-    maxAgeSeconds: tenant.status === 'public' ? 60 : 0,
+    maxAgeSeconds: 0,
     shared: tenant.status === 'public',
-    ...(tenant.status === 'public' ? { staleWhileRevalidateSeconds: 300 } : {}),
   });
 }
 

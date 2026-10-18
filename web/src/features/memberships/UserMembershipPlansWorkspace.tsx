@@ -62,17 +62,17 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
   const [notice, setNotice] = useState('');
 
   const list = useAdminResource(
-    () => access.canView ? service.listPlans({
+    (signal) => access.canView ? service.listPlans({
       search,
       status: filter === 'all' ? undefined : filter,
       offset,
       limit: MEMBERSHIP_PAGE_SIZE,
-    }) : Promise.resolve({ items: [], total: 0 }),
+    }, signal) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, search, filter, offset],
   );
-  const options = useAdminResource(async () => {
+  const options = useAdminResource(async (signal) => {
     if (!access.canView) return { roles: [], fields: [] };
-    return service.getPlanOptions();
+    return service.getPlanOptions(signal);
   }, [service, access.canView]);
 
   const dirty = Boolean(draft && (!source || JSON.stringify(draft) !== JSON.stringify(source)));

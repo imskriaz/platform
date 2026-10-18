@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { ThemeManifest } from '@platform/extensions';
 import type { ThemeArtifactStore } from '@platform/marketplace-client';
 import { ThemeAssetService } from './assets-service.ts';
+import { builtInThemeManifests, compiledThemeAssets, ThemeRegistry } from './registry.ts';
 
 const templateNames = ['index', 'single', 'page', 'archive', 'category', 'tag', 'author', 'search', 'singular', 'not-found'] as const;
 const manifest: ThemeManifest = {
@@ -14,6 +15,25 @@ const manifest: ThemeManifest = {
   styleEntry: 'style.css', themeConfigEntry: 'theme.json', templatesDirectory: 'templates',
   translation: { textDomain: 'external', sourceRoots: ['templates'] },
 };
+
+test('registered compiled Theme snapshots serve without database or request-time artifact reads', async () => {
+  const assets = await compiledThemeAssets();
+  const registry = new ThemeRegistry(builtInThemeManifests, new Map(assets.map((asset) => [asset.manifest.key, asset])));
+  let databaseReads = 0; let artifactReads = 0;
+  const artifacts: ThemeArtifactStore = { put: async () => { throw new Error('not used'); }, read: async () => { throw new Error('not used'); },
+    remove: async () => {}, prepareInstallation: async () => { artifactReads++; throw new Error('Compiled assets must already be registered'); } };
+  const service = new ThemeAssetService(artifacts, async () => { databaseReads++; throw new Error('Compiled assets need no installation row'); }, registry);
+  for (const asset of assets) {
+    const [first, concurrent] = await Promise.all([service.get(asset.manifest.key), service.get(asset.manifest.key)]);
+    assert.equal(first, concurrent); assert.equal(await service.get(asset.manifest.key), first);
+    assert.equal(first!.snapshot.templates, asset.templates);
+    assert.equal(first!.snapshot.version, asset.manifest.version);
+    assert.match(first!.etag, /^"[a-f0-9]{64}"$/u);
+    assert.ok(Object.isFrozen(first) && Object.isFrozen(first!.snapshot));
+  }
+  assert.equal(databaseReads, 0); assert.equal(artifactReads, 0);
+  await assert.rejects(service.get('../foreign'), /invalid/u);
+});
 
 test('loads the active tenant Theme snapshot once per immutable release fingerprint', async () => {
   const root = await mkdtemp(join(tmpdir(), 'platform-active-theme-'));
@@ -102,4 +122,31 @@ test('serves one composed snapshot for a partial child Theme and its exact paren
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('an installed partial child uses its exact registered compiled parent and rejects a foreign parent version', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'platform-compiled-child-theme-'));
+  try {
+    await mkdir(join(root, 'templates'));
+    await writeFile(join(root, 'theme.json'), '{"version":3}', 'utf8');
+    await writeFile(join(root, 'style.css'), ':root { --site-primary: #123456; }', 'utf8');
+    await writeFile(join(root, 'templates/page.html'), '<main>Child Page: @slot(\'content\')</main>', 'utf8');
+    const compiled = await compiledThemeAssets(); const parent = compiled.find(({ manifest }) => manifest.key === 'twentytwentyfive')!;
+    const registry = new ThemeRegistry(builtInThemeManifests, new Map(compiled.map((asset) => [asset.manifest.key, asset])));
+    const child: ThemeManifest = { ...manifest, dependencies: [{ key: parent.manifest.key, version: parent.manifest.version }] };
+    const row = { id: '1', theme_key: child.key, marketplace_release_id: '2', version: child.version,
+      artifact_object_key: `aa/${'a'.repeat(62)}`, artifact_sha256: 'a'.repeat(64), manifest: child, installed_by_user_id: '1' };
+    let preparations = 0;
+    const artifacts: ThemeArtifactStore = { put: async () => { throw new Error('not used'); }, read: async () => { throw new Error('not used'); },
+      remove: async () => {}, prepareInstallation: async () => { preparations++; return { release_path: root }; } };
+    const transaction = async (_context: unknown, operation: (client: { query(): Promise<{ rows: typeof row[] }> }) => Promise<unknown>) => operation({ query: async () => ({ rows: [row] }) });
+    const service = new ThemeAssetService(artifacts, transaction as never, registry);
+    const first = await service.get(child.key);
+    assert.equal(first!.snapshot.templates.page, '<main>Child Page: @slot(\'content\')</main>');
+    assert.equal(first!.snapshot.templates.single, parent.templates.single);
+    assert.equal(await service.get(child.key), first); assert.equal(preparations, 1);
+    row.manifest = { ...child, dependencies: [{ key: parent.manifest.key, version: '2.0.0' }] };
+    await assert.rejects(service.get(child.key), /unavailable/u);
+    assert.equal(preparations, 1, 'Reject mismatched parent identity before filesystem admission.');
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

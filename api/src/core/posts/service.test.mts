@@ -38,6 +38,8 @@ test('maps public records to the authoritative OpenAPI response', async () => {
     items: [{
       id: '42',
       post_type: 'post',
+      template_key: 'default',
+      comments_enabled: false,
       source_site_id: '12',
       locale: 'en',
       permalink_path: '/2026/sample-post/',
@@ -64,6 +66,55 @@ test('includes a non-empty optional excerpt', async () => {
   );
   const result = await service.listPublished(tenant, { limit: 50, offset: 0 });
   assert.equal(result.items[0]?.excerpt, 'Summary');
+});
+
+test('discussion capability follows the effective Site definition for every public post type', async () => {
+  const language: ActiveLanguage = { language_key: 'language-bengali', name: 'Bengali', locale: 'bn', flag_emoji: '🇧🇩', path_segment: 'bn' };
+  for (const key of ['post', 'page', 'sample.note']) {
+    for (const enabled of [false, true]) {
+      const repository = new FakeRepository([postRecord({ postType: key, sourceSiteId: '12', locale: 'bn' })]);
+      const compiled = postType({ key, editor_features: enabled ? [] : ['comments'] });
+      const effective = postType({ key, editor_features: enabled ? ['title', 'comments'] : ['title'] });
+      const service = new PublicPostService(repository, catalog([compiled]), languages([language]), undefined, {
+        effectiveTypes: async (site) => { assert.equal(site, tenant); return [effective]; },
+      });
+      const page = await service.listPublished(tenant, { limit: 1, offset: 0, post_id: '42', locale: 'bn' });
+      assert.equal(page.items[0]?.comments_enabled, enabled);
+      assert.equal(page.items[0]?.source_site_id, '12');
+      assert.deepEqual(repository.publicPostTypes, [key]);
+    }
+  }
+});
+
+test('disabled or failed effective post-type reads cannot publish a compiled discussion capability', async () => {
+  const repository = new FakeRepository([]);
+  const service = new PublicPostService(repository,
+    catalog([postType({ editor_features: ['comments'] })]), languages([]), undefined,
+    { effectiveTypes: async () => [] });
+  assert.deepEqual((await service.listPublished(tenant, { limit: 1, offset: 0 })).items, []);
+  assert.deepEqual(repository.publicPostTypes, []);
+
+  const failure = new Error('Post-type dependency failed');
+  const failed = new PublicPostService(new FakeRepository([postRecord()]),
+    catalog([postType({ editor_features: ['comments'] })]), languages([]), undefined,
+    { effectiveTypes: async () => { throw failure; } });
+  await assert.rejects(failed.listPublished(tenant, { limit: 1, offset: 0 }), (error) => error === failure);
+});
+
+test('public projection preserves default and selected templates on inherited localized Pages', async () => {
+  const language: ActiveLanguage = { language_key: 'language-bengali', name: 'Bengali', locale: 'bn', flag_emoji: '🇧🇩', path_segment: 'bn' };
+  for (const templateKey of ['default', 'page', 'page-feature']) {
+    const service = new PublicPostService(
+      new FakeRepository([postRecord({ postType: 'page', templateKey, sourceSiteId: '12', locale: 'bn' })]),
+      catalog([postType({ key: 'page', hierarchical: true })]),
+      languages([language]),
+    );
+    const result = await service.listPublished(tenant, { limit: 1, offset: 0, post_id: '42', locale: 'bn' });
+    assert.equal(result.items[0]?.template_key, templateKey);
+    assert.equal(result.items[0]?.source_site_id, '12');
+    assert.equal(result.items[0]?.locale, 'bn');
+    assert.equal(result.items[0]?.permalink_path, '/bn/2026/sample-post/');
+  }
 });
 
 test('preserves authoritative archive context without moving routing into Themes', async () => {
@@ -137,6 +188,7 @@ function postRecord(overrides: Partial<PublishedPostRecord> = {}): PublishedPost
     authorUserId: '7',
     authorSlug: 'site-editor',
     postType: 'post',
+    templateKey: 'default',
     sourceSiteId: '12',
     locale: 'en',
     primaryLocale: 'en',

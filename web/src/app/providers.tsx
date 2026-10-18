@@ -7,6 +7,7 @@ import { SitePathProvider } from '@/components/SitePathProvider';
 import { PublicLocalizationProvider } from '@/components/PublicLocalization';
 import { LiveUpdates } from '@/realtime/LiveUpdates';
 import { AppearanceModeProvider } from '@/components/AppearanceMode';
+import { UnsavedChangesProvider } from '@/components/admin-v2/useUnsavedChanges';
 import { createApplicationQueryClient } from '@/lib/applicationBootstrap';
 
 export function Providers({
@@ -43,7 +44,7 @@ export function Providers({
       <LiveUpdates sitePath={siteBasePath} />
       <SitePathProvider basePath={siteBasePath}>
         <PublicLocalizationProvider initialLocale={initialLocale}>
-          <AppearanceModeProvider>{children}</AppearanceModeProvider>
+          <UnsavedChangesProvider><AppearanceModeProvider>{children}</AppearanceModeProvider></UnsavedChangesProvider>
         </PublicLocalizationProvider>
       </SitePathProvider>
       </IsRestoringProvider>

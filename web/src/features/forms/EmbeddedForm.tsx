@@ -8,7 +8,7 @@ import {
   type FieldValue,
   type FieldValueMap,
 } from "@platform/field";
-import { Button, ErrorState, Input, SchemaForm } from "@platform/ui";
+import { Button, ErrorState, Input, SchemaForm, type FormInputBinding } from "@platform/ui";
 import { CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from 'react-router';
@@ -25,12 +25,17 @@ import type { MessageTranslator } from '@/lib/messageTranslator';
 import { FormAttachments, formAttachmentControls } from './attachmentControl';
 import { forgetFormAttachmentCommands } from './attachmentRecovery';
 import { useSiteBasePath } from '@/components/SitePathProvider';
+import { useCustomiserFrameMode } from '@/lib/useCustomiserFrameMode';
+import { FormEmbedLoading, PageFormPreview } from './PageFormBlock';
 
-export function EmbeddedForm({ formId }: { formId: string }) {
-  return <RespondentForm key={formId} formId={formId} />;
+export function EmbeddedForm({ formId, inputBindings = [] }: { formId: string; inputBindings?: readonly FormInputBinding[] }) {
+  const frameMode = useCustomiserFrameMode();
+  if (frameMode === 'pending') return <FormEmbedLoading />;
+  if (frameMode === 'preview') return <PageFormPreview key={formId} formId={formId} inputBindings={inputBindings} />;
+  return <RespondentForm key={formId} formId={formId} inputBindings={inputBindings} />;
 }
 
-function RespondentForm({ formId }: { formId: string }) {
+function RespondentForm({ formId, inputBindings }: { formId: string; inputBindings: readonly FormInputBinding[] }) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const { translate: __, locale } = usePublicLocalization();
@@ -427,6 +432,7 @@ function RespondentForm({ formId }: { formId: string }) {
         />
       )}
       <FormAttachments formId={formId} revision={query.data.revision} onBusy={updateAttachmentBusy}><SchemaForm
+        inputBindings={inputBindings}
         controls={formAttachmentControls}
         translate={__}
         disabled={unavailable}

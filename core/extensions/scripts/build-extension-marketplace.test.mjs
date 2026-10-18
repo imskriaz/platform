@@ -38,6 +38,23 @@ test('rejects a data-only Language as a Marketplace archive', async () => {
   );
 });
 
+test('both compiled Theme archives ship the canonical alternative template bytes', async () => {
+  const directory = await mkdtemp(path.join(root, 'tmp-theme-parts-'));
+  try {
+    for (const key of ['community', 'twentytwentyfive']) {
+      const packageRoot = await resolveWorkspaceExtension('theme', key, root);
+      const artifact = await buildThemeReleaseArtifact({ packageRoot, outputPath: path.join(directory, `${key}.zip`) });
+      const contents = await zipEntries(await readFile(artifact.outputPath), true);
+      for (const name of ['header.compact', 'footer.stacked', 'navigation.stacked']) {
+        const entry = `templates/${name}.html`;
+        assert.deepEqual(contents.get(entry), await readFile(path.join(packageRoot, entry)));
+      }
+      assert.equal(contents.has('template-parts.json'), false);
+      assert.equal([...contents.keys()].some((name) => /\.[cm]?[jt]sx?$/u.test(name)), false);
+    }
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
 test('the complete Language release rejects one missing or stale owner catalog before writing an archive', async () => {
   const directory = await mkdtemp(path.join(root, 'tmp-language-release-'));
   try {
@@ -54,14 +71,25 @@ test('the complete Language release rejects one missing or stale owner catalog b
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-function zipEntries(content) {
+function zipEntries(content, includeContents = false) {
   return new Promise((resolve, reject) => {
     yauzl.fromBuffer(content, { lazyEntries: true, validateEntrySizes: true }, (error, archive) => {
       if (error || !archive) return reject(error ?? new Error('ZIP could not be opened.'));
       const entries = [];
+      const contents = new Map();
       archive.on('error', reject);
-      archive.on('entry', (entry) => { entries.push(entry.fileName); archive.readEntry(); });
-      archive.on('end', () => resolve(entries));
+      archive.on('entry', (entry) => {
+        entries.push(entry.fileName);
+        if (!includeContents) { archive.readEntry(); return; }
+        archive.openReadStream(entry, (streamError, stream) => {
+          if (streamError || !stream) { archive.close(); reject(streamError ?? new Error('ZIP entry could not be read.')); return; }
+          const chunks = [];
+          stream.on('data', (chunk) => chunks.push(chunk));
+          stream.on('error', (error) => { archive.close(); reject(error); });
+          stream.on('end', () => { contents.set(entry.fileName, Buffer.concat(chunks)); archive.readEntry(); });
+        });
+      });
+      archive.on('end', () => resolve(includeContents ? contents : entries));
       archive.readEntry();
     });
   });

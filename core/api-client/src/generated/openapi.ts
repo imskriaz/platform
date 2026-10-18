@@ -1338,6 +1338,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/posts/{postId}/blocks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewAdminPostBlocks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/block-patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listAdminBlockPatterns"];
+        put?: never;
+        post: operations["createAdminBlockPattern"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/block-patterns/{patternId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                patternId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminBlockPattern"];
+        put: operations["updateAdminBlockPattern"];
+        post?: never;
+        delete: operations["deleteAdminBlockPattern"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/block-patterns/{patternId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                patternId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publishAdminBlockPattern"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/block-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listAdminBlockNotes"];
+        put?: never;
+        post: operations["createAdminBlockNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/block-notes/{noteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateAdminBlockNote"];
+        post?: never;
+        delete: operations["deleteAdminBlockNote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/posts/{postId}/blocks": {
         parameters: {
             query?: never;
@@ -3662,9 +3773,9 @@ export interface components {
             effective_at: string;
         };
         ApiInfo: {
-            network_id: string;
+            network_id: components["schemas"]["Id"];
             network_name: string;
-            site_id: string;
+            site_id: components["schemas"]["Id"];
             site_name: string;
             site_icon_url: string | null;
             user_id?: string;
@@ -4455,6 +4566,8 @@ export interface components {
         FormSubmissionAnswer: {
             attachment?: components["schemas"]["FormAttachment"];
             field_key: components["schemas"]["ProfileFieldKey"];
+            /** @description Current or last retained authored field label. Empty legacy labels use the stable field key for display. */
+            field_label: string;
             occurrence_path: string[];
             /** @enum {string} */
             value_kind: "text" | "integer" | "decimal" | "boolean" | "timestamp" | "json";
@@ -4619,6 +4732,175 @@ export interface components {
             parent_client_id: string | null;
             sort_order: number;
             content: components["schemas"]["BlockContent"];
+            metadata: components["schemas"]["BlockMetadata"];
+        };
+        BlockMetadata: {
+            name?: string;
+            lock?: {
+                move: boolean;
+                remove: boolean;
+            };
+            visibility?: {
+                mobile: boolean;
+                tablet: boolean;
+                desktop: boolean;
+            };
+            style?: components["schemas"]["BlockStyle"];
+        };
+        BlockStyleValues: {
+            /** @enum {string} */
+            align?: "start" | "center" | "end" | "wide" | "full";
+            /** @enum {string} */
+            padding?: "none" | "component" | "section" | "gutter" | "card";
+            /** @enum {string} */
+            margin?: "none" | "component" | "section" | "gutter" | "card";
+            /** @enum {string} */
+            gap?: "none" | "component" | "section" | "gutter" | "card";
+            /** @enum {string} */
+            typography?: "body" | "heading" | "mono";
+            /** @enum {string} */
+            color?: "text" | "muted" | "primary" | "secondary" | "accent";
+            /** @enum {string} */
+            background?: "none" | "background" | "surface" | "primary" | "secondary" | "accent";
+            /** @enum {string} */
+            border?: "none" | "standard";
+            /** @enum {string} */
+            radius?: "none" | "control" | "card";
+            /** @enum {string} */
+            shadow?: "none" | "card";
+        };
+        BlockStyle: {
+            /** @enum {string} */
+            align?: "start" | "center" | "end" | "wide" | "full";
+            /** @enum {string} */
+            padding?: "none" | "component" | "section" | "gutter" | "card";
+            /** @enum {string} */
+            margin?: "none" | "component" | "section" | "gutter" | "card";
+            /** @enum {string} */
+            gap?: "none" | "component" | "section" | "gutter" | "card";
+            /** @enum {string} */
+            typography?: "body" | "heading" | "mono";
+            /** @enum {string} */
+            color?: "text" | "muted" | "primary" | "secondary" | "accent";
+            /** @enum {string} */
+            background?: "none" | "background" | "surface" | "primary" | "secondary" | "accent";
+            /** @enum {string} */
+            border?: "none" | "standard";
+            /** @enum {string} */
+            radius?: "none" | "control" | "card";
+            /** @enum {string} */
+            shadow?: "none" | "card";
+            responsive?: {
+                mobile?: components["schemas"]["BlockStyleValues"];
+                tablet?: components["schemas"]["BlockStyleValues"];
+                desktop?: components["schemas"]["BlockStyleValues"];
+            };
+        };
+        BlockPreview: {
+            post_id: string;
+            revision: string;
+            source_revision: string;
+            visible_client_ids: string[];
+            unavailable_client_ids: string[];
+            rendered_blocks: components["schemas"]["Block"][];
+        };
+        BlockPattern: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            translation_group_id: string;
+            locale: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            mode: "copied" | "synced";
+            revision: string;
+            published_revision: string | null;
+            blocks: components["schemas"]["Block"][];
+            published_blocks: null | components["schemas"]["Block"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BlockPatternPage: {
+            items: components["schemas"]["BlockPatternSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        BlockPatternSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            translation_group_id: string;
+            locale: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            mode: "copied" | "synced";
+            revision: string;
+            published_revision: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreateBlockPatternInput: {
+            /** Format: uuid */
+            command_key: string;
+            /** Format: uuid */
+            translation_group_id: string | null;
+            locale: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            mode: "copied" | "synced";
+            blocks: components["schemas"]["Block"][];
+        };
+        UpdateBlockPatternInput: {
+            revision: string;
+            locale: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            mode: "copied" | "synced";
+            blocks: components["schemas"]["Block"][];
+        };
+        BlockAuthoringRevisionInput: {
+            revision: string;
+        };
+        BlockAuthoringNote: {
+            /** Format: uuid */
+            id: string;
+            post_id: string;
+            client_id: string;
+            author_user_id: string;
+            author_display_name: string;
+            body: string;
+            /** Format: uuid */
+            reply_to: string | null;
+            resolved: boolean;
+            revision: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BlockAuthoringNotePage: {
+            items: components["schemas"]["BlockAuthoringNote"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        CreateBlockNoteInput: {
+            /** Format: uuid */
+            command_key: string;
+            client_id: string;
+            body: string;
+            /** Format: uuid */
+            reply_to: string | null;
+        };
+        UpdateBlockNoteInput: {
+            revision: string;
+            body: string;
+            resolved: boolean;
         };
         BlockContent: {
             conditions?: components["schemas"]["BlockCondition"][];
@@ -4628,6 +4910,7 @@ export interface components {
         BlockCondition: {
             /** @enum {string} */
             match: "all" | "any";
+            /** @description Visibility when the group matches. The first group's inverse is the default; later matching groups override it. */
             visible: boolean;
             rules: components["schemas"]["BlockConditionRule"][];
         };
@@ -4730,6 +5013,9 @@ export interface components {
         PublishedPost: {
             id: string;
             post_type: components["schemas"]["PostTypeKey"];
+            template_key: components["schemas"]["PostTemplateKey"];
+            /** @description Whether the effective Site post-type definition supports comments. Comment reads and writes retain their own visibility and authorization checks. */
+            comments_enabled: boolean;
             source_site_id: string;
             locale: string;
             permalink_path: string;
@@ -4972,6 +5258,7 @@ export interface components {
             distribution_site_ids: components["schemas"]["DistributionSiteIDs"];
         };
         UpdatePost: {
+            blocks?: components["schemas"]["ReplaceBlocks"];
             revision: string;
             locale: string;
             parent_post_id: string | null;
@@ -5627,21 +5914,22 @@ export interface components {
             locale: string;
             path_segment: string;
         };
+        SiteColor: string;
         SiteDesignSystem: {
             logo_asset_id: string | null;
-            primary_color: string;
-            secondary_color: string;
-            accent_color: string;
-            background_color: string;
-            surface_color: string;
-            text_color: string;
-            muted_text_color: string;
-            border_color: string;
-            link_color: string;
-            focus_color: string;
-            success_color: string;
-            warning_color: string;
-            danger_color: string;
+            primary_color: components["schemas"]["SiteColor"];
+            secondary_color: components["schemas"]["SiteColor"];
+            accent_color: components["schemas"]["SiteColor"];
+            background_color: components["schemas"]["SiteColor"];
+            surface_color: components["schemas"]["SiteColor"];
+            text_color: components["schemas"]["SiteColor"];
+            muted_text_color: components["schemas"]["SiteColor"];
+            border_color: components["schemas"]["SiteColor"];
+            link_color: components["schemas"]["SiteColor"];
+            focus_color: components["schemas"]["SiteColor"];
+            success_color: components["schemas"]["SiteColor"];
+            warning_color: components["schemas"]["SiteColor"];
+            danger_color: components["schemas"]["SiteColor"];
             /** @enum {string} */
             body_font: "system" | "sans" | "serif" | "mono";
             /** @enum {string} */
@@ -5767,8 +6055,32 @@ export interface components {
             title: string;
             slug: string;
             body_markdown: string;
+            template_key: components["schemas"]["PostTemplateKey"];
+        };
+        SiteThemeLayoutPart: {
+            /** @enum {string} */
+            slot: "header" | "footer" | "navigation";
+            template_key: string;
+        };
+        SiteThemeResponsiveLayout: {
+            /** @enum {string} */
+            viewport: "mobile" | "tablet" | "desktop";
+            page_gutter: number | null;
+            header_height: number | null;
+            content_width: number | null;
+            navigation_width: number | null;
+        };
+        SiteThemeLayout: {
+            /** @constant */
+            version: 1;
+            theme_key: string | null;
+            theme_version: string | null;
+            parts: components["schemas"]["SiteThemeLayoutPart"][];
+            responsive: components["schemas"]["SiteThemeResponsiveLayout"][];
         };
         SitePresentation: {
+            /** @description Saved Site tagline from the owning Site settings. */
+            tagline: string;
             /** @enum {string} */
             homepage_mode: "latest_posts" | "page";
             homepage_post_id: string | null;
@@ -5783,6 +6095,7 @@ export interface components {
             archive_bases: components["schemas"]["SiteArchiveBases"];
             navigation_items: components["schemas"]["SiteNavigationPlacement"][];
             widgets: components["schemas"]["SiteWidgetPlacement"][];
+            theme_layout?: components["schemas"]["SiteThemeLayout"];
             active_plugin_keys: string[];
             revision: string;
         };
@@ -5803,6 +6116,7 @@ export interface components {
             privacy_policy_post_id: string | null;
             navigation_items: components["schemas"]["SiteNavigationPlacement"][];
             widgets: components["schemas"]["SiteWidgetPlacement"][];
+            theme_layout?: components["schemas"]["SiteThemeLayout"];
             revision: string;
         };
         SiteSettings: {
@@ -5821,6 +6135,8 @@ export interface components {
             /** @description Prefer the browser language for public content and UI when that language is active; otherwise use the Site default. */
             browser_locale_fallback: boolean;
             design_system: components["schemas"]["SiteDesignSystem"];
+            /** @description Canonical inherited Site style before local overrides; primary Sites expose factory tokens with the Site icon as the cleared-logo fallback. */
+            design_system_defaults: components["schemas"]["SiteDesignSystem"];
             design_system_overrides: components["schemas"]["SiteDesignSystemInput"];
             design_system_sources: components["schemas"]["SiteDesignSystemSources"];
             design_system_is_network_default: boolean;
@@ -7438,6 +7754,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: components["parameters"]["Offset"];
+                /** @description Exact visible published content ID for plain permalinks. Mutually exclusive with archive filters. */
+                post_id?: string;
                 /** @description Preferred content locale; falls back to the Site default when unavailable. */
                 locale?: string;
                 /** @description Full-text search term. Mutually exclusive with category, tag, and author. */
@@ -9352,6 +9670,352 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    previewAdminPostBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceBlocks"];
+            };
+        };
+        responses: {
+            /** @description Authorized current authoring resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPreview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAdminBlockPatterns: {
+        parameters: {
+            query: {
+                locale: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current authoring resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPatternPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createAdminBlockPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlockPatternInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized current authoring resource. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPattern"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminBlockPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                patternId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current authoring resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPattern"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAdminBlockPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                patternId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBlockPatternInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized current authoring resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPattern"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAdminBlockPattern: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                patternId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoring resource removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    publishAdminBlockPattern: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                patternId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockAuthoringRevisionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized current authoring resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPattern"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAdminBlockNotes: {
+        parameters: {
+            query?: {
+                client_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized current authoring resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockAuthoringNotePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createAdminBlockNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlockNoteInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized current authoring resource. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockAuthoringNote"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAdminBlockNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBlockNoteInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized current authoring resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockAuthoringNote"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAdminBlockNote: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoring resource removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAdminPostBlocks: {

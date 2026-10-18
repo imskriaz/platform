@@ -80,6 +80,7 @@ type SubmissionSummaryRow = {
 };
 type SubmissionAnswerRow = {
   field_key: string;
+  field_label: string;
   occurrence_path: string[];
   value_kind: NormalizedFormAnswer['valueKind'];
   value_text: string | null;
@@ -482,7 +483,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       const first = header.rows[0];
       if (!first) throw new FormSubmissionNotFoundError();
       const result = await client.query<SubmissionAnswerRow>(`
-        SELECT field.field_key, data.occurrence_path, data.value_kind,
+        SELECT field.field_key, field.label AS field_label, data.occurrence_path, data.value_kind,
                data.value_text, data.value_integer::TEXT, data.value_decimal::TEXT,
                data.value_boolean, data.value_timestamp, data.value_json,
                data.submitted_by_user_id::TEXT, data.submitted_at,
@@ -507,6 +508,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         state: first.state,
         answers: result.rows.map((row) => ({
           field_key: row.field_key,
+          field_label: row.field_label,
           occurrence_path: row.occurrence_path,
           value_kind: row.value_kind,
           value: storedAnswerValue(row),

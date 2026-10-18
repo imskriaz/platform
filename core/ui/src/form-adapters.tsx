@@ -174,9 +174,9 @@ const sharedClasses = {
   redacted: 'min-h-10 py-2 text-sm italic text-[var(--form-muted,var(--text-secondary,#64748b))]',
   unsupported: 'border border-[var(--form-error,#b91c1c)] bg-[var(--form-error-surface,#fef2f2)] px-3 py-2 text-sm text-[var(--form-error,#991b1b)]',
   actions: 'flex flex-wrap items-center justify-end gap-2',
-  control: 'min-h-11 w-full rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-control-surface,#fff)] px-3 py-2 text-sm text-[var(--form-value,#0f172a)] outline-none placeholder:text-[var(--form-placeholder,#94a3b8)] focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)] disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10',
+  control: 'min-h-11 w-full rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-control-surface,var(--surface,#fff))] px-3 py-2 text-sm text-[var(--form-value,var(--text-primary,#0f172a))] outline-none placeholder:text-[var(--form-placeholder,#94a3b8)] focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)] disabled:cursor-not-allowed disabled:opacity-60',
   choiceGroup: 'grid gap-2',
-  choice: 'flex min-h-10 items-center gap-2 text-sm text-[var(--form-value,#0f172a)]',
+  choice: 'flex min-h-11 items-center gap-2 text-sm text-[var(--form-value,var(--text-primary,#0f172a))]',
 } satisfies AdapterClasses;
 
 export const coreFormAdapter = createFormAdapter(sharedClasses, false);
@@ -184,7 +184,7 @@ export const coreFormAdapter = createFormAdapter(sharedClasses, false);
 export const publicFormAdapter = createFormAdapter({
   ...sharedClasses,
   root: `${sharedClasses.root} rounded-xl`,
-  step: `${sharedClasses.step} rounded-xl border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,#fff)] p-4 sm:p-6`,
+  step: `${sharedClasses.step} rounded-xl border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,var(--surface,#fff))] p-4 sm:p-6`,
   group: `${sharedClasses.group} rounded-lg`,
   actions: `${sharedClasses.actions} border-t border-[var(--form-border,#e2e8f0)] pt-4`,
 }, false);
@@ -206,9 +206,9 @@ export const adminFormAdapter = createFormAdapter({
   redacted: 'min-h-9 py-1.5 text-[13px] italic text-[var(--text-secondary,#646970)]',
   unsupported: 'border-l-4 border-[var(--danger,#b32d2e)] bg-[var(--danger-surface,#fcf0f1)] px-3 py-2 text-[13px] text-[var(--danger,#b32d2e)]',
   actions: 'flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border,#dcdcde)] pt-3',
-  control: 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong,#8c8f94)] bg-[var(--surface,#fff)] px-2 py-1.5 text-[13px] text-[var(--text-primary,#1d2327)] outline-none focus:border-[var(--focus,#2271b1)] focus:ring-1 focus:ring-[var(--focus,#2271b1)] disabled:bg-[var(--surface-2,#f0f0f1)] disabled:text-[var(--text-secondary,#646970)]',
+  control: 'min-h-11 w-full rounded-[2px] border border-[var(--border-strong,#8c8f94)] bg-[var(--surface,#fff)] px-2 py-1.5 text-[13px] text-[var(--text-primary,#1d2327)] outline-none focus:border-[var(--focus,#2271b1)] focus:ring-1 focus:ring-[var(--focus,#2271b1)] disabled:bg-[var(--surface-2,#f0f0f1)] disabled:text-[var(--text-secondary,#646970)]',
   choiceGroup: 'grid gap-1.5',
-  choice: 'flex min-h-9 items-center gap-2 text-[13px] text-[var(--text-primary,#1d2327)]',
+  choice: 'flex min-h-11 items-center gap-2 text-[13px] text-[var(--text-primary,#1d2327)]',
 }, true);
 
 function widthClass(width: ResolvedFormField['general']['width']): string {

@@ -20,13 +20,13 @@ msgid "Administration"
 msgstr ""
 
 msgid "Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving."
-msgstr ""
+msgstr "কিছু ব্লক ব্যবহার করা যাচ্ছে না। সেগুলোর বিষয়বস্তু রাখা আছে। সংরক্ষণের আগে এক্সটেনশনটি ফিরিয়ে আনুন অথবা সেই ব্লকগুলো সরিয়ে দিন।"
 
 msgid "The draft could not be created. Try again."
-msgstr ""
+msgstr "খসড়া তৈরি করা যায়নি। আবার চেষ্টা করুন।"
 
 msgid "This block is unavailable. Its content is preserved."
-msgstr ""
+msgstr "এই ব্লক ব্যবহার করা যাচ্ছে না। এর বিষয়বস্তু রাখা আছে।"
 
 msgid "Account"
 msgstr "অ্যাকাউন্ট"
@@ -2038,6 +2038,9 @@ msgstr "ভিডিওসমূহ"
 msgid "View"
 msgstr "দেখুন"
 
+msgid "View Page"
+msgstr "পৃষ্ঠা দেখুন"
+
 msgid "View all notifications"
 msgstr "সব বিজ্ঞপ্তি দেখুন"
 
@@ -2765,46 +2768,46 @@ msgid "An autosave is available from {date}. Review it before making changes."
 msgstr ""
 
 msgid "Default template"
-msgstr ""
+msgstr "ডিফল্ট টেমপ্লেট"
 
 msgid "Format"
-msgstr ""
+msgstr "বিন্যাস"
 
 msgid "Full width"
-msgstr ""
+msgstr "পূর্ণ প্রস্থ"
 
 msgid "Saving draft…"
 msgstr ""
 
 msgid "Standard"
-msgstr ""
+msgstr "সাধারণ"
 
 msgid "Template"
-msgstr ""
+msgstr "টেমপ্লেট"
 
 msgid "An autosave is available from {date}."
-msgstr ""
+msgstr "{date}-এর স্বয়ংক্রিয় সংরক্ষণ পাওয়া গেছে।"
 
 msgid "Autosave loaded. Review your changes, then save."
-msgstr ""
+msgstr "স্বয়ংক্রিয়ভাবে সংরক্ষিত লেখা লোড হয়েছে। পরিবর্তন দেখে তারপর সংরক্ষণ করুন।"
 
 msgid "No revisions yet."
-msgstr ""
+msgstr "এখনো কোনো সংস্করণ নেই।"
 
 msgid "Review autosave"
-msgstr ""
+msgstr "স্বয়ংক্রিয়ভাবে সংরক্ষিত লেখা দেখুন"
 
 msgid "Revisions"
-msgstr ""
+msgstr "সংস্করণসমূহ"
 
 msgid "Unknown author"
-msgstr ""
+msgstr "অজানা লেখক"
 
 msgid "Load"
-msgstr ""
+msgstr "লোড করুন"
 
 msgid "Revision loaded. Review your changes, then save."
-msgstr ""
+msgstr "সংস্করণ লোড হয়েছে। পরিবর্তন দেখে তারপর সংরক্ষণ করুন।"
 
 msgid "A selected Page"
 msgstr "নির্বাচিত একটি পৃষ্ঠা"
@@ -3104,7 +3107,7 @@ msgid "Privacy Policy"
 msgstr ""
 
 msgid "Reply"
-msgstr ""
+msgstr "উত্তর"
 
 msgid "Spam"
 msgstr ""
@@ -3444,8 +3447,8 @@ msgstr "ওয়েবসাইটে ফিরে যান"
 msgid "Save blocks"
 msgstr "ব্লক সংরক্ষণ করুন"
 
-msgid "Save a Site-local draft first so every block has a revision-safe content owner."
-msgstr "প্রথমে সাইটে একটি স্থানীয় খসড়া সংরক্ষণ করুন, যাতে প্রতিটি ব্লকের সংশোধন-নিরাপদ কনটেন্ট মালিক থাকে।"
+msgid "Create a draft to start adding text, images, and other blocks."
+msgstr "লেখা, ছবি এবং অন্যান্য ব্লক যোগ করতে একটি খসড়া তৈরি করুন।"
 
 msgid "Select an available block to edit its settings."
 msgstr "সেটিংস সম্পাদনা করতে একটি উপলভ্য ব্লক নির্বাচন করুন।"
@@ -3574,7 +3577,7 @@ msgid "Add Widget"
 msgstr ""
 
 msgid "Add translation"
-msgstr ""
+msgstr "অনুবাদ যোগ করুন"
 
 msgid "Block {number}"
 msgstr ""
@@ -3598,10 +3601,10 @@ msgid "Content type"
 msgstr ""
 
 msgid "Move down"
-msgstr ""
+msgstr "নিচে সরান"
 
 msgid "Move up"
-msgstr ""
+msgstr "ওপরে সরান"
 
 msgid "No Widgets are configured for this area."
 msgstr ""
@@ -3616,13 +3619,13 @@ msgid "Remove a Widget before adding another."
 msgstr ""
 
 msgid "Reset translation"
-msgstr ""
+msgstr "অনুবাদ মুছে আগের অবস্থায় ফিরুন"
 
 msgid "Restore the Plugin or remove this Widget."
 msgstr ""
 
 msgid "Saving creates this {locale} translation. Leaving without saving creates nothing."
-msgstr ""
+msgstr "সংরক্ষণ করলে এই {locale} অনুবাদ তৈরি হবে। সংরক্ষণ না করে চলে গেলে কিছুই তৈরি হবে না।"
 
 msgid "Search published content"
 msgstr ""
@@ -3634,13 +3637,13 @@ msgid "Source block"
 msgstr ""
 
 msgid "This translation and its blocks will be deleted. The primary-language fallback will be restored."
-msgstr ""
+msgstr "এই অনুবাদ ও এর ব্লক মুছে যাবে। প্রধান ভাষার বিষয়বস্তু আবার দেখানো হবে।"
 
 msgid "This translation is missing. The primary-language content is read-only."
-msgstr ""
+msgstr "এই অনুবাদ নেই। প্রধান ভাষার বিষয়বস্তু শুধু পড়া যাবে।"
 
 msgid "Translate {title}"
-msgstr ""
+msgstr "{title} অনুবাদ করুন"
 
 msgid "Unavailable Widget"
 msgstr ""
@@ -3658,7 +3661,7 @@ msgid "Create local override"
 msgstr ""
 
 msgid "Discard your unsaved changes?"
-msgstr ""
+msgstr "অসংরক্ষিত পরিবর্তন বাদ দেবেন?"
 
 msgid "Extension unavailable"
 msgstr ""
@@ -3742,16 +3745,16 @@ msgid "Workspace"
 msgstr ""
 
 msgid "Review drafts"
-msgstr ""
+msgstr "খসড়াগুলো দেখুন"
 
 msgid "Start another draft"
-msgstr ""
+msgstr "আরেকটি খসড়া শুরু করুন"
 
 msgid "Start another draft?"
-msgstr ""
+msgstr "আরেকটি খসড়া শুরু করবেন?"
 
 msgid "A previous save may already exist. Review your drafts before starting another."
-msgstr ""
+msgstr "আগের লেখা ইতিমধ্যে সংরক্ষিত থাকতে পারে। আরেকটি খসড়া শুরুর আগে খসড়াগুলো দেখুন।"
 
 msgid "Review your drafts before starting another."
 msgstr ""
@@ -3901,7 +3904,7 @@ msgid "Loading response…"
 msgstr ""
 
 msgid "Match"
-msgstr ""
+msgstr "মিল"
 
 msgid "No value required"
 msgstr ""
@@ -5084,3 +5087,1332 @@ msgstr "ডাউনলোড হচ্ছে…"
 
 msgid "The file could not be downloaded."
 msgstr "ফাইল ডাউনলোড করা যায়নি।"
+
+msgid "Add pattern"
+msgstr "প্যাটার্ন যোগ করুন"
+
+msgid "Align center"
+msgstr "মাঝখানে সারিবদ্ধ করুন"
+
+msgid "Align left"
+msgstr "বাঁ দিকে সারিবদ্ধ করুন"
+
+msgid "Align right"
+msgstr "ডান দিকে সারিবদ্ধ করুন"
+
+msgid "Blockquote"
+msgstr "উদ্ধৃতি"
+
+msgid "Blocks"
+msgstr "ব্লকসমূহ"
+
+msgid "Bullet list"
+msgstr "বুলেট তালিকা"
+
+msgid "Call to action"
+msgstr "কাজের আহ্বান"
+
+msgid "Center"
+msgstr "মাঝখানে"
+
+msgid "Change this block type? Its current content will be replaced."
+msgstr "এই ব্লকের ধরন পরিবর্তন করবেন? এর বর্তমান বিষয়বস্তু প্রতিস্থাপিত হবে।"
+
+msgid "Check saved settings"
+msgstr "সংরক্ষিত সেটিংস দেখুন"
+
+msgid "Choose a form"
+msgstr "একটি ফর্ম বেছে নিন"
+
+msgid "Choose a pattern"
+msgstr "একটি প্যাটার্ন বেছে নিন"
+
+msgid "Choose a valid form to embed."
+msgstr "এম্বেড করার জন্য একটি বৈধ ফর্ম বেছে নিন।"
+
+msgid "Code block"
+msgstr "কোড ব্লক"
+
+msgid "Collapse all"
+msgstr "সব গুটিয়ে নিন"
+
+msgid "Collapse {title}"
+msgstr "{title} গুটিয়ে নিন"
+
+msgid "Component"
+msgstr "উপাদান"
+
+msgid "Components"
+msgstr "উপাদানসমূহ"
+
+msgid "Content changed. Start the move again."
+msgstr "বিষয়বস্তু পরিবর্তিত হয়েছে। সরানো আবার শুরু করুন।"
+
+msgid "Desktop"
+msgstr "ডেস্কটপ"
+
+msgid "Discard and reload saved settings"
+msgstr "পরিবর্তন বাতিল করে সংরক্ষিত সেটিংস আবার লোড করুন"
+
+msgid "Expand {title}"
+msgstr "{title} প্রসারিত করুন"
+
+msgid "External item"
+msgstr "বাহ্যিক আইটেম"
+
+msgid "Feature grid"
+msgstr "বৈশিষ্ট্যের গ্রিড"
+
+msgid "Form embed"
+msgstr "এম্বেড করা ফর্ম"
+
+msgid "Frequently asked questions"
+msgstr "সাধারণ জিজ্ঞাসা"
+
+msgid "Get started"
+msgstr "শুরু করুন"
+
+msgid "Heading"
+msgstr "শিরোনাম"
+
+msgid "Heading 1"
+msgstr "শিরোনাম ১"
+
+msgid "Heading 2"
+msgstr "শিরোনাম ২"
+
+msgid "Heading 3"
+msgstr "শিরোনাম ৩"
+
+msgid "Heading 4"
+msgstr "শিরোনাম ৪"
+
+msgid "Heading 5"
+msgstr "শিরোনাম ৫"
+
+msgid "Heading 6"
+msgstr "শিরোনাম ৬"
+
+msgid "Hero"
+msgstr "প্রধান পরিচিতি"
+
+msgid "Horizontal rule"
+msgstr "অনুভূমিক রেখা"
+
+msgid "Inline code"
+msgstr "লাইনের মধ্যে কোড"
+
+msgid "Item #{index}"
+msgstr "আইটেম #{index}"
+
+msgid "Justify"
+msgstr "দুই পাশে সারিবদ্ধ করুন"
+
+msgid "Learn more"
+msgstr "আরও জানুন"
+
+msgid "Left"
+msgstr "বাঁ দিকে"
+
+msgid "Loading the active Theme release…"
+msgstr "সক্রিয় থিম সংস্করণ লোড হচ্ছে…"
+
+msgid "Loading Theme controls…"
+msgstr "থিমের নিয়ন্ত্রণ লোড হচ্ছে…"
+
+msgid "Mobile"
+msgstr "মোবাইল"
+
+msgid "Move cancelled."
+msgstr "সরানো বাতিল হয়েছে।"
+
+msgid "Move to placement"
+msgstr "নতুন অবস্থানে সরান"
+
+msgid "Move {label}"
+msgstr "{label} সরান"
+
+msgid "Moved {label}."
+msgstr "{label} সরানো হয়েছে।"
+
+msgid "Navigation location"
+msgstr "নেভিগেশনের অবস্থান"
+
+msgid "No configuration for {type}"
+msgstr "{type}-এর জন্য কোনো কনফিগারেশন নেই"
+
+msgid "No items"
+msgstr "কোনো আইটেম নেই"
+
+msgid "Ordered list"
+msgstr "ক্রমিক তালিকা"
+
+msgid "Other"
+msgstr "অন্যান্য"
+
+msgid "Outline"
+msgstr "কাঠামো"
+
+msgid "Patterns"
+msgstr "প্যাটার্নসমূহ"
+
+msgid "Read-only"
+msgstr "শুধু পড়ার জন্য"
+
+msgid "Reset Theme layout"
+msgstr "থিমের বিন্যাস রিসেট করুন"
+
+msgid "Right"
+msgstr "ডান দিকে"
+
+msgid "Select data"
+msgstr "ডেটা নির্বাচন করুন"
+
+msgid "Select parent"
+msgstr "মূল উপাদান নির্বাচন করুন"
+
+msgid "Strikethrough"
+msgstr "কেটে দেওয়া লেখা"
+
+msgid "Switch to {label} viewport"
+msgstr "{label} ভিউপোর্টে যান"
+
+msgid "Switch viewport"
+msgstr "ভিউপোর্ট পরিবর্তন করুন"
+
+msgid "Tablet"
+msgstr "ট্যাবলেট"
+
+msgid "That position is unavailable."
+msgstr "ওই অবস্থানটি ব্যবহার করা যাচ্ছে না।"
+
+msgid "The Site changed. Reload saved settings before publishing again."
+msgstr "সাইট পরিবর্তিত হয়েছে। আবার প্রকাশ করার আগে সংরক্ষিত সেটিংস লোড করুন।"
+
+msgid "The save could not be confirmed."
+msgstr "সংরক্ষণ নিশ্চিত করা যায়নি।"
+
+msgid "The save could not be confirmed. Check the latest version or retry the same changes."
+msgstr "সংরক্ষণ নিশ্চিত করা যায়নি। সর্বশেষ সংস্করণ দেখুন অথবা একই পরিবর্তন আবার সংরক্ষণ করুন।"
+
+msgid "The save result is unknown. Check saved settings before retrying."
+msgstr "সংরক্ষণের ফল জানা যায়নি। আবার চেষ্টা করার আগে সংরক্ষিত সেটিংস দেখুন।"
+
+msgid "The latest version could not be loaded. Your changes are kept here."
+msgstr "সর্বশেষ সংস্করণ লোড করা যায়নি। আপনার পরিবর্তনগুলো এখানে রাখা আছে।"
+
+msgid "Theme controls unavailable"
+msgstr "থিমের নিয়ন্ত্রণ ব্যবহার করা যাচ্ছে না"
+
+msgid "Theme layout"
+msgstr "থিমের বিন্যাস"
+
+msgid "These layout choices belong to another Theme release. Reset them to edit the active Theme."
+msgstr "এই বিন্যাসের পছন্দগুলো অন্য থিম সংস্করণের। সক্রিয় থিম সম্পাদনা করতে এগুলো রিসেট করুন।"
+
+msgid "This Theme supplies its default part. Compose its areas below."
+msgstr "এই থিম তার ডিফল্ট অংশ ব্যবহার করে। নিচে এর এলাকাগুলো সাজান।"
+
+msgid "This block has no editable settings."
+msgstr "এই ব্লকে সম্পাদনাযোগ্য সেটিংস নেই।"
+
+msgid "Toggle filters"
+msgstr "ফিল্টার দেখান বা লুকান"
+
+msgid "Toggle left sidebar"
+msgstr "বাঁ পাশের সাইডবার দেখান বা লুকান"
+
+msgid "Toggle menu bar"
+msgstr "মেনুবার দেখান বা লুকান"
+
+msgid "Toggle right sidebar"
+msgstr "ডান পাশের সাইডবার দেখান বা লুকান"
+
+msgid "Toggle viewport menu"
+msgstr "ভিউপোর্ট মেনু দেখান বা লুকান"
+
+msgid "Unavailable area"
+msgstr "অনুপলব্ধ এলাকা"
+
+msgid "Unavailable template part"
+msgstr "অনুপলব্ধ টেমপ্লেট অংশ"
+
+msgid "Use arrow keys to choose a position. Press Enter or Space to move, or Escape to cancel."
+msgstr "অবস্থান বেছে নিতে তীরচিহ্নের কী ব্যবহার করুন। সরাতে Enter বা Space চাপুন, অথবা বাতিল করতে Escape চাপুন।"
+
+msgid "Use default responsive layout"
+msgstr "ডিফল্ট প্রতিক্রিয়াশীল বিন্যাস ব্যবহার করুন"
+
+msgid "Widget area"
+msgstr "উইজেট এলাকা"
+
+msgid "You are offline. Your changes are kept here. Reconnect and save again."
+msgstr "আপনি অফলাইনে আছেন। আপনার পরিবর্তনগুলো এখানে রাখা আছে। সংযোগ ফিরে এলে আবার সংরক্ষণ করুন।"
+
+msgid "Zoom viewport in"
+msgstr "ভিউপোর্ট বড় করুন"
+
+msgid "Zoom viewport out"
+msgstr "ভিউপোর্ট ছোট করুন"
+
+msgid "loading"
+msgstr "লোড হচ্ছে"
+
+msgid "maximize"
+msgstr "সর্বাধিক বড় করুন"
+
+msgid "minimize"
+msgstr "ছোট করুন"
+
+msgid "redo"
+msgstr "আবার করুন"
+
+msgid "undo"
+msgstr "আগের অবস্থায় ফিরুন"
+
+msgid "{count} result"
+msgstr "{count}টি ফলাফল"
+
+msgid "{count} results"
+msgstr "{count}টি ফলাফল"
+
+msgid "{label}: {group}, position {position} of {count}."
+msgstr "{label}: {group}, {count}টির মধ্যে অবস্থান {position}।"
+
+msgid "{zoom}% (Auto)"
+msgstr "{zoom}% (স্বয়ংক্রিয়)"
+
+msgid "Welcome"
+msgstr "স্বাগতম"
+
+msgid "Introduce your page here."
+msgstr "এখানে আপনার পৃষ্ঠার পরিচিতি দিন।"
+
+msgid "Features"
+msgstr "বৈশিষ্ট্যসমূহ"
+
+msgid "Feature"
+msgstr "বৈশিষ্ট্য"
+
+msgid "Describe this feature."
+msgstr "এই বৈশিষ্ট্যটি বর্ণনা করুন।"
+
+msgid "Take the next step"
+msgstr "পরবর্তী পদক্ষেপ নিন"
+
+msgid "Explain what happens next."
+msgstr "পরবর্তীতে কী হবে তা ব্যাখ্যা করুন।"
+
+msgid "Your question"
+msgstr "আপনার প্রশ্ন"
+
+msgid "Your answer"
+msgstr "আপনার উত্তর"
+
+msgid "Contact"
+msgstr "যোগাযোগ"
+
+msgid "Header"
+msgstr "হেডার"
+
+msgid "Footer"
+msgstr "ফুটার"
+
+msgid "Header second row"
+msgstr "হেডারের দ্বিতীয় সারি"
+
+msgid "Primary sidebar"
+msgstr "প্রধান সাইডবার"
+
+msgid "Member right rail"
+msgstr "সদস্যের ডান পাশের এলাকা"
+
+msgid "Public footer"
+msgstr "সর্বজনীন ফুটার"
+
+msgid "Footer column 1"
+msgstr "ফুটার কলাম ১"
+
+msgid "Footer column 2"
+msgstr "ফুটার কলাম ২"
+
+msgid "Footer column 3"
+msgstr "ফুটার কলাম ৩"
+
+msgid "Footer column 4"
+msgstr "ফুটার কলাম ৪"
+
+msgid "Primary navigation"
+msgstr "প্রধান নেভিগেশন"
+
+msgid "Network navigation"
+msgstr "নেটওয়ার্ক নেভিগেশন"
+
+msgid "Utility navigation"
+msgstr "সহায়ক নেভিগেশন"
+
+msgid "Highlighted member action"
+msgstr "সদস্যের বিশেষ কাজ"
+
+msgid "Page gutter"
+msgstr "পৃষ্ঠার পাশের ফাঁক"
+
+msgid "Header height"
+msgstr "হেডারের উচ্চতা"
+
+msgid "Content width"
+msgstr "বিষয়বস্তুর প্রস্থ"
+
+msgid "Navigation width"
+msgstr "নেভিগেশনের প্রস্থ"
+
+msgid "Compact"
+msgstr "সংক্ষিপ্ত"
+
+msgid "Stacked"
+msgstr "স্তরে সাজানো"
+
+msgid "Block text updated."
+msgstr "ব্লকের লেখা বদলানো হয়েছে।"
+
+msgid "Release to move this block."
+msgstr "ব্লকটি সরাতে ছেড়ে দিন।"
+
+msgid "Block moved."
+msgstr "ব্লক সরানো হয়েছে।"
+
+msgid "Blocks inserted."
+msgstr "ব্লক যোগ করা হয়েছে।"
+
+msgid "Paste valid block JSON from this editor. Your content is unchanged."
+msgstr "এই এডিটরের সঠিক ব্লক JSON পেস্ট করুন। আপনার বিষয়বস্তু বদলানো হয়নি।"
+
+msgid "List view"
+msgstr "তালিকা দেখুন"
+
+msgid "Copy blocks"
+msgstr "ব্লক কপি করুন"
+
+msgid "Paste blocks"
+msgstr "ব্লক পেস্ট করুন"
+
+msgid "Insert {label}"
+msgstr "{label} যোগ করুন"
+
+msgid "Blocks copied."
+msgstr "ব্লক কপি করা হয়েছে।"
+
+msgid "Drag to move. Use Placement and Move to placement for keyboard movement."
+msgstr "সরাতে টেনে নিন। কিবোর্ড দিয়ে সরাতে অবস্থান এবং নতুন অবস্থানে সরান ব্যবহার করুন।"
+
+msgid "Commands"
+msgstr "কমান্ড"
+
+msgid "Search editor actions or insert a block."
+msgstr "এডিটরের কাজ খুঁজুন অথবা ব্লক যোগ করুন।"
+
+msgid "Search commands"
+msgstr "কমান্ড খুঁজুন"
+
+msgid "No commands match your search."
+msgstr "আপনার অনুসন্ধানে কোনো কমান্ড পাওয়া যায়নি।"
+
+msgid "Use block JSON from this editor. Pasted HTML and scripts are not accepted."
+msgstr "এই এডিটরের ব্লক JSON ব্যবহার করুন। পেস্ট করা HTML ও স্ক্রিপ্ট গ্রহণ করা হয় না।"
+
+msgid "Block JSON"
+msgstr "ব্লক JSON"
+
+msgid "Insert blocks"
+msgstr "ব্লক যোগ করুন"
+
+msgid "Select and copy the block JSON."
+msgstr "ব্লক JSON নির্বাচন করে কপি করুন।"
+
+msgid "Search blocks and patterns"
+msgstr "ব্লক ও প্যাটার্ন খুঁজুন"
+
+msgid "Inserter sections"
+msgstr "যোগ করার বিভাগ"
+
+msgid "All categories"
+msgstr "সব বিভাগ"
+
+msgid "No blocks match your search."
+msgstr "আপনার অনুসন্ধানে কোনো ব্লক পাওয়া যায়নি।"
+
+msgid "Editor settings"
+msgstr "এডিটরের সেটিংস"
+
+msgid "Settings sections"
+msgstr "সেটিংসের বিভাগ"
+
+msgid "Block"
+msgstr "ব্লক"
+
+msgid "Edit {label}"
+msgstr "{label} সম্পাদনা করুন"
+
+msgid "Nested blocks"
+msgstr "ভেতরের ব্লক"
+
+msgid "Top-level blocks"
+msgstr "প্রথম স্তরের ব্লক"
+
+msgid "Expand block"
+msgstr "ব্লক খুলুন"
+
+msgid "Collapse block"
+msgstr "ব্লক গুটিয়ে নিন"
+
+msgid "Heading outline"
+msgstr "শিরোনামের রূপরেখা"
+
+msgid "{count} blocks"
+msgstr "{count}টি ব্লক"
+
+msgid "Add headings to create a document outline."
+msgstr "ডকুমেন্টের রূপরেখা তৈরি করতে শিরোনাম যোগ করুন।"
+
+msgid "Block toolbar"
+msgstr "ব্লকের টুলবার"
+
+msgid "Select a block to see its actions."
+msgstr "ব্লকের কাজগুলো দেখতে সেটি নির্বাচন করুন।"
+
+msgid "{count} blocks selected"
+msgstr "{count}টি ব্লক নির্বাচিত"
+
+msgid "Group"
+msgstr "দলবদ্ধ করুন"
+
+msgid "Ungroup"
+msgstr "দল ভেঙে দিন"
+
+msgid "Transform block"
+msgstr "ব্লকের ধরন বদলান"
+
+msgid "Transform"
+msgstr "ধরন বদলান"
+
+msgid "Insert before"
+msgstr "আগে যোগ করুন"
+
+msgid "Insert after"
+msgstr "পরে যোগ করুন"
+
+msgid "Back to Pages"
+msgstr "পৃষ্ঠার তালিকায় ফিরুন"
+
+msgid "Saved"
+msgstr "সংরক্ষিত"
+
+msgid "More options"
+msgstr "আরও বিকল্প"
+
+msgid "Editor options"
+msgstr "এডিটরের বিকল্প"
+
+msgid "Preferences"
+msgstr "পছন্দসমূহ"
+
+msgid "Keyboard shortcuts"
+msgstr "কিবোর্ড শর্টকাট"
+
+msgid "Top toolbar"
+msgstr "ওপরের টুলবার"
+
+msgid "Spotlight mode"
+msgstr "নির্বাচিত ব্লকে মনোযোগ"
+
+msgid "Distraction-free"
+msgstr "মনোযোগের মোড"
+
+msgid "Fullscreen is unavailable in this browser."
+msgstr "এই ব্রাউজারে পূর্ণ পর্দা ব্যবহার করা যায় না।"
+
+msgid "Exit fullscreen"
+msgstr "পূর্ণ পর্দা থেকে বের হন"
+
+msgid "Fullscreen"
+msgstr "পূর্ণ পর্দা"
+
+msgid "Choose how the page editor presents its controls."
+msgstr "পৃষ্ঠার এডিটরের নিয়ন্ত্রণগুলো কীভাবে দেখাবে তা বেছে নিন।"
+
+msgid "Show toolbar labels"
+msgstr "টুলবারের নাম দেখান"
+
+msgid "Keep block controls above the canvas."
+msgstr "ব্লকের নিয়ন্ত্রণগুলো ক্যানভাসের ওপরে রাখুন।"
+
+msgid "Emphasize the selected block while keeping other blocks available."
+msgstr "অন্য ব্লকগুলো ব্যবহারযোগ্য রেখে নির্বাচিত ব্লকটি স্পষ্টভাবে দেখান।"
+
+msgid "Preferences apply here, but could not be saved on this device."
+msgstr "পছন্দগুলো এখানে কার্যকর আছে, তবে এই যন্ত্রে সংরক্ষণ করা যায়নি।"
+
+msgid "Block shortcuts apply to the canvas. Typing, text undo and clipboard actions inside fields keep their normal behavior. Use Command instead of Ctrl on a Mac."
+msgstr "ব্লকের শর্টকাট ক্যানভাসে কাজ করে। ঘরের ভেতরে লেখা, লেখার পরিবর্তন ফেরানো ও কপি-পেস্ট স্বাভাবিকভাবেই কাজ করে। ম্যাকে Ctrl-এর বদলে Command ব্যবহার করুন।"
+
+msgid "Move selected block"
+msgstr "নির্বাচিত ব্লক সরান"
+
+msgid "Select previous or next block"
+msgstr "আগের বা পরের ব্লক নির্বাচন করুন"
+
+msgid "Open commands"
+msgstr "কমান্ড খুলুন"
+
+msgid "Select sibling blocks"
+msgstr "একই স্তরের ব্লক নির্বাচন করুন"
+
+msgid "Duplicate selected blocks"
+msgstr "নির্বাচিত ব্লকের অনুলিপি করুন"
+
+msgid "Remove selected blocks"
+msgstr "নির্বাচিত ব্লক সরিয়ে দিন"
+
+msgid "Copy or paste blocks"
+msgstr "ব্লক কপি বা পেস্ট করুন"
+
+msgid "Open block inserter"
+msgstr "ব্লক যোগ করার প্যানেল খুলুন"
+
+msgid "Apply paragraph edit"
+msgstr "অনুচ্ছেদের পরিবর্তন প্রয়োগ করুন"
+
+msgid "Apply heading or button edit"
+msgstr "শিরোনাম বা বোতামের পরিবর্তন প্রয়োগ করুন"
+
+msgid "Cancel an inline edit"
+msgstr "সরাসরি সম্পাদনা বাতিল করুন"
+
+msgid "Cancel a move"
+msgstr "সরানো বাতিল করুন"
+
+msgid "Leave distraction-free mode"
+msgstr "মনোযোগের মোড থেকে বের হন"
+
+msgid "Navigate options"
+msgstr "বিকল্পগুলোর মধ্যে চলুন"
+
+msgid "Fullscreen active"
+msgstr "পূর্ণ পর্দা চালু"
+
+msgid "Fullscreen inactive"
+msgstr "পূর্ণ পর্দা বন্ধ"
+
+msgid "Fullscreen could not be changed. Try again."
+msgstr "পূর্ণ পর্দার মোড বদলানো যায়নি। আবার চেষ্টা করুন।"
+
+msgid "Choose image"
+msgstr "ছবি বেছে নিন"
+
+msgid "Choose an available image."
+msgstr "ব্যবহারযোগ্য ছবি বেছে নিন।"
+
+msgid "Document overview"
+msgstr "ডকুমেন্টের সারসংক্ষেপ"
+
+msgid "Retry autosave"
+msgstr "আবার স্বয়ংক্রিয় সংরক্ষণ করুন"
+
+msgid "Autosave recovery is unavailable. Your current changes are kept here."
+msgstr "স্বয়ংক্রিয়ভাবে সংরক্ষিত লেখা উদ্ধার করা যাচ্ছে না। আপনার বর্তমান পরিবর্তন এখানে রাখা আছে।"
+
+msgid "The save result is uncertain. Check the saved version before saving again."
+msgstr "সংরক্ষণ হয়েছে কি না নিশ্চিত নয়। আবার সংরক্ষণের আগে সংরক্ষিত সংস্করণ দেখুন।"
+
+msgid "This page changed elsewhere. Your local changes are kept here."
+msgstr "এই পৃষ্ঠা অন্য কোথাও বদলানো হয়েছে। আপনার স্থানীয় পরিবর্তন এখানে রাখা আছে।"
+
+msgid "Saved title"
+msgstr "সংরক্ষিত শিরোনাম"
+
+msgid "Check saved version"
+msgstr "সংরক্ষিত সংস্করণ দেখুন"
+
+msgid "Discard local changes and reload"
+msgstr "স্থানীয় পরিবর্তন বাদ দিয়ে আবার লোড করুন"
+
+msgid "Discard local changes?"
+msgstr "স্থানীয় পরিবর্তন বাদ দেবেন?"
+
+msgid "The saved page will replace your local document and block changes."
+msgstr "সংরক্ষিত পৃষ্ঠা আপনার স্থানীয় লেখা ও ব্লকের পরিবর্তনের জায়গায় বসবে।"
+
+msgid "Reload saved page"
+msgstr "সংরক্ষিত পৃষ্ঠা আবার লোড করুন"
+
+msgid "No forms match your search."
+msgstr "আপনার অনুসন্ধানে কোনো ফর্ম পাওয়া যায়নি।"
+
+msgid "Block breadcrumbs"
+msgstr "ব্লকের অবস্থানের পথ"
+
+msgid "Block options"
+msgstr "ব্লকের বিকল্প"
+
+msgid "Choose a parent and position for the selected blocks."
+msgstr "নির্বাচিত ব্লকের জন্য মূল ব্লক ও অবস্থান বেছে নিন।"
+
+msgid "The blocks changed. Close this dialog and choose a placement again."
+msgstr "ব্লকগুলো বদলানো হয়েছে। এই ডায়ালগ বন্ধ করে আবার অবস্থান বেছে নিন।"
+
+msgid "Parent block"
+msgstr "মূল ব্লক"
+
+msgid "At end"
+msgstr "শেষে"
+
+msgid "Before {label}"
+msgstr "{label}-এর আগে"
+
+msgid "Revisions unavailable"
+msgstr "সংস্করণগুলো পাওয়া যাচ্ছে না"
+
+msgid "Compare changes"
+msgstr "পরিবর্তন তুলনা করুন"
+
+msgid "Your changes"
+msgstr "আপনার পরিবর্তন"
+
+msgid "Saved version"
+msgstr "সংরক্ষিত সংস্করণ"
+
+msgid "Edit selected text block"
+msgstr "নির্বাচিত লেখার ব্লক সম্পাদনা করুন"
+
+msgid "Code editor"
+msgstr "কোড সম্পাদক"
+
+msgid "Visual editor"
+msgstr "দৃশ্যমান সম্পাদক"
+
+msgid "Copy all content"
+msgstr "সব বিষয়বস্তু কপি করুন"
+
+msgid "Blocks cut."
+msgstr "ব্লকগুলো কাটা হয়েছে।"
+
+msgid "Cut selected blocks"
+msgstr "নির্বাচিত ব্লক কাটুন"
+
+msgid "Deselect blocks"
+msgstr "ব্লকের নির্বাচন সরান"
+
+msgid "Document JSON"
+msgstr "নথির JSON"
+
+msgid "Edit block JSON. Apply changes before saving the page."
+msgstr "ব্লকের JSON সম্পাদনা করুন। পৃষ্ঠা সংরক্ষণের আগে পরিবর্তন প্রয়োগ করুন।"
+
+msgid "Apply changes"
+msgstr "পরিবর্তন প্রয়োগ করুন"
+
+msgid "The page changed while code was open. Cancel and reopen Code editor."
+msgstr "কোড খোলা থাকাকালে পৃষ্ঠা বদলানো হয়েছে। বাতিল করে আবার কোড সম্পাদক খুলুন।"
+
+msgid "Enter valid document JSON. Your content is unchanged."
+msgstr "সঠিক নথির JSON দিন। আপনার বিষয়বস্তু বদলানো হয়নি।"
+
+msgid "Document is too large for code editing. Use the visual editor."
+msgstr "নথিটি কোড সম্পাদনার জন্য খুব বড়। দৃশ্যমান সম্পাদক ব্যবহার করুন।"
+
+msgid "Some blocks are unavailable. Their content is preserved."
+msgstr "কিছু ব্লক পাওয়া যাচ্ছে না। সেগুলোর বিষয়বস্তু রাখা আছে।"
+
+msgid "Document statistics"
+msgstr "নথির পরিসংখ্যান"
+
+msgid "Characters"
+msgstr "অক্ষর"
+
+msgid "Words"
+msgstr "শব্দ"
+
+msgid "Paragraphs"
+msgstr "অনুচ্ছেদ"
+
+msgid "Estimated reading time"
+msgstr "পড়ার আনুমানিক সময়"
+
+msgid "{count} min"
+msgstr "{count} মিনিট"
+
+msgid "{type} Fields"
+msgstr "{type} ফিল্ড"
+
+msgid "Return to the previous Post Type to keep editing, or discard its changes to load these fields."
+msgstr "সম্পাদনা চালিয়ে যেতে আগের পোস্টের ধরনে ফিরুন, অথবা এই ফিল্ডগুলো লোড করতে আগের পরিবর্তন বাতিল করুন।"
+
+msgid "Discard changes and load fields"
+msgstr "পরিবর্তন বাতিল করে ফিল্ড লোড করুন"
+
+msgid "Reload fields"
+msgstr "ফিল্ড আবার লোড করুন"
+
+msgid "Reloading…"
+msgstr "আবার লোড হচ্ছে…"
+
+msgid "Discard your unsaved Post Field changes?"
+msgstr "পোস্ট ফিল্ডের অসংরক্ষিত পরিবর্তন বাতিল করবেন?"
+
+msgid "Post Fields unavailable"
+msgstr "পোস্ট ফিল্ড পাওয়া যাচ্ছে না"
+
+msgid "Post Fields could not be published."
+msgstr "পোস্ট ফিল্ড প্রকাশ করা যায়নি।"
+
+msgid "These fields changed elsewhere. Reload and compare before publishing."
+msgstr "এই ফিল্ডগুলো অন্য কোথাও বদলানো হয়েছে। প্রকাশের আগে আবার লোড করে তুলনা করুন।"
+
+msgid "Save this Post Type before adding custom field sections."
+msgstr "কাস্টম ফিল্ড বিভাগ যোগ করার আগে পোস্টের এই ধরন সংরক্ষণ করুন।"
+
+msgid "Loading Post Fields…"
+msgstr "পোস্ট ফিল্ড লোড হচ্ছে…"
+
+msgid "Post Fields published."
+msgstr "পোস্ট ফিল্ড প্রকাশ করা হয়েছে।"
+
+msgid "Publish Fields"
+msgstr "ফিল্ড প্রকাশ করুন"
+
+msgid "Build reusable fields for each Post Type with the shared Core field controls, validation, conditions, and layout."
+msgstr "শেয়ার করা কোর ফিল্ড নিয়ন্ত্রণ, যাচাই, শর্ত ও বিন্যাস দিয়ে প্রতিটি পোস্টের ধরনের জন্য পুনর্ব্যবহারযোগ্য ফিল্ড তৈরি করুন।"
+
+msgid "No active Post Types are available."
+msgstr "কোনো সক্রিয় পোস্টের ধরন নেই।"
+
+msgid "Post Type"
+msgstr "পোস্টের ধরন"
+
+msgid "Hidden on this device"
+msgstr "এই ডিভাইসে লুকানো"
+
+msgid "Block options for {label}"
+msgstr "{label} ব্লকের বিকল্প"
+
+msgid "Rename"
+msgstr "নাম পরিবর্তন"
+
+msgid "Lock"
+msgstr "লক"
+
+msgid "Device visibility"
+msgstr "ডিভাইস অনুযায়ী দৃশ্যমানতা"
+
+msgid "Show on all devices"
+msgstr "সব ডিভাইসে দেখান"
+
+msgid "Hide on all devices"
+msgstr "সব ডিভাইসে লুকান"
+
+msgid "Rename block"
+msgstr "ব্লকের নাম পরিবর্তন"
+
+msgid "Block locks"
+msgstr "ব্লকের লক"
+
+msgid "These settings apply to the selected blocks and are saved with the Page."
+msgstr "এই সেটিংস নির্বাচিত ব্লকগুলোতে প্রযোজ্য এবং পৃষ্ঠার সঙ্গে সংরক্ষিত হয়।"
+
+msgid "The blocks changed. Close this dialog and reopen their settings."
+msgstr "ব্লকগুলো পরিবর্তিত হয়েছে। এই ডায়ালগ বন্ধ করে সেটিংস আবার খুলুন।"
+
+msgid "Block name"
+msgstr "ব্লকের নাম"
+
+msgid "Leave empty to use the block type name."
+msgstr "ব্লকের ধরনের নাম ব্যবহার করতে খালি রাখুন।"
+
+msgid "Use a name of up to {count} characters without control characters."
+msgstr "কন্ট্রোল অক্ষর ছাড়া সর্বোচ্চ {count} অক্ষরের নাম ব্যবহার করুন।"
+
+msgid "Prevent movement"
+msgstr "স্থান পরিবর্তন বন্ধ করুন"
+
+msgid "Prevent removal"
+msgstr "অপসারণ বন্ধ করুন"
+
+msgid "Cut blocks"
+msgstr "ব্লক কাট করুন"
+
+msgid "Clipboard access failed. Your blocks are unchanged. Copy them manually."
+msgstr "ক্লিপবোর্ড ব্যবহার করা যায়নি। ব্লকগুলো অপরিবর্তিত আছে। নিজে কপি করুন।"
+
+msgid "The blocks or selection changed. Nothing was removed."
+msgstr "ব্লক বা নির্বাচন পরিবর্তিত হয়েছে। কিছুই সরানো হয়নি।"
+
+msgid "The clipboard write is still pending. Nothing was removed."
+msgstr "ক্লিপবোর্ডে লেখা এখনো চলছে। কিছুই সরানো হয়নি।"
+
+msgid "Apply unlocked settings before moving or removing protected blocks."
+msgstr "সুরক্ষিত ব্লক সরানো বা অপসারণের আগে লক খোলার সেটিংস প্রয়োগ করুন।"
+
+msgid "{count} replies"
+msgstr "{count}টি উত্তর"
+
+msgid "All devices"
+msgstr "সব ডিভাইস"
+
+msgid "Apply styles"
+msgstr "শৈলী প্রয়োগ করুন"
+
+msgid "Authoring note"
+msgstr "সম্পাদনার নোট"
+
+msgid "Authoring notes"
+msgstr "সম্পাদনার নোটসমূহ"
+
+msgid "Choose a Post or place this card inside a Query."
+msgstr "একটি পোস্ট বেছে নিন অথবা এই কার্ডটি একটি কুয়েরির ভেতরে রাখুন।"
+
+msgid "Choose valid Post query settings."
+msgstr "পোস্ট কুয়েরির সঠিক সেটিংস বেছে নিন।"
+
+msgid "Clipboard access failed. Copy the style JSON above."
+msgstr "ক্লিপবোর্ড ব্যবহার করা যায়নি। উপরের শৈলীর JSON কপি করুন।"
+
+msgid "Clipboard access failed. Paste the style JSON below."
+msgstr "ক্লিপবোর্ড ব্যবহার করা যায়নি। নিচে শৈলীর JSON পেস্ট করুন।"
+
+msgid "Copied"
+msgstr "অনুলিপি"
+
+msgid "Copied pattern"
+msgstr "স্বতন্ত্র প্যাটার্ন"
+
+msgid "Copied patterns create independent blocks. Synchronized patterns use the latest published revision."
+msgstr "অনুলিপি প্যাটার্ন থেকে স্বতন্ত্র ব্লক তৈরি হয়। সিঙ্ক করা প্যাটার্নে সর্বশেষ প্রকাশিত সংস্করণ ব্যবহার হয়।"
+
+msgid "Copy styles"
+msgstr "শৈলী কপি করুন"
+
+msgid "Copy to clipboard"
+msgstr "ক্লিপবোর্ডে কপি করুন"
+
+msgid "Could not load authoring notes"
+msgstr "সম্পাদনার নোট লোড করা যায়নি"
+
+msgid "Could not load saved patterns"
+msgstr "সংরক্ষিত প্যাটার্ন লোড করা যায়নি"
+
+msgid "Could not load this pattern. Reload the library and try again."
+msgstr "এই প্যাটার্ন লোড করা যায়নি। লাইব্রেরি আবার লোড করে চেষ্টা করুন।"
+
+msgid "Create pattern from selection"
+msgstr "নির্বাচিত ব্লক থেকে প্যাটার্ন তৈরি করুন"
+
+msgid "Delete note"
+msgstr "নোট মুছুন"
+
+msgid "Delete pattern"
+msgstr "প্যাটার্ন মুছুন"
+
+msgid "Delete this note and its replies?"
+msgstr "এই নোট ও এর উত্তরগুলো মুছবেন?"
+
+msgid "Delete this unused pattern?"
+msgstr "এই অব্যবহৃত প্যাটার্ন মুছবেন?"
+
+msgid "Device"
+msgstr "ডিভাইস"
+
+msgid "Discard draft"
+msgstr "খসড়া বাতিল করুন"
+
+msgid "Discard note"
+msgstr "নোট বাতিল করুন"
+
+msgid "Discard that text before editing this block."
+msgstr "এই ব্লক সম্পাদনার আগে ওই লেখা বাতিল করুন।"
+
+msgid "Discard unsaved authoring note?"
+msgstr "সংরক্ষণ না করা সম্পাদনার নোট বাতিল করবেন?"
+
+msgid "Discard unsaved pattern changes?"
+msgstr "প্যাটার্নের অসংরক্ষিত পরিবর্তন বাতিল করবেন?"
+
+msgid "Edit note"
+msgstr "নোট সম্পাদনা করুন"
+
+msgid "Edit pattern"
+msgstr "প্যাটার্ন সম্পাদনা করুন"
+
+msgid "Edit saved pattern"
+msgstr "সংরক্ষিত প্যাটার্ন সম্পাদনা করুন"
+
+msgid "Enter compatible style JSON. The selected blocks are unchanged."
+msgstr "উপযুক্ত শৈলীর JSON লিখুন। নির্বাচিত ব্লকগুলো অপরিবর্তিত রয়েছে।"
+
+msgid "Inherit"
+msgstr "উত্তরাধিকারসূত্রে নিন"
+
+msgid "Insert independent copy"
+msgstr "স্বতন্ত্র অনুলিপি যোগ করুন"
+
+msgid "Insert synchronized pattern"
+msgstr "সিঙ্ক করা প্যাটার্ন যোগ করুন"
+
+msgid "Loading post…"
+msgstr "পোস্ট লোড হচ্ছে…"
+
+msgid "Loading posts…"
+msgstr "পোস্টগুলো লোড হচ্ছে…"
+
+msgid "Maximum 2,000 characters."
+msgstr "সর্বোচ্চ ২,০০০ অক্ষর।"
+
+msgid "No posts found."
+msgstr "কোনো পোস্ট পাওয়া যায়নি।"
+
+msgid "Note reply"
+msgstr "নোটের উত্তর"
+
+msgid "Note text"
+msgstr "নোটের লেখা"
+
+msgid "Notes"
+msgstr "নোট"
+
+msgid "Notes are visible to authorized Page editors and are never published."
+msgstr "নোট শুধু অনুমোদিত পৃষ্ঠা সম্পাদকরা দেখতে পান। এগুলো কখনো প্রকাশ করা হয় না।"
+
+msgid "Only presentation styles are copied. Block content and locks are preserved."
+msgstr "শুধু প্রদর্শনের শৈলী কপি হয়। ব্লকের বিষয়বস্তু ও লক অক্ষত থাকে।"
+
+msgid "Open Patterns to save the selected blocks."
+msgstr "নির্বাচিত ব্লক সংরক্ষণ করতে প্যাটার্ন খুলুন।"
+
+msgid "Paste styles"
+msgstr "শৈলী পেস্ট করুন"
+
+msgid "Pattern behavior"
+msgstr "প্যাটার্নের আচরণ"
+
+msgid "Pattern blocks"
+msgstr "প্যাটার্নের ব্লক"
+
+msgid "Pattern blocks are invalid. Correct the JSON before saving."
+msgstr "প্যাটার্নের ব্লক সঠিক নয়। সংরক্ষণের আগে JSON ঠিক করুন।"
+
+msgid "Pattern name"
+msgstr "প্যাটার্নের নাম"
+
+msgid "Place this Input inside a Form and choose its field key."
+msgstr "এই ইনপুটটি একটি ফর্মের ভেতরে রাখুন এবং এর ফিল্ডের কী বেছে নিন।"
+
+msgid "Post unavailable"
+msgstr "পোস্ট পাওয়া যাচ্ছে না"
+
+msgid "Posts unavailable"
+msgstr "পোস্টগুলো পাওয়া যাচ্ছে না"
+
+msgid "Publish pattern"
+msgstr "প্যাটার্ন প্রকাশ করুন"
+
+msgid "Publish this pattern revision? All synchronized uses will update."
+msgstr "প্যাটার্নের এই সংস্করণ প্রকাশ করবেন? সিঙ্ক করা সব ব্যবহার হালনাগাদ হবে।"
+
+msgid "Reload notes"
+msgstr "নোট আবার লোড করুন"
+
+msgid "Reload patterns"
+msgstr "প্যাটার্ন আবার লোড করুন"
+
+msgid "Reopen thread"
+msgstr "আলোচনা আবার খুলুন"
+
+msgid "Reply text"
+msgstr "উত্তরের লেখা"
+
+msgid "Reset styles"
+msgstr "শৈলী রিসেট করুন"
+
+msgid "Resolve thread"
+msgstr "আলোচনা সমাধান করুন"
+
+msgid "Resolved"
+msgstr "সমাধান হয়েছে"
+
+msgid "Rich text exceeds the supported size. Shorten it before saving."
+msgstr "সমৃদ্ধ লেখা সমর্থিত আকার ছাড়িয়েছে। সংরক্ষণের আগে ছোট করুন।"
+
+msgid "Save as pattern"
+msgstr "প্যাটার্ন হিসেবে সংরক্ষণ করুন"
+
+msgid "Save note"
+msgstr "নোট সংরক্ষণ করুন"
+
+msgid "Save pattern draft"
+msgstr "প্যাটার্নের খসড়া সংরক্ষণ করুন"
+
+msgid "Saved patterns"
+msgstr "সংরক্ষিত প্যাটার্ন"
+
+msgid "Style JSON"
+msgstr "শৈলীর JSON"
+
+msgid "Styles"
+msgstr "শৈলী"
+
+msgid "Styles copied."
+msgstr "শৈলী কপি হয়েছে।"
+
+msgid "Synchronized"
+msgstr "সিঙ্ক করা"
+
+msgid "Synchronized pattern"
+msgstr "সিঙ্ক করা প্যাটার্ন"
+
+msgid "The note could not be confirmed. Your text is retained. Retry the same operation."
+msgstr "নোটটি নিশ্চিত করা যায়নি। আপনার লেখা রাখা হয়েছে। একই কাজ আবার চেষ্টা করুন।"
+
+msgid "The pattern could not be inserted. Reload it and try again."
+msgstr "প্যাটার্ন যোগ করা যায়নি। আবার লোড করে চেষ্টা করুন।"
+
+msgid "The pattern operation could not be confirmed. Your draft is retained. Retry the same operation."
+msgstr "প্যাটার্নের কাজ নিশ্চিত করা যায়নি। আপনার খসড়া রাখা হয়েছে। একই কাজ আবার চেষ্টা করুন।"
+
+msgid "The rich editor could not be loaded. Your content is preserved. Reload this page to retry."
+msgstr "সমৃদ্ধ লেখা সম্পাদক লোড করা যায়নি। বিষয়বস্তু অক্ষত আছে। আবার চেষ্টা করতে পৃষ্ঠাটি লোড করুন।"
+
+msgid "This Input uses the field rendered by its Form."
+msgstr "এই ইনপুটটি এর ফর্মে দেখানো ফিল্ড ব্যবহার করে।"
+
+msgid "This note changed. Reload notes before trying again."
+msgstr "এই নোট পরিবর্তিত হয়েছে। আবার চেষ্টা করার আগে নোট লোড করুন।"
+
+msgid "This pattern changed. Reload the library before inserting or editing it."
+msgstr "এই প্যাটার্ন পরিবর্তিত হয়েছে। যোগ বা সম্পাদনার আগে লাইব্রেরি আবার লোড করুন।"
+
+msgid "This pattern changed. Your draft is retained. Reload the library and compare before saving."
+msgstr "এই প্যাটার্ন পরিবর্তিত হয়েছে। আপনার খসড়া রাখা হয়েছে। সংরক্ষণের আগে লাইব্রেরি আবার লোড করে তুলনা করুন।"
+
+msgid "This pattern draft belongs to another Page or language"
+msgstr "এই প্যাটার্নের খসড়া অন্য পৃষ্ঠা বা ভাষার"
+
+msgid "Unpublished changes"
+msgstr "অপ্রকাশিত পরিবর্তন"
+
+msgid "Unsaved note belongs to another block"
+msgstr "অসংরক্ষিত নোটটি অন্য ব্লকের"
+
+msgid "Add condition group"
+msgstr "শর্তের দল যোগ করুন"
+
+msgid "Add rule"
+msgstr "নিয়ম যোগ করুন"
+
+msgid "All available fields are already used in this Form."
+msgstr "এই ফর্মে উপলব্ধ সব ফিল্ড ইতিমধ্যে ব্যবহৃত হয়েছে।"
+
+msgid "All rules"
+msgstr "সব নিয়ম"
+
+msgid "Always visible"
+msgstr "সবসময় দৃশ্যমান"
+
+msgid "Any rule"
+msgstr "যেকোনো নিয়ম"
+
+msgid "Block preview unavailable"
+msgstr "ব্লকের প্রিভিউ পাওয়া যাচ্ছে না"
+
+msgid "Choose a field"
+msgstr "একটি ফিল্ড বেছে নিন"
+
+msgid "Choose an available Form field before applying."
+msgstr "প্রয়োগ করার আগে ফর্মের একটি উপলব্ধ ফিল্ড বেছে নিন।"
+
+msgid "Choose the content for this block before applying it to the page."
+msgstr "পৃষ্ঠায় যোগ করার আগে এই ব্লকের বিষয়বস্তু বেছে নিন।"
+
+msgid "Configure block"
+msgstr "ব্লক সেট করুন"
+
+msgid "Configure transformed block"
+msgstr "রূপান্তরিত ব্লক সেট করুন"
+
+msgid "Display conditions"
+msgstr "প্রদর্শনের শর্ত"
+
+msgid "Display conditions are invalid. Remove them or correct the document code."
+msgstr "প্রদর্শনের শর্ত সঠিক নয়। এগুলো সরান অথবা নথির কোড ঠিক করুন।"
+
+msgid "Hide when matched"
+msgstr "মিলে গেলে লুকান"
+
+msgid "Is not one of"
+msgstr "কোনোটিই নয়"
+
+msgid "Is one of"
+msgstr "এগুলোর একটি"
+
+msgid "Loading block preview…"
+msgstr "ব্লকের প্রিভিউ লোড হচ্ছে…"
+
+msgid "Loading Form fields…"
+msgstr "ফর্মের ফিল্ড লোড হচ্ছে…"
+
+msgid "Loading post fields…"
+msgstr "পোস্টের ফিল্ড লোড হচ্ছে…"
+
+msgid "Loading Posts…"
+msgstr "পোস্টগুলো লোড হচ্ছে…"
+
+msgid "No safe published Posts found."
+msgstr "নিরাপদ প্রকাশিত পোস্ট পাওয়া যায়নি।"
+
+msgid "Optional search"
+msgstr "ঐচ্ছিক অনুসন্ধান"
+
+msgid "Post fields are unavailable. Existing conditions are preserved."
+msgstr "পোস্টের ফিল্ড পাওয়া যাচ্ছে না। বিদ্যমান শর্তগুলো অক্ষত আছে।"
+
+msgid "Publish a post field before adding a condition."
+msgstr "শর্ত যোগ করার আগে একটি পোস্ট ফিল্ড প্রকাশ করুন।"
+
+msgid "Reconnect before applying this resource."
+msgstr "এই রিসোর্স প্রয়োগ করার আগে আবার সংযোগ দিন।"
+
+msgid "Remove group"
+msgstr "দল সরান"
+
+msgid "Remove invalid conditions"
+msgstr "ভুল শর্তগুলো সরান"
+
+msgid "Resource settings"
+msgstr "রিসোর্সের সেটিংস"
+
+msgid "Search published Posts"
+msgstr "প্রকাশিত পোস্ট খুঁজুন"
+
+msgid "Show or hide this block when post fields match. Conditions are evaluated on the server for public pages."
+msgstr "পোস্টের ফিল্ড মিলে গেলে এই ব্লক দেখান বা লুকান। প্রকাশ্য পৃষ্ঠার শর্ত সার্ভারে যাচাই হয়।"
+
+msgid "The page changed while this resource was open. Reopen the picker and try again."
+msgstr "এই রিসোর্স খোলা থাকা অবস্থায় পৃষ্ঠা পরিবর্তিত হয়েছে। বাছাইকারী আবার খুলে চেষ্টা করুন।"
+
+msgid "The replacement target is not empty."
+msgstr "যে ব্লকটি প্রতিস্থাপন করবেন সেটি খালি নয়।"
+
+msgid "This Form field cannot be inserted at that location."
+msgstr "এই স্থানে ফর্মের ফিল্ড যোগ করা যায় না।"
+
+msgid "This resource cannot be inserted at that location."
+msgstr "এই স্থানে রিসোর্স যোগ করা যায় না।"
+
+msgid "{count} blocks use unavailable fields. Review their display conditions."
+msgstr "{count}টি ব্লক অনুপলব্ধ ফিল্ড ব্যবহার করছে। এগুলোর প্রদর্শনের শর্ত পর্যালোচনা করুন।"
+
+msgid "Loading pattern…"
+msgstr "প্যাটার্ন লোড হচ্ছে…"
+
+msgid "Pattern unavailable"
+msgstr "প্যাটার্ন পাওয়া যাচ্ছে না"
+
+msgid "Publish this synchronized pattern before previewing it."
+msgstr "প্রিভিউ দেখার আগে এই সিঙ্ক করা প্যাটার্ন প্রকাশ করুন।"
+
+msgid "No fields are assigned to this Post Type."
+msgstr "এই পোস্টের ধরনে কোনো ফিল্ড নির্ধারিত নেই।"
+
+msgid "Post Field values could not be saved."
+msgstr "পোস্টের ফিল্ডের মান সংরক্ষণ করা যায়নি।"
+
+msgid "Post Fields are unavailable. Your changes are kept here."
+msgstr "পোস্টের ফিল্ড পাওয়া যাচ্ছে না। আপনার পরিবর্তন এখানে রাখা আছে।"
+
+msgid "Post Fields saved."
+msgstr "পোস্টের ফিল্ড সংরক্ষিত হয়েছে।"
+
+msgid "Return to the previous Post to keep editing, or discard its changes to load these fields."
+msgstr "সম্পাদনা চালিয়ে যেতে আগের পোস্টে ফিরুন, অথবা এই ফিল্ডগুলো লোড করতে আগের পরিবর্তন বাতিল করুন।"
+
+msgid "Save Fields"
+msgstr "ফিল্ড সংরক্ষণ করুন"
+
+msgid "The save result is unavailable. Reload fields before saving again."
+msgstr "সংরক্ষণের ফল পাওয়া যাচ্ছে না। আবার সংরক্ষণের আগে ফিল্ডগুলো পুনরায় লোড করুন।"
+
+msgid "These values or their fields changed. Reload and try again."
+msgstr "এই মান বা ফিল্ডগুলো পরিবর্তিত হয়েছে। পুনরায় লোড করে আবার চেষ্টা করুন।"
+
+msgid "Enter a valid number before saving. Your last valid condition is kept."
+msgstr "সংরক্ষণের আগে একটি সঠিক সংখ্যা লিখুন। আপনার শেষ সঠিক শর্তটি রাখা হয়েছে।"
+
+msgid "This note or thread is no longer available. Your text is kept."
+msgstr "এই নোট বা আলোচনাটি আর পাওয়া যাচ্ছে না। আপনার লেখা রাখা হয়েছে।"
+
+msgid "Save as a new note"
+msgstr "নতুন নোট হিসেবে সংরক্ষণ করুন"
+
+msgid "Click an element in the preview to open its setting."
+msgstr "সেটিং খুলতে প্রিভিউয়ের একটি উপাদানে ক্লিক করুন।"
+
+msgid "Setting open: {section}"
+msgstr "সেটিং খোলা: {section}"
+
+msgid "Edit Page"
+msgstr "পৃষ্ঠা সম্পাদনা করুন"
+
+msgid "Edit Post"
+msgstr "পোস্ট সম্পাদনা করুন"
+
+msgid "Search Pages"
+msgstr "পৃষ্ঠা খুঁজুন"
+
+msgid "Pages unavailable"
+msgstr "পৃষ্ঠাগুলো এখন পাওয়া যাচ্ছে না"
+
+msgid "No Pages found."
+msgstr "কোনো পৃষ্ঠা পাওয়া যায়নি।"
+
+msgid "Define the shared Profile fields once for every Network."
+msgstr "প্রতিটি নেটওয়ার্কে ব্যবহারের জন্য অভিন্ন প্রোফাইল ফিল্ড একবার নির্ধারণ করুন।"
+
+msgid "Inherit Profile fields from parent Networks, override them by identity, and add fields owned by this Network."
+msgstr "ঊর্ধ্বতন নেটওয়ার্কের প্রোফাইল ফিল্ড উত্তরাধিকারসূত্রে নিন, পরিচয় অক্ষুণ্ণ রেখে সেগুলোর সেটিংস পরিবর্তন করুন এবং এই নেটওয়ার্কের নিজস্ব ফিল্ড যোগ করুন।"
+
+msgid "Field identity and stored value types remain Platform-owned so one user value is safe to reuse across Networks."
+msgstr "ফিল্ডের পরিচয় ও সংরক্ষিত মানের ধরন প্ল্যাটফর্মের নিয়ন্ত্রণে থাকে, যাতে একজন ব্যবহারকারীর একই মান একাধিক নেটওয়ার্কে নিরাপদে ব্যবহার করা যায়।"
+
+msgid "Enable workspace (Experimental)"
+msgstr "ওয়ার্কস্পেস চালু করুন (পরীক্ষামূলক)"
+
+msgid "Keep connections online"
+msgstr "সংযোগ অনলাইনে রাখুন"
+
+msgid "Live updates reconnect when you return online."
+msgstr "আপনি আবার অনলাইনে এলে সরাসরি আপডেটের সংযোগ পুনরায় চালু হয়।"
+
+msgid "Automatic reconnect"
+msgstr "স্বয়ংক্রিয় পুনঃসংযোগ"
+
+msgid "Shared dashboard address"
+msgstr "অভিন্ন ড্যাশবোর্ডের ঠিকানা"
+
+msgid "Use the shared dashboard workspace for coordinated administration."
+msgstr "সমন্বিত পরিচালনার জন্য অভিন্ন ড্যাশবোর্ডের ওয়ার্কস্পেস ব্যবহার করুন।"
+
+msgid "Workspace connection"
+msgstr "ওয়ার্কস্পেসের সংযোগ"
+
+msgid "Complete the comma-separated values before saving. Your last valid condition is kept."
+msgstr "সংরক্ষণের আগে কমা দিয়ে আলাদা করা মানগুলো সম্পূর্ণ করুন। আপনার শেষ বৈধ শর্তটি রাখা হয়েছে।"
+
+msgid "Synchronized patterns from another Site cannot be saved here. Replace them with local patterns or independent blocks."
+msgstr "অন্য সাইটের সমন্বিত প্যাটার্ন এখানে সংরক্ষণ করা যায় না। সেগুলোর বদলে এই সাইটের প্যাটার্ন বা স্বতন্ত্র ব্লক ব্যবহার করুন।"
+
+msgid "Fields unavailable"
+msgstr "ফিল্ডগুলো পাওয়া যাচ্ছে না"
+
+msgid "Discard your unsaved field changes?"
+msgstr "ফিল্ডের অসংরক্ষিত পরিবর্তনগুলো বাতিল করবেন?"
+
+msgid "Discard your unsaved Network field overrides?"
+msgstr "নেটওয়ার্কের ফিল্ডে করা অসংরক্ষিত পরিবর্তনগুলো বাতিল করবেন?"

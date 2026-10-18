@@ -8,9 +8,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./block-editor": "./src/block-editor.ts",
+    "./page-builder": "./src/page-builder.tsx",
     "./block-inspector": "./src/block-inspector.tsx",
+    "./field-schema-builder": "./src/field-schema-builder.tsx",
     "./form-occurrences": "./src/form-occurrences.ts",
     "./block-theme": "./src/block-theme.ts",
+    "./safe-markdown": "./src/safe-markdown.ts",
     "./theme-url": "./src/theme-url.ts",
     "./theme-template": "./src/theme-template.ts",
     "./admin-theme": "./src/admin-theme.ts",
@@ -32,6 +35,13 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.28.0",
+    "mdast-util-from-markdown": "2.0.3",
+    "mdast-util-gfm-strikethrough": "2.0.0",
+    "mdast-util-gfm-table": "2.0.0",
+    "mdast-util-gfm-task-list-item": "2.0.0",
+    "micromark-extension-gfm-strikethrough": "2.1.0",
+    "micromark-extension-gfm-table": "2.1.1",
+    "micromark-extension-gfm-task-list-item": "2.1.0",
     "tailwind-merge": "^2.5.5"
   },
   "peerDependencies": {

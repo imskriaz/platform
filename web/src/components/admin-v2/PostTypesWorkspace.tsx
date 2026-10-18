@@ -10,11 +10,11 @@ import {
 } from '@platform/api-client';
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Input } from '@platform/ui';
 import { Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminEditor, type AdminEditorPanelSpec } from './AdminEditor';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
-import { PostFieldSchemaEditor } from './PostFieldSchemaEditor';
+import { PostFieldSchemaEditor, type PostFieldEditingState } from './PostFieldSchemaEditor';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 const builtInFields = [
@@ -30,6 +30,8 @@ export function PostTypesWorkspace() {
   const [selectedKey, setSelectedKey] = useState('');
   const [draft, setDraft] = useState<SitePostTypeConfiguration>();
   const [creating, setCreating] = useState(false);
+  const fieldEditor = useRef<PostFieldEditingState | undefined>(undefined);
+  const onFieldEditingStateChange = useCallback((state?: PostFieldEditingState) => { fieldEditor.current = state; }, []);
 
   useEffect(() => {
     if (!query.data?.items.length || selectedKey) return;
@@ -46,6 +48,7 @@ export function PostTypesWorkspace() {
   useUnsavedChanges(dirty && !save.isPending, 'Discard your unsaved Post Type changes?');
 
   function select(item: SitePostTypeConfiguration) {
+    if (item.definition.key !== selectedKey && fieldEditor.current && !fieldEditor.current.canLeave()) return;
     setCreating(false);
     setSelectedKey(item.definition.key);
     setDraft(structuredClone(item));
@@ -54,6 +57,7 @@ export function PostTypesWorkspace() {
   }
 
   function addType() {
+    if (fieldEditor.current && !fieldEditor.current.canLeave()) return;
     setCreating(true);
     setSelectedKey('');
     setDraft(newConfiguration());
@@ -84,13 +88,14 @@ export function PostTypesWorkspace() {
           onChange={(next) => { setDraft(next); save.reset(); reset.reset(); }}
           onSave={() => save.mutate({ postType: draft.definition.key, input: inputFrom(draft) }, { onSuccess: (saved) => { setCreating(false); setSelectedKey(saved.definition.key); setDraft(saved); } })}
           onReset={() => draft.revision && reset.mutate({ postType: draft.definition.key, revision: draft.revision }, { onSuccess: () => { setCreating(false); setSelectedKey(''); setDraft(undefined); } })}
+          onFieldEditingStateChange={onFieldEditingStateChange}
         /> : <p className="text-sm text-[var(--text-secondary)]">Choose a Post Type.</p>}
       </section>
     </div>}
   </main>;
 }
 
-function PostTypeEditor({ configuration, creating, dirty, pending, error, success, onChange, onSave, onReset }: {
+function PostTypeEditor({ configuration, creating, dirty, pending, error, success, onChange, onSave, onReset, onFieldEditingStateChange }: {
   configuration: SitePostTypeConfiguration;
   creating: boolean;
   dirty: boolean;
@@ -100,6 +105,7 @@ function PostTypeEditor({ configuration, creating, dirty, pending, error, succes
   onChange: (value: SitePostTypeConfiguration) => void;
   onSave: () => void;
   onReset: () => void;
+  onFieldEditingStateChange: (state?: PostFieldEditingState) => void;
 }) {
   const definition = configuration.definition;
   const [confirmReset, setConfirmReset] = useState(false);
@@ -131,7 +137,7 @@ function PostTypeEditor({ configuration, creating, dirty, pending, error, succes
     },
     {
       id: 'custom-fields', title: 'Custom Field Sections', immovable: true,
-      content: <PostFieldSchemaEditor postType={creating ? '' : definition.key} schemaLabel={`${definition.labels.singular_name || 'Post'} Fields`} />,
+      content: <PostFieldSchemaEditor postType={creating ? '' : definition.key} schemaLabel={`${definition.labels.singular_name || 'Post'} Fields`} onEditingStateChange={onFieldEditingStateChange} />,
     },
     {
       id: 'taxonomies', title: 'Taxonomies', region: 'sidebar', immovable: true,

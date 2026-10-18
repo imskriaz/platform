@@ -20,6 +20,7 @@ test('provides a Markdown-native rich content editor', async () => {
     assert.match(source, new RegExp(feature));
   }
   assert.match(source, /options=\{\['rich-text', 'source'\]\}/);
-  assert.match(source, /maxLengthPlugin\(32768\)/);
+  assert.match(source, /const maximumLength = embedded \? BLOCK_TREE_LIMITS\.contentBytes : 32768/);
+  assert.match(source, /maxLengthPlugin\(maximumLength\)/);
   assert.match(source, /insertMarkdown/);
 });

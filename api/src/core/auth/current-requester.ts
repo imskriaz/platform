@@ -3,7 +3,7 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor } from '../roles/types.ts';
 
 /** Refresh and fence current identity inside the transaction before row effects. */
-export async function currentSiteRequester(client: PoolClient, tenant: TenantContext, actor: RoleActor,
+export async function currentSiteRequester(client: PoolClient, tenant: Pick<TenantContext, 'network_id' | 'site_id'>, actor: RoleActor,
   forbidden: () => Error) {
   const rows = (await client.query<{ platform_admin: boolean; network_admin: boolean }>(
     'SELECT * FROM lock_current_requester($1::BIGINT,$2::BIGINT,$3::BIGINT)',

@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   createDeclarativeSiteTheme,
   resolveDeclarativeSiteThemeConfiguration,
+  applyCompiledThemeTemplateParts,
+  applyCompiledThemePageTemplates,
 } from './declarative-site-theme.ts';
+import { emptyThemeLayout, type ThemeLayout } from '@platform/extensions/theme-layout';
 import type { SiteThemeDefinition } from './site-theme.ts';
 import { readdir, readFile } from 'node:fs/promises';
 import type { FormThemeAdapter } from './form-theme.ts';
@@ -51,6 +54,81 @@ const snapshot = {
   },
 };
 
+test('compiled React Pages use canonical template assets without replacing trusted composition', () => {
+  const assets = { ...snapshot, theme_key: base.key, templates: { ...snapshot.templates,
+    landing: '<section data-theme-template="landing">@slot(\'content\')</section>',
+  } };
+  const compiled = { ...base, Page: ({ children }: { children: ReactNode }) => createElement('main', { 'data-compiled-page': true }, children) };
+  const theme = applyCompiledThemePageTemplates(compiled, '1.0.0', assets);
+  for (const template of ['page', 'landing']) {
+    const html = renderToStaticMarkup(createElement(theme.Page, { title: 'Saved Page', template, children: 'Canonical content' }));
+    assert.match(html, new RegExp(`data-theme-template="${template}"`, 'u'));
+    assert.match(html, /<main data-compiled-page="true">Canonical content<\/main>/u);
+  }
+  const fallback = renderToStaticMarkup(createElement(theme.Page, { title: 'Saved Page', template: 'retired', children: 'Canonical content' }));
+  assert.equal(fallback, '<main data-compiled-page="true">Canonical content</main>');
+  for (const change of [{theme_key:'foreign'}, {version:'2.0.0'}, {slot_api_version:99}]) {
+    assert.throws(() => applyCompiledThemePageTemplates(compiled, '1.0.0', {...assets,...change}));
+  }
+  assert.throws(() => applyCompiledThemePageTemplates(compiled, '1.0.0', {...assets,templates:{...assets.templates,landing:'<script>bad()</script>'}}));
+});
+
+test('Page template selection renders registered custom names and safely falls back for missing or unsafe names', () => {
+  const theme = createDeclarativeSiteTheme({ ...snapshot, templates: { ...snapshot.templates,
+    landing: '<section data-theme-template="landing">@slot(\'content\')</section>',
+  } }, base, 'external');
+  const selected = renderToStaticMarkup(createElement(theme.Page, { title: 'Saved Page', template: 'landing', children: 'Canonical content' }));
+  assert.match(selected, /data-theme-template="landing"/u);
+  assert.match(selected, /Canonical content/u);
+  const standard = renderToStaticMarkup(createElement(theme.Page, { title: 'Saved Page', template: 'page', children: 'Canonical content' }));
+  assert.match(standard, /data-theme-template="page"/u);
+  for (const template of ['retired-template', '<script>bad()</script>', '../landing']) {
+    const fallback = renderToStaticMarkup(createElement(theme.Page, { title: 'Saved Page', template, children: 'Canonical content' }));
+    assert.equal(fallback, 'Canonical content');
+  }
+});
+
+test('compiled Theme parts share validated discovery, selected rendering and release/missing recovery', async () => {
+  const parts = Object.fromEntries(await Promise.all(['header.compact', 'footer.stacked', 'navigation.stacked'].map(async (name) =>
+    [name, await readFile(new URL(`../../../themes/twentytwentyfive/templates/${name}.html`, import.meta.url), 'utf8')])));
+  const compiled = { ...base, Header: () => createElement('header', null, 'Default header'), Footer: () => createElement('footer', null, 'Default footer') };
+  const assets = { ...snapshot, theme_key: compiled.key, templates: { ...snapshot.templates, ...parts } };
+  const originalAssets = JSON.stringify(assets);
+  const layout: ThemeLayout = { ...emptyThemeLayout(), theme_key: compiled.key, theme_version: '1.0.0', parts: [{ slot: 'header', template_key: 'header.compact' }, { slot: 'footer', template_key: 'footer.stacked' }] };
+  const defaultTheme = applyCompiledThemeTemplateParts(compiled, '1.0.0', assets);
+  assert.equal(defaultTheme.Header, compiled.Header);
+  assert.deepEqual(defaultTheme.templateParts?.map(({ templateKey }) => templateKey).sort(), ['footer.stacked', 'header.compact', 'navigation.stacked']);
+  const selected = applyCompiledThemeTemplateParts(compiled, '1.0.0', assets, layout);
+  const Link: import('./site-theme.ts').ThemeLink = ({ href, children }) => createElement('a', { href }, children);
+  const header = renderToStaticMarkup(createElement(selected.Header, { site: { siteName: '<script>Site</script>', networkName: 'Network' }, sites: [], surface: 'public', activePath: '/', navigation: [{ key: 'core.home', href: '/', label: 'Home', slot: 'primary', surfaces: ['public'] }], logoutPending: false, onLogout() {}, Link, areas: { 'header.primary': 'Header widget', 'footer.column.1': 'Footer widget', 'member.right': 'Rail widget' } }));
+  assert.match(header, /data-theme-part="header.compact"/u);
+  assert.match(header, /Header widget/u);
+  assert.doesNotMatch(header, /Footer widget|Rail widget|<script>/u);
+  assert.match(header, /&lt;script&gt;Site&lt;\/script&gt;/u);
+  const footer = renderToStaticMarkup(createElement(selected.Footer, { site: { siteName: 'Site', networkName: 'Network' }, surface: 'public', areas: { 'header.primary': 'Header widget', 'footer.column.1': 'Footer widget' } }));
+  assert.match(footer, /data-theme-part="footer.stacked"/u);
+  assert.match(footer, /Footer widget/u);
+  assert.doesNotMatch(footer, /Header widget/u);
+  assert.equal(applyCompiledThemeTemplateParts(compiled, '2.0.0', { ...assets, version: '2.0.0' }, layout).Header, compiled.Header);
+  assert.equal(applyCompiledThemeTemplateParts(compiled, '1.0.0', { ...assets, templates: snapshot.templates }, layout).Header, compiled.Header);
+  for (const change of [{ theme_key: 'foreign' }, { version: '2.0.0' }, { slot_api_version: 3 }, { templates: parts }, { configuration: { version: 3, unsafe: true } }]) {
+    assert.throws(() => applyCompiledThemeTemplateParts(compiled, '1.0.0', { ...assets, ...change }, layout));
+  }
+  for (const value of [undefined, {}, parts, { ...assets, templates: { ...assets.templates, 'header.unsafe': '<script>bad()</script>' } }]) {
+    assert.throws(() => applyCompiledThemeTemplateParts(compiled, '1.0.0', value, layout));
+  }
+  assert.throws(() => applyCompiledThemeTemplateParts(compiled, 'invalid', assets, layout), /identity is invalid/u);
+  assert.equal(JSON.stringify(assets), originalAssets);
+  assert.equal(selected.Page, compiled.Page);
+  assert.equal(selected.Root, compiled.Root);
+  const withNavigation = { ...compiled, Header: (props: import('react').ComponentProps<SiteThemeDefinition['Header']>) => createElement('header', null, 'Compiled brand', props.renderNavigation?.(props.navigation)) };
+  const navigationOnly = applyCompiledThemeTemplateParts(withNavigation, '1.0.0', assets, { ...layout, parts: [{ slot: 'navigation', template_key: 'navigation.stacked' }] });
+  const navigationHTML = renderToStaticMarkup(createElement(navigationOnly.Header, { site: { siteName: 'Site', networkName: 'Network' }, sites: [], surface: 'public', activePath: '/', navigation: [{ key: 'core.home', href: '/', label: 'Home', slot: 'primary', surfaces: ['public'] }], logoutPending: false, onLogout() {}, Link }));
+  assert.match(navigationHTML, /Compiled brand/u);
+  assert.match(navigationHTML, /data-theme-part="navigation.stacked"/u);
+  assert.match(navigationHTML, /<li[^>]*><a href="\/"[^>]*>Home<\/a>/u);
+});
+
 test('adapts a validated declarative Theme over typed Core rendering slots', () => {
   const theme = createDeclarativeSiteTheme(snapshot, base, 'external');
   const root = renderToStaticMarkup(createElement(theme.Root, { surface: 'public', children: 'Content' }));
@@ -58,19 +136,38 @@ test('adapts a validated declarative Theme over typed Core rendering slots', () 
   const archive = renderToStaticMarkup(createElement(theme.Page, { title: 'Posts', template: 'archive', children: 'List' }));
   assert.match(root, /data-site-theme="external"/u);
   assert.match(root, /data-theme-appearance-tools="true"/u);
-  assert.match(root, /--site-content-width:72rem/u);
-  assert.match(root, /--site-wide-width:90rem/u);
-  assert.match(root, /--site-component-gap:1.5rem/u);
-  assert.match(root, /--site-font-body:Inter, sans-serif/u);
-  assert.match(root, /--site-primary:#123456/u);
+  assert.match(root, /--site-content-width:var\(--site-responsive-content-width, var\(--platform-site-content-width, 72rem\)\)/u);
+  assert.match(root, /--site-wide-width:var\(--platform-site-wide-width, 90rem\)/u);
+  assert.match(root, /--site-component-gap:var\(--platform-site-component-gap, 1.5rem\)/u);
+  assert.match(root, /--site-font-body:var\(--platform-site-font-body, Inter, sans-serif\)/u);
+  assert.match(root, /--site-primary:var\(--platform-site-primary, #123456\)/u);
   assert.match(page, /data-theme-template="page"/u);
   assert.match(page, /Body/u);
   assert.match(archive, /data-theme-template="archive"/u);
 });
 
+test('Theme stylesheet defaults retain precedence over theme.json behind Site and responsive aliases', () => {
+  const theme = createDeclarativeSiteTheme({ ...snapshot, custom_properties: {
+    ...snapshot.custom_properties, '--site-font-body': 'Georgia, serif', '--site-content-width': '80rem',
+    '--site-font-heading': 'Georgia, serif', '--site-heading-weight': '600', '--site-focus-width': '2px',
+    '--site-page-gutter': '20px', '--site-header-height': '60px', '--site-navigation-width': '240px',
+  } }, base, 'external');
+  const root = renderToStaticMarkup(createElement(theme.Root, { surface: 'public', children: 'Content' }));
+  assert.match(root, /--site-font-body:var\(--platform-site-font-body, Georgia, serif\)/u);
+  assert.match(root, /--site-content-width:var\(--site-responsive-content-width, var\(--platform-site-content-width, 80rem\)\)/u);
+  assert.match(root, /--site-font-heading:var\(--platform-site-font-heading, Georgia, serif\)/u);
+  assert.match(root, /--site-heading-weight:var\(--platform-site-heading-weight, 600\)/u);
+  assert.match(root, /--site-focus-width:var\(--platform-site-focus-width, 2px\)/u);
+  for (const [token, fallback] of Object.entries({ 'page-gutter': '20px', 'header-height': '60px', 'navigation-width': '240px' })) {
+    assert.ok(root.includes(`--site-${token}:var(--site-responsive-${token}, var(--platform-site-${token}, ${fallback}))`));
+  }
+  assert.doesNotMatch(root, /Inter, sans-serif/u);
+});
+
 test('fails closed for a mismatched Theme identity or slot API', () => {
   assert.throws(() => createDeclarativeSiteTheme(snapshot, base, 'other'), /does not match/u);
   assert.throws(() => createDeclarativeSiteTheme({ ...snapshot, slot_api_version: 5 }, base, 'external'), /unsupported/u);
+  assert.throws(() => createDeclarativeSiteTheme({ ...snapshot, custom_properties: {} }, base, 'external'), /must define 1 to 256/u);
 });
 
 test('accepts only the published theme.json behavior schema', () => {
@@ -148,7 +245,7 @@ test('Theme form and block presentation preserves Core submission, labeling, err
   assert.match(form, /<button type="submit">Save<\/button>/u);
   const registry = createBlockThemeRegistry(theme.blockTheme);
   assert.equal(registry.key, 'folio');
-  const content = renderToStaticMarkup(createElement(Fragment, null, registry.render({ post_id: '1', revision: 'revision', blocks: [{ client_id: 'heading', block_type: 'core.heading', parent_client_id: null, sort_order: 0, content: { text: '<script>Content</script>' } }] }, { mode: 'public', viewport: 'mobile', path: '/', site: { siteName: 'Site', networkName: 'Network' } })));
+  const content = renderToStaticMarkup(createElement(Fragment, null, registry.render({ post_id: '1', revision: 'revision', blocks: [{ metadata: {}, client_id: 'heading', block_type: 'core.heading', parent_client_id: null, sort_order: 0, content: { text: '<script>Content</script>' } }] }, { mode: 'public', viewport: 'mobile', path: '/', site: { siteName: 'Site', networkName: 'Network' } })));
   assert.match(content, /data-theme-surface="block"/u);
   assert.match(content, /<h2>&lt;script&gt;Content&lt;\/script&gt;<\/h2>/u);
   assert.equal(registry.renderer('unregistered.block'), undefined);

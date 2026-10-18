@@ -15,7 +15,33 @@ test('partial-entry summaries reject incomplete and duplicate replies', async ()
     }
   } finally { globalThis.fetch = original; }
 });
-import { createForm, duplicateForm, FormApiError, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm, saveFormTemplate } from './api';
+import { createForm, duplicateForm, FormApiError, getAdminForm, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm, saveFormTemplate, updateForm } from './api';
+
+test('admin reads and save receipts reject complete foreign identities and partial definitions', async () => {
+  const original = globalThis.fetch;
+  const form = { id: '8', revision: 'A'.repeat(43), status: 'draft' as const, name: 'Owned form', description: '', submit_label: 'Submit', confirmation_message: 'Thank you', save_and_continue: false, opens_at: null, closes_at: null, response_limit: null, retention_days: null, view_count: 0, submission_count: 0, created_at: '2026-10-05T01:00:00Z', updated_at: '2026-10-05T01:00:00Z', schema: { context_key: 'form' as const, schema_key: 'form-8', revision: 'A'.repeat(43), groups: [] } };
+  const input = { revision: form.revision, status: form.status, name: form.name, description: form.description, submit_label: form.submit_label,
+    confirmation_message: form.confirmation_message, save_and_continue: form.save_and_continue, opens_at: form.opens_at, closes_at: form.closes_at,
+    response_limit: form.response_limit, retention_days: form.retention_days, schema: form.schema };
+  let reply: unknown = form;
+  const methods: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), '/api/v1/admin/forms/8');
+    methods.push(init?.method ?? 'GET');
+    return Response.json(reply);
+  };
+  try {
+    assert.deepEqual(await getAdminForm('8'), form);
+    assert.deepEqual(await updateForm('8', input), form);
+    assert.deepEqual(methods, ['GET', 'PUT']);
+    for (const invalid of [null, { ...form, id: '9' }, { ...form, revision: undefined }, { ...form, schema: {} }]) {
+      reply = invalid;
+      for (const read of [() => getAdminForm('8'), () => updateForm('8', input)]) {
+        await assert.rejects(read, (error: unknown) => error instanceof FormApiError && error.code === 'invalid_response');
+      }
+    }
+  } finally { globalThis.fetch = original; }
+});
 
 test('template inventory is bounded, read-only and rejects partial or duplicate replies', async () => {
   const original = globalThis.fetch;

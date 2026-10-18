@@ -108,8 +108,9 @@ export async function duplicateForm(sourceId: string, commandKey: string, signal
   return form;
 }
 
-function checkedFormDefinition(form: FormDefinition): FormDefinition {
+function checkedFormDefinition(form: FormDefinition, expectedId?: string): FormDefinition {
   if (!form || typeof form.id !== 'string' || !/^[1-9][0-9]{0,18}$/u.test(form.id)
+    || (expectedId !== undefined && form.id !== expectedId)
     || typeof form.revision !== 'string' || !/^[A-Za-z0-9_-]{43}$/u.test(form.revision) || !['draft', 'published', 'archived'].includes(form.status)
     || typeof form.save_and_continue !== 'boolean'
     || !Number.isSafeInteger(form.view_count) || form.view_count < 0 || !Number.isSafeInteger(form.submission_count) || form.submission_count < 0
@@ -121,14 +122,14 @@ function checkedFormDefinition(form: FormDefinition): FormDefinition {
 }
 
 export async function getAdminForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {
-  return checkedFormDefinition(await request<FormDefinition>(`/api/v1/admin/forms/${encodeURIComponent(formId)}`, { signal }));
+  return checkedFormDefinition(await request<FormDefinition>(`/api/v1/admin/forms/${encodeURIComponent(formId)}`, { signal }), formId);
 }
 
 export async function updateForm(formId: string, input: UpdateFormInput): Promise<FormDefinition> {
   return checkedFormDefinition(await request<FormDefinition>(
     `/api/v1/admin/forms/${encodeURIComponent(formId)}`,
     jsonRequest('PUT', input),
-  ));
+  ), formId);
 }
 
 export function listFormSubmissions(

@@ -1,4 +1,6 @@
 import type { Writable } from 'node:stream';
+import { RUNTIME_FAILURE_CODES, type RuntimeFailureCode } from '../platform/runtime-failure.ts';
+import { isWorkerStartupFailureCode, type WorkerStartupFailureCode } from '../platform/worker-startup-failure.ts';
 
 export type DiagnosticLevel = 'info' | 'warn' | 'error';
 export const DIAGNOSTIC_EVENTS = Object.freeze([
@@ -8,17 +10,21 @@ export const DIAGNOSTIC_EVENTS = Object.freeze([
   'worker_failed', 'worker_retry',
 ] as const);
 export type DiagnosticEvent = typeof DIAGNOSTIC_EVENTS[number];
-export type DiagnosticFields = Readonly<{ requestId?: string; operationId?: string; status?: number; durationMs?: number }>;
-export type DiagnosticRecord = Readonly<{ event: DiagnosticEvent; request_id?: string; operation_id?: string; status?: number; duration_ms?: number }>;
+export type DiagnosticFields = Readonly<{ requestId?: string; operationId?: string; status?: number; durationMs?: number; failureCode?: RuntimeFailureCode; startupFailureCode?: WorkerStartupFailureCode }>;
+export type DiagnosticRecord = Readonly<{ event: DiagnosticEvent; request_id?: string; operation_id?: string; status?: number; duration_ms?: number; failure_code?: RuntimeFailureCode; startup_failure_code?: WorkerStartupFailureCode }>;
 export type DiagnosticSink = (level: DiagnosticLevel, record: DiagnosticRecord) => void | boolean;
 export type DiagnosticConfiguration = Readonly<{ level: DiagnosticLevel | 'silent'; maxEventsPerSecond: number; maxBufferedBytes: number }>;
 export type DiagnosticLogger = ReturnType<typeof createDiagnosticLogger>;
 const levels = { info: 0, warn: 1, error: 2, silent: 3 };
 
 function projectedRecord(event: DiagnosticEvent, fields: DiagnosticFields): DiagnosticRecord {
+  let startupCode: unknown;
+  try { startupCode = Object.getOwnPropertyDescriptor(fields, 'startupFailureCode')?.value; } catch { /* A malformed diagnostic loses its optional code. */ }
   return Object.freeze({ event,
     ...(typeof fields.requestId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(fields.requestId) ? { request_id: fields.requestId } : {}),
     ...(typeof fields.operationId === 'string' && /^[a-zA-Z][a-zA-Z0-9]{0,119}$/u.test(fields.operationId) ? { operation_id: fields.operationId } : {}),
+    ...(RUNTIME_FAILURE_CODES.includes(fields.failureCode!) ? { failure_code: fields.failureCode } : {}),
+    ...(event === 'worker_failed' && isWorkerStartupFailureCode(startupCode) ? { startup_failure_code: startupCode } : {}),
     ...(Number.isInteger(fields.status) && fields.status! >= 100 && fields.status! <= 599 ? { status: fields.status } : {}),
     ...(typeof fields.durationMs === 'number' && Number.isFinite(fields.durationMs) ? { duration_ms: Math.round(Math.max(0, Math.min(120_000, fields.durationMs))) } : {}),
   });
@@ -66,7 +72,10 @@ export function createNodeDiagnosticSink(stream: Pick<Writable, 'write' | 'on' |
   stream.on('error', onError);
   const write: DiagnosticSink = (level, record) => {
     if (!Object.hasOwn(levels, level) || !DIAGNOSTIC_EVENTS.includes(record.event)) { dropped += 1; return false; }
-    const safe = projectedRecord(record.event, { requestId: record.request_id, operationId: record.operation_id, status: record.status, durationMs: record.duration_ms });
+    let startupCode: unknown;
+    try { startupCode = Object.getOwnPropertyDescriptor(record, 'startup_failure_code')?.value; } catch { /* Keep sink input data-only. */ }
+    const safe = projectedRecord(record.event, { requestId: record.request_id, operationId: record.operation_id, status: record.status, durationMs: record.duration_ms, failureCode: record.failure_code,
+      ...(isWorkerStartupFailureCode(startupCode) ? { startupFailureCode: startupCode } : {}) });
     const payload = `${JSON.stringify({ level, ...safe })}\n`;
     if (closed || failed || stream.destroyed || stream.writableLength + Buffer.byteLength(payload) > configuration.maxBufferedBytes) {
       dropped += 1; return false;

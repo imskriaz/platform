@@ -86,7 +86,10 @@ class FileArtifactStore {
     }
     if (createHash('sha256').update(content).digest('hex') !== candidate.artifact_sha256) throw new MarketplaceArtifactError('Marketplace artifact checksum validation failed.');
     const manifest = keyName === 'plugin_key' ? await inspectPluginArchive(content) : keyName === 'theme_key' ? await inspectThemeArchive(content) : await inspectLanguageArchive(content);
-    if (!isDeepStrictEqual(manifest, candidate.manifest)) throw new MarketplaceArtifactError('Marketplace artifact manifest validation failed.');
+    let expectedManifest: PluginManifest | ThemeManifest | LanguageManifest;
+    try { expectedManifest = keyName === 'plugin_key' ? parsePluginManifest(candidate.manifest) : keyName === 'theme_key' ? parseThemeManifest(candidate.manifest) : parseLanguageManifest(candidate.manifest); }
+    catch (error) { throw new MarketplaceArtifactError('Marketplace artifact manifest validation failed.', { cause: error }); }
+    if (!isDeepStrictEqual(manifest, expectedManifest)) throw new MarketplaceArtifactError('Marketplace artifact manifest validation failed.');
     const releaseKey = 'plugin_key' in candidate
       ? candidate.plugin_key
       : 'theme_key' in candidate

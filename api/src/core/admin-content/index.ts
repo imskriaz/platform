@@ -9,6 +9,7 @@ export {
   AdminContentInUseError,
   AdminContentNotFoundError,
   InvalidAdminContentInputError,
+  InheritedBlockPatternReferenceError,
   InvalidPostTypeCatalogError,
 } from './errors.ts';
 export {

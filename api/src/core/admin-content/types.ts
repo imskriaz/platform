@@ -13,6 +13,7 @@ import type {
   ReplacePostTermAssignmentInput,
   UpdateAdminTermInput,
   UpdatePostInput,
+  ReplaceBlocks,
 } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
@@ -24,6 +25,7 @@ export type AdminPostPage = { items: Post[]; page: PageInfo };
 export type AdminPostRevision = { id: string; post_id: string; author_user_id: string; author_display_name: string; snapshot: UpdatePostInput; created_at: string };
 export type AdminPostRevisionPage = { items: AdminPostRevision[]; page: PageInfo };
 export type AdminPostAutosave = { post_id: string; base_revision: string; snapshot: UpdatePostInput; updated_at: string };
+export type PreparePostBlocks = (client: PoolClient) => Promise<ReplaceBlocks>;
 export type AdminPostListInput = Required<Pick<AdminPostListQuery, 'post_type'>> &
   Omit<AdminPostListQuery, 'post_type'> & { limit: number; offset: number; hierarchical?: boolean };
 
@@ -84,14 +86,14 @@ export interface AdminPostRepository {
   permalinkSettings(tenant: TenantContext): Promise<{ structure: string; primaryLocale: string }>;
   revisions?(tenant: TenantContext, postId: string, limit: number, offset: number): Promise<AdminPostRevisionPage>;
   autosave?(tenant: TenantContext, userId: string, postId: string): Promise<AdminPostAutosave | null>;
-  replaceAutosave?(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<AdminPostAutosave>;
+  replaceAutosave?(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal, prepareBlocks?: PreparePostBlocks): Promise<AdminPostAutosave>;
   deleteAutosave?(tenant: TenantContext, userId: string, postId: string, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<void>;
 }
 
 export interface AdminPostMutationRepository {
   create(tenant: TenantContext, userId: string, input: PostMutationInput, authorizeEffect: (client: PoolClient, replay?: Post) => Promise<void>, signal?: AbortSignal): Promise<{ post: Post; created: boolean }>;
   getForMutation(tenant: TenantContext, postId: string): Promise<PostMutationTarget | undefined>;
-  update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<Post>;
+  update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal, prepareBlocks?: PreparePostBlocks): Promise<Post>;
   delete(tenant: TenantContext, userId: string, postId: string, expectedRevision: string, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<void>;
   owner(tenant: TenantContext, postId: string): Promise<{ authorUserId: string; postType: string } | undefined>;
   assignment(tenant: TenantContext, postId: string, taxonomy: string): Promise<PostTermAssignment>;

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import type { PoolClient, QueryResult } from 'pg';
+import type { ReplaceBlocks } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { PostgresAdminPostRepository, PostgresAdminTermRepository } from './repository.ts';
 import type { TransactionContext } from '../../database/pool.ts';
-import { AdminContentForbiddenError } from './errors.ts';
+import { AdminContentConflictError, AdminContentForbiddenError, InheritedBlockPatternReferenceError, InvalidAdminContentInputError } from './errors.ts';
+import type { PostUpdateMutationInput } from './types.ts';
 
 const tenant: TenantContext = { network_id: '2', network_name: 'Network', site_id: '21', site_name: 'Site', site_icon_url: null, url: 'http://site.test', scope: 'site', status: 'public', origin: 'http://site.test', path_prefix: '/' };
 const termContext: TransactionContext = { networkId: '2', siteId: '21', userId: '7' };
@@ -336,7 +338,12 @@ test('inherited post override materializes child terms and keeps the effective t
       }
       if (text.includes('SELECT EXISTS') && text.includes('translation_group_id')) return { rows: [{ exists: false }] };
       if (text.includes('INSERT INTO post (')) return { rows: [{ id: '200' }] };
-      if (text.includes('FROM page_block AS block')) return { rows: [] };
+      if (text.includes("SELECT 1 FROM page_block") && text.includes("block_type='core.pattern'")) return { rows: [] };
+      if (text.includes('FROM page_block AS block')) return { rows: [
+        { client_id: 'parent', parent_client_id: null, block_type: 'missing.plugin', sort_order: 0, content_json: { authored: 'Preserved' }, metadata_json: { name: 'Inherited', lock: { move: true, remove: false } } },
+        { client_id: 'child', parent_client_id: 'parent', block_type: 'core.text', sort_order: 0, content_json: { text: 'Child' }, metadata_json: { visibility: { mobile: false, tablet: true, desktop: true } } },
+      ] };
+      if (text.includes('INSERT INTO page_block')) return { rows: [{ id: String(900 + calls.filter(call => call.text.includes('INSERT INTO page_block')).length) }] };
       if (text.includes('WITH RECURSIVE requested AS')) return { rows: [{
         id: '500', network_id: '1', parent_term_id: null, origin_term_id: '500', translation_group_id: '500', taxonomy: 'category', locale: 'en',
         name: 'News', slug: 'news', description: null, sort_order: 0, status: 'active', requested: true,
@@ -374,6 +381,173 @@ test('inherited post override materializes child terms and keeps the effective t
   assert.match(termLineage?.text ?? '', /lineage\.translation_group_id::TEXT/u);
   const relationshipInsert = calls.find(({ text }) => text.includes('INSERT INTO term_relationship'));
   assert.deepEqual(relationshipInsert?.values?.[2], ['501']);
+  const cloned = calls.filter(({ text }) => text.includes('INSERT INTO page_block'));
+  assert.equal(cloned.length, 2);
+  assert.deepEqual(cloned[0]?.values?.slice(0, 5), ['2', '21', '200', 'parent', null]);
+  assert.deepEqual(JSON.parse(String(cloned[0]?.values?.[7])), { authored: 'Preserved' });
+  assert.deepEqual(JSON.parse(String(cloned[0]?.values?.[8])), { name: 'Inherited', lock: { move: true, remove: false } });
+  assert.deepEqual(cloned[1]?.values?.slice(0, 5), ['2', '21', '200', 'child', '901']);
+  assert.deepEqual(JSON.parse(String(cloned[1]?.values?.[8])), { visibility: { mobile: false, tablet: true, desktop: true } });
+});
+
+const inheritedPatternId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const localPatternId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+function inheritedPageFixture(pattern = true) {
+  const source = postRow({ id: '100', network_id: '1', site_id: '11', origin_post_id: '100', post_type: 'page', template_key: 'default', post_format: 'standard' });
+  const sourceBlocks: ReplaceBlocks['blocks'] = [{ client_id: 'source', parent_client_id: null, block_type: pattern ? 'core.pattern' : 'core.heading', sort_order: 0,
+    content: pattern ? { pattern_id: inheritedPatternId } : { text: 'Inherited' }, metadata: { name: 'Preserved' } }];
+  let local: ReturnType<typeof postRow> | undefined;
+  let localBlocks: ReplaceBlocks['blocks'] = [];
+  let failBlocks: Error | undefined;
+  const calls: Array<{ text: string; values: readonly unknown[] }> = [];
+  const snapshots: unknown[] = [];
+  const blockRevision = (blocks: ReplaceBlocks['blocks']) => createHash('sha256').update(JSON.stringify(blocks.map(block => [block.client_id, block.parent_client_id, block.block_type, block.sort_order, block.content, block.metadata]))).digest('base64url');
+  const client = { query: async (text: string, values: readonly unknown[] = []) => {
+    calls.push({ text, values });
+    if (text.includes('post.translation_group_id=ANY') || text.includes('pg_advisory_xact_lock')) return { rows: [] };
+    if (text.includes('WHERE post.id = $3::BIGINT') && text.includes('post.origin_post_id::TEXT')) return { rows: values[2] === '200' ? local ? [local] : [] : [source] };
+    if (text.includes('origin_post_id = $2::BIGINT')) return { rows: local ? [{ id: local.id }] : [] };
+    if (text.includes('SELECT id FROM block_pattern')) return { rows: (values[2] as string[]).filter(id => id === localPatternId).map(id => ({ id })) };
+    if (text.includes("SELECT 1 FROM page_block") && text.includes("block_type='core.pattern'")) return { rows: pattern ? [{ exists: 1 }] : [] };
+    if (text.includes('FROM page_block')) {
+      const blocks = values[2] === '100' ? sourceBlocks : localBlocks;
+      return { rows: blocks.map((block, index) => ({ id: String(index + 1), post_id: values[2], client_id: block.client_id, parent_client_id: block.parent_client_id,
+        block_type: block.block_type, sort_order: block.sort_order, content_json: block.content, metadata_json: block.metadata })) };
+    }
+    if (text.includes('INSERT INTO post (')) {
+      local = { ...source, id: '200', network_id: '2', site_id: '21', author_user_id: '7', title: String(values[8]), slug: String(values[9]), updated_at: new Date('2026-08-15T10:00:00Z') };
+      return { rows: [{ id: '200' }] };
+    }
+    if (text.includes('INSERT INTO post_revision')) { snapshots.push(JSON.parse(String(values[4]))); return { rows: [] }; }
+    if (text.includes('DELETE FROM page_block')) { localBlocks = []; return { rows: [] }; }
+    if (text.includes('INSERT INTO page_block')) {
+      if (failBlocks) throw failBlocks;
+      localBlocks.push({ client_id: String(values[3]), parent_client_id: null, block_type: String(values[5]), sort_order: Number(values[6]), content: JSON.parse(String(values[7])), metadata: JSON.parse(String(values[8])) });
+      return { rows: [{ id: String(localBlocks.length) }] };
+    }
+    if (text.includes('SELECT origin_post_id::TEXT')) return { rows: local ? [{ origin_post_id: '100' }] : [] };
+    if (text.includes('SELECT id::TEXT AS id, author_user_id::TEXT')) return { rows: local ? [local] : [] };
+    if (text.includes('WHERE id = $1::BIGINT AND network_id = $2::BIGINT')) return { rows: values[0] === '200' && local ? [local] : [] };
+    if (text.includes('DELETE FROM term_relationship') || text.includes('DELETE FROM post_distribution')) return { rows: [] };
+    throw new Error(`Unexpected query: ${text}`);
+  } } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (context, operation) => {
+    context.signal?.throwIfAborted();
+    const before = structuredClone({ local, localBlocks, snapshots });
+    try { const result = await operation(client); context.signal?.throwIfAborted(); return result; }
+    catch (error) { local = before.local; localBlocks = before.localBlocks; snapshots.splice(0, snapshots.length, ...before.snapshots); throw error; }
+  });
+  const input: PostUpdateMutationInput = { revision: createHash('sha256').update(JSON.stringify(source)).digest('base64url'), locale: 'en', parent_post_id: null, menu_order: 0,
+    translation_post_id: null, title: 'After', slug: 'title', excerpt: '', body_markdown: '', status: 'draft', visibility: 'public', published_at: null,
+    expected_category_term_ids: [], expected_tag_term_ids: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [] };
+  const replacement = (blocks: ReplaceBlocks['blocks']): ReplaceBlocks => ({ revision: blockRevision(sourceBlocks), blocks });
+  const save = (blocks?: ReplaceBlocks, authorize = async (_client: PoolClient) => {}, signal?: AbortSignal, postId = '100') => repository.update(tenant, '7', postId, { ...input, ...(blocks ? { blocks } : {}) }, authorize, signal, blocks ? async () => blocks : undefined);
+  return { client, calls, snapshots, input, replacement, save, sourceBlocks, local: () => local, blocks: () => localBlocks, fail: (error: Error) => { failBlocks = error; } };
+}
+
+test('inherited Page metadata overrides clone a pattern-free tree with its metadata', async () => {
+  const fixture = inheritedPageFixture(false);
+  const saved = await fixture.save();
+  assert.equal(saved.id, '200');
+  assert.deepEqual(fixture.blocks(), fixture.sourceBlocks);
+  assert.deepEqual(fixture.calls.find(call => call.text.includes('SELECT 1 FROM page_block'))?.values, ['1', '11', '100']);
+});
+
+test('inherited Page replacements save independent, empty or local-pattern trees without cloning foreign references', async () => {
+  for (const mode of ['independent', 'empty', 'local-pattern', 'unchanged']) {
+    const fixture = inheritedPageFixture(mode !== 'unchanged');
+    const blocks = mode === 'empty' ? [] : mode === 'unchanged' ? fixture.sourceBlocks : [{ ...fixture.sourceBlocks[0]!,
+      block_type: mode === 'local-pattern' ? 'core.pattern' : 'core.heading', content: mode === 'local-pattern' ? { pattern_id: localPatternId } : { text: 'Independent' } }];
+    const replacement = fixture.replacement(blocks);
+    const saved = await fixture.save(replacement, async client => { assert.equal(client, fixture.client); });
+    assert.equal(saved.id, '200');
+    assert.deepEqual(fixture.blocks(), blocks);
+    assert.equal(fixture.calls.some(call => call.text.includes('FROM page_block AS block') || call.text.includes('SELECT 1 FROM page_block')), false);
+    assert.equal(fixture.snapshots.length, mode === 'unchanged' ? 0 : 1);
+    if (mode !== 'unchanged') assert.deepEqual((fixture.snapshots[0] as { blocks: ReplaceBlocks }).blocks.blocks, fixture.sourceBlocks);
+    const writes = fixture.calls.filter(call => /INSERT|DELETE|UPDATE post\n/u.test(call.text)).length;
+    await fixture.save(replacement, undefined, undefined, '200');
+    assert.equal(fixture.calls.filter(call => /INSERT|DELETE|UPDATE post\n/u.test(call.text)).length, writes);
+  }
+});
+
+test('inherited pattern references fail safely before any override, taxonomy or tree writes', async () => {
+  for (const mode of ['metadata', 'foreign', 'missing', 'malformed', 'empty-id']) {
+    const fixture = inheritedPageFixture();
+    const replacement = mode === 'metadata' ? undefined : fixture.replacement([{ ...fixture.sourceBlocks[0]!, content: { pattern_id:
+      mode === 'foreign' ? inheritedPatternId : mode === 'missing' ? 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' : mode === 'empty-id' ? '' : 'invalid' } }]);
+    await assert.rejects(fixture.save(replacement), mode === 'malformed' || mode === 'empty-id' ? InvalidAdminContentInputError : InheritedBlockPatternReferenceError);
+    assert.equal(fixture.calls.some(call => /INSERT|DELETE|UPDATE post\n/u.test(call.text)), false);
+    assert.equal(fixture.local(), undefined);
+    assert.deepEqual(fixture.sourceBlocks[0]?.content, { pattern_id: inheritedPatternId });
+  }
+});
+
+test('inherited replacement deduplicates local UUIDs and locks their Site rows before the first write', async () => {
+  const fixture = inheritedPageFixture();
+  const replacement = fixture.replacement([fixture.sourceBlocks[0]!, { ...fixture.sourceBlocks[0]!, client_id: 'second', sort_order: 1 }]
+    .map((block, index) => ({ ...block, content: { pattern_id: index ? localPatternId.toUpperCase() : localPatternId } })));
+  await fixture.save(replacement);
+  const preflight = fixture.calls.findIndex(call => call.text.includes('SELECT id FROM block_pattern'));
+  assert.match(fixture.calls[preflight]!.text, /FOR KEY SHARE/u);
+  assert.deepEqual(fixture.calls[preflight]!.values, ['2', '21', [localPatternId]]);
+  assert.ok(preflight < fixture.calls.findIndex(call => call.text.includes('INSERT INTO post (')));
+  assert.deepEqual(fixture.blocks(), replacement.blocks);
+});
+
+test('a competing inherited override is rejected without duplicating the local document or revision', async () => {
+  const fixture = inheritedPageFixture();
+  const replacement = fixture.replacement([{ ...fixture.sourceBlocks[0]!, block_type: 'core.heading', content: { text: 'Independent' } }]);
+  await fixture.save(replacement);
+  const writes = fixture.calls.filter(call => /INSERT|DELETE|UPDATE post\n/u.test(call.text)).length;
+  await assert.rejects(fixture.save(replacement), AdminContentConflictError);
+  assert.equal(fixture.calls.filter(call => /INSERT|DELETE|UPDATE post\n/u.test(call.text)).length, writes);
+  assert.equal(fixture.snapshots.length, 1);
+});
+
+test('inherited override denial, stale fences, storage failure and cancellation preserve the source and roll back effects', async () => {
+  for (const mode of ['denied', 'revoked', 'post-fence', 'block-fence', 'storage', 'cancelled']) {
+    const fixture = inheritedPageFixture();
+    const replacement = fixture.replacement([{ ...fixture.sourceBlocks[0]!, block_type: 'core.heading', content: { text: 'Independent' } }]);
+    if (mode === 'post-fence') fixture.input.revision = 'z'.repeat(43);
+    if (mode === 'block-fence') replacement.revision = 'z'.repeat(43);
+    if (mode === 'storage') fixture.fail(Object.assign(new Error('Storage full'), { code: '53100' }));
+    const controller = new AbortController();
+    const authorize = async () => {
+      if (mode === 'denied' || mode === 'revoked' && fixture.local()) throw new AdminContentForbiddenError();
+      if (mode === 'cancelled' && fixture.local()) controller.abort(new Error('cancelled'));
+    };
+    await assert.rejects(fixture.save(replacement, authorize, controller.signal), mode === 'denied' || mode === 'revoked' ? AdminContentForbiddenError : mode.endsWith('fence') ? AdminContentConflictError : Error);
+    assert.equal(fixture.local(), undefined);
+    assert.deepEqual(fixture.blocks(), []);
+    assert.equal(fixture.snapshots.length, 0);
+    assert.deepEqual(fixture.sourceBlocks[0]?.content, { pattern_id: inheritedPatternId });
+    if (mode === 'denied' || mode.endsWith('fence')) assert.equal(fixture.calls.some(call => /INSERT|DELETE|UPDATE post\n/u.test(call.text)), false);
+  }
+});
+
+test('stored revision/autosave metadata is validated without changing historical fences or unavailable Plugin content', async () => {
+  const block = { client_id: 'retained', parent_client_id: null, block_type: 'missing.plugin', sort_order: 0, content: { private: 'Authored' },
+    metadata: { name: 'Retained', lock: { move: false, remove: true }, visibility: { mobile: false, tablet: true, desktop: true } } };
+  const snapshot = { revision: 'A'.repeat(43), title: 'Before', blocks: { revision: 'B'.repeat(43), blocks: [block] } };
+  let stored: unknown = snapshot;
+  const client = { query: async (sql: string) => sql.includes('FROM post_revision') ? { rows: [{ id: '4', post_id: '42', author_user_id: '7', author_display_name: 'Editor', snapshot: stored, created_at: new Date('2026-01-02T03:04:05Z'), total: '1' }] }
+    : { rows: [{ post_id: '42', base_revision: 'C'.repeat(43), snapshot: stored, updated_at: new Date('2026-01-02T03:04:05Z') }] } } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (_context, operation) => operation(client));
+  assert.deepEqual((await repository.revisions(tenant, '42', 10, 0)).items[0]?.snapshot, snapshot);
+  const autosave = await repository.autosave(tenant, '7', '42');
+  assert.deepEqual(autosave?.snapshot, snapshot);
+  assert.equal(autosave?.base_revision, 'C'.repeat(43));
+  assert.equal(autosave?.updated_at, '2026-01-02T03:04:05.000Z');
+  const malformed = [null, { ...snapshot, blocks: null }, { ...snapshot, blocks: {} },
+    ...[undefined, null, [], { name: ' padded' }, { lock: { move: false } }, { visibility: { mobile: false, tablet: true } }]
+      .map(metadata => ({ ...snapshot, blocks: { ...snapshot.blocks, blocks: [{ ...block, metadata }] } }))];
+  for (const storedSnapshot of malformed) {
+    stored = storedSnapshot;
+    await assert.rejects(repository.revisions(tenant, '42', 10, 0), /Stored Page revision or autosave blocks are invalid/u);
+    await assert.rejects(repository.autosave(tenant, '7', '42'), /Stored Page revision or autosave blocks are invalid/u);
+  }
 });
 
 function postRow(overrides: Record<string, unknown> = {}) {
@@ -386,3 +560,112 @@ function postRow(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+function documentFixture() {
+  let row = postRow({ post_type: 'page', template_key: 'default', post_format: 'standard', status: 'published', published_at: new Date('2026-08-01T00:00:00Z') });
+  let blocks = [{ id: '1', post_id: '42', client_id: 'heading', parent_client_id: null, block_type: 'core.heading', sort_order: 0, content_json: { text: 'Before' }, metadata_json: { name: 'Heading', lock: { move: true, remove: false }, visibility: { mobile: false, tablet: true, desktop: true } } }];
+  const calls: string[] = [];
+  const snapshots: unknown[] = [];
+  let failBlocks: Error | undefined;
+  const client = { query: async (text: string, values: unknown[] = []) => {
+    calls.push(text);
+    if (text.includes('post.translation_group_id=ANY')) return { rows: [] };
+    if (text.includes('SELECT') && text.includes('FROM page_block')) return { rows: blocks };
+    if (text.includes('SELECT origin_post_id::TEXT')) return { rows: [{ origin_post_id: '42' }] };
+    if (text.includes('INSERT INTO post_revision')) { snapshots.push(JSON.parse(String(values[4]))); return { rows: [] }; }
+    if (text.includes('UPDATE post\n')) { row = { ...row, title: String(values[9]), status: String(values[13]), updated_at: new Date('2026-08-15T10:00:00Z') }; return { rows: [] }; }
+    if (text.includes('DELETE FROM page_block')) { blocks = []; return { rows: [] }; }
+    if (text.includes('INSERT INTO page_block')) {
+      if (failBlocks) throw failBlocks;
+      blocks.push({ id: String(blocks.length + 1), post_id: '42', client_id: String(values[3]), parent_client_id: null, block_type: String(values[5]), sort_order: Number(values[6]), content_json: JSON.parse(String(values[7])), metadata_json: JSON.parse(String(values[8])) });
+      return { rows: [{ id: String(blocks.length) }] };
+    }
+    if (text.includes('FROM post') && text.includes('SELECT')) return { rows: [row] };
+    if (text.includes('INSERT INTO post_autosave')) return { rows: [{ post_id: '42', base_revision: values[4], snapshot: JSON.parse(String(values[5])), updated_at: new Date('2026-08-15T10:00:00Z') }] };
+    return { rows: [] };
+  } } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (context, operation) => {
+    context.signal?.throwIfAborted();
+    const before = structuredClone({ row, blocks, snapshots });
+    try { const result = await operation(client); context.signal?.throwIfAborted(); return result; }
+    catch (error) { row = before.row; blocks = before.blocks; snapshots.splice(0, snapshots.length, ...before.snapshots); throw error; }
+  });
+  const currentBlocks = () => ({ revision: createHash('sha256').update(JSON.stringify(blocks.map((block) => [block.client_id, block.parent_client_id, block.block_type, block.sort_order, block.content_json, block.metadata_json]))).digest('base64url'), blocks: blocks.map(({ client_id, parent_client_id, block_type, sort_order, content_json, metadata_json }) => ({ client_id, parent_client_id, block_type, sort_order, content: content_json, metadata: metadata_json })) });
+  const input = () => ({ revision: createHash('sha256').update(JSON.stringify(row)).digest('base64url'), locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, title: 'After', slug: 'title', excerpt: '', body_markdown: '', status: 'published' as const, visibility: 'public' as const, published_at: '2026-08-01T00:00:00.000Z', expected_category_term_ids: [], expected_tag_term_ids: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [], blocks: { ...currentBlocks(), blocks: [{ ...currentBlocks().blocks[0]!, content: { text: 'After' } }] } });
+  return { repository, client, calls, snapshots, input, currentBlocks, row: () => row, fail: (error: Error) => { failBlocks = error; } };
+}
+
+test('Page update commits document and blocks on one client and captures the complete prior revision', async () => {
+  const fixture = documentFixture();
+  const input = fixture.input();
+  const authorize = async (client: PoolClient) => { assert.equal(client, fixture.client); };
+  const saved = await fixture.repository.update(tenant, '7', '42', input, authorize, undefined, async (client) => { assert.equal(client, fixture.client); return input.blocks; });
+  assert.equal(saved.title, 'After');
+  assert.equal(fixture.currentBlocks().blocks[0]?.content.text, 'After');
+  assert.equal(fixture.snapshots.length, 1);
+  const snapshot = fixture.snapshots[0] as { title: string; blocks: { blocks: Array<{ content: { text: string }; metadata: unknown }> } };
+  assert.equal(snapshot.title, 'Title');
+  assert.equal(snapshot.blocks.blocks[0]?.content.text, 'Before');
+  assert.deepEqual(snapshot.blocks.blocks[0]?.metadata, input.blocks.blocks[0]?.metadata);
+  assert.deepEqual(fixture.currentBlocks().blocks[0]?.metadata, input.blocks.blocks[0]?.metadata);
+  assert.ok(fixture.calls.findIndex((sql) => sql.includes('INSERT INTO post_revision')) < fixture.calls.findIndex((sql) => sql.includes('UPDATE post\n')));
+});
+
+test('stale document or block fences and catalog failures reject Page update before any row writes', async () => {
+  for (const failure of ['post', 'blocks', 'catalog', 'missing-validator']) {
+    const fixture = documentFixture();
+    const input = fixture.input();
+    if (failure === 'post') input.revision = 'z'.repeat(43);
+    if (failure === 'blocks') input.blocks.revision = 'z'.repeat(43);
+    const prepare = failure === 'missing-validator' ? undefined : async () => {
+      if (failure === 'catalog') throw new Error('Plugin was disabled');
+      return input.blocks;
+    };
+    await assert.rejects(fixture.repository.update(tenant, '7', '42', input, async () => {}, undefined, prepare));
+    assert.equal(fixture.row().title, 'Title');
+    assert.equal(fixture.currentBlocks().blocks[0]?.content.text, 'Before');
+    assert.equal(fixture.calls.some((sql) => /INSERT INTO post_revision|UPDATE post\n|DELETE FROM page_block/u.test(sql)), false);
+  }
+});
+
+test('block storage failure and cancellation roll back Page metadata and revision effects', async () => {
+  for (const cancel of [false, true]) {
+    const fixture = documentFixture();
+    const input = fixture.input();
+    const controller = new AbortController();
+    if (!cancel) fixture.fail(Object.assign(new Error('Storage full'), { code: '53100' }));
+    const prepare = async () => { if (cancel) controller.abort(new Error('cancelled')); return input.blocks; };
+    await assert.rejects(fixture.repository.update(tenant, '7', '42', input, async () => {}, controller.signal, prepare));
+    assert.equal(fixture.row().title, 'Title');
+    assert.equal(fixture.currentBlocks().blocks[0]?.content.text, 'Before');
+    assert.equal(fixture.snapshots.length, 0);
+  }
+});
+
+test('lost Page update receipts replay the same document and blocks without a second revision', async () => {
+  const fixture = documentFixture();
+  const input = fixture.input();
+  const prepare = async () => input.blocks;
+  const first = await fixture.repository.update(tenant, '7', '42', input, async () => {}, undefined, prepare);
+  const second = await fixture.repository.update(tenant, '7', '42', input, async () => {}, undefined, prepare);
+  assert.equal(first.revision, second.revision);
+  assert.equal(fixture.snapshots.length, 1);
+});
+
+test('durable Page autosave retains blocks but never changes the public document or tree', async () => {
+  const fixture = documentFixture();
+  const input = fixture.input();
+  const saved = await fixture.repository.replaceAutosave(tenant, '7', '42', input.revision, input, async () => {}, undefined, async () => input.blocks);
+  assert.deepEqual(saved.snapshot.blocks, input.blocks);
+  assert.equal(fixture.row().title, 'Title');
+  assert.equal(fixture.currentBlocks().blocks[0]?.content.text, 'Before');
+  assert.equal(fixture.snapshots.length, 0);
+  assert.equal(fixture.calls.some((sql) => /UPDATE post\n|DELETE FROM page_block/u.test(sql)), false);
+});
+
+test('stale block autosave cannot overwrite the prior recovery snapshot', async () => {
+  const fixture = documentFixture();
+  const input = fixture.input(); input.blocks.revision = 'z'.repeat(43);
+  await assert.rejects(fixture.repository.replaceAutosave(tenant, '7', '42', input.revision, input, async () => {}, undefined, async () => input.blocks));
+  assert.equal(fixture.calls.some((sql) => sql.includes('INSERT INTO post_autosave')), false);
+});

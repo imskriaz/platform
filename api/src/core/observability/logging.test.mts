@@ -2,6 +2,53 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Writable } from 'node:stream';
 import { createDiagnosticLogger, createNodeDiagnosticSink, diagnosticConfiguration, type DiagnosticFields } from './logging.ts';
+import { RUNTIME_FAILURE_CODES } from '../platform/runtime-failure.ts';
+import { workerStartupFailureCode } from '../platform/worker-startup-failure.ts';
+
+test('worker startup codes survive both projections while malformed and sensitive fields are discarded', async () => {
+  const rows: string[] = [];
+  const stream = new Writable({ write(chunk, _encoding, callback) { rows.push(String(chunk)); callback(); } });
+  const sink = createNodeDiagnosticSink(stream);
+  const logger = createDiagnosticLogger(sink.write);
+  try {
+    logger.record('error', 'worker_failed', { operationId: 'registerWorkerPlugins', durationMs: 123.4,
+      startupFailureCode: workerStartupFailureCode(new Error('password', { cause: { code: '08006' } })) });
+    logger.record('error', 'worker_failed', { startupFailureCode: 'private-token', error: new Error('secret') } as never);
+    logger.record('info', 'worker_ready', { startupFailureCode: 'worker.exited' });
+    sink.write('error', { event: 'worker_failed', startup_failure_code: 'worker.start_timeout', url: 'private' } as never);
+    sink.write('error', { event: 'worker_failed', startup_failure_code: 'postgres.password' } as never);
+    let getters = 0;
+    logger.record('error', 'worker_failed', Object.defineProperty({}, 'startupFailureCode', { get() { getters++; throw new Error('private'); } }));
+    sink.write('error', Object.defineProperty({ event: 'worker_failed' as const }, 'startup_failure_code', { get() { getters++; throw new Error('private'); } }));
+    assert.equal(getters, 0);
+    assert.deepEqual(rows.map((row) => JSON.parse(row)), [
+      { level: 'error', event: 'worker_failed', operation_id: 'registerWorkerPlugins', startup_failure_code: 'postgres.08006', duration_ms: 123 },
+      { level: 'error', event: 'worker_failed' }, { level: 'info', event: 'worker_ready' },
+      { level: 'error', event: 'worker_failed', startup_failure_code: 'worker.start_timeout' },
+      ...Array.from({ length: 3 }, () => ({ level: 'error', event: 'worker_failed' })),
+    ]);
+    assert.doesNotMatch(rows.join(''), /password|secret|private|url|stack/u);
+    assert.ok(rows.every((row) => Buffer.byteLength(row) < 512));
+  } finally { sink.close(); await new Promise<void>((resolve) => setImmediate(resolve)); stream.destroy(); }
+});
+
+test('fatal runtime diagnostics retain only declared failure codes through logger and sink projection', async () => {
+  const rows: string[] = [];
+  const stream = new Writable({ write(chunk, _encoding, callback) { rows.push(String(chunk)); callback(); } });
+  const sink = createNodeDiagnosticSink(stream);
+  const logger = createDiagnosticLogger(sink.write);
+  try {
+    for (const failureCode of RUNTIME_FAILURE_CODES) logger.record('error', 'provider_unresponsive', { failureCode });
+    sink.write('error', { event: 'provider_unresponsive', failure_code: 'private-token', error: 'secret' } as never);
+    assert.deepEqual(rows.map((row) => JSON.parse(row)), [
+      ...RUNTIME_FAILURE_CODES.map((failure_code) => ({ level: 'error', event: 'provider_unresponsive', failure_code })),
+      { level: 'error', event: 'provider_unresponsive' },
+    ]);
+    assert.doesNotMatch(rows.join(''), /private-token|secret/u);
+  } finally {
+    sink.close(); await new Promise<void>((resolve) => setImmediate(resolve)); stream.destroy();
+  }
+});
 
 test('projects bounded identifiers and numbers without arbitrary fields or sensitive failures', () => {
   const records: unknown[] = [];

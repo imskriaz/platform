@@ -7,6 +7,7 @@ import type { NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 export type PublicPostListInput = NormalizedPageInput & {
+  post_id?: string;
   locale?: string;
   search?: string;
   category?: string;
@@ -21,6 +22,7 @@ export type PublishedPostRecord = {
   authorUserId: string;
   authorSlug: string;
   postType: string;
+  templateKey: PublishedPost['template_key'];
   sourceSiteId: string;
   locale: string;
   primaryLocale: string;

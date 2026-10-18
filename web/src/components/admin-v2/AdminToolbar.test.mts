@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import ts from 'typescript';
 import {
   adminSiteTarget,
   isPlatformNetwork,
@@ -77,6 +78,35 @@ test('opens toolbar menus for mouse and keyboard users with touch click fallback
   assert.match(source, /role="dialog" aria-label=\{__\('Search administration'\)\}/);
 });
 
+test('Escape closes toolbar menus after synchronous focus restoration opens them', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+  const file = ts.createSourceFile('AdminShell.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let keydown: ts.ArrowFunction | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'toolbarMenuEvents') {
+      const find = (child: ts.Node) => {
+        if (ts.isPropertyAssignment(child) && child.name.getText(file) === 'onKeyDown' && ts.isArrowFunction(child.initializer)) keydown = child.initializer;
+        ts.forEachChild(child, find);
+      };
+      ts.forEachChild(node, find);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file); assert.ok(keydown);
+  const compiled = ts.transpileModule(`return ${keydown.getText(file)};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  for (const focusReopens of [true, false]) {
+    let state: string | null = 'new'; let focused = false; let prevented = false;
+    const handler = new Function('menu', 'toolbarMenu', 'closeToolbarMenu', compiled)('new', state, () => { state = null; });
+    const event = { key: 'Escape', preventDefault() { prevented = true; }, currentTarget: {
+      querySelector() { return { focus() { focused = true; if (focusReopens) state = 'new'; } }; },
+    } };
+    handler({ ...event, key: 'Enter' }); assert.equal(state, 'new'); assert.equal(focused, false);
+    handler(event);
+    assert.equal(state, null, 'Focus capture cannot reopen an Escape-closed menu');
+    assert.equal(focused, true); assert.equal(prevented, true);
+  }
+});
+
 test('offers every available admin-bar post type from the New menu', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
@@ -85,6 +115,10 @@ test('offers every available admin-bar post type from the New menu', async () =>
   assert.match(source, /role="menu" aria-label=\{__\('New content'\)\}/u);
   assert.match(source, /toolbarPostTypes\.map\(\(definition\) =>/u);
   assert.match(source, /href=\{newContentHref\(definition\.key\)\}/u);
+  const newMenuStart = source.indexOf("{toolbarMenu === 'new' && (");
+  const newMenu = source.slice(newMenuStart, source.indexOf("<div className=\"relative hidden h-11 sm:block sm:h-8\"", newMenuStart));
+  assert.match(newMenu, /<Link[\s\S]*?role="menuitem"[\s\S]*?className="flex min-h-11 items-center/u);
+  assert.match(newMenu, /className="mt-1 min-h-11 min-w-11[^"\n]+"\s+onClick=\{\(\) => postTypes\.refetch\(\)\}/u);
   assert.match(source, /definition\.text_domain \? ownerTranslators\.get\(definition\.text_domain\)\?\.\(definition\.labels\.singular_name\) \?\? definition\.labels\.singular_name/u);
   assert.match(source, /definition\.owner === 'site' \? definition\.labels\.singular_name : __\(definition\.labels\.singular_name\)/u);
   assert.match(source, /if \(postType === 'page'\) return '\/admin\/pages\/new'/u);

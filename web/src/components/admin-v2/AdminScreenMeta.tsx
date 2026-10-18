@@ -1,9 +1,21 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, CircleHelp } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { cn } from '@platform/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, cn } from '@platform/ui';
 import { useAdminTranslations } from './adminLocalization';
+
+export function AdminHelpAction({ help }: { help: React.ReactNode }) {
+  const __ = useAdminTranslations();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <Button type="button" variant="outline" className="min-h-11 min-w-11 gap-2" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(true)}><CircleHelp size={16} aria-hidden="true" />{__('Help')}</Button>
+    <DialogContent id={id}>
+      <DialogHeader><DialogTitle>{__('Help')}</DialogTitle><DialogDescription>{typeof help === 'string' ? __(help) : help}</DialogDescription></DialogHeader>
+    </DialogContent>
+  </Dialog>;
+}
 
 export function AdminScreenMeta({
   help,

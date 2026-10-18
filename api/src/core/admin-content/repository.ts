@@ -17,6 +17,10 @@ import { transactionOrm, executeOrm } from '../../database/orm.ts';
 import { termTable } from './term-table.ts';
 import { withTransaction, assertTransactionContext, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
+import { PostgresBlockRepository, readTree as readBlockTree, sameBlocks, storedBlockMetadata } from '../blocks/repository.ts';
+import { BLOCK_RESOURCE_UUID } from '../blocks/patterns-validation.ts';
+import { validateBlockTreeResponse } from '@platform/api-client/block-tree';
+import type { ReplaceBlocks } from '@platform/api-client';
 import type {
   AdminPostAccess,
   AdminPostListInput,
@@ -34,6 +38,7 @@ import type {
   PostMutationInput,
   PostMutationTarget,
   PostUpdateMutationInput,
+  PreparePostBlocks,
   TermMutationInput,
   TermUpdateMutationInput,
 } from './types.ts';
@@ -43,6 +48,7 @@ import {
   AdminContentInUseError,
   AdminContentNotFoundError,
   InvalidAdminContentInputError,
+  InheritedBlockPatternReferenceError,
 } from './errors.ts';
 
 type PostRow = {
@@ -370,18 +376,18 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         FROM post_revision revision LEFT JOIN users account ON account.id=revision.author_user_id
         WHERE revision.network_id=$1::BIGINT AND revision.site_id=$2::BIGINT AND revision.post_id=$3::BIGINT
         ORDER BY revision.created_at DESC, revision.id DESC LIMIT $4 OFFSET $5`, [tenant.network_id, tenant.site_id, postId, limit, offset]);
-      return { items: result.rows.map((row) => ({ id: row.id, post_id: row.post_id, author_user_id: row.author_user_id, author_display_name: row.author_display_name, snapshot: row.snapshot, created_at: row.created_at.toISOString() })), page: { limit, offset, total: parseDatabaseCount(result.rows[0]?.total ?? '0') } };
+      return { items: result.rows.map((row) => ({ id: row.id, post_id: row.post_id, author_user_id: row.author_user_id, author_display_name: row.author_display_name, snapshot: storedPostSnapshot(row.snapshot, row.post_id), created_at: row.created_at.toISOString() })), page: { limit, offset, total: parseDatabaseCount(result.rows[0]?.total ?? '0') } };
     });
   }
 
   async autosave(tenant: TenantContext, userId: string, postId: string): Promise<AdminPostAutosave | null> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
       const row = (await client.query<{ post_id: string; base_revision: string; snapshot: PostUpdateMutationInput; updated_at: Date }>(`SELECT post_id::TEXT, base_revision, snapshot, updated_at FROM post_autosave WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND post_id=$3::BIGINT AND author_user_id=$4::BIGINT`, [tenant.network_id, tenant.site_id, postId, userId])).rows[0];
-      return row ? { post_id: row.post_id, base_revision: row.base_revision, snapshot: row.snapshot as unknown as UpdatePostInput, updated_at: row.updated_at.toISOString() } : null;
+      return row ? { post_id: row.post_id, base_revision: row.base_revision, snapshot: storedPostSnapshot(row.snapshot, row.post_id), updated_at: row.updated_at.toISOString() } : null;
     });
   }
 
-  async replaceAutosave(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<AdminPostAutosave> {
+  async replaceAutosave(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal, prepareBlocks?: PreparePostBlocks): Promise<AdminPostAutosave> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
       const effectTarget = await readEffectivePost(client, tenant, postId);
       if (!effectTarget) throw new AdminContentNotFoundError();
@@ -394,14 +400,22 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       if (effectLocked && effectLocked.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
       if (effectLocked) await authorizeEffect(client, effectLocked);
       if (!effectLocked || effectLocked.revision !== baseRevision) throw new AdminContentConflictError();
+      let savedSnapshot = snapshot;
+      if (snapshot.blocks !== undefined) {
+        if (effectLocked.post_type !== 'page' || !prepareBlocks) throw new InvalidAdminContentInputError();
+        const blocks = await prepareBlocks(client);
+        const currentTree = await readBlockTree(client, postId, tenant.network_id, tenant.site_id);
+        if (blocks.revision !== snapshot.blocks.revision || currentTree.revision !== blocks.revision) throw new AdminContentConflictError();
+        savedSnapshot = { ...snapshot, blocks };
+      }
       const result = await client.query<{ post_id: string; base_revision: string; snapshot: PostUpdateMutationInput; updated_at: Date }>(`
         INSERT INTO post_autosave (post_id, network_id, site_id, author_user_id, base_revision, snapshot)
         VALUES ($3::BIGINT, $1::BIGINT, $2::BIGINT, $4::BIGINT, $5, $6::JSONB)
         ON CONFLICT (post_id, author_user_id) DO UPDATE SET base_revision=EXCLUDED.base_revision, snapshot=EXCLUDED.snapshot, updated_at=NOW()
-        RETURNING post_id::TEXT, base_revision, snapshot, updated_at`, [tenant.network_id, tenant.site_id, postId, userId, baseRevision, JSON.stringify(snapshot)]);
+        RETURNING post_id::TEXT, base_revision, snapshot, updated_at`, [tenant.network_id, tenant.site_id, postId, userId, baseRevision, JSON.stringify(savedSnapshot)]);
       const row = result.rows[0];
       if (!row) throw new Error('Post autosave did not persist.');
-      return { post_id: row.post_id, base_revision: row.base_revision, snapshot: row.snapshot as unknown as UpdatePostInput, updated_at: row.updated_at.toISOString() };
+      return { post_id: row.post_id, base_revision: row.base_revision, snapshot: storedPostSnapshot(row.snapshot, row.post_id), updated_at: row.updated_at.toISOString() };
     });
   }
 
@@ -512,7 +526,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
     });
   }
 
-  async update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal): Promise<Post> {
+  async update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput, authorizeEffect: PostEffectAuthorization, signal?: AbortSignal, prepareBlocks?: PreparePostBlocks): Promise<Post> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId, signal }, async (client) => {
       const effectTarget = await readEffectivePost(client, tenant, postId);
       if (!effectTarget) throw new AdminContentNotFoundError();
@@ -528,21 +542,37 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       if (!target) throw new AdminContentNotFoundError();
       if (target.post_type !== effectTarget.post_type) throw new AdminContentConflictError();
       if (!effectLocked) await authorizeEffect(client, target);
+      const currentTree = target.post_type === 'page'
+        ? await readBlockTree(client, target.id, target.network_id, target.site_id) : undefined;
+      let nextBlocks: ReplaceBlocks | undefined;
+      if (input.blocks !== undefined) {
+        if (!currentTree || !prepareBlocks) throw new InvalidAdminContentInputError();
+        nextBlocks = await prepareBlocks(client);
+        if (nextBlocks.revision !== input.blocks.revision) throw new AdminContentConflictError();
+        if (currentTree.revision !== nextBlocks.revision && !sameBlocks(currentTree.blocks, nextBlocks.blocks)) throw new AdminContentConflictError();
+      }
+      const blocksChanged = Boolean(currentTree && nextBlocks && !sameBlocks(currentTree.blocks, nextBlocks.blocks));
       if (target.revision !== input.revision) {
-        if (samePostUpdate(target, input)) return target;
+        if (!blocksChanged && samePostUpdate(target, input)) return target;
         throw new AdminContentConflictError();
       }
       if (target.inherited) {
-        return createPostOverride(client, tenant, userId, target, input);
+        const created = await createPostOverride(client, tenant, userId, target, input, nextBlocks);
+        if (nextBlocks) {
+          if (blocksChanged) await client.query(`INSERT INTO post_revision (network_id, site_id, post_id, author_user_id, snapshot) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BIGINT, $5::JSONB)`, [tenant.network_id, tenant.site_id, created.id, userId, JSON.stringify({ ...postUpdateSnapshot(target), blocks: currentTree && { revision: currentTree.revision, blocks: currentTree.blocks } })]);
+          const localTree = await readBlockTree(client, created.id, tenant.network_id, tenant.site_id);
+          await new PostgresBlockRepository().replace(tenant, created.id, localTree.revision, nextBlocks.blocks, client, async () => authorizeEffect(client, created));
+        }
+        return created;
       }
       const current = effectLocked;
       if (!current) throw new AdminContentNotFoundError();
       if (current.revision !== input.revision) {
-        if (samePostUpdate(current, input)) return current;
+        if (!blocksChanged && samePostUpdate(current, input)) return current;
         throw new AdminContentConflictError();
       }
-      if (samePostUpdate(current, input)) return current;
-      await client.query(`INSERT INTO post_revision (network_id, site_id, post_id, author_user_id, snapshot) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BIGINT, $5::JSONB)`, [tenant.network_id, tenant.site_id, current.id, userId, JSON.stringify(postUpdateSnapshot(current))]);
+      if (!blocksChanged && samePostUpdate(current, input)) return current;
+      await client.query(`INSERT INTO post_revision (network_id, site_id, post_id, author_user_id, snapshot) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BIGINT, $5::JSONB)`, [tenant.network_id, tenant.site_id, current.id, userId, JSON.stringify({ ...postUpdateSnapshot(current), ...(currentTree ? { blocks: { revision: currentTree.revision, blocks: currentTree.blocks } } : {}) })]);
       const translationGroupId = await resolveTranslationGroup(
         client,
         tenant,
@@ -581,6 +611,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       await replacePostTaxonomy(client, tenant, current.id, input.locale, 'category', input.expected_category_term_ids, input.category_term_ids);
       await replacePostTaxonomy(client, tenant, current.id, input.locale, 'tag', input.expected_tag_term_ids, input.tag_term_ids);
       await replaceDistribution(client, tenant, current.id, input.distribution_site_ids);
+      if (nextBlocks && blocksChanged) await new PostgresBlockRepository().replace(tenant, current.id, currentTree!.revision, nextBlocks.blocks, client, async () => authorizeEffect(client, current));
       return readPost(client, tenant, current.id);
     });
   }
@@ -951,6 +982,7 @@ async function createPostOverride(
   userId: string,
   source: PostMutationTarget,
   input: PostUpdateMutationInput,
+  blocks?: ReplaceBlocks,
 ): Promise<Post> {
   await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [advisoryKey(source.origin_post_id)]);
   const existing = await client.query<{ id: string }>(`
@@ -961,6 +993,21 @@ async function createPostOverride(
     FOR UPDATE
   `, [tenant.network_id, source.origin_post_id]);
   if (existing.rows[0]) throw new AdminContentConflictError();
+
+  if (blocks) {
+    const patterns = [...new Set(blocks.blocks.filter(block => block.block_type === 'core.pattern').map(block => {
+      const id = block.content.pattern_id;
+      if (typeof id !== 'string' || !BLOCK_RESOURCE_UUID.test(id.toLowerCase())) throw new InvalidAdminContentInputError();
+      return id.toLowerCase();
+    }))];
+    if (patterns.length) {
+      const local = await client.query(`SELECT id FROM block_pattern WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND id=ANY($3::UUID[]) FOR KEY SHARE`, [tenant.network_id, tenant.site_id, patterns]);
+      if (local.rows.length !== patterns.length) throw new InheritedBlockPatternReferenceError();
+    }
+  } else {
+    const references = await client.query(`SELECT 1 FROM page_block WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND post_id=$3::BIGINT AND block_type='core.pattern' LIMIT 1`, [source.network_id, source.site_id, source.id]);
+    if (references.rows.length) throw new InheritedBlockPatternReferenceError();
+  }
 
   await validatePostParent(client, tenant, source.post_type, input.locale, '', input.parent_post_id);
 
@@ -999,7 +1046,7 @@ async function createPostOverride(
   const postId = inserted.rows[0]?.id;
   if (!postId) throw new Error('Post override insert did not return an id.');
 
-  await cloneBlocks(client, source, tenant, postId);
+  if (!blocks) await cloneBlocks(client, source, tenant, postId);
   await replacePostTaxonomy(client, tenant, postId, input.locale, 'category', [], input.category_term_ids);
   await replacePostTaxonomy(client, tenant, postId, input.locale, 'tag', [], input.tag_term_ids);
   await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
@@ -1012,6 +1059,7 @@ type CloneBlockRow = {
   block_type: string;
   sort_order: number;
   content_json: Record<string, unknown>;
+  metadata_json: unknown;
 };
 
 async function cloneBlocks(
@@ -1025,7 +1073,8 @@ async function cloneBlocks(
            parent.client_id AS parent_client_id,
            block.block_type,
            block.sort_order,
-           block.content_json
+           block.content_json,
+           block.metadata_json
     FROM page_block AS block
     LEFT JOIN page_block AS parent
       ON parent.id = block.parent_block_id
@@ -1042,17 +1091,29 @@ async function cloneBlocks(
     const inserted = await client.query<{ id: string }>(`
       INSERT INTO page_block (
         network_id, site_id, post_id, client_id, parent_block_id,
-        block_type, sort_order, content_json
-      ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5::BIGINT, $6, $7, $8::JSONB)
+        block_type, sort_order, content_json, metadata_json
+      ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5::BIGINT, $6, $7, $8::JSONB, $9::JSONB)
       RETURNING id::TEXT AS id
     `, [
       tenant.network_id, tenant.site_id, postId, block.client_id, parentId ?? null,
-      block.block_type, block.sort_order, JSON.stringify(block.content_json),
+      block.block_type, block.sort_order, JSON.stringify(block.content_json), JSON.stringify(storedBlockMetadata(block.metadata_json)),
     ]);
     const id = inserted.rows[0]?.id;
     if (!id) throw new Error('Inherited block insert did not return an id.');
     ids.set(block.client_id, id);
   }
+}
+
+function storedPostSnapshot(snapshot: UpdatePostInput | PostUpdateMutationInput, postId: string): UpdatePostInput {
+  try {
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new TypeError();
+    if (Object.hasOwn(snapshot, 'blocks')) {
+      const tree = snapshot.blocks;
+      if (!tree || typeof tree !== 'object' || Array.isArray(tree)) throw new TypeError();
+      validateBlockTreeResponse({ ...tree, post_id: postId }, postId);
+    }
+    return snapshot as UpdatePostInput;
+  } catch { throw new Error('Stored Page revision or autosave blocks are invalid; repair the affected snapshot or discard the invalid autosave.'); }
 }
 
 function advisoryKey(id: string): number {

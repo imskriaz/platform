@@ -2,11 +2,11 @@
 
 import { usePosts, type PublishedPostArchiveContext } from '@platform/api-client';
 import { ErrorState, LoadingState, RemoteDataContainer } from '@platform/ui';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import NotFound from '../not-found';
 import { SitePageChrome, useSitePresentation } from '@/components/SiteChrome';
 import { formatMediumDate } from '@/lib/dateFormat';
-import { PublicPostDiscussion } from '@/components/public/PublicPostDiscussion';
+import { PublicPostContent } from '@/components/public/PublicPostContent';
 import { PublicPostBlocks } from '@/components/public/PublicPostBlocks';
 import { publicArchiveRoute } from '@/lib/publicArchive';
 import type { MessageTranslator } from '@/lib/messageTranslator';
@@ -14,19 +14,22 @@ import type { MessageTranslator } from '@/lib/messageTranslator';
 export default function SelectedSitePage() {
   const parameters = useParams();
   const path = parameters['*'] ?? '';
+  const [searchParams] = useSearchParams();
+  const requestedPostId = searchParams.get('p');
   const { info, presentation, theme, locale, __ } = useSitePresentation();
   const postsPage = presentation.data?.posts_post;
   const privacyPage = presentation.data?.privacy_policy_post;
   const showsPosts = Boolean(postsPage && path === postsPage.slug);
   const postsPerPage = presentation.data?.posts_per_page ?? 10;
-  const archive = presentation.data
+  const archive = presentation.data && !requestedPostId
     ? publicArchiveRoute(path, presentation.data.archive_bases)
     : undefined;
   const posts = usePosts(
     {
-      limit: showsPosts || archive ? postsPerPage : 100,
+      limit: requestedPostId ? 1 : showsPosts || archive ? postsPerPage : 100,
       offset: 0,
       locale,
+      ...(requestedPostId ? { post_id: requestedPostId } : {}),
       ...archive?.query,
     },
     { enabled: Boolean(presentation.data) },
@@ -35,8 +38,8 @@ export default function SelectedSitePage() {
   if (info.isLoading || presentation.isLoading) return <SitePageChrome><LoadingState message={__('Loading Page…')} /></SitePageChrome>;
   if (info.error || presentation.error) return <SitePageChrome><ErrorState title={__('Page unavailable')} onRetry={() => Promise.all([info.refetch(), presentation.refetch()])} /></SitePageChrome>;
 
-  if (privacyPage && path === privacyPage.slug) {
-    return <SitePageChrome><theme.Page title={privacyPage.title}><PublicPostBlocks post={privacyPage} path={`/${path}`} /></theme.Page></SitePageChrome>;
+  if (!requestedPostId && privacyPage && path === privacyPage.slug) {
+    return <SitePageChrome><div className="contents" data-site-post-id={privacyPage.id} data-site-post-type="page" data-site-post-site-id={info.data?.site_id}><theme.Page title={privacyPage.title} template={privacyPage.template_key === 'default' ? 'page' : privacyPage.template_key}><PublicPostBlocks post={privacyPage} path={`/${path}`} postType="page" /></theme.Page></div></SitePageChrome>;
   }
   if (archive) {
     const context = posts.data?.archive_context;
@@ -61,6 +64,7 @@ export default function SelectedSitePage() {
     );
   }
   const post = posts.data?.items.find((candidate) => {
+    if (requestedPostId) return candidate.id === requestedPostId;
     const permalink = candidate.permalink_path.replace(/^\/+|\/+$/gu, '');
     const slug = candidate.slug.replace(/^\/+|\/+$/gu, '');
     return path === permalink || path === slug;
@@ -68,15 +72,7 @@ export default function SelectedSitePage() {
   if (post) {
     return (
       <SitePageChrome>
-        <theme.Page title={post.title} template="single">
-          <article className="space-y-4">
-            <p className="text-sm text-[var(--text-secondary,#646970)]">
-              {post.published_at ? formatMediumDate(post.published_at, '') : post.status}
-            </p>
-            <PublicPostBlocks post={post} path={`/${path}`} />
-          </article>
-          <PublicPostDiscussion post={post} postsPath={postsPage?.slug ? `/${postsPage.slug}` : '/'} />
-        </theme.Page>
+        <PublicPostContent post={post} path={requestedPostId ? post.permalink_path : `/${path}`} />
       </SitePageChrome>
     );
   }
@@ -86,7 +82,7 @@ export default function SelectedSitePage() {
 
   return (
     <SitePageChrome>
-      <theme.Page title={postsPage.title || __('Posts')} template="archive">
+      <div className="contents" data-site-post-id={postsPage.id} data-site-post-type="page" data-site-post-site-id={info.data?.site_id}><theme.Page title={postsPage.title || __('Posts')} template="archive">
         <RemoteDataContainer
           data={posts.data}
           emptyTitle={__('Nothing published yet')}
@@ -98,7 +94,7 @@ export default function SelectedSitePage() {
         >
           {(data) => <theme.Collection>{data.items.map((post) => <theme.Card key={post.id} eyebrow={post.post_type} title={post.title} description={post.body_markdown} metadata={post.published_at ? formatMediumDate(post.published_at, '') : post.status} />)}</theme.Collection>}
         </RemoteDataContainer>
-      </theme.Page>
+      </theme.Page></div>
     </SitePageChrome>
   );
 }

@@ -1,12 +1,13 @@
 import type { PoolClient } from 'pg';
-import type { PostTypeDefinition } from '@platform/api-client';
+import type { Post, PostTypeDefinition } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor } from '../roles/types.ts';
 import type { RoleAuthorization, PostTypeCatalog, SitePostTypeProvider } from './types.ts';
 import { AdminContentForbiddenError } from './errors.ts';
 import { currentSiteRequester } from '../auth/current-requester.ts';
 
-export type PostEffectOwner = Readonly<{ author_user_id: string; post_type: string; status?: string }>;
+export type PostEffectOwner = Readonly<{ author_user_id: string; post_type: string; status?: string }
+  & Partial<Pick<Post, 'title' | 'excerpt' | 'body_markdown' | 'revision'>>>;
 export type PostEffectAuthorization = (client: PoolClient, owner: PostEffectOwner) => Promise<void>;
 
 /** The transaction owns requester, signed contribution and role policy fences

@@ -21,8 +21,10 @@ This index is the short entry point for humans and coding agents. Read this file
 | Admin UI acceptance | [`31-ADMIN_UI_ACCEPTANCE.md`](31-ADMIN_UI_ACCEPTANCE.md) | Site addresses, responsive admin audit scope, recovery and verification evidence |
 | Form builder | [`29-FORM_BUILDER_PLAN.md`](29-FORM_BUILDER_PLAN.md) | Compact canvas, settings/modal composition, Gravity-style capability inventory, defects, ownership, and acceptance gates |
 | Tenancy, performance, and bugs | [`30-TENANCY_PERFORMANCE_BUG_AUDIT_PLAN.md`](30-TENANCY_PERFORMANCE_BUG_AUDIT_PLAN.md) | Source findings, tenant/API/hook design, query hotspots, implementation order, and acceptance matrix |
+| Full code audit and standards adoption | [`32-FULL_CODE_AUDIT_AND_REMEDIATION_PLAN.md`](32-FULL_CODE_AUDIT_AND_REMEDIATION_PLAN.md) | Repository-wide inventory, evidence-linked defects, selective AdonisJS convention adoption, exclusions, owners, dependencies, and acceptance gates |
 | AdonisJS developer experience execution | [`33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md`](33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md) | Generators, contract-derived validation, context/errors, lifecycle/fixtures, standalone-code evaluation, and measured developer-speed gates under the audit decision |
 | Block/editor contract | [`17-BLOCK_EDITOR_PROJECT.md`](17-BLOCK_EDITOR_PROJECT.md) | Block tree, editor boundary, and Theme integration |
+| Complete builder delivery and library selection | [`34-BUILDER_LIBRARY_EVALUATION_PLAN.md`](34-BUILDER_LIBRARY_EVALUATION_PLAN.md) | Consolidated seven-phase Page/Form/Theme goal, library decisions, recovery and final acceptance gates |
 | Extension audit evidence | [`22-EXTENSION_COMPLIANCE_AUDIT.md`](22-EXTENSION_COMPLIANCE_AUDIT.md) | Current compliance findings and remediation |
 | Community ownership | [`23-COMMUNITY_PLATFORM.md`](23-COMMUNITY_PLATFORM.md) | Plugin ownership boundaries for community features |
 

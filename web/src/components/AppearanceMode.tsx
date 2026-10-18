@@ -2,6 +2,8 @@
 
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { useApiInfo } from '@platform/api-client';
+import { useCustomiserPreview } from '@/lib/useCustomiserPreview';
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
 type AppearanceModeContextValue = { mode: AppearanceMode; setMode: (mode: AppearanceMode) => void };
@@ -22,8 +24,12 @@ export function useAppearanceMode(): AppearanceModeContextValue {
 }
 
 export function AppearanceModeProvider({ children }: { children: React.ReactNode }) {
+  const info = useApiInfo();
+  const preview = useCustomiserPreview(info.data?.site_id);
   const [mode, setMode] = useState<AppearanceMode>('system');
   const [storageReady, setStorageReady] = useState(false);
+  const effectiveMode = preview?.appearance_mode ?? mode;
+  const previewActive = Boolean(preview);
 
   useEffect(() => {
     let stored: string | null = null;
@@ -49,20 +55,22 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
     if (!storageReady) return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
-      const resolved = mode === 'dark' || (mode === 'system' && media.matches) ? 'dark' : 'light';
+      const resolved = effectiveMode === 'dark' || (effectiveMode === 'system' && media.matches) ? 'dark' : 'light';
       document.documentElement.dataset.appearanceMode = resolved;
-      document.documentElement.dataset.appearancePreference = mode;
+      document.documentElement.dataset.appearancePreference = effectiveMode;
     };
     apply();
-    try { window.localStorage.setItem(STORAGE_KEY, mode); } catch { /* Appearance still applies when storage is unavailable. */ }
-    if (mode === 'system') {
+    if (!previewActive) {
+      try { window.localStorage.setItem(STORAGE_KEY, mode); } catch { /* Appearance still applies when storage is unavailable. */ }
+    }
+    if (effectiveMode === 'system') {
       media.addEventListener?.('change', apply);
       return () => media.removeEventListener?.('change', apply);
     }
-  }, [mode, storageReady]);
+  }, [effectiveMode, mode, previewActive, storageReady]);
 
   return (
-    <AppearanceContext.Provider value={{ mode, setMode }}>
+    <AppearanceContext.Provider value={{ mode: effectiveMode, setMode }}>
       {children}
     </AppearanceContext.Provider>
   );

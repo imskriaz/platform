@@ -66,15 +66,15 @@ export function PlatformNetworkSubscriptionsWorkspace({
   const [notice, setNotice] = useState('');
 
   const list = useAdminResource(
-    () => access.canView ? service.list({
+    (signal) => access.canView ? service.list({
       search,
       status: filter === 'all' ? undefined : filter,
       offset,
       limit: MEMBERSHIP_PAGE_SIZE,
-    }) : Promise.resolve({ items: [], total: 0 }),
+    }, signal) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, search, filter, offset],
   );
-  const plans = useAdminResource(() => access.canView ? service.listPlans() : Promise.resolve([]), [service, access.canView]);
+  const plans = useAdminResource((signal) => access.canView ? service.listPlans(signal) : Promise.resolve([]), [service, access.canView]);
 
   function edit(item: NetworkSubscription) {
     setMutationError(null);

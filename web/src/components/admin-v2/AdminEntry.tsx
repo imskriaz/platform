@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, useAdminEnvironment, useAdminPlugin } from '@platform/api-client';
+import { ApiError, useAdminEnvironment, useAdminPlugin, useApiInfo, type AdminEnvironment } from '@platform/api-client';
 import { ErrorState } from '@platform/ui';
 import { lazy, Suspense } from 'react';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
@@ -18,6 +18,7 @@ import {
   type AdminDestination,
 } from './adminNavigation';
 import { AdminShell } from './AdminShell';
+import { AdminThemeProvider, adminThemePersistenceScope, adminThemeStyle, installedAdminThemeRegistry, useAdminThemeSelection } from '@/extensions/admin-theme';
 
 const AdminPermissionWorkspace = lazy(() => import('./AdminPermissionWorkspace').then((loaded) => ({ default: loaded.AdminPermissionWorkspace })));
 const AdminDashboard = lazy(() => import('./AdminDashboard').then((loaded) => ({ default: loaded.AdminDashboard })));
@@ -70,6 +71,19 @@ function WorkspaceLoading() {
       <div className="h-24 animate-pulse rounded border border-[var(--border)] bg-[var(--surface)]" />
     </div>
   );
+}
+
+function CustomiserEntry({ environment }: { environment: AdminEnvironment }) {
+  const siteInfo = useApiInfo();
+  const { themeKey, selectTheme } = useAdminThemeSelection({
+    registry: installedAdminThemeRegistry,
+    persistenceScope: adminThemePersistenceScope({ area: 'site', networkID: environment.network_id, siteID: environment.site_id }),
+  });
+  return <AdminThemeProvider registry={installedAdminThemeRegistry} designSystem={siteInfo.data?.design_system} themeKey={themeKey} onSelectTheme={selectTheme}>
+    <div className="contents" style={adminThemeStyle(installedAdminThemeRegistry.resolve(themeKey).theme.tokens)}>
+      <Suspense fallback={<WorkspaceLoading />}><CustomiserWorkspace /></Suspense>
+    </div>
+  </AdminThemeProvider>;
 }
 
 export function AdminEntry({
@@ -139,7 +153,7 @@ export function AdminEntry({
   // The Customiser is a full-viewport preview surface, matching the canonical
   // Use the platform interaction instead of nesting another shell around the iframe.
   if (area === 'site' && destination === 'customiser') {
-    return <Suspense fallback={<WorkspaceLoading />}><CustomiserWorkspace /></Suspense>;
+    return <CustomiserEntry environment={environment.data} />;
   }
 
   const adminAccess: AdminWorkspaceAccess = area === 'platform'

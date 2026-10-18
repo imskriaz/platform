@@ -1,4 +1,5 @@
-export type RuntimeFailureCode = 'notification_handler_unresponsive' | 'task_handler_unresponsive' | 'plugin_worker_unresponsive' | 'plugin_operation_unresponsive' | 'outbound_request_unresponsive' | 'extension_installation_unresponsive' | 'extension_storage_ownership_lost';
+export const RUNTIME_FAILURE_CODES = Object.freeze(['notification_handler_unresponsive', 'task_handler_unresponsive', 'plugin_worker_unresponsive', 'plugin_operation_unresponsive', 'outbound_request_unresponsive', 'extension_installation_unresponsive', 'extension_storage_ownership_lost'] as const);
+export type RuntimeFailureCode = typeof RUNTIME_FAILURE_CODES[number];
 type FailureState = typeof globalThis & {
   platformRuntimeFailure?: { code?: RuntimeFailureCode; handler?: (code: RuntimeFailureCode) => void };
 };

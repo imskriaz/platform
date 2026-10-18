@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { OtpCodeInput } from './OtpCodeInput';
-import { useSiteTheme } from '@/themes/useSiteTheme';
+import { useSiteThemeState } from '@/themes/useSiteTheme';
 import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
 import { siteApplicationURL } from '@/lib/siteApplicationURL';
 
@@ -519,7 +519,7 @@ export function LoginErrorState({ siteName, error, onRetry, onRestart }: {
 }
 
 function LoginFrame({ siteName, children }: { siteName: string; children: ReactNode }) {
-  const theme = useSiteTheme();
+  const { theme } = useSiteThemeState();
   const site = useApiInfo();
   return (
     <div style={siteDesignSystemStyle(site.data?.design_system)}>

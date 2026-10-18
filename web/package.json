@@ -9,7 +9,7 @@
     "start": "node scripts/run-web.mjs start",
     "lint": "eslint src --cache --cache-location node_modules/.cache/eslint-web",
     "check-types": "tsc --noEmit -p tsconfig.check.json",
-    "test": "node --import tsx --test scripts/*.test.mjs src/**/*.test.mts"
+    "test": "node --import tsx --test --test-concurrency=2 scripts/*.test.mjs src/**/*.test.mts"
   },
   "dependencies": {
     "@fastify/compress": "^9.2.0",

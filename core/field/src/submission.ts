@@ -1,7 +1,8 @@
-import { resolveConditionImpacts } from './conditions.ts';
+import { fieldConditionValueKinds, resolveConditionImpacts } from './conditions.ts';
 import { resolveEffectiveFieldState } from './effective-state.ts';
 import { defaultValueForField } from './sources.ts';
 import { monthValueBounds, normalizedMonth, validMonthDefault } from './month.ts';
+import { normalizedDecimal, normalizedInteger } from './numeric.ts';
 import type {
   FieldAudienceContext,
   FieldDefinition,
@@ -23,8 +24,6 @@ export const fieldSubmissionLimits = Object.freeze({
   checkboxValues: MAXIMUM_CHECKBOX_VALUES,
   ...monthValueBounds,
 });
-const POSTGRESQL_BIGINT_MINIMUM = BigInt('-9223372036854775808');
-const POSTGRESQL_BIGINT_MAXIMUM = BigInt('9223372036854775807');
 const FIELD_KEY_PATTERN = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const FILE_COMMAND_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -423,36 +422,6 @@ function normalizedURL(value: unknown): string {
   return url.toString();
 }
 
-function normalizedInteger(value: unknown): string {
-  const candidate = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value;
-  if (typeof candidate !== 'string' || !/^-?[0-9]+$/u.test(candidate)) {
-    throw new TypeError('Invalid integer.');
-  }
-  const parsed = BigInt(candidate);
-  if (parsed < POSTGRESQL_BIGINT_MINIMUM || parsed > POSTGRESQL_BIGINT_MAXIMUM) {
-    throw new TypeError('Integer exceeds PostgreSQL bounds.');
-  }
-  return parsed.toString();
-}
-
-function normalizedDecimal(value: unknown): string {
-  const candidate = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
-  if (typeof candidate !== 'string' || !/^-?[0-9]+(?:\.[0-9]+)?$/u.test(candidate)) {
-    throw new TypeError('Invalid decimal.');
-  }
-  const unsigned = candidate.startsWith('-') ? candidate.slice(1) : candidate;
-  const [integer = '', fraction = ''] = unsigned.split('.');
-  if (integer.length + fraction.length > 38 || fraction.length > 12) {
-    throw new TypeError('Decimal exceeds submission bounds.');
-  }
-  const normalizedIntegerPart = integer.replace(/^0+(?=[0-9])/u, '');
-  const normalizedFraction = fraction.replace(/0+$/u, '');
-  const magnitude = normalizedFraction
-    ? `${normalizedIntegerPart}.${normalizedFraction}`
-    : normalizedIntegerPart;
-  return candidate.startsWith('-') && magnitude !== '0' ? `-${magnitude}` : magnitude;
-}
-
 function normalizedDate(value: unknown): string {
   const candidate = normalizedText(value, 10);
   const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(candidate);
@@ -539,6 +508,7 @@ function applyConditionalRules(
   partial: boolean,
   options: FieldSubmissionOptions,
 ): void {
+  const kinds = fieldConditionValueKinds(fields.map(({ field }) => field));
   for (const submissionField of fields) {
     const { field } = submissionField;
     if (!supportedDefinition(field, options)) continue;
@@ -548,9 +518,9 @@ function applyConditionalRules(
     for (const path of paths) {
       const identity = answerIdentity(field.key, path);
       const values = valuesForOccurrence(fields, submissionField, path, normalizedByIdentity);
-      const valueImpact = resolveConditionImpacts(field.conditions, values)
+      const valueImpact = resolveConditionImpacts(field.conditions, values, kinds)
         .some((impact) => impact.setting === 'display.value');
-      const state = resolveEffectiveFieldState(field, values, audience);
+      const state = resolveEffectiveFieldState(field, values, audience, kinds);
       const effectiveValue = state.value;
       const supplied = suppliedIdentities.has(identity);
       if (!state.visible || state.access === 'hidden' || state.access === 'redacted') {

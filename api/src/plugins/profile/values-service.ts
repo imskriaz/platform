@@ -1,5 +1,5 @@
 import type { ProfileFieldSchema, ProfileFieldValues, UpdateProfileFieldValuesInput } from '@platform/api-client';
-import { flattenFields, projectFieldSchemaForAudience, type FieldRuntimeContext, type FieldValue, type FieldValueMap } from '@platform/field';
+import { fieldConditionValueKinds, flattenFields, projectFieldSchemaForAudience, type FieldRuntimeContext, type FieldValue, type FieldValueMap } from '@platform/field';
 import type { FieldRuntime } from '../../core/field/runtime.ts';
 import type { FieldAudienceResolverContract } from '../../core/field/audience.ts';
 import { withTransaction, withReadOnlyTransaction, type TransactionContext } from '../../database/pool.ts';
@@ -60,6 +60,7 @@ export class ProfileValuesService {
       const audience = await this.audience.resolve(tenant, actor, client);
       const rows = await this.repository.read(client, actor.userId);
       const definitions = flattenFields(schema.groups);
+      const kinds = fieldConditionValueKinds(definitions);
       const values: FieldValueMap = Object.fromEntries(rows.flatMap((row) => {
         const field = definitions.find((candidate) => candidate.id === row.field_id);
         return field ? [[field.key, profileRowValue(row)] as const] : [];
@@ -71,7 +72,7 @@ export class ProfileValuesService {
         const state = await this.runtime.resolveState(field, values, audience.context, {
           operation: 'profile.member.fields.get', contextKey: 'profile', schemaKey: 'default',
           tenant, actor: { userId: actor.userId }, audience: audience.context,
-        } satisfies FieldRuntimeContext & { tenant: TenantContext });
+        } satisfies FieldRuntimeContext & { tenant: TenantContext }, kinds);
         if (state.visible && state.access !== 'hidden' && state.access !== 'redacted') visibleRows.push(row);
       }
       const projectedSchema = projectFieldSchemaForAudience(schema as never, audience.context) as ProfileFieldSchema;
@@ -95,6 +96,7 @@ export class ProfileValuesService {
       if (currentRevision !== input.revision) throw new ProfileValuesRevisionConflictError();
       const audience = await this.audience.resolve(tenant, actor, client);
       const definitions = flattenFields(schema.groups);
+      const kinds = fieldConditionValueKinds(definitions);
       const fieldMap = new Map(definitions.flatMap((field) => field.id ? [[field.key, field] as const] : []));
       const values: Record<string, FieldValue | undefined> = {};
       for (const row of current) {
@@ -109,7 +111,7 @@ export class ProfileValuesService {
         const state = await this.runtime.resolveState(field, values, audience.context, {
           operation: 'profile.member.fields.replace', contextKey: 'profile', schemaKey: 'default',
           tenant, actor: { userId: actor.userId }, audience: audience.context,
-        } satisfies FieldRuntimeContext & { tenant: TenantContext });
+        } satisfies FieldRuntimeContext & { tenant: TenantContext }, kinds);
         if (state.access !== 'editable') throw new ProfileValuesForbiddenError();
       }
       const normalized = await this.runtime.processSubmission(schema, input.answers, {

@@ -48,8 +48,8 @@ export type NetworkSubscriptionChange = {
 };
 
 export interface NetworkSubscriptionAdminService {
-  list(request: ListRequest): Promise<MembershipPage<NetworkSubscription>>;
-  listPlans(): Promise<NetworkSubscriptionPlanOption[]>;
+  list(request: ListRequest, signal?: AbortSignal): Promise<MembershipPage<NetworkSubscription>>;
+  listPlans(signal?: AbortSignal): Promise<NetworkSubscriptionPlanOption[]>;
   update(change: NetworkSubscriptionChange): Promise<NetworkSubscription>;
 }
 
@@ -134,13 +134,13 @@ export type MembershipUserOption = {
 };
 
 export interface UserMembershipAdminService {
-  listPlans(request: ListRequest): Promise<MembershipPage<UserMembershipPlan>>;
+  listPlans(request: ListRequest, signal?: AbortSignal): Promise<MembershipPage<UserMembershipPlan>>;
   getPlan(key: string): Promise<UserMembershipPlan>;
   savePlan(draft: UserMembershipPlanDraft): Promise<UserMembershipPlan>;
   removePlan(key: string, revision: string): Promise<void>;
-  getPlanOptions(): Promise<{ roles: MembershipRoleOption[]; fields: EligibilityField[] }>;
-  searchUsers(search: string): Promise<MembershipUserOption[]>;
-  listMemberships(request: ListRequest): Promise<MembershipPage<UserMembership>>;
+  getPlanOptions(signal?: AbortSignal): Promise<{ roles: MembershipRoleOption[]; fields: EligibilityField[] }>;
+  searchUsers(search: string, signal?: AbortSignal): Promise<MembershipUserOption[]>;
+  listMemberships(request: ListRequest, signal?: AbortSignal): Promise<MembershipPage<UserMembership>>;
   saveMembership(change: UserMembershipChange): Promise<UserMembership>;
 }
 

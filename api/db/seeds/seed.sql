@@ -285,13 +285,13 @@ WHERE (post.network_id, post.site_id, post.post_type, post.locale, post.title, p
 	IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.post_type, EXCLUDED.locale, EXCLUDED.title, EXCLUDED.slug, EXCLUDED.body_markdown, EXCLUDED.status, EXCLUDED.published_at);
 
 INSERT INTO page_block
-    (id, network_id, site_id, post_id, client_id, block_type, sort_order, content_json)
+    (id, network_id, site_id, post_id, client_id, block_type, sort_order, content_json, metadata_json)
 VALUES
-(1, 1, 12, 311, 'hero', 'core.heading', 1, '{"text":"TECNAA"}'),
-(2, 1, 12, 311, 'grid', 'core.query', 2, '{}'),
-(3, 2, 22, 321, 'hero', 'core.heading', 1, '{"text":"ATEB"}'),
-(4, 2, 22, 321, 'grid', 'core.query', 2, '{}'),
-(5, 3, 31, 331, 'hero', 'core.heading', 1, '{"text":"Platform"}')
+(1, 1, 12, 311, 'hero', 'core.heading', 1, '{"text":"TECNAA"}', '{}'),
+(2, 1, 12, 311, 'grid', 'core.query', 2, '{}', '{}'),
+(3, 2, 22, 321, 'hero', 'core.heading', 1, '{"text":"ATEB"}', '{}'),
+(4, 2, 22, 321, 'grid', 'core.query', 2, '{}', '{}'),
+(5, 3, 31, 331, 'hero', 'core.heading', 1, '{"text":"Platform"}', '{}')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     site_id = EXCLUDED.site_id,
@@ -300,9 +300,10 @@ ON CONFLICT (id) DO UPDATE SET
     client_id = EXCLUDED.client_id,
     sort_order = EXCLUDED.sort_order,
     content_json = EXCLUDED.content_json,
+    metadata_json = EXCLUDED.metadata_json,
     updated_at = NOW()
-WHERE (page_block.network_id, page_block.site_id, page_block.post_id, page_block.block_type, page_block.sort_order, page_block.content_json)
-    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.post_id, EXCLUDED.block_type, EXCLUDED.sort_order, EXCLUDED.content_json);
+WHERE (page_block.network_id, page_block.site_id, page_block.post_id, page_block.block_type, page_block.sort_order, page_block.content_json, page_block.metadata_json)
+    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.post_id, EXCLUDED.block_type, EXCLUDED.sort_order, EXCLUDED.content_json, EXCLUDED.metadata_json);
 
 INSERT INTO term (id, network_id, taxonomy, locale, name, slug, sort_order) VALUES
 (1, 1, 'category', 'en', 'News', 'news', 1),

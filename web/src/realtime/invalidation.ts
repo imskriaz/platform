@@ -8,7 +8,7 @@ export function liveInvalidationKeys(topic?: LiveTopic, authenticated = true): r
   if (topic === 'notifications') return [queryKeys.notifications];
   if (topic === 'content') return [queryKeys.posts, queryKeys.adminPosts];
   if (topic === 'presentation') return [queryKeys.info, queryKeys.sitePresentation, queryKeys.adminEnvironment, queryKeys.activeLanguages, queryKeys.activeThemeAssets];
-  if (topic === 'extensions') return [queryKeys.activeLanguages, queryKeys.blockTypes, queryKeys.activeThemeAssets,
+  if (topic === 'extensions') return [queryKeys.posts, queryKeys.adminPosts, queryKeys.activeLanguages, queryKeys.blockTypes, queryKeys.activeThemeAssets,
     queryKeys.sitePresentation, queryKeys.adminPlugins, queryKeys.adminThemes, queryKeys.adminLanguages, queryKeys.adminPostTypes, queryKeys.sitePostTypes, queryKeys.adminEnvironment];
   return [...publicKeys, queryKeys.notifications, queryKeys.session, queryKeys.adminPosts, queryKeys.adminPlugins,
     queryKeys.adminThemes, queryKeys.adminLanguages, queryKeys.adminPostTypes, queryKeys.sitePostTypes, queryKeys.adminEnvironment];

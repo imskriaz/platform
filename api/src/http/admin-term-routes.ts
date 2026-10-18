@@ -10,7 +10,8 @@ import { jsonResponse } from './response.ts';
 const termBodyLimit = 12 * (adminTermFieldLimits.name + adminTermFieldLimits.slug + adminTermFieldLimits.description) + 1024;
 
 export function isAdminTermOperation(operationId: string): operationId is ContractOperationId {
-  return isContractOperation(operationId);
+  return ['listAdminTerms', 'getAdminTerm', 'createAdminTerm', 'updateAdminTerm', 'deleteAdminTerm'].includes(operationId)
+    && isContractOperation(operationId);
 }
 
 /** HTTP structure is generated; owner services retain normalization and policy. */

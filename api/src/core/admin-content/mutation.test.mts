@@ -7,11 +7,14 @@ import type {
   Post,
   PostEditorOptions,
   PostTypeDefinition,
+  UpdatePostInput,
+  BlockTree,
 } from '@platform/api-client';
 import {
   DefaultAdminPostService,
   DefaultAdminTermService,
   AdminContentForbiddenError,
+  AdminContentConflictError,
   InvalidAdminContentInputError,
 } from './service.ts';
 import {
@@ -29,6 +32,7 @@ import type {
 } from './types.ts';
 import type { RoleActor } from '../roles/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
+import type { BlockService } from '../blocks/types.ts';
 
 const tenant: TenantContext = {
   network_id: '2', network_name: 'Network', site_id: '20', site_name: 'Site',
@@ -76,6 +80,42 @@ function post(overrides: Partial<Post> = {}): Post {
 }
 
 const commandKey = createPostCommandKey();
+
+test('atomic Page document uses one compiled block preparation on the owning authorized transaction', async () => {
+  const page = { ...post({ post_type: 'page' }), origin_post_id: '11', inherited: false };
+  const pageDefinition = { ...definition, key: 'page', capability_key: 'core.pages', hierarchical: true, taxonomies: [] };
+  const client = { query: async () => ({ rows: [{ platform_admin: false, network_admin: false }] }) } as unknown as PoolClient;
+  const draft: UpdatePostInput = { revision: page.revision, parent_post_id: null, menu_order: 0, locale: 'en', translation_post_id: null, title: 'Page', slug: 'page', body_markdown: '', status: 'draft', visibility: 'public', published_at: null, expected_category_term_ids: [], expected_tag_term_ids: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [], blocks: { revision: 'b'.repeat(43), blocks: [] } };
+  let preparations = 0; let effects = 0;
+  const blocks = { prepareDraft: async (_tenant: unknown, _actor: unknown, postId: string, input: unknown, received: PoolClient) => {
+    assert.equal(postId, '11'); assert.equal(received, client); assert.deepEqual(input, draft.blocks); preparations++; return draft.blocks!;
+  }, get: async () => ({ post_id: '11', ...draft.blocks! }) as BlockTree } as unknown as BlockService;
+  const repository = Object.assign(new PostReads(), {
+    getForMutation: async () => page, owner: async () => ({ authorUserId: '7', postType: 'page' }),
+    create: async () => ({ post: page, created: true }), delete: async () => {}, assignment: async () => ({ taxonomy: 'category', term_ids: [] }), replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+    update: async (_tenant: unknown, _user: unknown, _post: unknown, _input: unknown, authorize: (client: PoolClient, owner: Post) => Promise<void>, _signal: unknown, prepare: (client: PoolClient) => Promise<unknown>) => {
+      await authorize(client, page); await authorize(client, page); await prepare(client); effects++;
+      return page;
+    },
+  });
+  const service = new DefaultAdminPostService(repository as never, new AllowAllRoles(), { types: () => [pageDefinition] }, { list: async () => [{ locale: 'en' }] as never }, undefined, undefined, blocks);
+  await service.update(tenant, actor, page.id, draft);
+  assert.equal(preparations, 1); assert.equal(effects, 1);
+});
+
+test('Page autosave validates the active catalog inside its transaction without block publication hooks', async () => {
+  const page = post({ post_type: 'page' });
+  const client = { query: async () => ({ rows: [{ platform_admin: false, network_admin: false }] }) } as unknown as PoolClient;
+  const snapshot: UpdatePostInput = { revision: page.revision, parent_post_id: null, menu_order: 0, locale: 'en', translation_post_id: null, title: 'Page', slug: 'page', body_markdown: '', status: 'draft', visibility: 'public', published_at: null, expected_category_term_ids: [], expected_tag_term_ids: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [], blocks: { revision: 'b'.repeat(43), blocks: [] } };
+  let validations = 0;
+  const blocks = { validateDraft: async (_tenant: unknown, input: unknown, received: PoolClient, postId: string) => { assert.equal(received, client); assert.equal(postId, page.id); assert.deepEqual(input, snapshot.blocks); validations++; return snapshot.blocks!; }, prepareDraft: async () => { throw new Error('Autosave cannot publish'); } } as unknown as BlockService;
+  const repository = Object.assign(new PostReads(), { owner: async () => ({ authorUserId: '7', postType: 'page' }), getForMutation: async () => page, update: async () => page, create: async () => ({ post: page, created: true }), delete: async () => {}, assignment: async () => ({ taxonomy: 'category', term_ids: [] }), replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+    replaceAutosave: async (_tenant: unknown, _user: unknown, postId: string, base_revision: string, input: UpdatePostInput, authorize: (client: PoolClient, owner: Post) => Promise<void>, _signal: unknown, prepare: (client: PoolClient) => Promise<unknown>) => { await authorize(client, page); await prepare(client); return { post_id: postId, base_revision, snapshot: input, updated_at: '2026-10-13T00:00:00.000Z' }; },
+  });
+  const service = new DefaultAdminPostService(repository as never, new AllowAllRoles(), { types: () => [{ ...definition, key: 'page', capability_key: 'core.pages' }] }, { list: async () => [] }, undefined, undefined, blocks);
+  assert.deepEqual((await service.replaceAutosave(tenant, actor, page.id, { base_revision: page.revision, snapshot })).snapshot.blocks, snapshot.blocks);
+  assert.equal(validations, 1);
+});
 function createPostInput() {
   return {
     command_key: commandKey, post_type: 'post', locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, visibility: 'public' as const,
@@ -138,6 +178,84 @@ test('rejects values for editor features the post type did not register', async 
   );
   await assert.rejects(() => service.create(tenant, actor, createPostInput()), InvalidAdminContentInputError);
   await service.create(tenant, actor, { ...createPostInput(), title: '', body_markdown: '' });
+});
+
+test('retired text capabilities preserve current values on update and autosave but reject edits and clears', async () => {
+  const current = { ...post({ title: 'Kept title', body_markdown: 'Kept body', excerpt: 'Kept excerpt' }), origin_post_id: '11', inherited: false };
+  const client = { query: async () => ({ rows: [{ platform_admin: false, network_admin: false }] }) } as unknown as PoolClient;
+  let beforeFeatures: string[] = [];
+  let locked = current;
+  let denyEffect = false;
+  let effects = 0;
+  const input: UpdatePostInput = { revision: current.revision, parent_post_id: null, menu_order: 0, locale: 'en', translation_post_id: null,
+    title: current.title, body_markdown: current.body_markdown, excerpt: current.excerpt, slug: 'new-address',
+    status: 'draft', visibility: 'public', published_at: null, category_term_ids: [], tag_term_ids: [], expected_category_term_ids: [], expected_tag_term_ids: [], distribution_site_ids: [] };
+  const repository = Object.assign(new PostReads(), {
+    getForMutation: async () => current, owner: async () => ({ authorUserId: current.author_user_id, postType: current.post_type }),
+    create: async () => ({ post: current, created: true }), delete: async () => {}, assignment: async () => ({ taxonomy: 'category', term_ids: [] }), replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+    update: async (_tenant: unknown, _user: string, _id: string, value: UpdatePostInput, authorize: (client: PoolClient, owner: Post) => Promise<void>) => {
+      await authorize(client, current); await authorize(client, locked); effects++; return { ...locked, ...value };
+    },
+    replaceAutosave: async (_tenant: unknown, _user: string, id: string, base: string, snapshot: UpdatePostInput, authorize: (client: PoolClient, owner: Post) => Promise<void>) => {
+      await authorize(client, current); await authorize(client, locked); effects++; return { post_id: id, base_revision: base, snapshot, updated_at: current.updated_at };
+    },
+  });
+  const service = new DefaultAdminPostService(repository as never,
+    { allowed: async (_actor, _scope, _capability, _action, _context, transaction) => !transaction || !denyEffect },
+    { types: () => [definition] }, { list: async () => [{ locale: 'en' }] as never }, undefined,
+    { effectiveTypes: async (_tenant, transaction) => [{ ...definition, editor_features: transaction ? [] : beforeFeatures }] });
+  const operations = [
+    (value: UpdatePostInput) => service.update(tenant, actor, current.id, value),
+    (value: UpdatePostInput) => service.replaceAutosave(tenant, actor, current.id, { base_revision: value.revision, snapshot: value }),
+  ];
+  for (const execute of operations) {
+    for (const features of [[], ['title', 'editor', 'excerpt']]) {
+      beforeFeatures = features;
+      await execute(input);
+      const count = effects;
+      for (const field of ['title', 'body_markdown', 'excerpt'] as const) {
+        for (const value of ['', 'Changed value']) await assert.rejects(execute({ ...input, [field]: value }), InvalidAdminContentInputError);
+      }
+      assert.equal(effects, count, 'Unsupported edits and clears cannot reach an effect');
+    }
+    const count = effects;
+    locked = { ...current, title: 'Concurrent title', revision: 'b'.repeat(43) };
+    await assert.rejects(execute(input), AdminContentConflictError);
+    assert.equal(effects, count, 'The locked current value defeats stale caller proof');
+    locked = { ...current, title: undefined } as unknown as typeof current;
+    await assert.rejects(execute(input), InvalidAdminContentInputError);
+    assert.equal(effects, count, 'Partial ownership is not an unchanged-value receipt');
+    locked = current; denyEffect = true;
+    await assert.rejects(execute(input), AdminContentForbiddenError);
+    assert.equal(effects, count);
+    denyEffect = false;
+  }
+});
+
+test('NoTitle Pages can atomically save blocks while retaining their stored title', async () => {
+  const current = { ...post({ post_type: 'page' }), origin_post_id: '11', inherited: true };
+  const client = { query: async () => ({ rows: [{ platform_admin: false, network_admin: false }] }) } as unknown as PoolClient;
+  const input: UpdatePostInput = { revision: current.revision, parent_post_id: null, menu_order: 0, locale: 'en', translation_post_id: null,
+    title: current.title, slug: current.slug, body_markdown: '', status: 'draft', visibility: 'public', published_at: null,
+    category_term_ids: [], tag_term_ids: [], expected_category_term_ids: [], expected_tag_term_ids: [], distribution_site_ids: [],
+    blocks: { revision: 'b'.repeat(43), blocks: [] } };
+  let prepared = 0;
+  const blocks = { prepareDraft: async (_tenant: unknown, _actor: unknown, _id: string, _value: unknown, received: PoolClient) => {
+    assert.equal(received, client); prepared++; return input.blocks!;
+  }, get: async () => ({ post_id: current.id, ...input.blocks! }) } as unknown as BlockService;
+  const repository = Object.assign(new PostReads(), {
+    getForMutation: async () => current, owner: async () => ({ authorUserId: current.author_user_id, postType: current.post_type }),
+    create: async () => ({ post: current, created: true }), delete: async () => {}, assignment: async () => ({ taxonomy: 'category', term_ids: [] }), replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
+    update: async (_tenant: unknown, _user: string, _id: string, value: UpdatePostInput, authorize: (client: PoolClient, owner: Post) => Promise<void>, _signal: unknown, prepare: (client: PoolClient) => Promise<unknown>) => {
+      await authorize(client, current); await authorize(client, current); await prepare(client);
+      assert.equal(value.title, current.title); return current;
+    },
+  });
+  const service = new DefaultAdminPostService(repository as never, new AllowAllRoles(),
+    { types: () => [{ ...definition, key: 'page', capability_key: 'core.pages', editor_features: ['editor'], taxonomies: [] }] },
+    { list: async () => [{ locale: 'en' }] as never }, undefined, undefined, blocks);
+  assert.equal((await service.update(tenant, actor, current.id, input)).title, current.title);
+  assert.equal(prepared, 1);
 });
 
 test('authorizes and routes post creation through the mutation repository', async () => {

@@ -23,4 +23,8 @@ test('offers upload and Media Library in one compact asset picker', () => {
     styles,
     /\.asset-picker-dashboard \.uppy-Dashboard-AddFiles,[\s\S]*\.uppy-Dashboard-dropFilesHereHint \{[\s\S]*border: 0 !important;/u,
   );
+  assert.match(source, /DialogFooter className="min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between"/u);
+  assert.match(source, /className="min-w-0 truncate text-xs text-\[var\(--text-secondary\)\] sm:flex-1" title=\{chosen\?\.file_name\}/u);
+  assert.match(source, /className="flex min-w-0 flex-wrap justify-end gap-2 sm:shrink-0"/u);
+  assert.match(source, /<Button type="button" variant="outline"/u);
 });

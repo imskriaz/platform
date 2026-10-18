@@ -5,7 +5,7 @@ import {
   type TenantContext,
 } from '../core/tenancy/resolver.ts';
 import { tenantInformation } from '../core/tenancy/info.ts';
-import { ThemeAssetService } from '../core/themes/assets-service.ts';
+import type { ThemeAssetService } from '../core/themes/assets-service.ts';
 import { builtInThemeRegistry } from '../core/themes/registry.ts';
 import { matchImplementedOperation } from './operation-contracts.ts';
 import { apiError, jsonResponse } from './response.ts';
@@ -14,6 +14,7 @@ import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { publicRuntime } from '../core/public-runtime.ts';
 import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { routeAdminOperation, type AdminRuntime } from './admin-routes.ts';
+import { isAdminBlockAuthoringOperation } from './admin-block-routes.ts';
 import { createRequestLifetime, responseWithLifetime, type RequestLifetime, type ResponseLifetimeOutcome } from '../core/platform/request-lifetime.ts';
 import { requestErrorResponse } from './errors.ts';
 import { createDiagnosticLogger, createNodeDiagnosticSink, type DiagnosticLogger } from '../core/observability/logging.ts';
@@ -48,21 +49,6 @@ export function closeApiDiagnostics(): void {
   diagnosticSink?.close();
   diagnosticSink = undefined;
   defaultDiagnostics = undefined;
-}
-
-type ThemeAssetServiceState = typeof globalThis & {
-  platformThemeAssetService?: ThemeAssetService;
-};
-
-/**
- * Keep one process-scoped asset service so its bounded release cache is shared
- * by requests. Constructing this service per request defeats that cache and
- * re-reads the installed Theme artifacts on every hit.
- */
-function defaultThemeAssetService(): ThemeAssetService {
-  const state = globalThis as ThemeAssetServiceState;
-  state.platformThemeAssetService ??= new ThemeAssetService();
-  return state.platformThemeAssetService;
 }
 
 export async function routeApiRequest(
@@ -170,10 +156,10 @@ async function routeRequest(
   }
   if (operation.contract.operationId === 'getActiveThemeAssets') {
     const themeKey = resolved.tenant.theme_key ?? builtInThemeRegistry().defaultTheme().key;
-    const active = await (resolvedDependencies.themeAssets ?? defaultThemeAssetService()).get(themeKey);
+    const active = await (resolvedDependencies.themeAssets ?? (await publicRuntime()).themeAssets).get(themeKey);
     if (!active) return apiError(404, 'theme_assets_unavailable', 'The active Theme does not provide declarative assets.');
     const headers = new Headers({
-      'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+      'Cache-Control': `${resolved.tenant.status === 'public' ? 'public' : 'private'}, max-age=0, must-revalidate`,
       ETag: active.etag,
     });
     if (request.headers.get('if-none-match') === active.etag) return new Response(null, { status: 304, headers });
@@ -281,7 +267,8 @@ export function isMarketplaceOperation(operationId: string): boolean {
 }
 
 export function isAdminOperation(operationId: string): boolean {
-  return operationId.startsWith('getAdmin')
+  return isAdminBlockAuthoringOperation(operationId)
+    || operationId.startsWith('getAdmin')
     || operationId.startsWith('listAdmin')
     || operationId.startsWith('listPlatform')
     || operationId.startsWith('listNetwork')

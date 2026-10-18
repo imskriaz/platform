@@ -15,9 +15,11 @@ test('OpenAPI-derived standalone browser validators are deterministic, bounded a
   assert.equal(artifact, await readFile(new URL('../../core/api-client/src/generated/validators.ts', import.meta.url), 'utf8'));
   assert.ok(Buffer.byteLength(artifact) <= MAX_VALIDATOR_ARTIFACT_BYTES);
   assert.doesNotMatch(artifact, /\beval\s*\(|\bnew Function\s*\(|\bfrom\s*["']ajv/u);
-  const { schemas, operations } = operationValidationSchemas(document);
+  const { schemas, operations, componentSchemas } = operationValidationSchemas(document);
   assert.equal(Object.keys(operations).length, 5);
   assert.equal(schemas.createAdminTerm_request.properties.body.$ref, '#/$defs/CreateAdminTerm');
+  assert.equal(componentSchemas.ApiInfo, 'schema_ApiInfo');
+  assert.equal(schemas.schema_ApiInfo.$ref, '#/$defs/ApiInfo');
 });
 
 test('generation rejects unknown keywords, missing references, nullable and missing family operations', async () => {
@@ -29,6 +31,37 @@ test('generation rejects unknown keywords, missing references, nullable and miss
   assert.throws(() => operationValidationSchemas(nullable), /nullable/u);
   const missingOperation = structuredClone(document); delete missingOperation.paths['/admin/terms'].post;
   assert.throws(() => operationValidationSchemas(missingOperation), /operation is missing/u);
+});
+
+test('lazy content validator derives the complete Post contract and stays within the per-artifact limit', async () => {
+  const artifact = await generateValidationArtifact(document, { operationIds: [], schemaNames: ['Post'] });
+  assert.equal(artifact, await readFile(new URL('../../core/api-client/src/generated/post-validators.ts', import.meta.url), 'utf8'));
+  assert.ok(Buffer.byteLength(artifact) <= MAX_VALIDATOR_ARTIFACT_BYTES);
+  const compiled = await import('data:text/javascript;base64,' + Buffer.from(artifact).toString('base64'));
+  assert.equal(compiled.schema_Post({ id: '1', revision: 'a'.repeat(43) }), false);
+});
+
+test('Post Fields validator derives its complete response without expanding the shared core artifact', async () => {
+  const artifact = await generateValidationArtifact(document, { operationIds: [], schemaNames: ['PostFieldValues'] });
+  assert.equal(artifact, await readFile(new URL('../../core/api-client/src/generated/post-fields-validators.ts', import.meta.url), 'utf8'));
+  assert.ok(Buffer.byteLength(artifact) <= MAX_VALIDATOR_ARTIFACT_BYTES);
+  const compiled = await import('data:text/javascript;base64,' + Buffer.from(artifact).toString('base64'));
+  assert.equal(compiled.schema_PostFieldValues({ revision: 'a'.repeat(43), answers: [] }), false);
+});
+
+test('compact diagnostics preserve validation and constant data resembling an Ajv error', async () => {
+  const changed = structuredClone(document);
+  const metadata = { keyword: 'type', instancePath: '/example', schemaPath: '#/example', params: { type: 'string' }, title: 'A constant', description: 'Data, not schema annotation', default: 'Preserved' };
+  changed.components.schemas.CreateAdminTerm.properties.metadata = { const: metadata };
+  const artifact = await generateValidationArtifact(changed);
+  const compiled = await import('data:text/javascript;base64,' + Buffer.from(artifact).toString('base64'));
+  const request = { path: {}, query: {}, body: { taxonomy: 'category', locale: 'en', name: 'Example', slug: 'example', metadata } };
+  assert.equal(compiled.createAdminTerm_request(request), true);
+  assert.equal(compiled.createAdminTerm_request({ ...request, body: { ...request.body, metadata: { keyword: 'type', instancePath: '/example' } } }), false);
+  const error = compiled.createAdminTerm_request.errors[0];
+  assert.equal(error.keyword, 'const');
+  assert.equal(error.instancePath, '/body/metadata');
+  assert.deepEqual(Object.keys(error).sort(), ['instancePath', 'keyword']);
 });
 
 test('authoring bounds come from the same create/update and query contracts', () => {

@@ -23,6 +23,7 @@ export function ContentPublishPanel({
   onTrash,
   onDelete,
   details,
+  showActions = true,
 }: {
   status: ContentStatus;
   savedStatus: SavedStatus;
@@ -37,6 +38,7 @@ export function ContentPublishPanel({
   onTrash: () => void;
   onDelete: () => void;
   details?: React.ReactNode;
+  showActions?: boolean;
 }) {
   const __ = useAdminTranslations();
   const [editingStatus, setEditingStatus] = useState(false);
@@ -69,9 +71,9 @@ export function ContentPublishPanel({
           <button type="button" className="text-sm text-[var(--danger)] underline disabled:opacity-50" disabled={pending} onClick={onDelete}>
             {__('Delete permanently')}
           </button>
-          <Button type="button" size="sm" className="rounded-none" disabled={pending} onClick={() => onSave('draft')}>
+          {showActions && <Button type="button" size="sm" className="rounded-none" disabled={pending} onClick={() => onSave('draft')}>
             {__('Restore')}
-          </Button>
+          </Button>}
         </div>
       </div>
     );
@@ -79,7 +81,7 @@ export function ContentPublishPanel({
 
   return (
     <div>
-      <div className="flex min-h-14 items-center justify-end gap-2 border-b border-[var(--border)] px-3 py-2">
+      {showActions && <div className="flex min-h-14 items-center justify-end gap-2 border-b border-[var(--border)] px-3 py-2">
         {!published && (
           <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={pending} onClick={() => onSave('draft')}>
             {__('Save Draft')}
@@ -94,7 +96,7 @@ export function ContentPublishPanel({
             {__('Preview')}
           </Button>
         )}
-      </div>
+      </div>}
 
       <div className="space-y-2.5 px-3 py-3 text-[13px]">
         <PublishFact icon={<KeyRound aria-hidden="true" />} label={__('Status')}>
@@ -155,9 +157,9 @@ export function ContentPublishPanel({
             {__('Move to Trash')}
           </button>
         ) : <span />}
-        <Button type="button" size="sm" className="rounded-none" disabled={pending} onClick={() => onSave(primaryStatus)}>
+        {showActions && <Button type="button" size="sm" className="rounded-none" disabled={pending} onClick={() => onSave(primaryStatus)}>
           {__(primaryLabel)}
-        </Button>
+        </Button>}
       </div>
     </div>
   );

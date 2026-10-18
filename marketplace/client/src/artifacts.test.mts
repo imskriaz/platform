@@ -4,10 +4,37 @@ import { mkdtemp, readFile, rm, writeFile, readdir, access, mkdir } from 'node:f
 import { promises as fsPromises } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { FilePluginArtifactStore, FileLanguageArtifactStore, FileThemeArtifactStore, inspectLanguageArchive, inspectThemeArchive, marketplaceArtifactPath, readArtifactFile } from './artifacts.ts';
+import { FilePluginArtifactStore, FileLanguageArtifactStore, FileThemeArtifactStore, inspectPluginArchive, inspectLanguageArchive, inspectThemeArchive, marketplaceArtifactPath, readArtifactFile } from './artifacts.ts';
 import { MarketplaceArtifactError } from './errors.ts';
 import { createArchiveExtractionBudget, ArchiveExtractionLimitError } from './extraction-budget.ts';
 import type { LanguageManifest, ThemeManifest } from './types.ts';
+import { fileURLToPath } from 'node:url';
+
+test('real Plugin artifacts accept JSON-transported manifests and reject changed or invalid declarations', async () => {
+  const parent = path.resolve(tmpdir());
+  const root = await mkdtemp(path.join(parent, 'platform-plugin-json-'));
+  assert.equal(path.dirname(path.resolve(root)), parent);
+  const { buildPluginReleaseArtifact } = await import('../../../core/extensions/scripts/build-plugin-marketplace.mjs');
+  try {
+    const artifact = await buildPluginReleaseArtifact({ packageRoot: fileURLToPath(new URL('../../../plugins/text-analysis', import.meta.url)), outputPath: path.join(root, 'plugin.zip') });
+    const content = await readFile(artifact.outputPath);
+    const manifest = await inspectPluginArchive(content);
+    const transported = JSON.parse(JSON.stringify(manifest)) as typeof manifest;
+    const before = structuredClone(transported);
+    const store = new FilePluginArtifactStore(path.join(root, 'storage'));
+    const stored = await store.put(content);
+    const candidate = { release_id: '1', plugin_id: '1', plugin_key: manifest.key, version: manifest.version,
+      artifact_object_key: stored.object_key, artifact_sha256: stored.sha256, manifest: transported };
+    const installed = await store.prepareInstallation(candidate);
+    assert.deepEqual(await store.prepareInstallation(candidate), installed);
+    assert.deepEqual(transported, before, 'Canonical comparison cannot rewrite signed transport data');
+    const changed = JSON.parse(JSON.stringify(transported));
+    changed.blocks!.definitions[0].templates.main = '<p>{{ content.text }}</p>';
+    await assert.rejects(store.prepareInstallation({ ...candidate, manifest: changed }), /manifest validation failed/u);
+    await assert.rejects(store.prepareInstallation({ ...candidate, manifest: { ...transported, version: '2.0.0' } }), /manifest validation failed/u);
+    await assert.rejects(store.prepareInstallation({ ...candidate, manifest: { ...transported, serverEntry: '../unsafe' } as unknown as typeof manifest }), MarketplaceArtifactError);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 
 test('bounded owning-handle reads reject oversized metadata before allocation and detect truncation or growth', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'platform-bounded-artifact-'));

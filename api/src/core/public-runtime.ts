@@ -20,6 +20,7 @@ import { InstalledPluginBlockCatalog } from './plugins/application-blocks.ts';
 import { AdminPluginService } from './plugins/admin-service.ts';
 import { reconciledThemeRegistry, type ThemeRegistry } from './themes/registry.ts';
 import { AdminThemeService } from './themes/admin-service.ts';
+import { ThemeAssetService } from './themes/assets-service.ts';
 import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
 import { createCoreHooks } from './extensions/core-hooks.ts';
@@ -39,7 +40,8 @@ import { NetworkManagementService } from './admin-platform/network-management.ts
 import { AdminAssetMutationService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
 import { AdminRoleService, PostgreSQLAdminRoleRepository } from './admin-control/index.ts';
 import { createFormsRegistration } from '../plugins/forms/runtime.ts';
-import { DefaultBlockService, PostgresBlockRepository } from './blocks/index.ts';
+import { DefaultBlockService, PostgresBlockRepository, DefaultBlockPatternService, DefaultBlockNoteService, PostgresBlockPatternRepository, PostgresBlockNoteRepository } from './blocks/index.ts';
+import { expandBlockPatternReferences, readPublishedBlockPatterns } from './blocks/patterns-expansion.ts';
 import { ChannelConfigurationService } from './channels/configuration.ts';
 import {
   coreNotificationDrivers,
@@ -178,7 +180,16 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
   const languageMarketplace = createLanguageMarketplaceClientService();
   const sitePostTypes = new SitePostTypeService(plugins, undefined, undefined, pluginContributions, authorization);
   const installedBlockCatalog = new InstalledPluginBlockCatalog(plugins.blocks(), plugins.blockRegistrations().map(({ manifest }) => manifest), pluginActivation);
-  const blocks = new DefaultBlockService(new PostgresBlockRepository(), plugins.blocks(), plugins, authorization, hooks, sitePostTypes, installedBlockCatalog);
+  const blockRepository = new PostgresBlockRepository();
+  const blocks = new DefaultBlockService(blockRepository, plugins.blocks(), plugins, authorization, hooks, sitePostTypes, installedBlockCatalog, undefined, {
+    expandPatterns: async (tenant, tree, client) => {
+      const ids = tree.blocks.filter(block => block.block_type === 'core.pattern').map(block => String(block.content.pattern_id));
+      return expandBlockPatternReferences(tree, await readPublishedBlockPatterns(client, tenant, ids, tree.post_id));
+    },
+  });
+  const blockPatternDependencies = { blocks: blockRepository, roles: authorization, postTypes: plugins, sitePostTypes, runTransaction: undefined };
+  const blockPatterns = new DefaultBlockPatternService({ ...blockPatternDependencies, repository: new PostgresBlockPatternRepository(), catalog: plugins.blocks(), scopedCatalog: installedBlockCatalog });
+  const blockNotes = new DefaultBlockNoteService({ ...blockPatternDependencies, repository: new PostgresBlockNoteRepository() });
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository(undefined, pluginContributions, authorization));
   const channelDrivers = coreNotificationDrivers(plugins.notificationDriverRegistrations(), process.env);
   const channelConnections = managedChannelConnections(plugins.managedConnectionRegistrations(), process.env);
@@ -207,6 +218,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     profileActivation: profile.activation,
     languages,
     languageCatalogs: new LanguageCatalogService(languages, languageRegistry),
+    themeAssets: new ThemeAssetService(undefined, undefined, themes),
     posts: new PublicPostService(new PublishedPostRepository(), plugins, languages, hooks, sitePostTypes),
     comments: new CommentsService(
       new PostgreSQLCommentRepository(),
@@ -249,7 +261,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     pluginUiAssets: new PluginUiAssetService(pluginApplications, plugins.applicationRegistrations()),
     pluginApplicationRemoval: new PluginApplicationRemovalService(),
     pluginLifecycle: plugins.lifecycle(),
-    settings: new SettingsService(new SettingsRepository(undefined, languageRegistry.manifests(), installedBlockCatalog), pluginActivation, hooks),
+    settings: new SettingsService(new SettingsRepository(undefined, languageRegistry.manifests(), installedBlockCatalog, themes, authorization), pluginActivation, hooks),
     adminPosts: new DefaultAdminPostService(
       new PostgresAdminPostRepository(),
       authorization,
@@ -257,6 +269,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
       languages,
       hooks,
       sitePostTypes,
+      blocks,
     ),
     sitePostTypes,
     postFieldValues: new PostFieldValuesService(sitePostTypes, authorization, field),
@@ -274,6 +287,8 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
       sitePostTypes,
     ),
     blocks,
+    blockPatterns,
+    blockNotes,
     dashboard: new PlatformDashboardService(),
     databaseReport: new PlatformDatabaseReportService(),
     platformUsers: new PlatformUserDirectoryService(undefined, adminRoles),

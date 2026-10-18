@@ -251,11 +251,7 @@ export function AdminShell({
   })), [destination, navigation, postType]);
 
   useEffect(() => {
-    const previousLanguage = document.documentElement.lang;
     document.documentElement.lang = adminLocale;
-    return () => {
-      document.documentElement.lang = previousLanguage;
-    };
   }, [adminLocale]);
   const siteIconURL = siteIconTarget(environment.site_url, environment.site_icon_url);
   const pendingCommentCount = pendingComments.data?.page.total ?? 0;
@@ -322,8 +318,8 @@ export function AdminShell({
         return;
       }
       event.preventDefault();
-      closeToolbarMenu();
       event.currentTarget.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
+      closeToolbarMenu();
     },
   });
 
@@ -529,7 +525,7 @@ export function AdminShell({
   return (
     <AdminLocalizationProvider locale={adminLocale} catalog={catalog}>
     <FieldTranslationProvider translate={__}>
-    <AdminThemeProvider registry={adminThemeRegistry} themeKey={selectedAdminThemeKey} onSelectTheme={selectAdminTheme}>
+    <AdminThemeProvider registry={adminThemeRegistry} designSystem={siteInfo.data?.design_system} themeKey={selectedAdminThemeKey} onSelectTheme={selectAdminTheme}>
     <adminTheme.shell.Root context={adminThemeContext}>
     <div lang={adminLocale}
       className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]"
@@ -726,7 +722,7 @@ export function AdminShell({
                   <p className="text-xs text-[var(--danger)]">{__('Content types unavailable.')}</p>
                   <button
                     type="button"
-                    className="mt-1 text-xs text-[var(--admin-theme-accent-primary)] hover:underline"
+                    className="mt-1 min-h-11 min-w-11 text-xs text-[var(--admin-theme-accent-primary)] hover:underline"
                     onClick={() => postTypes.refetch()}
                   >
                     {__('Try again')}
@@ -739,7 +735,7 @@ export function AdminShell({
                   key={definition.key}
                   href={newContentHref(definition.key)}
                   role="menuitem"
-                  className="flex h-8 items-center px-3 text-xs text-[var(--admin-theme-text-inverse)] hover:bg-[var(--admin-theme-navigation-hover)] hover:text-[var(--admin-theme-text-inverse)] focus:bg-[var(--admin-theme-navigation-hover)] focus:text-[var(--admin-theme-text-inverse)] focus:outline-none"
+                  className="flex min-h-11 items-center px-3 text-xs text-[var(--admin-theme-text-inverse)] hover:bg-[var(--admin-theme-navigation-hover)] hover:text-[var(--admin-theme-text-inverse)] focus:bg-[var(--admin-theme-navigation-hover)] focus:text-[var(--admin-theme-text-inverse)] focus:outline-none"
                   onClick={closeToolbarMenu}
                 >
                   {definition.text_domain ? ownerTranslators.get(definition.text_domain)?.(definition.labels.singular_name) ?? definition.labels.singular_name : definition.owner === 'site' ? definition.labels.singular_name : __(definition.labels.singular_name)}

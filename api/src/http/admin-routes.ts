@@ -43,14 +43,17 @@ import type {
 } from '@platform/api-client';
 import { Readable } from 'node:stream';
 import { authenticatedPrincipal, principalTransactionContext } from '../core/auth/principal.ts';
+import { sessionCredential } from '../core/auth/credentials.ts';
+import { hashToken } from '../core/auth/crypto.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
-import { AdminContentCapacityError, InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
+import { AdminContentCapacityError, InvalidAdminContentInputError, InheritedBlockPatternReferenceError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
 import { InvalidSettingsError, NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { readStrictJSONObject, readStrictMultipart, InvalidRequestError, RequestBodyTooLargeError } from './input.ts';
 import { readOperationQuery, validateOperationRequest } from '@platform/api-client/validation';
 import { routeAdminTermOperation, isAdminTermOperation } from './admin-term-routes.ts';
+import { routeAdminBlockAuthoringOperation, isAdminBlockAuthoringOperation } from './admin-block-routes.ts';
 import { requestErrorResponse } from './errors.ts';
 import type { RequestLifetime } from '../core/platform/request-lifetime.ts';
 import { assertNoQuery, InvalidQueryError, MAXIMUM_OFFSET } from './query.ts';
@@ -76,7 +79,9 @@ import {
 } from '../plugins/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
 import { FormAttachmentNotFoundError, FormAttachmentUnavailableError, FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormTemplateConflictError, FormTemplateCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '../plugins/forms/index.ts';
-import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
+import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError,
+  BlockPatternConflictError, BlockPatternNotFoundError, BlockPatternReferencedError, BlockPatternCapacityError, InvalidBlockPatternError,
+  BlockNoteConflictError, BlockNoteNotFoundError, BlockNoteCapacityError, InvalidBlockNoteError } from '../core/blocks/index.ts';
 import {
   InvalidNotificationError,
   NotificationRevisionConflictError,
@@ -140,6 +145,7 @@ type AdminOperation =
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
+  | 'previewAdminPostBlocks' | 'listAdminBlockPatterns' | 'getAdminBlockPattern' | 'createAdminBlockPattern' | 'updateAdminBlockPattern' | 'publishAdminBlockPattern' | 'deleteAdminBlockPattern' | 'listAdminBlockNotes' | 'createAdminBlockNote' | 'updateAdminBlockNote' | 'deleteAdminBlockNote'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole' | 'bulkDeleteAdminRoles' | 'bulkAssignAdminRole'
@@ -174,6 +180,10 @@ export async function routeAdminOperation(
     }
     const principal = await authenticatedPrincipal(request, tenant, runtime.authentication, lifetime);
     const actor = actorFor(principal, tenant);
+    if (isAdminBlockAuthoringOperation(operationId)) {
+      const transactionContext = { ...principalTransactionContext(tenant, principal, lifetime), signal: lifetime?.signal ?? request.signal };
+      return await routeAdminBlockAuthoringOperation(operationId, request, { tenant, actor, transactionContext, signal: transactionContext.signal }, pathParameters.postId ?? '', pathParameters.patternId, pathParameters.noteId, runtime);
+    }
     if (isAdminTermOperation(operationId)) {
       const transactionContext = { ...principalTransactionContext(tenant, principal, lifetime), signal: lifetime?.signal ?? request.signal };
       return await routeAdminTermOperation(operationId, request, { tenant, actor, transactionContext,
@@ -191,29 +201,29 @@ export async function routeAdminOperation(
         }));
       case 'getSiteSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
-        return jsonResponse(await runtime.settings.getSite(settingsTenant(tenant, principal, true)));
+        return jsonResponse(await runtime.settings.getSite(settingsTenant(tenant, principal, true, request, lifetime)));
       case 'updateSiteSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updateSite(
-          settingsTenant(tenant, principal, true),
+          settingsTenant(tenant, principal, true, request, lifetime),
           await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'language_paths', 'timezone', 'date_format', 'icon_asset_id', 'browser_locale_fallback', 'design_system', 'presentation', 'behavior']),
         ));
       case 'getSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
-        return jsonResponse(await runtime.settings.getPermalinks(settingsTenant(tenant, principal, true)));
+        return jsonResponse(await runtime.settings.getPermalinks(settingsTenant(tenant, principal, true, request, lifetime)));
       case 'updateSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updatePermalinks(
-          settingsTenant(tenant, principal, true),
+          settingsTenant(tenant, principal, true, request, lifetime),
           await readBody<UpdateSitePermalinkSettingsInput>(request, ['structure', 'category_base', 'tag_base', 'revision']),
         ));
       case 'getNetworkSettings':
         await requireCapability(runtime, actor, tenant, 'network', 'view', principal);
-        return jsonResponse(await runtime.settings.getNetwork(settingsTenant(tenant, principal)));
+        return jsonResponse(await runtime.settings.getNetwork(settingsTenant(tenant, principal, false, request, lifetime)));
       case 'updateNetworkSettings':
         await requireCapability(runtime, actor, tenant, 'network', 'manage', principal);
         return jsonResponse(await runtime.settings.updateNetwork(
-          settingsTenant(tenant, principal, true),
+          settingsTenant(tenant, principal, true, request, lifetime),
           await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'phone', 'locale', 'timezone', 'revision']),
         ));
       case 'listPlatformChannels':
@@ -672,7 +682,7 @@ export async function routeAdminOperation(
       case 'updateAdminPost':
         assertNoQuery(request);
         request.signal.throwIfAborted();
-        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'], postMutationBodyLimitBytes), request.signal));
+        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision', 'blocks'], postMutationBodyLimitBytes), request.signal));
       case 'deleteAdminPost':
         request.signal.throwIfAborted();
         await runtime.adminPosts.delete(tenant, actor, pathParameters.postId ?? '', requiredRevision(request), request.signal);
@@ -914,6 +924,9 @@ export async function routeAdminOperation(
   } catch (error) {
     const sharedError = requestErrorResponse(error);
     if (sharedError) return sharedError;
+    if (error instanceof InheritedBlockPatternReferenceError) {
+      return apiError(400, 'inherited_pattern_reference', 'Synchronized patterns from another Site cannot be saved here. Replace them with local patterns or independent blocks.');
+    }
     if (error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError || error instanceof InvalidCommentInputError || error instanceof InvalidFeaturedMediaInputError || error instanceof FeaturedMediaAssetError || error instanceof InvalidSitePostTypeInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
@@ -942,6 +955,11 @@ export async function routeAdminOperation(
     if (error instanceof BlockForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof InvalidBlockInputError) return apiError(400, 'invalid_request', 'Check the block content and try again.');
     if (error instanceof BlockRevisionConflictError) return apiError(409, 'revision_conflict', 'The block content changed. Refresh and try again.');
+    if (error instanceof InvalidBlockPatternError || error instanceof InvalidBlockNoteError) return apiError(400, 'invalid_request', 'Check the authoring content and try again.');
+    if (error instanceof BlockPatternNotFoundError || error instanceof BlockNoteNotFoundError) return apiError(404, 'not_found', 'The authoring resource was not found.');
+    if (error instanceof BlockPatternConflictError || error instanceof BlockNoteConflictError) return apiError(409, 'revision_conflict', 'The authoring resource changed. Refresh and try again.');
+    if (error instanceof BlockPatternReferencedError) return apiError(409, 'resource_in_use', 'Detach this pattern before deleting it.');
+    if (error instanceof BlockPatternCapacityError || error instanceof BlockNoteCapacityError) return apiError(409, 'authoring_capacity', 'Authoring storage is full. Remove unused resources or wait for pending commands to expire.');
     if (error instanceof AdminPolicyInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
     if (error instanceof AdminPolicyNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminPolicyConflictError || error instanceof AdminPolicyDependencyError) return apiError(409, 'conflict', 'The requested change could not be applied.');
@@ -1085,13 +1103,15 @@ function siteScope(tenant: TenantContext) {
   return { scopeType: 'site' as const, networkId: tenant.network_id, siteId: tenant.site_id };
 }
 
-function settingsTenant(tenant: TenantContext, principal: AuthUser, siteAdmin = false) {
+function settingsTenant(tenant: TenantContext, principal: AuthUser, siteAdmin: boolean, request: Request, lifetime?: RequestLifetime) {
   return {
     network_id: tenant.network_id,
     site_id: tenant.site_id,
     platform_admin: principal.platform_admin,
     network_admin: principal.network_role === 'network_admin',
     site_admin: siteAdmin,
+    request_context: { ...principalTransactionContext(tenant, principal, lifetime),
+      sessionTokenHash: hashToken(sessionCredential(request).trim()), signal: lifetime?.signal ?? request.signal },
   };
 }
 

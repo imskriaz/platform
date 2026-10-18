@@ -11,10 +11,10 @@ const tenant: TenantContext = {
 };
 
 test('runs the public list under resolved tenant RLS context with bounded deterministic SQL', async () => {
-  const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
+  const calls: Array<{ name?: string; text: string; values?: readonly unknown[] }> = [];
   const responses = [
     { rows: [{
-      total: '1', permalink_structure: '/%postname%/', archive_template: 'category', archive_label: 'Platform news', id: '42', author_user_id: '7', author_slug: 'editor', post_type: 'post',
+      total: '1', permalink_structure: '/%postname%/', archive_template: 'category', archive_label: 'Platform news', id: '42', author_user_id: '7', author_slug: 'editor', post_type: 'post', template_key: 'page',
       source_site_id: '22', locale: 'en', primary_locale: 'en', title: 'Title', slug: 'title',
       excerpt: '', body_markdown: 'Body', category_term_ids: ['3'], tag_term_ids: ['4'],
       primary_category_slug: 'news', published_at: new Date('2026-08-14T10:00:00Z'),
@@ -22,8 +22,8 @@ test('runs the public list under resolved tenant RLS context with bounded determ
     }] },
   ];
   const client = {
-    query: async (text: string, values?: readonly unknown[]) => {
-      calls.push({ text, values });
+    query: async (query: { name?: string; text: string; values?: readonly unknown[] }) => {
+      calls.push(query);
       return responses.shift() as QueryResult<never>;
     },
   } as unknown as PoolClient;
@@ -39,16 +39,29 @@ test('runs the public list under resolved tenant RLS context with bounded determ
   );
 
   assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.name, 'platform-published-posts-v3');
+  assert.match(calls[0]?.text ?? '', /post\.template_key/u);
   assert.match(calls[0]?.text ?? '', /effective_published_site_posts/u);
   assert.match(calls[0]?.text ?? '', /ORDER BY COALESCE\(published_at, created_at\) DESC,id DESC/u);
   assert.match(calls[0]?.text ?? '', /DISTINCT ON \(post\.translation_group_id\)/u);
   assert.match(calls[0]?.text ?? '', /to_tsvector/u);
   assert.match(calls[0]?.text ?? '', /term\.taxonomy = 'category'/u);
-  assert.deepEqual(calls[0]?.values, ['2', '21', ['post', 'events.item'], 25, 10, 'bn', '', 'platform-news', '', '']);
+  assert.deepEqual(calls[0]?.values, ['2', '21', ['post', 'events.item'], 25, 10, 'bn', '', 'platform-news', '', '', null]);
   assert.equal(result.total, 1);
   assert.equal(result.items[0]?.sourceSiteId, '22');
+  assert.equal(result.items[0]?.templateKey, 'page');
   assert.equal(result.permalinkStructure, '/%postname%/');
   assert.deepEqual(result.archiveContext, { template: 'category', label: 'Platform news' });
+});
+
+test('exact lookup binds the ID within effective published public content instead of scanning a client page', async () => {
+  let captured: { text: string; values: unknown[] } | undefined;
+  const client = { query: async (query: typeof captured) => { captured = query; return { rows: [{ total: '0', permalink_structure: '', id: null }] }; } } as unknown as PoolClient;
+  const repository = new PublishedPostRepository(async (_context, operation) => operation(client));
+  const result = await repository.listPublished(tenant, { limit: 1, offset: 0, post_id: '9223372036854775807' }, ['page']);
+  assert.deepEqual(result.items, []);
+  assert.match(captured!.text, /\(\$11::BIGINT IS NULL OR post\.id = \$11::BIGINT\)/u);
+  assert.equal(captured!.values[10], '9223372036854775807');
 });
 
 test('rejects an unsafe PostgreSQL count instead of losing precision', async () => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createConnection, type Socket } from 'node:net';
+import { spawnSync } from 'node:child_process';
 import middie from '@fastify/middie';
 import { createApplication } from './application.ts';
 import { liveConfiguration, trustedProxyMatcher, webConfiguration } from './configuration.ts';
@@ -36,6 +37,20 @@ test('one listener serves health, readiness, API bytes/cookies, SSR and HEAD', a
   const missingAsset = await app.inject({ url: '/assets/retired-build.js', headers: { host: 'example.test' } });
   assert.equal(missingAsset.statusCode, 404);
   assert.equal(missingAsset.body, '');
+});
+
+test('site-prefixed API asset URLs dispatch at the root contract with the exact tenant path', async (t) => {
+  let received: { path?: string; sitePath?: string; host?: string } | undefined;
+  const app = await createApplication({ ready: async () => true, dispatch: async (request) => {
+    received = { path: new URL(request.url).pathname, sitePath: request.headers.get('x-platform-site-path') ?? undefined, host: request.headers.get('host') ?? undefined };
+    return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'Content-Type': 'image/png' } });
+  }, render: async () => { throw new Error('Prefixed API must not render SSR.'); } });
+  t.after(() => app.close());
+  const response = await app.inject({ url: '/community/api/v1/assets/1/content', headers: { host: 'example.test' } });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual([...response.rawPayload], [1, 2, 3]);
+  assert.deepEqual(received, { path: '/api/v1/assets/1/content', sitePath: '/community', host: 'example.test' });
+  assert.equal((await app.inject({ url: '/community/api/v1/assets/1/content', method: 'HEAD', headers: { host: 'example.test' } })).body, '');
 });
 
 test('rejects over-limit bodies and drains request admission after errors', async (t) => {
@@ -301,11 +316,12 @@ test('a failed diagnostic sink cannot fail HTTP work', async (t) => {
   assert.deepEqual(response.json(), { ok: true });
 });
 
-test('host shutdown waits for timed-out underlying work before releasing process resources', async () => {
+test('host shutdown waits for timed-out underlying work before releasing process resources', { timeout: 5000 }, async (t) => {
   const pending = Promise.withResolvers<Response>();
   const app = await createApplication({ configuration: webConfiguration({ WEB_REQUEST_TIMEOUT_MS: '1000', LOG_LEVEL: 'silent' }),
     ready: async () => true, dispatch: () => pending.promise,
     render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+  t.after(async () => { pending.resolve(Response.json({})); await app.close(); });
   assert.equal((await app.inject({ url: '/api/v1/info', headers: { host: 'example.test' } })).statusCode, 503);
   let closed = false;
   const stopping = app.close().then(() => { closed = true; });
@@ -314,6 +330,28 @@ test('host shutdown waits for timed-out underlying work before releasing process
   pending.resolve(Response.json({}));
   await stopping;
   assert.equal(closed, true);
+});
+
+test('garbage collection cannot erase an admitted request deadline or release pending work', { timeout: 15000 }, () => {
+  const source = `import assert from 'node:assert/strict';
+    import { createApplication } from './src/server/application.ts';
+    import { webConfiguration } from './src/server/configuration.ts';
+    const pending = Promise.withResolvers();
+    const app = await createApplication({ configuration: webConfiguration({ WEB_REQUEST_TIMEOUT_MS: '1000', WEB_MAX_REQUESTS: '1', LOG_LEVEL: 'silent' }),
+      ready: async () => true, dispatch: () => pending.promise, render: async () => ({ html: '', status: 200, headers: new Headers() }) });
+    const timer = setInterval(() => global.gc(), 20);
+    try {
+      assert.equal((await app.inject({ url: '/api/v1/info', headers: { host: 'example.test' } })).statusCode, 503);
+      assert.equal((await app.inject({ url: '/health' })).statusCode, 503);
+      let closed = false; const closing = app.close().then(() => { closed = true; });
+      await new Promise(resolve => setImmediate(resolve)); assert.equal(closed, false);
+      pending.resolve(Response.json({})); await closing; assert.equal(closed, true);
+    } finally { clearInterval(timer); pending.resolve(Response.json({})); await app.close(); }`;
+  const environment = { ...process.env }; delete environment.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, ['--expose-gc', '--import', 'tsx', '--input-type=module', '-e', source], {
+    cwd: new URL('../..', import.meta.url), env: environment, windowsHide: true, timeout: 12000, encoding: 'utf8',
+  });
+  assert.equal(result.error, undefined); assert.equal(result.status, 0, result.stderr);
 });
 
 test('HEAD discards a body whose provider cancellation fails without an unhandled rejection', async (t) => {

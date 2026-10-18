@@ -1,4 +1,5 @@
 export * from './conditions.ts';
+export * from './numeric.ts';
 export * from './effective-state.ts';
 export * from './schema.ts';
 export * from './sources.ts';

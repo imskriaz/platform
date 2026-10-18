@@ -1,3 +1,4 @@
+import * as React from "react";
 import type { ReactNode } from "react";
 import {
   ChevronDown,
@@ -20,27 +21,13 @@ import {
 } from "@platform/ui/site-theme";
 import communityThemeManifest from "../manifest.json" with { type: "json" };
 import { communityBlockTheme } from "./block-theme.tsx";
+import { DEFAULT_THEME_MENU_LOCATIONS, DEFAULT_THEME_WIDGET_AREAS } from '@platform/extensions/theme-layout';
 
-const menuLocations = Object.freeze([
-  { id: "primary", label: "Primary navigation" },
-  { id: "network", label: "Network navigation" },
-  { id: "utility", label: "Utility navigation" },
-  { id: "special", label: "Highlighted member action" },
-]);
-const widgetAreas = Object.freeze([
-  { id: "header.primary", label: "Header" },
-  { id: "header.secondary", label: "Header second row" },
-  { id: "sidebar.primary", label: "Primary sidebar" },
-  { id: "member.right", label: "Member right rail" },
-  { id: "public.footer", label: "Public footer" },
-  { id: "footer.column.1", label: "Footer column 1" },
-  { id: "footer.column.2", label: "Footer column 2" },
-  { id: "footer.column.3", label: "Footer column 3" },
-  { id: "footer.column.4", label: "Footer column 4" },
-]);
+const menuLocations = DEFAULT_THEME_MENU_LOCATIONS;
+const widgetAreas = DEFAULT_THEME_WIDGET_AREAS;
 const templates = createTemplateRegistry({
   templates: {
-    card: `<article class="site-card p-[var(--site-card-padding)]">
+    card: `<article class="site-card min-w-0 [overflow-wrap:anywhere] p-[var(--site-card-padding)]">
       @if(hasEyebrow)<div class="text-[11px] font-bold uppercase tracking-[0.13em] text-[var(--site-link)]">@slot('eyebrow')</div>@endif
       <h2 class="mt-2 text-base font-bold text-[var(--site-text)]">@slot('title')</h2>
       @if(hasDescription)<div class="mt-2 line-clamp-5 text-sm leading-6 text-[var(--site-muted-text)]">@slot('description')</div>@endif
@@ -85,6 +72,7 @@ function Header(props: {
   surface: ThemeSurface;
   activePath: string;
   navigation: readonly ThemeNavigationItem[];
+  renderNavigation?: (items: readonly ThemeNavigationItem[]) => ReactNode;
   userDisplayName?: string;
   notification?: ReactNode;
   search?: ReactNode;
@@ -104,6 +92,7 @@ function PublicHeader({
   site,
   activePath,
   navigation,
+  renderNavigation,
   userDisplayName,
   Link,
   areas,
@@ -116,12 +105,14 @@ function PublicHeader({
       <div className="mx-auto flex min-h-[var(--site-header-height)] w-full max-w-[var(--site-wide-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
         <Brand Link={Link} site={site} tone="public" />
         <nav
+          data-site-navigation="primary"
           aria-label="Site navigation"
           className="ml-auto hidden items-stretch self-stretch md:flex"
         >
-          {items.map((item) => (
+          {renderNavigation?.(items) ?? items.map((item) => (
             <Link
               key={item.key}
+              data-site-navigation={item.slot}
               href={item.href}
               aria-current={
                 pathIsActive(activePath, item.href) ? "page" : undefined
@@ -157,12 +148,14 @@ function PublicHeader({
               <Menu className="size-5" aria-hidden="true" />
             </summary>
             <nav
+              data-site-navigation="primary"
               className="absolute right-0 top-12 w-[var(--site-menu-width)] rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 shadow-xl"
               aria-label="Mobile site navigation"
             >
-              {items.map((item) => (
+              {renderNavigation?.(items) ?? items.map((item) => (
                 <Link
                   key={item.key}
+                  data-site-navigation={item.slot}
                   href={item.href}
                   className="block rounded-[var(--site-control-radius)] px-3 py-2.5 text-sm font-semibold text-[var(--site-text)] hover:bg-[var(--site-background)]"
                 >
@@ -184,6 +177,7 @@ function MemberHeader({
   sites,
   activePath,
   navigation,
+  renderNavigation,
   userDisplayName,
   notification,
   search,
@@ -209,10 +203,11 @@ function MemberHeader({
           </div>
           <div className="min-w-0 flex-1 md:hidden" />
           <nav
+            data-site-navigation="primary"
             aria-label="Member navigation"
             className="ml-auto hidden h-full items-stretch sm:flex"
           >
-            {primaryItems.map((item) => (
+            {renderNavigation?.(primaryItems) ?? primaryItems.map((item) => (
               <MemberNavLink
                 key={item.key}
                 activePath={activePath}
@@ -280,7 +275,7 @@ function MemberHeader({
                 className="absolute right-0 top-12 w-[var(--site-menu-width)] rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 shadow-xl"
                 aria-label="Mobile member navigation"
               >
-                {primaryItems.map((item) => (
+                {renderNavigation?.(primaryItems) ?? primaryItems.map((item) => (
                   <NestedMobileItem key={item.key} item={item} Link={Link} />
                 ))}
               </nav>
@@ -300,6 +295,7 @@ function MemberHeader({
                 {flattenNetworkItems(items).map((item) => (
                   <Link
                     key={item.key}
+                    data-site-navigation="network"
                     href={item.href}
                     aria-current={
                       pathIsActive(activePath, item.href) ? "page" : undefined
@@ -322,6 +318,7 @@ function MemberHeader({
           </div>
         </div>
       )}
+      {areas?.['header.primary']}
       {areas?.['header.secondary']}
     </header>
   );
@@ -343,7 +340,7 @@ function Brand({
       href="/"
       className={`flex min-w-0 items-center gap-2.5 ${compact ? "max-w-[calc(var(--site-navigation-width)*0.8)] flex-[1_1_auto]" : "max-w-[var(--site-navigation-width)]"}`}
     >
-      <span
+      <span data-site-brand="logo"
         className={`grid shrink-0 place-items-center overflow-hidden rounded-[var(--site-control-radius)] font-black ${compact ? "size-9 text-[11px]" : "size-10 text-xs"} bg-[var(--site-primary)] text-[var(--site-on-primary)]`}
       >
         {site.iconUrl ? (
@@ -352,15 +349,15 @@ function Brand({
           initials(site.siteName)
         )}
       </span>
-      <span className={`min-w-0 ${compact ? "block" : "block"}`}>
+      <span data-site-brand="details" className={`min-w-0 ${compact ? "block" : "block"}`}>
         <strong className="block truncate text-sm leading-4">
           {site.siteName}
         </strong>
-        {!compact && (
+        {(!compact || site.tagline) && (
           <span
-            className={`mt-0.5 hidden truncate text-[10px] font-semibold uppercase tracking-[0.16em] sm:block ${tone === "member" ? "text-[var(--site-muted-text)]" : "text-[var(--site-secondary)]"}`}
+            className={`mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.16em] ${site.tagline ? 'block' : 'hidden sm:block'} ${tone === "member" ? "text-[var(--site-muted-text)]" : "text-[var(--site-secondary)]"}`}
           >
-            {site.networkName}
+            {site.tagline || site.networkName}
           </span>
         )}
       </span>
@@ -422,6 +419,7 @@ function MemberNavLink({
   const Icon = item.key === "core.home" ? HomeIcon : NetworkIcon;
   return (
     <Link
+      data-site-navigation={item.slot}
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={`flex min-w-20 flex-col items-center justify-center border-b-2 px-2 text-[11px] font-semibold ${active ? "border-[var(--site-link)] text-[var(--site-link)]" : "border-transparent text-[var(--site-muted-text)] hover:text-[var(--site-text)]"}`}
@@ -442,6 +440,7 @@ function NestedMobileItem({
   if (!item.children?.length)
     return (
       <Link
+        data-site-navigation={item.slot}
         href={item.href}
         className="block rounded-[var(--site-control-radius)] px-3 py-2 text-sm font-semibold hover:bg-[var(--site-background)]"
       >
@@ -449,7 +448,7 @@ function NestedMobileItem({
       </Link>
     );
   return (
-    <details>
+    <details data-site-navigation={item.slot}>
       <summary className="flex cursor-pointer list-none items-center justify-between rounded-[var(--site-control-radius)] px-3 py-2 text-sm font-semibold hover:bg-[var(--site-background)]">
         {item.label}
         <ChevronDown className="size-4" />
@@ -458,6 +457,7 @@ function NestedMobileItem({
         {item.children.map((child) => (
           <Link
             key={child.key}
+            data-site-navigation={child.slot}
             href={child.href}
             className="block rounded-[var(--site-control-radius)] px-3 py-2 text-sm text-[var(--site-muted-text)] hover:bg-[var(--site-background)]"
           >
@@ -502,7 +502,9 @@ function Footer({
 }
 
 function FooterAreaGrid({ areas }: { areas?: ThemeAreaNodes }) {
-  return <div className="mx-auto grid w-full max-w-[var(--site-content-width)] grid-cols-1 gap-[var(--site-component-gap)] px-[var(--site-page-gutter)] sm:grid-cols-2 lg:grid-cols-4">{['footer.column.1', 'footer.column.2', 'footer.column.3', 'footer.column.4'].map((area) => <div key={area}>{areas?.[area]}</div>)}</div>;
+  const columns = ['footer.column.1', 'footer.column.2', 'footer.column.3', 'footer.column.4'];
+  if (!columns.some((area) => React.Children.toArray(areas?.[area]).length > 0)) return null;
+  return <div className="mx-auto grid w-full max-w-[var(--site-content-width)] grid-cols-1 gap-[var(--site-component-gap)] px-[var(--site-page-gutter)] sm:grid-cols-2 lg:grid-cols-4">{columns.map((area) => <div key={area}>{areas?.[area]}</div>)}</div>;
 }
 
 function Home(props: {
@@ -613,6 +615,7 @@ function PublicHome({
 
 function MemberHome({
   site,
+  publicContent,
   viewerDisplayName,
   navigation,
   posts,
@@ -623,7 +626,8 @@ function MemberHome({
 }: Parameters<typeof Home>[0]) {
   const items = visibleNavigation(navigation, "member");
   return (
-    <main className="mx-auto grid w-full max-w-[var(--site-wide-width)] flex-1 items-start gap-[var(--site-component-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[var(--site-navigation-width)_minmax(0,1fr)_var(--site-navigation-width)]">
+    <main className="mx-auto min-w-0 grid w-full max-w-[var(--site-wide-width)] grid-cols-1 flex-1 items-start gap-[var(--site-component-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[var(--site-navigation-width)_minmax(0,1fr)_var(--site-navigation-width)]">
+      {publicContent.coverUrl && <img data-site-cover src={publicContent.coverUrl} alt="" className="col-span-full aspect-[16/5] w-full object-cover" />}
       <aside
         className="hidden space-y-3 lg:sticky lg:top-[4.5rem] lg:block"
         aria-label="Member shortcuts"
@@ -713,7 +717,7 @@ function MemberHome({
           {posts.map((post) => (
             <article
               key={post.id}
-              className="site-card overflow-hidden transition-shadow hover:shadow-[var(--site-card-shadow)]"
+              className="site-card min-w-0 [overflow-wrap:anywhere] overflow-hidden transition-shadow hover:shadow-[var(--site-card-shadow)]"
             >
               <div className="flex items-start gap-3 px-4 pt-4">
                 <span className="grid size-10 shrink-0 place-items-center rounded-[var(--site-control-radius)] bg-[var(--site-primary)] text-xs font-black text-[var(--site-on-primary)]">
@@ -765,7 +769,7 @@ function Page({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-[var(--site-content-width)] flex-1 px-[var(--site-page-gutter)] py-[var(--site-section-gap)]">
+    <main className="mx-auto min-w-0 w-full max-w-[var(--site-content-width)] flex-1 [overflow-wrap:anywhere] px-[var(--site-page-gutter)] py-[var(--site-section-gap)]">
       <header className="site-card mb-[var(--site-component-gap)] flex flex-wrap items-end justify-between gap-[var(--site-component-gap)] p-[var(--site-card-padding)]">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-[var(--site-text)]">
@@ -784,7 +788,7 @@ function Page({
 
 function Collection({ children }: { children: ReactNode }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>
   );
 }
 

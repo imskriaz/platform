@@ -5,7 +5,7 @@ import { FileThemeArtifactStore, type ThemeArtifactStore } from '@platform/marke
 import type { PoolClient } from 'pg';
 import { withReadOnlyTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { InstalledExtensionRelease } from '../extension-installation/reconciler.ts';
-import { composeThemeAssets, loadInstalledThemeRelease } from './registry.ts';
+import { builtInThemeManifests, builtInThemeRegistry, composeThemeAssets, loadInstalledThemeRelease, type LoadedThemeRelease, type ThemeRegistry } from './registry.ts';
 
 const MAX_CACHED_THEME_RELEASES = 64;
 const MAX_THEME_DEPENDENCY_RELEASES = 100;
@@ -35,17 +35,28 @@ export class ThemeAssetService {
   readonly #artifacts: ThemeArtifactStore;
   readonly #readTransaction: ReadTransaction;
   readonly #loaded = new Map<string, Promise<ActiveThemeAssets>>();
+  readonly #compiled: ReadonlyMap<string, LoadedThemeRelease>;
+  readonly #compiledPublic: ReadonlyMap<string, ActiveThemeAssets>;
 
   constructor(
     artifacts: ThemeArtifactStore = new FileThemeArtifactStore(),
     readTransaction: ReadTransaction = withReadOnlyTransaction,
+    themes: ThemeRegistry = builtInThemeRegistry(),
   ) {
     this.#artifacts = artifacts;
     this.#readTransaction = readTransaction;
+    this.#compiled = new Map(builtInThemeManifests.flatMap((manifest) => {
+      const asset = themes.assets(manifest.key);
+      if (!asset) return [];
+      if (asset.manifest.version !== manifest.version) throw new Error('The compiled Theme version is inconsistent.');
+      return [[manifest.key, asset] as const];
+    }));
+    this.#compiledPublic = new Map([...this.#compiled].map(([key, asset]) => [key, publicThemeAssets(asset)]));
   }
 
   async get(themeKey: string): Promise<ActiveThemeAssets | undefined> {
     if (!validExtensionKey(themeKey)) throw new Error('The active Theme key is invalid.');
+    if (builtInThemeManifests.some(({ key }) => key === themeKey)) return this.#compiledPublic.get(themeKey);
     const rows = await this.#readTransaction({ platformAdmin: true }, async (client) => (
       await client.query<ActiveThemeReleaseRow>(`
         WITH RECURSIVE required(theme_key, version) AS (
@@ -76,16 +87,17 @@ export class ThemeAssetService {
     if (rows.length > MAX_THEME_DEPENDENCY_RELEASES) throw new Error('The active Theme dependency graph exceeds its limit.');
     const row = rows.find((candidate) => candidate.theme_key === themeKey);
     if (!row) return undefined;
-    const closure = dependencyClosure(row, rows);
+    const closure = dependencyClosure(row, rows, this.#compiled);
     const fingerprint = closure.map((candidate) => `${candidate.id}:${candidate.artifact_sha256}`).join('|');
     let loaded = this.#loaded.get(fingerprint);
     if (!loaded) {
-      loaded = this.#load(row, closure);
+      const attempt = this.#load(row, closure);
+      loaded = attempt;
       this.#loaded.set(fingerprint, loaded);
       while (this.#loaded.size > MAX_CACHED_THEME_RELEASES) {
         this.#loaded.delete(this.#loaded.keys().next().value!);
       }
-      loaded.catch(() => this.#loaded.delete(fingerprint));
+      void attempt.catch(() => { if (this.#loaded.get(fingerprint) === attempt) this.#loaded.delete(fingerprint); });
     }
     return loaded;
   }
@@ -96,20 +108,17 @@ export class ThemeAssetService {
       this.#artifacts,
       { requireComplete: false },
     )));
-    const assets = composeThemeAssets(loaded).find(({ manifest }) => manifest.key === row.theme_key);
+    const assets = composeThemeAssets([...this.#compiled.values(), ...loaded]).find(({ manifest }) => manifest.key === row.theme_key);
     if (!assets) throw new Error('The active Theme release could not be composed.');
-    return Object.freeze({
-      etag: `"${createHash('sha256').update(closure.map(({ artifact_sha256 }) => artifact_sha256).join(':')).digest('hex')}"`,
-      snapshot: Object.freeze({
-        theme_key: assets.manifest.key,
-        version: assets.manifest.version,
-        slot_api_version: assets.manifest.slotApiVersion,
-        configuration: assets.config,
-        custom_properties: assets.customProperties,
-        templates: assets.templates,
-      }),
-    });
+    return publicThemeAssets(assets);
   }
+}
+
+function publicThemeAssets(assets: LoadedThemeRelease): ActiveThemeAssets {
+  const snapshot = Object.freeze({ theme_key: assets.manifest.key, version: assets.manifest.version,
+    slot_api_version: assets.manifest.slotApiVersion, configuration: assets.config,
+    custom_properties: assets.customProperties, templates: assets.templates });
+  return Object.freeze({ etag: `"${createHash('sha256').update(JSON.stringify(snapshot)).digest('hex')}"`, snapshot });
 }
 
 function releaseFromRow(row: ActiveThemeReleaseRow): InstalledExtensionRelease<ThemeManifest> {
@@ -131,7 +140,7 @@ function releaseFromRow(row: ActiveThemeReleaseRow): InstalledExtensionRelease<T
   });
 }
 
-function dependencyClosure(selected: ActiveThemeReleaseRow, rows: readonly ActiveThemeReleaseRow[]): readonly ActiveThemeReleaseRow[] {
+function dependencyClosure(selected: ActiveThemeReleaseRow, rows: readonly ActiveThemeReleaseRow[], compiled: ReadonlyMap<string, LoadedThemeRelease>): readonly ActiveThemeReleaseRow[] {
   const byKey = new Map(rows.map((row) => [row.theme_key, row]));
   const output = new Map<string, ActiveThemeReleaseRow>();
   const visiting = new Set<string>();
@@ -143,6 +152,7 @@ function dependencyClosure(selected: ActiveThemeReleaseRow, rows: readonly Activ
     if (manifest.key !== row.theme_key || manifest.version !== row.version) throw new Error('The active Theme release identity is inconsistent.');
     for (const dependency of manifest.dependencies) {
       const parent = byKey.get(dependency.key);
+      if (!parent && compiled.get(dependency.key)?.manifest.version === dependency.version) continue;
       if (!parent || parent.version !== dependency.version) throw new Error(`Theme dependency ${dependency.key}@${dependency.version} is unavailable.`);
       visit(parent);
     }

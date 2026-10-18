@@ -6,6 +6,7 @@ import {
   errorMessages,
   resolveFormField,
 } from './form-runtime.ts';
+import { fieldConditionValueKinds } from '@platform/field';
 
 function field(overrides = {}) {
   return {
@@ -65,6 +66,22 @@ test('conditional settings resolve from the shared field values', () => {
   assert.equal(resolved.value, 'Suggested name');
 });
 
+test('form runtime applies exact numeric conditions when the schema supplies field kinds', () => {
+  const amount = field({ key: 'amount', field_type: 'number', value_kind: 'decimal' });
+  const dependent = field({
+    key: 'dependent',
+    conditions: [{
+      key: 'amount-threshold',
+      match: 'all',
+      rules: [{ field_key: 'amount', operator: 'greater_than', value: '1000000000000.000000000001' }],
+      impacts: [{ setting: 'input.required', value: true }],
+    }],
+  });
+  const kinds = fieldConditionValueKinds([amount, dependent]);
+  assert.equal(resolveFormField(dependent, { amount: '1000000000000.000000000002' }, 'edit', undefined, kinds).required, true);
+  assert.equal(resolveFormField(dependent, { amount: '1000000000000.000000000001' }, 'edit', undefined, kinds).required, false);
+});
+
 test('visibility rules apply the most restrictive matching access', () => {
   const definition = field({
     visibility: [
@@ -111,11 +128,19 @@ test('schema renderer exposes fixed admin entry points and safe unsupported stat
   assert.match(source, /export function AdminSchemaForm/);
   assert.match(source, /adapter=\{adminFormAdapter\}/);
   assert.match(source, /<adapter\.Unsupported/);
+  assert.match(source, /fieldConditionValueKinds/);
+  assert.match(source, /const conditionKinds/);
+  assert.match(source, /kinds=\{conditionKinds\}/);
   assert.match(source, /disabled \|\| pending \|\| unsupported/);
   assert.match(source, /control\.reportValidity\(\)/);
   assert.match(source, /requestAnimationFrame/);
   assert.match(adapters, /role="alert"/);
   assert.match(adapters, /tabIndex=\{-1\}/);
   assert.match(adapters, /same semantic Site Design System variables/);
+  assert.match(adapters, /bg-\[var\(--form-surface,var\(--surface,#fff\)\)\]/u);
+  assert.match(adapters, /bg-\[var\(--form-control-surface,var\(--surface,#fff\)\)\]/u);
+  assert.match(adapters, /text-\[var\(--form-value,var\(--text-primary,#0f172a\)\)\]/u);
   assert.doesNotMatch(adapters, /\b(?:bg|text|border)-(?:white|red|slate|teal)-/u);
+  assert.match(source, /bg-\[var\(--form-surface,var\(--surface,#fff\)\)\]/u);
+  assert.match(source, /min-h-11 rounded-md/gu);
 });

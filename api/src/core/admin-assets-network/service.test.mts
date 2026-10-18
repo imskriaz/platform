@@ -71,6 +71,27 @@ test('asset content requires active metadata and verifies object size', async ()
   await assert.rejects(() => missing.content(tenant, '4'), AssetNotFoundError);
 });
 
+test('only content delivery opts into inherited presentation logos', async () => {
+  const requested: Array<boolean | undefined> = [];
+  const metadata = { id: '4', file_name: 'logo.png', mime_type: 'image/png', kind: 'image' as const, size_bytes: 3,
+    alt_text: '', status: 'active' as const, content_url: '/api/v1/assets/4/content', revision: 'r',
+    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', object_key: '7/8/4',
+    checksum_sha256: createHash('sha256').update('abc').digest('hex'), purge_started_at: null };
+  const service = new AdminAssetReadService({
+    list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }),
+    active: async (_client, _tenant, _id, includePresentationLogo) => { requested.push(includePresentationLogo); return metadata; },
+  }, {
+    open: async () => Buffer.from('abc'),
+    openStream: async () => { const stream = new PassThrough(); stream.end('abc'); return stream; },
+  }, runTransaction);
+  assert.equal((await service.content(tenant, '4')).body.toString(), 'abc');
+  const delivered = await service.streamContent(tenant, '4');
+  const chunks: Buffer[] = [];
+  for await (const chunk of delivered.stream as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk));
+  assert.equal(Buffer.concat(chunks).toString(), 'abc');
+  assert.deepEqual(requested, [true, true]);
+});
+
 test('file object store rejects path traversal before touching disk', async () => {
   const store = new FileAssetObjectStore('C:\\tmp\\alumni-assets');
   await assert.rejects(() => store.open('../outside'), AssetContentUnavailableError);

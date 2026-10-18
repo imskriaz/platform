@@ -1,12 +1,21 @@
 import * as compiled from './generated/validators.ts';
+import * as compiledBlocks from './generated/block-validators.ts';
+import * as compiledPatterns from './generated/pattern-validators.ts';
+import * as compiledNotes from './generated/note-validators.ts';
+import * as compiledPostLists from './generated/posts-validators.ts';
+import type { components } from './generated/openapi.ts';
 export { adminTermFieldLimits } from './generated/validators.ts';
 
-export type ContractOperationId = keyof typeof compiled.validationOperations;
+export type BlockAuthoringOperationId = keyof typeof compiledBlocks.validationOperations | keyof typeof compiledPatterns.validationOperations | keyof typeof compiledNotes.validationOperations | keyof typeof compiledPostLists.validationOperations;
+export type ContractOperationId = keyof typeof compiled.validationOperations | BlockAuthoringOperationId;
 export type OperationRequest = { path: Record<string, unknown>; query: Record<string, unknown>; body?: unknown };
 type Validator = ((value: unknown) => boolean) & { errors?: { keyword: string; instancePath: string }[] | null };
 type OperationMetadata = { method: string; path: string; request: string; responses: Record<string, string | null>; query: Record<string, { type?: string; default?: unknown }> };
-const validators = compiled as unknown as Record<string, Validator>;
-const operations = compiled.validationOperations as Record<ContractOperationId, OperationMetadata>;
+const validators = { ...compiled, ...compiledBlocks, ...compiledPatterns, ...compiledNotes, ...compiledPostLists } as unknown as Record<string, Validator>;
+const blockOperations = { ...compiledBlocks.validationOperations, ...compiledPatterns.validationOperations, ...compiledNotes.validationOperations, ...compiledPostLists.validationOperations };
+const operations = { ...compiled.validationOperations, ...blockOperations } as Record<ContractOperationId, OperationMetadata>;
+const schemas = { ...compiled.validationSchemas, ...compiledBlocks.validationSchemas, ...compiledPatterns.validationSchemas, ...compiledNotes.validationSchemas, ...compiledPostLists.validationSchemas };
+export type ContractSchemaName = keyof typeof schemas;
 const operationRoutes = (Object.keys(operations) as ContractOperationId[]).map((id) => ({
   id, method: operations[id].method, pattern: new RegExp(`^${operations[id].path.replace(/\{[^}]+\}/gu, '[^/]+')}$`, 'u'),
 }));
@@ -56,6 +65,10 @@ export function isContractOperation(operationId: string): operationId is Contrac
   return Object.hasOwn(operations, operationId);
 }
 
+export function isBlockAuthoringOperation(operationId: string): operationId is BlockAuthoringOperationId {
+  return Object.hasOwn(blockOperations, operationId);
+}
+
 function validate(name: string, value: unknown, kind: 'request' | 'response', signal?: AbortSignal): void {
   boundedValue(value, kind, signal);
   const validator = validators[name];
@@ -70,6 +83,11 @@ export function validateOperationRequest(id: ContractOperationId, value: Operati
   validate(operations[id].request, value, 'request', signal);
 }
 
+/** Non-HTTP consumers validate typed data against the same generated OpenAPI authority. */
+export function validateContractSchema<Name extends ContractSchemaName>(name: Name, value: unknown, signal?: AbortSignal): asserts value is components['schemas'][Name] {
+  validate(schemas[name], value, 'request', signal);
+}
+
 export function validateOperationResponse(id: ContractOperationId, status: number, value: unknown, signal?: AbortSignal): void {
   const name = operations[id].responses[String(status)];
   if (name === null) {
@@ -78,6 +96,50 @@ export function validateOperationResponse(id: ContractOperationId, status: numbe
   } else if (!name) throw new ContractValidationError('response', 'status');
   else validate(name, value, 'response', signal);
 }
+
+export const POST_VALIDATOR_LOAD_TIMEOUT_MS = 15_000;
+type PostValidatorModule = { schema_Post: (value: unknown) => boolean };
+
+/** One lazy import is shared; failed or expired loads can be explicitly retried. */
+export function createPostResponseValidator(load: () => Promise<PostValidatorModule> = () => import('./generated/post-validators.ts')) {
+  let shared: Promise<PostValidatorModule> | undefined;
+  const loadValidator = () => {
+    if (shared) return shared;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new ContractValidationError('response', 'validator_timeout');
+    const attempt = Promise.race([
+      Promise.resolve().then(load),
+      new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(timeout), POST_VALIDATOR_LOAD_TIMEOUT_MS); }),
+    ]).then((module) => {
+      if (typeof module?.schema_Post !== 'function') throw new ContractValidationError('response', 'validator_load');
+      return module;
+    }).catch((error: unknown) => {
+      throw error === timeout ? timeout : new ContractValidationError('response', 'validator_load');
+    }).finally(() => clearTimeout(timer));
+    shared = attempt;
+    void attempt.catch(() => { if (shared === attempt) shared = undefined; });
+    return attempt;
+  };
+  return async function validatePostResponse(value: unknown, expectedPostId?: string, signal?: AbortSignal): Promise<void> {
+    boundedValue(value, 'response', signal);
+    let abort: () => void = () => {};
+    const cancelled = signal ? new Promise<never>((_resolve, reject) => {
+      abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+    }) : undefined;
+    try {
+      const { schema_Post } = await (cancelled ? Promise.race([loadValidator(), cancelled]) : loadValidator());
+      signal?.throwIfAborted();
+      if (!schema_Post(value) || expectedPostId !== undefined && (value as {id: string}).id !== expectedPostId) {
+        throw new ContractValidationError('response', 'post_receipt');
+      }
+      signal?.throwIfAborted();
+    } finally { signal?.removeEventListener('abort', abort); }
+  };
+}
+
+/** The larger Post contract loads only with a content request. Validate before caching a mutation receipt. */
+export const validatePostResponse = createPostResponseValidator();
 
 export function readOperationQuery(id: ContractOperationId, query: URLSearchParams): Record<string, unknown> {
   const result: Record<string, unknown> = {};

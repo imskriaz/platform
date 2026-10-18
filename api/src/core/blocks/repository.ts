@@ -1,6 +1,7 @@
 import type { PostEffectAuthorization } from '../admin-content/current-post-authorization.ts';
 import { createHash } from 'node:crypto';
-import type { Block, BlockTree, ReplaceBlocks } from '@platform/api-client';
+import { parseBlockMetadata } from '@platform/extensions';
+import type { Block, BlockTree } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
 import type { AdminTransactionRunner } from '../admin-content/types.ts';
@@ -16,6 +17,7 @@ type BlockRow = {
   block_type: string;
   sort_order: number;
   content_json: Record<string, unknown>;
+  metadata_json: unknown;
 };
 
 const BLOCK_COLUMNS = `
@@ -25,22 +27,24 @@ const BLOCK_COLUMNS = `
   parent.client_id AS parent_client_id,
   page_block.block_type,
   page_block.sort_order,
-  page_block.content_json`;
+  page_block.content_json,
+  page_block.metadata_json`;
 
 export class PostgresBlockRepository implements BlockRepository {
   private readonly runTransaction: AdminTransactionRunner;
   constructor(runTransaction: AdminTransactionRunner = withTransaction) { this.runTransaction = runTransaction; }
 
-  async get(tenant: TenantContext, postId: string): Promise<BlockTree> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async get(tenant: TenantContext, postId: string, transactionClient?: PoolClient): Promise<BlockTree> {
+    const operation = async (client: PoolClient) => {
       const source = await effectivePostLocation(client, tenant, postId);
       if (!source) throw new BlockNotFoundError();
       return readTree(client, postId, source.networkId, source.siteId);
-    });
+    };
+    return transactionClient ? operation(transactionClient) : this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, operation);
   }
 
-  async getPublic(tenant: TenantContext, postId: string): Promise<BlockTree | undefined> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async getPublic(tenant: TenantContext, postId: string, transactionClient?: PoolClient): Promise<BlockTree | undefined> {
+    const operation = async (client: PoolClient) => {
       const post = await client.query<{ source_network_id: string; source_site_id: string }>(
         `SELECT effective.source_network_id::TEXT AS source_network_id,
                 effective.source_site_id::TEXT AS source_site_id
@@ -53,7 +57,8 @@ export class PostgresBlockRepository implements BlockRepository {
       return source
         ? readTree(client, postId, source.source_network_id, source.source_site_id)
         : undefined;
-    });
+    };
+    return transactionClient ? operation(transactionClient) : this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, operation);
   }
 
   async postOwner(tenant: TenantContext, postId: string, transactionClient?: PoolClient): Promise<{ authorUserId: string; postType: string; status: string } | undefined> {
@@ -81,6 +86,10 @@ export class PostgresBlockRepository implements BlockRepository {
 
   async replace(tenant: TenantContext, postId: string, expectedRevision: string, blocks: readonly BlockNodeInput[], transactionClient: PoolClient | undefined, authorizeEffect: PostEffectAuthorization): Promise<BlockTree> {
     const operation = async (client: PoolClient) => {
+      const identity = await client.query<{ origin_post_id: string }>('SELECT origin_post_id::TEXT FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT', [postId, tenant.network_id, tenant.site_id]);
+      if (!identity.rows[0]) throw new BlockNotFoundError();
+      // Serialize standalone block writes with inherited document overrides.
+      await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [Number(BigInt(identity.rows[0].origin_post_id) % 2_147_483_647n)]);
       const owner = await client.query<{ id: string; author_user_id: string | null; post_type: string }>(
         'SELECT id::TEXT AS id, author_user_id::TEXT, post_type FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE',
         [postId, tenant.network_id, tenant.site_id],
@@ -97,10 +106,10 @@ export class PostgresBlockRepository implements BlockRepository {
       for (const block of orderedBlocks(blocks)) {
         const parentId = block.parent_client_id ? byClient.get(block.parent_client_id) : undefined;
         const result = await client.query<{ id: string }>(`
-          INSERT INTO page_block (network_id, site_id, post_id, client_id, parent_block_id, block_type, sort_order, content_json)
-          VALUES ($1::BIGINT,$2::BIGINT,$3::BIGINT,$4,$5::BIGINT,$6,$7,$8::JSONB)
+          INSERT INTO page_block (network_id, site_id, post_id, client_id, parent_block_id, block_type, sort_order, content_json, metadata_json)
+          VALUES ($1::BIGINT,$2::BIGINT,$3::BIGINT,$4,$5::BIGINT,$6,$7,$8::JSONB,$9::JSONB)
           RETURNING id::TEXT AS id`,
-        [tenant.network_id, tenant.site_id, postId, block.client_id, parentId ?? null, block.block_type, block.sort_order, JSON.stringify(block.content)]);
+        [tenant.network_id, tenant.site_id, postId, block.client_id, parentId ?? null, block.block_type, block.sort_order, JSON.stringify(block.content), JSON.stringify(parseBlockMetadata(block.metadata))]);
         const id = result.rows[0]?.id;
         if (!id) throw new Error('Block insert did not return an id.');
         byClient.set(block.client_id, id);
@@ -111,7 +120,7 @@ export class PostgresBlockRepository implements BlockRepository {
   }
 }
 
-async function readTree(
+export async function readTree(
   client: PoolClient,
   postId: string,
   sourceNetworkId: string,
@@ -130,6 +139,7 @@ async function readTree(
     parent_client_id: row.parent_client_id,
     sort_order: row.sort_order,
     content: row.content_json,
+    metadata: storedBlockMetadata(row.metadata_json),
   }));
   return { post_id: postId, blocks, revision: revision(result.rows) };
 }
@@ -159,11 +169,20 @@ async function effectivePostLocation(
 }
 
 function revision(rows: readonly BlockRow[]): string {
-  return createHash('sha256').update(JSON.stringify(rows.map((row) => [row.client_id, row.parent_client_id, row.block_type, row.sort_order, row.content_json]))).digest('base64url');
+  return createHash('sha256').update(JSON.stringify(rows.map((row) => [row.client_id, row.parent_client_id, row.block_type, row.sort_order, row.content_json, storedBlockMetadata(row.metadata_json)]))).digest('base64url');
 }
 
-function sameBlocks(current: readonly Block[], next: readonly BlockNodeInput[]): boolean {
-  return JSON.stringify(current) === JSON.stringify(next);
+export function sameBlocks(current: readonly Block[], next: readonly BlockNodeInput[]): boolean {
+  const ordered = (blocks: readonly Block[]) => blocks.map(block => ({ ...block, metadata: parseBlockMetadata(block.metadata) }))
+    .sort((a, b) => a.client_id < b.client_id ? -1 : a.client_id > b.client_id ? 1 : 0);
+  const json = (blocks: readonly Block[]) => JSON.stringify(ordered(blocks), (_key, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : value);
+  return json(current) === json(next);
+}
+
+export function storedBlockMetadata(value: unknown): Block['metadata'] {
+  try { return parseBlockMetadata(value); }
+  catch { throw new Error('Stored block metadata is invalid; repair the affected block or restore a validated revision.'); }
 }
 
 function orderedBlocks(blocks: readonly BlockNodeInput[]): readonly BlockNodeInput[] {

@@ -191,6 +191,9 @@ msgstr ""
 msgid "Add condition"
 msgstr ""
 
+msgid "Add condition group"
+msgstr ""
+
 msgid "Add conditional confirmation"
 msgstr ""
 
@@ -212,6 +215,9 @@ msgstr ""
 msgid "Add from Marketplace"
 msgstr ""
 
+msgid "Add headings to create a document outline."
+msgstr ""
+
 msgid "Add media"
 msgstr ""
 
@@ -224,6 +230,9 @@ msgstr ""
 msgid "Add page"
 msgstr ""
 
+msgid "Add pattern"
+msgstr ""
+
 msgid "Add plugin"
 msgstr ""
 
@@ -234,6 +243,9 @@ msgid "Add query filter"
 msgstr ""
 
 msgid "Add role"
+msgstr ""
+
+msgid "Add rule"
 msgstr ""
 
 msgid "Add the first role for this administration level."
@@ -296,13 +308,34 @@ msgstr ""
 msgid "Alias"
 msgstr ""
 
+msgid "Align center"
+msgstr ""
+
+msgid "Align left"
+msgstr ""
+
+msgid "Align right"
+msgstr ""
+
 msgid "All"
 msgstr ""
 
 msgid "All Categories"
 msgstr ""
 
+msgid "All available fields are already used in this Form."
+msgstr ""
+
+msgid "All categories"
+msgstr ""
+
 msgid "All conditions"
+msgstr ""
+
+msgid "All devices"
+msgstr ""
+
+msgid "All rules"
 msgstr ""
 
 msgid "Allow comments on new Posts"
@@ -329,6 +362,9 @@ msgstr ""
 msgid "Always"
 msgstr ""
 
+msgid "Always visible"
+msgstr ""
+
 msgid "An autosave is available from {date}."
 msgstr ""
 
@@ -350,13 +386,31 @@ msgstr ""
 msgid "Any condition"
 msgstr ""
 
+msgid "Any rule"
+msgstr ""
+
 msgid "Appearance"
 msgstr ""
 
 msgid "Apply"
 msgstr ""
 
+msgid "Apply changes"
+msgstr ""
+
 msgid "Apply field settings when all or any rules match."
+msgstr ""
+
+msgid "Apply heading or button edit"
+msgstr ""
+
+msgid "Apply paragraph edit"
+msgstr ""
+
+msgid "Apply styles"
+msgstr ""
+
+msgid "Apply unlocked settings before moving or removing protected blocks."
 msgstr ""
 
 msgid "Approve"
@@ -381,6 +435,9 @@ msgid "Assign role"
 msgstr ""
 
 msgid "At a glance"
+msgstr ""
+
+msgid "At end"
 msgstr ""
 
 msgid "Attempt history"
@@ -413,13 +470,25 @@ msgstr ""
 msgid "Author"
 msgstr ""
 
+msgid "Authoring note"
+msgstr ""
+
+msgid "Authoring notes"
+msgstr ""
+
 msgid "Auto-fill mapped fields"
 msgstr ""
 
 msgid "Auto-fill uses provider field mappings. Users can review populated values before saving."
 msgstr ""
 
+msgid "Automatic reconnect"
+msgstr ""
+
 msgid "Autosave loaded. Review your changes, then save."
+msgstr ""
+
+msgid "Autosave recovery is unavailable. Your current changes are kept here."
 msgstr ""
 
 msgid "Availability comes from built-in code and exact releases installed from the central Marketplace."
@@ -435,6 +504,9 @@ msgid "Available to every Network member"
 msgstr ""
 
 msgid "Back"
+msgstr ""
+
+msgid "Back to Pages"
 msgstr ""
 
 msgid "Back to builder"
@@ -458,6 +530,9 @@ msgstr ""
 msgid "Basic information"
 msgstr ""
 
+msgid "Before {label}"
+msgstr ""
+
 msgid "Behavior"
 msgstr ""
 
@@ -468,6 +543,15 @@ msgid "Beta"
 msgstr ""
 
 msgid "Blank form"
+msgstr ""
+
+msgid "Block"
+msgstr ""
+
+msgid "Block JSON"
+msgstr ""
+
+msgid "Block breadcrumbs"
 msgstr ""
 
 msgid "Block changes saved."
@@ -488,13 +572,55 @@ msgstr ""
 msgid "Block inspector"
 msgstr ""
 
+msgid "Block locks"
+msgstr ""
+
+msgid "Block moved."
+msgstr ""
+
+msgid "Block name"
+msgstr ""
+
+msgid "Block options"
+msgstr ""
+
+msgid "Block options for {label}"
+msgstr ""
+
+msgid "Block preview unavailable"
+msgstr ""
+
 msgid "Block settings"
+msgstr ""
+
+msgid "Block shortcuts apply to the canvas. Typing, text undo and clipboard actions inside fields keep their normal behavior. Use Command instead of Ctrl on a Mac."
+msgstr ""
+
+msgid "Block text updated."
+msgstr ""
+
+msgid "Block toolbar"
 msgstr ""
 
 msgid "Block type"
 msgstr ""
 
 msgid "Block {number}"
+msgstr ""
+
+msgid "Blockquote"
+msgstr ""
+
+msgid "Blocks"
+msgstr ""
+
+msgid "Blocks copied."
+msgstr ""
+
+msgid "Blocks cut."
+msgstr ""
+
+msgid "Blocks inserted."
 msgstr ""
 
 msgid "Body"
@@ -521,10 +647,16 @@ msgstr ""
 msgid "Build fields for a PDF layout."
 msgstr ""
 
+msgid "Build reusable fields for each Post Type with the shared Core field controls, validation, conditions, and layout."
+msgstr ""
+
 msgid "Bulk action"
 msgstr ""
 
 msgid "Bulk actions"
+msgstr ""
+
+msgid "Bullet list"
 msgstr ""
 
 msgid "Bulleted list"
@@ -533,7 +665,16 @@ msgstr ""
 msgid "Calculated"
 msgstr ""
 
+msgid "Call to action"
+msgstr ""
+
 msgid "Cancel"
+msgstr ""
+
+msgid "Cancel a move"
+msgstr ""
+
+msgid "Cancel an inline edit"
 msgstr ""
 
 msgid "Cancel change"
@@ -587,6 +728,9 @@ msgstr ""
 msgid "Category: {name}"
 msgstr ""
 
+msgid "Center"
+msgstr ""
+
 msgid "Change"
 msgstr ""
 
@@ -608,7 +752,13 @@ msgstr ""
 msgid "Change the current filters or add a Language at Platform scope."
 msgstr ""
 
+msgid "Change this block type? Its current content will be replaced."
+msgstr ""
+
 msgid "Changes could not be saved. Check the values and try again."
+msgstr ""
+
+msgid "Characters"
 msgstr ""
 
 msgid "Check again"
@@ -621,6 +771,12 @@ msgid "Check list"
 msgstr ""
 
 msgid "Check or retry file"
+msgstr ""
+
+msgid "Check saved settings"
+msgstr ""
+
+msgid "Check saved version"
 msgstr ""
 
 msgid "Check the highlighted values and choose an active image from this Site."
@@ -668,6 +824,9 @@ msgstr ""
 msgid "Choose Site logo"
 msgstr ""
 
+msgid "Choose a Post or place this card inside a Query."
+msgstr ""
+
 msgid "Choose a Site Icon"
 msgstr ""
 
@@ -689,16 +848,28 @@ msgstr ""
 msgid "Choose a cover image"
 msgstr ""
 
+msgid "Choose a field"
+msgstr ""
+
 msgid "Choose a field to create the first page automatically, or start with an empty page."
 msgstr ""
 
 msgid "Choose a file"
 msgstr ""
 
+msgid "Choose a form"
+msgstr ""
+
 msgid "Choose a non-empty file up to {size} MB."
 msgstr ""
 
+msgid "Choose a parent and position for the selected blocks."
+msgstr ""
+
 msgid "Choose a parent to nest this item beneath it."
+msgstr ""
+
+msgid "Choose a pattern"
 msgstr ""
 
 msgid "Choose a registered block from the inserter or import the existing Markdown body."
@@ -707,7 +878,16 @@ msgstr ""
 msgid "Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB."
 msgstr ""
 
+msgid "Choose a valid form to embed."
+msgstr ""
+
 msgid "Choose a valid permalink structure and archive bases."
+msgstr ""
+
+msgid "Choose an available Form field before applying."
+msgstr ""
+
+msgid "Choose an available image."
 msgstr ""
 
 msgid "Choose an element for the current page."
@@ -728,10 +908,16 @@ msgstr ""
 msgid "Choose from the most used tags"
 msgstr ""
 
+msgid "Choose how the page editor presents its controls."
+msgstr ""
+
 msgid "Choose how this Site looks in this browser. System follows your device preference."
 msgstr ""
 
 msgid "Choose how to link"
+msgstr ""
+
+msgid "Choose image"
 msgstr ""
 
 msgid "Choose one element for the current page."
@@ -741,6 +927,9 @@ msgid "Choose published content"
 msgstr ""
 
 msgid "Choose the Site Icon from this Site’s Settings after creation. It becomes the Site favicon, and a Network’s icon is derived from its root Site Icon."
+msgstr ""
+
+msgid "Choose the content for this block before applying it to the page."
 msgstr ""
 
 msgid "Choose the first matching confirmation after a response. Rules are evaluated in order; the default is used when none match."
@@ -761,6 +950,9 @@ msgstr ""
 msgid "Choose the starting Category and format for new Posts."
 msgstr ""
 
+msgid "Choose valid Post query settings."
+msgstr ""
+
 msgid "Choose video poster"
 msgstr ""
 
@@ -777,6 +969,18 @@ msgid "Clear search"
 msgstr ""
 
 msgid "Clear table search"
+msgstr ""
+
+msgid "Click an element in the preview to open its setting."
+msgstr ""
+
+msgid "Clipboard access failed. Copy the style JSON above."
+msgstr ""
+
+msgid "Clipboard access failed. Paste the style JSON below."
+msgstr ""
+
+msgid "Clipboard access failed. Your blocks are unchanged. Copy them manually."
 msgstr ""
 
 msgid "Close"
@@ -797,19 +1001,34 @@ msgstr ""
 msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000. Retention must be a whole number from 1 to 3,650 days."
 msgstr ""
 
+msgid "Code block"
+msgstr ""
+
 msgid "Code block language"
 msgstr ""
 
 msgid "Code default"
 msgstr ""
 
+msgid "Code editor"
+msgstr ""
+
 msgid "Collapse"
+msgstr ""
+
+msgid "Collapse all"
+msgstr ""
+
+msgid "Collapse block"
 msgstr ""
 
 msgid "Collapse menu"
 msgstr ""
 
 msgid "Collapse navigation"
+msgstr ""
+
+msgid "Collapse {title}"
 msgstr ""
 
 msgid "Collect a name, email address, and message."
@@ -825,6 +1044,9 @@ msgid "Color mode"
 msgstr ""
 
 msgid "Columns"
+msgstr ""
+
+msgid "Commands"
 msgstr ""
 
 msgid "Comment"
@@ -845,7 +1067,13 @@ msgstr ""
 msgid "Common permalink structures"
 msgstr ""
 
+msgid "Compact"
+msgstr ""
+
 msgid "Compact view"
+msgstr ""
+
+msgid "Compare changes"
 msgstr ""
 
 msgid "Compare latest"
@@ -857,7 +1085,16 @@ msgstr ""
 msgid "Comparison"
 msgstr ""
 
+msgid "Complete the comma-separated values before saving. Your last valid condition is kept."
+msgstr ""
+
 msgid "Completed in one hour"
+msgstr ""
+
+msgid "Component"
+msgstr ""
+
+msgid "Components"
 msgstr ""
 
 msgid "Conditional actions"
@@ -875,6 +1112,9 @@ msgstr ""
 msgid "Configure behavior and follow-up actions without leaving the builder."
 msgstr ""
 
+msgid "Configure block"
+msgstr ""
+
 msgid "Configure this field."
 msgstr ""
 
@@ -882,6 +1122,9 @@ msgid "Configure this language’s public address and primary status."
 msgstr ""
 
 msgid "Configure this layout element."
+msgstr ""
+
+msgid "Configure transformed block"
 msgstr ""
 
 msgid "Confirmation rule name"
@@ -905,6 +1148,9 @@ msgstr ""
 msgid "Consent"
 msgstr ""
 
+msgid "Contact"
+msgstr ""
+
 msgid "Contact form"
 msgstr ""
 
@@ -924,6 +1170,9 @@ msgid "Contains"
 msgstr ""
 
 msgid "Content"
+msgstr ""
+
+msgid "Content changed. Start the move again."
 msgstr ""
 
 msgid "Content language"
@@ -950,16 +1199,52 @@ msgstr ""
 msgid "Content unavailable"
 msgstr ""
 
+msgid "Content width"
+msgstr ""
+
 msgid "Continue"
 msgstr ""
 
 msgid "Control the public Posts list and search-engine indexing."
 msgstr ""
 
+msgid "Copied"
+msgstr ""
+
+msgid "Copied pattern"
+msgstr ""
+
+msgid "Copied patterns create independent blocks. Synchronized patterns use the latest published revision."
+msgstr ""
+
 msgid "Copy a tag into a message, email subject or body. Links and recipients stay unchanged."
 msgstr ""
 
+msgid "Copy all content"
+msgstr ""
+
+msgid "Copy blocks"
+msgstr ""
+
+msgid "Copy or paste blocks"
+msgstr ""
+
+msgid "Copy styles"
+msgstr ""
+
+msgid "Copy to clipboard"
+msgstr ""
+
 msgid "Copying…"
+msgstr ""
+
+msgid "Could not load authoring notes"
+msgstr ""
+
+msgid "Could not load saved patterns"
+msgstr ""
+
+msgid "Could not load this pattern. Reload the library and try again."
 msgstr ""
 
 msgid "Count"
@@ -969,6 +1254,9 @@ msgid "Cover image"
 msgstr ""
 
 msgid "Create a Network and its first Site."
+msgstr ""
+
+msgid "Create a draft to start adding text, images, and other blocks."
 msgstr ""
 
 msgid "Create a local override in the primary language before translating this setting."
@@ -996,6 +1284,9 @@ msgid "Create local override"
 msgstr ""
 
 msgid "Create or update the policy in Pages, then select it under Site pages in the Customiser."
+msgstr ""
+
+msgid "Create pattern from selection"
 msgstr ""
 
 msgid "Create structured forms and collect immutable submissions."
@@ -1041,6 +1332,12 @@ msgid "Customiser"
 msgstr ""
 
 msgid "Customiser unavailable"
+msgstr ""
+
+msgid "Cut blocks"
+msgstr ""
+
+msgid "Cut selected blocks"
 msgstr ""
 
 msgid "Dark"
@@ -1115,6 +1412,9 @@ msgstr ""
 msgid "Default value"
 msgstr ""
 
+msgid "Define the shared Profile fields once for every Network."
+msgstr ""
+
 msgid "Defined by the base schema so stored values remain compatible."
 msgstr ""
 
@@ -1133,10 +1433,16 @@ msgstr ""
 msgid "Delete block"
 msgstr ""
 
+msgid "Delete note"
+msgstr ""
+
 msgid "Delete partial entry"
 msgstr ""
 
 msgid "Delete partial entry?"
+msgstr ""
+
+msgid "Delete pattern"
 msgstr ""
 
 msgid "Delete permanently"
@@ -1151,7 +1457,13 @@ msgstr ""
 msgid "Delete this file permanently?"
 msgstr ""
 
+msgid "Delete this note and its replies?"
+msgstr ""
+
 msgid "Delete this reusable template?"
+msgstr ""
+
+msgid "Delete this unused pattern?"
 msgstr ""
 
 msgid "Delete {label}"
@@ -1187,10 +1499,19 @@ msgstr ""
 msgid "Describe the image if it conveys meaning"
 msgstr ""
 
+msgid "Describe this feature."
+msgstr ""
+
 msgid "Description"
 msgstr ""
 
 msgid "Description placement"
+msgstr ""
+
+msgid "Deselect blocks"
+msgstr ""
+
+msgid "Desktop"
 msgstr ""
 
 msgid "Desktop preview"
@@ -1202,16 +1523,43 @@ msgstr ""
 msgid "Details unavailable"
 msgstr ""
 
+msgid "Device"
+msgstr ""
+
+msgid "Device visibility"
+msgstr ""
+
 msgid "Directory"
+msgstr ""
+
+msgid "Discard and reload saved settings"
 msgstr ""
 
 msgid "Discard changes"
 msgstr ""
 
+msgid "Discard changes and load fields"
+msgstr ""
+
+msgid "Discard draft"
+msgstr ""
+
+msgid "Discard local changes and reload"
+msgstr ""
+
+msgid "Discard local changes?"
+msgstr ""
+
 msgid "Discard local draft"
 msgstr ""
 
+msgid "Discard note"
+msgstr ""
+
 msgid "Discard recovery command"
+msgstr ""
+
+msgid "Discard that text before editing this block."
 msgstr ""
 
 msgid "Discard unpublished Site appearance changes?"
@@ -1220,13 +1568,28 @@ msgstr ""
 msgid "Discard unpublished Site identity changes?"
 msgstr ""
 
+msgid "Discard unsaved authoring note?"
+msgstr ""
+
+msgid "Discard unsaved pattern changes?"
+msgstr ""
+
+msgid "Discard your unsaved Network field overrides?"
+msgstr ""
+
 msgid "Discard your unsaved Network settings?"
+msgstr ""
+
+msgid "Discard your unsaved Post Field changes?"
 msgstr ""
 
 msgid "Discard your unsaved Site settings?"
 msgstr ""
 
 msgid "Discard your unsaved changes?"
+msgstr ""
+
+msgid "Discard your unsaved field changes?"
 msgstr ""
 
 msgid "Discard your unsaved form changes?"
@@ -1253,10 +1616,31 @@ msgstr ""
 msgid "Display"
 msgstr ""
 
+msgid "Display conditions"
+msgstr ""
+
+msgid "Display conditions are invalid. Remove them or correct the document code."
+msgstr ""
+
 msgid "Display name"
 msgstr ""
 
 msgid "Display value"
+msgstr ""
+
+msgid "Distraction-free"
+msgstr ""
+
+msgid "Document JSON"
+msgstr ""
+
+msgid "Document is too large for code editing. Use the visual editor."
+msgstr ""
+
+msgid "Document overview"
+msgstr ""
+
+msgid "Document statistics"
 msgstr ""
 
 msgid "Does not contain"
@@ -1275,6 +1659,9 @@ msgid "Drafts"
 msgstr ""
 
 msgid "Drag field"
+msgstr ""
+
+msgid "Drag to move. Use Placement and Move to placement for keyboard movement."
 msgstr ""
 
 msgid "Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns."
@@ -1301,6 +1688,9 @@ msgstr ""
 msgid "Duplicate selected"
 msgstr ""
 
+msgid "Duplicate selected blocks"
+msgstr ""
+
 msgid "Duplicate {label}"
 msgstr ""
 
@@ -1310,7 +1700,16 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
+msgid "Edit Page"
+msgstr ""
+
+msgid "Edit Post"
+msgstr ""
+
 msgid "Edit Site"
+msgstr ""
+
+msgid "Edit block JSON. Apply changes before saving the page."
 msgstr ""
 
 msgid "Edit comment"
@@ -1328,10 +1727,22 @@ msgstr ""
 msgid "Edit media details"
 msgstr ""
 
+msgid "Edit note"
+msgstr ""
+
+msgid "Edit pattern"
+msgstr ""
+
 msgid "Edit preview"
 msgstr ""
 
 msgid "Edit row {number}"
+msgstr ""
+
+msgid "Edit saved pattern"
+msgstr ""
+
+msgid "Edit selected text block"
 msgstr ""
 
 msgid "Edit the settings this Network may override."
@@ -1340,10 +1751,19 @@ msgstr ""
 msgid "Edit {item}"
 msgstr ""
 
+msgid "Edit {label}"
+msgstr ""
+
 msgid "Editable"
 msgstr ""
 
 msgid "Editable for"
+msgstr ""
+
+msgid "Editor options"
+msgstr ""
+
+msgid "Editor settings"
 msgstr ""
 
 msgid "Element settings"
@@ -1353,6 +1773,9 @@ msgid "Eligibility fact"
 msgstr ""
 
 msgid "Email"
+msgstr ""
+
+msgid "Emphasize the selected block while keeping other blocks available."
 msgstr ""
 
 msgid "Enable a Site language before adding categories or tags."
@@ -1373,6 +1796,9 @@ msgstr ""
 msgid "Enable suggestions"
 msgstr ""
 
+msgid "Enable workspace (Experimental)"
+msgstr ""
+
 msgid "Enabled"
 msgstr ""
 
@@ -1388,13 +1814,25 @@ msgstr ""
 msgid "Enter a URL from this Site."
 msgstr ""
 
+msgid "Enter a valid number before saving. Your last valid condition is kept."
+msgstr ""
+
+msgid "Enter compatible style JSON. The selected blocks are unchanged."
+msgstr ""
+
 msgid "Enter the directory without slashes."
+msgstr ""
+
+msgid "Enter valid document JSON. Your content is unchanged."
 msgstr ""
 
 msgid "Entries"
 msgstr ""
 
 msgid "Equals"
+msgstr ""
+
+msgid "Estimated reading time"
 msgstr ""
 
 msgid "Every Network must retain its root Site, so this Site cannot be deleted."
@@ -1406,13 +1844,25 @@ msgstr ""
 msgid "Excerpt"
 msgstr ""
 
+msgid "Exit fullscreen"
+msgstr ""
+
 msgid "Expand"
+msgstr ""
+
+msgid "Expand block"
 msgstr ""
 
 msgid "Expand navigation"
 msgstr ""
 
+msgid "Expand {title}"
+msgstr ""
+
 msgid "Expired"
+msgstr ""
+
+msgid "Explain what happens next."
 msgstr ""
 
 msgid "Export"
@@ -1451,6 +1901,9 @@ msgstr ""
 msgid "Extension unavailable"
 msgstr ""
 
+msgid "External item"
+msgstr ""
+
 msgid "Failed"
 msgstr ""
 
@@ -1458,6 +1911,12 @@ msgid "False"
 msgstr ""
 
 msgid "Favorite field"
+msgstr ""
+
+msgid "Feature"
+msgstr ""
+
+msgid "Feature grid"
 msgstr ""
 
 msgid "Featured media"
@@ -1469,6 +1928,9 @@ msgstr ""
 msgid "Featured media could not be saved. Refresh and try again."
 msgstr ""
 
+msgid "Features"
+msgstr ""
+
 msgid "Feedback form"
 msgstr ""
 
@@ -1476,6 +1938,9 @@ msgid "Field"
 msgstr ""
 
 msgid "Field columns"
+msgstr ""
+
+msgid "Field identity and stored value types remain Platform-owned so one user value is safe to reuse across Networks."
 msgstr ""
 
 msgid "Field label"
@@ -1494,6 +1959,9 @@ msgid "Field type"
 msgstr ""
 
 msgid "Fields"
+msgstr ""
+
+msgid "Fields unavailable"
 msgstr ""
 
 msgid "File"
@@ -1544,6 +2012,21 @@ msgstr ""
 msgid "Finish editing first"
 msgstr ""
 
+msgid "Footer"
+msgstr ""
+
+msgid "Footer column 1"
+msgstr ""
+
+msgid "Footer column 2"
+msgstr ""
+
+msgid "Footer column 3"
+msgstr ""
+
+msgid "Footer column 4"
+msgstr ""
+
 msgid "For a sharp Site Icon, use a square image at least 512 × 512 pixels."
 msgstr ""
 
@@ -1551,6 +2034,9 @@ msgid "Form"
 msgstr ""
 
 msgid "Form ID"
+msgstr ""
+
+msgid "Form embed"
 msgstr ""
 
 msgid "Form name"
@@ -1580,6 +2066,9 @@ msgstr ""
 msgid "Forms unavailable"
 msgstr ""
 
+msgid "Frequently asked questions"
+msgstr ""
+
 msgid "From this Site"
 msgstr ""
 
@@ -1587,6 +2076,21 @@ msgid "Full administration authority for the current Site."
 msgstr ""
 
 msgid "Full width"
+msgstr ""
+
+msgid "Fullscreen"
+msgstr ""
+
+msgid "Fullscreen active"
+msgstr ""
+
+msgid "Fullscreen could not be changed. Try again."
+msgstr ""
+
+msgid "Fullscreen inactive"
+msgstr ""
+
+msgid "Fullscreen is unavailable in this browser."
 msgstr ""
 
 msgid "General"
@@ -1607,6 +2111,9 @@ msgstr ""
 msgid "General settings"
 msgstr ""
 
+msgid "Get started"
+msgstr ""
+
 msgid "Graceful shutdown"
 msgstr ""
 
@@ -1619,10 +2126,46 @@ msgstr ""
 msgid "Grid width"
 msgstr ""
 
+msgid "Group"
+msgstr ""
+
 msgid "Guest"
 msgstr ""
 
 msgid "Guest permissions"
+msgstr ""
+
+msgid "Header"
+msgstr ""
+
+msgid "Header height"
+msgstr ""
+
+msgid "Header second row"
+msgstr ""
+
+msgid "Heading"
+msgstr ""
+
+msgid "Heading 1"
+msgstr ""
+
+msgid "Heading 2"
+msgstr ""
+
+msgid "Heading 3"
+msgstr ""
+
+msgid "Heading 4"
+msgstr ""
+
+msgid "Heading 5"
+msgstr ""
+
+msgid "Heading 6"
+msgstr ""
+
+msgid "Heading outline"
 msgstr ""
 
 msgid "Heading {level}"
@@ -1634,7 +2177,13 @@ msgstr ""
 msgid "Help topics"
 msgstr ""
 
+msgid "Hero"
+msgstr ""
+
 msgid "Hidden"
+msgstr ""
+
+msgid "Hidden on this device"
 msgstr ""
 
 msgid "Hidden value"
@@ -1646,6 +2195,15 @@ msgstr ""
 msgid "Hide field label"
 msgstr ""
 
+msgid "Hide on all devices"
+msgstr ""
+
+msgid "Hide when matched"
+msgstr ""
+
+msgid "Highlighted member action"
+msgstr ""
+
 msgid "Home Page"
 msgstr ""
 
@@ -1653,6 +2211,9 @@ msgid "Home Page and Posts Page are presentation choices managed in the Customis
 msgstr ""
 
 msgid "Homepage"
+msgstr ""
+
+msgid "Horizontal rule"
 msgstr ""
 
 msgid "Howdy,"
@@ -1706,6 +2267,12 @@ msgstr ""
 msgid "Includes the publication year and month."
 msgstr ""
 
+msgid "Inherit"
+msgstr ""
+
+msgid "Inherit Profile fields from parent Networks, override them by identity, and add fields owned by this Network."
+msgstr ""
+
 msgid "Inherited"
 msgstr ""
 
@@ -1724,6 +2291,9 @@ msgstr ""
 msgid "Initially shown"
 msgstr ""
 
+msgid "Inline code"
+msgstr ""
+
 msgid "Inline code format"
 msgstr ""
 
@@ -1739,13 +2309,34 @@ msgstr ""
 msgid "Insert Table"
 msgstr ""
 
+msgid "Insert after"
+msgstr ""
+
+msgid "Insert before"
+msgstr ""
+
+msgid "Insert blocks"
+msgstr ""
+
+msgid "Insert independent copy"
+msgstr ""
+
 msgid "Insert inside"
 msgstr ""
 
 msgid "Insert into content"
 msgstr ""
 
+msgid "Insert synchronized pattern"
+msgstr ""
+
 msgid "Insert thematic break"
+msgstr ""
+
+msgid "Insert {label}"
+msgstr ""
+
+msgid "Inserter sections"
 msgstr ""
 
 msgid "Inspect durable background work, attempt history, failures, and recent throughput."
@@ -1772,6 +2363,9 @@ msgstr ""
 msgid "Installing…"
 msgstr ""
 
+msgid "Introduce your page here."
+msgstr ""
+
 msgid "Invalid form definition file"
 msgstr ""
 
@@ -1781,7 +2375,16 @@ msgstr ""
 msgid "Is not empty"
 msgstr ""
 
+msgid "Is not one of"
+msgstr ""
+
+msgid "Is one of"
+msgstr ""
+
 msgid "Italic"
+msgstr ""
+
+msgid "Item #{index}"
 msgstr ""
 
 msgid "Item moved to Trash."
@@ -1802,7 +2405,19 @@ msgstr ""
 msgid "Joined"
 msgstr ""
 
+msgid "Justify"
+msgstr ""
+
+msgid "Keep block controls above the canvas."
+msgstr ""
+
+msgid "Keep connections online"
+msgstr ""
+
 msgid "Keep editing"
+msgstr ""
+
+msgid "Keyboard shortcuts"
 msgstr ""
 
 msgid "Label field"
@@ -1877,10 +2492,22 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
+msgid "Learn more"
+msgstr ""
+
 msgid "Leave blank for no schedule or limit. Saved answers do not reserve a response slot."
 msgstr ""
 
 msgid "Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot."
+msgstr ""
+
+msgid "Leave distraction-free mode"
+msgstr ""
+
+msgid "Leave empty to use the block type name."
+msgstr ""
+
+msgid "Left"
 msgstr ""
 
 msgid "Less than"
@@ -1901,6 +2528,12 @@ msgstr ""
 msgid "List"
 msgstr ""
 
+msgid "List view"
+msgstr ""
+
+msgid "Live updates reconnect when you return online."
+msgstr ""
+
 msgid "Load"
 msgstr ""
 
@@ -1914,6 +2547,9 @@ msgid "Loading"
 msgstr ""
 
 msgid "Loading Customiser…"
+msgstr ""
+
+msgid "Loading Form fields…"
 msgstr ""
 
 msgid "Loading General Settings…"
@@ -1943,7 +2579,13 @@ msgstr ""
 msgid "Loading Plugins…"
 msgstr ""
 
+msgid "Loading Post Fields…"
+msgstr ""
+
 msgid "Loading Post Types…"
+msgstr ""
+
+msgid "Loading Posts…"
 msgstr ""
 
 msgid "Loading Settings…"
@@ -1955,10 +2597,16 @@ msgstr ""
 msgid "Loading Site…"
 msgstr ""
 
+msgid "Loading Theme controls…"
+msgstr ""
+
 msgid "Loading Themes…"
 msgstr ""
 
 msgid "Loading block editor…"
+msgstr ""
+
+msgid "Loading block preview…"
 msgstr ""
 
 msgid "Loading categories…"
@@ -2003,6 +2651,18 @@ msgstr ""
 msgid "Loading notifications"
 msgstr ""
 
+msgid "Loading pattern…"
+msgstr ""
+
+msgid "Loading post fields…"
+msgstr ""
+
+msgid "Loading posts…"
+msgstr ""
+
+msgid "Loading post…"
+msgstr ""
+
 msgid "Loading profile fields…"
 msgstr ""
 
@@ -2027,6 +2687,9 @@ msgstr ""
 msgid "Loading templates…"
 msgstr ""
 
+msgid "Loading the active Theme release…"
+msgstr ""
+
 msgid "Loading users…"
 msgstr ""
 
@@ -2046,6 +2709,9 @@ msgid "Local blocks"
 msgstr ""
 
 msgid "Locale"
+msgstr ""
+
+msgid "Lock"
 msgstr ""
 
 msgid "Lock after first save"
@@ -2165,6 +2831,9 @@ msgstr ""
 msgid "Maximum"
 msgstr ""
 
+msgid "Maximum 2,000 characters."
+msgstr ""
+
 msgid "Maximum reply depth"
 msgstr ""
 
@@ -2201,6 +2870,9 @@ msgstr ""
 msgid "Member profile unavailable"
 msgstr ""
 
+msgid "Member right rail"
+msgstr ""
+
 msgid "Member sign in"
 msgstr ""
 
@@ -2234,6 +2906,9 @@ msgstr ""
 msgid "Minimum"
 msgstr ""
 
+msgid "Mobile"
+msgstr ""
+
 msgid "Mobile administration"
 msgstr ""
 
@@ -2244,6 +2919,9 @@ msgid "Month"
 msgstr ""
 
 msgid "Month and name"
+msgstr ""
+
+msgid "More options"
 msgstr ""
 
 msgid "Most Used"
@@ -2258,6 +2936,9 @@ msgstr ""
 msgid "Move block up"
 msgstr ""
 
+msgid "Move cancelled."
+msgstr ""
+
 msgid "Move down"
 msgstr ""
 
@@ -2267,7 +2948,13 @@ msgstr ""
 msgid "Move media up"
 msgstr ""
 
+msgid "Move selected block"
+msgstr ""
+
 msgid "Move to Trash"
+msgstr ""
+
+msgid "Move to placement"
 msgstr ""
 
 msgid "Move up"
@@ -2277,6 +2964,12 @@ msgid "Move {item} down"
 msgstr ""
 
 msgid "Move {item} up"
+msgstr ""
+
+msgid "Move {label}"
+msgstr ""
+
+msgid "Moved {label}."
 msgstr ""
 
 msgid "Multiple choice"
@@ -2297,10 +2990,22 @@ msgstr ""
 msgid "Name the form now. Fields and settings come next."
 msgstr ""
 
+msgid "Navigate options"
+msgstr ""
+
 msgid "Navigation"
 msgstr ""
 
+msgid "Navigation location"
+msgstr ""
+
+msgid "Navigation width"
+msgstr ""
+
 msgid "Needs activation"
+msgstr ""
+
+msgid "Nested blocks"
 msgstr ""
 
 msgid "Network"
@@ -2328,6 +3033,9 @@ msgid "Network members"
 msgstr ""
 
 msgid "Network name"
+msgstr ""
+
+msgid "Network navigation"
 msgstr ""
 
 msgid "Network phone number"
@@ -2390,6 +3098,9 @@ msgstr ""
 msgid "No Languages match your search"
 msgstr ""
 
+msgid "No Pages found."
+msgstr ""
+
 msgid "No Plugins installed"
 msgstr ""
 
@@ -2414,6 +3125,9 @@ msgstr ""
 msgid "No active Networks."
 msgstr ""
 
+msgid "No active Post Types are available."
+msgstr ""
+
 msgid "No active Sites."
 msgstr ""
 
@@ -2435,10 +3149,19 @@ msgstr ""
 msgid "No audit events yet."
 msgstr ""
 
+msgid "No blocks match your search."
+msgstr ""
+
 msgid "No categories yet."
 msgstr ""
 
+msgid "No commands match your search."
+msgstr ""
+
 msgid "No comments yet. Start the conversation."
+msgstr ""
+
+msgid "No configuration for {type}"
 msgstr ""
 
 msgid "No connection providers"
@@ -2450,13 +3173,22 @@ msgstr ""
 msgid "No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions."
 msgstr ""
 
+msgid "No fields are assigned to this Post Type."
+msgstr ""
+
 msgid "No fields match “{search}”."
 msgstr ""
 
 msgid "No forms match your search"
 msgstr ""
 
+msgid "No forms match your search."
+msgstr ""
+
 msgid "No forms match “{search}”."
+msgstr ""
+
+msgid "No items"
 msgstr ""
 
 msgid "No loaded rows match these filters."
@@ -2498,6 +3230,9 @@ msgstr ""
 msgid "No posts found"
 msgstr ""
 
+msgid "No posts found."
+msgstr ""
+
 msgid "No profile details shared"
 msgstr ""
 
@@ -2511,6 +3246,9 @@ msgid "No revisions yet."
 msgstr ""
 
 msgid "No roles found"
+msgstr ""
+
+msgid "No safe published Posts found."
 msgstr ""
 
 msgid "No settings are available."
@@ -2570,6 +3308,18 @@ msgstr ""
 msgid "Not shown to respondents"
 msgstr ""
 
+msgid "Note reply"
+msgstr ""
+
+msgid "Note text"
+msgstr ""
+
+msgid "Notes"
+msgstr ""
+
+msgid "Notes are visible to authorized Page editors and are never published."
+msgstr ""
+
 msgid "Nothing published yet"
 msgstr ""
 
@@ -2620,6 +3370,9 @@ msgstr ""
 msgid "Only items already in Trash can be permanently deleted."
 msgstr ""
 
+msgid "Only presentation styles are copied. Block content and locks are preserved."
+msgstr ""
+
 msgid "Only roles configurable at this administration level are listed. Higher authority is not disclosed here."
 msgstr ""
 
@@ -2635,10 +3388,19 @@ msgstr ""
 msgid "Open Pages"
 msgstr ""
 
+msgid "Open Patterns to save the selected blocks."
+msgstr ""
+
 msgid "Open Site"
 msgstr ""
 
 msgid "Open Site in a new tab"
+msgstr ""
+
+msgid "Open block inserter"
+msgstr ""
+
+msgid "Open commands"
 msgstr ""
 
 msgid "Open navigation"
@@ -2668,6 +3430,9 @@ msgstr ""
 msgid "Option two"
 msgstr ""
 
+msgid "Optional search"
+msgstr ""
+
 msgid "Optional word used before category archive addresses."
 msgstr ""
 
@@ -2689,6 +3454,9 @@ msgstr ""
 msgid "Order direction"
 msgstr ""
 
+msgid "Ordered list"
+msgstr ""
+
 msgid "Organization subscriptions for Networks on this Platform"
 msgstr ""
 
@@ -2696,6 +3464,12 @@ msgid "Original assets are stored once. Fixed thumbnail sizes are unavailable un
 msgstr ""
 
 msgid "Original name"
+msgstr ""
+
+msgid "Other"
+msgstr ""
+
+msgid "Outline"
 msgstr ""
 
 msgid "Overview"
@@ -2720,6 +3494,9 @@ msgid "Page block canvas"
 msgstr ""
 
 msgid "Page blocks"
+msgstr ""
+
+msgid "Page gutter"
 msgstr ""
 
 msgid "Page label"
@@ -2755,7 +3532,13 @@ msgstr ""
 msgid "Pages define navigation steps and cannot repeat."
 msgstr ""
 
+msgid "Pages unavailable"
+msgstr ""
+
 msgid "Paragraph"
+msgstr ""
+
+msgid "Paragraphs"
 msgstr ""
 
 msgid "Parent"
@@ -2765,6 +3548,9 @@ msgid "Parent Category"
 msgstr ""
 
 msgid "Parent Network"
+msgstr ""
+
+msgid "Parent block"
 msgstr ""
 
 msgid "Parent category"
@@ -2788,7 +3574,34 @@ msgstr ""
 msgid "Password input"
 msgstr ""
 
+msgid "Paste blocks"
+msgstr ""
+
+msgid "Paste styles"
+msgstr ""
+
 msgid "Paste the provider credential. It will not be shown again after saving."
+msgstr ""
+
+msgid "Paste valid block JSON from this editor. Your content is unchanged."
+msgstr ""
+
+msgid "Pattern behavior"
+msgstr ""
+
+msgid "Pattern blocks"
+msgstr ""
+
+msgid "Pattern blocks are invalid. Correct the JSON before saving."
+msgstr ""
+
+msgid "Pattern name"
+msgstr ""
+
+msgid "Pattern unavailable"
+msgstr ""
+
+msgid "Patterns"
 msgstr ""
 
 msgid "Payload"
@@ -2837,6 +3650,9 @@ msgid "Phone"
 msgstr ""
 
 msgid "Place in"
+msgstr ""
+
+msgid "Place this Input inside a Form and choose its field key."
 msgstr ""
 
 msgid "Placeholder"
@@ -2911,7 +3727,28 @@ msgstr ""
 msgid "Post"
 msgstr ""
 
+msgid "Post Field values could not be saved."
+msgstr ""
+
 msgid "Post Fields"
+msgstr ""
+
+msgid "Post Fields are unavailable. Your changes are kept here."
+msgstr ""
+
+msgid "Post Fields could not be published."
+msgstr ""
+
+msgid "Post Fields published."
+msgstr ""
+
+msgid "Post Fields saved."
+msgstr ""
+
+msgid "Post Fields unavailable"
+msgstr ""
+
+msgid "Post Type"
 msgstr ""
 
 msgid "Post Types"
@@ -2923,7 +3760,13 @@ msgstr ""
 msgid "Post comment"
 msgstr ""
 
+msgid "Post fields are unavailable. Existing conditions are preserved."
+msgstr ""
+
 msgid "Post name"
+msgstr ""
+
+msgid "Post unavailable"
 msgstr ""
 
 msgid "Posting…"
@@ -2941,10 +3784,25 @@ msgstr ""
 msgid "Posts per page"
 msgstr ""
 
+msgid "Posts unavailable"
+msgstr ""
+
 msgid "Prefer browser language"
 msgstr ""
 
+msgid "Preferences"
+msgstr ""
+
+msgid "Preferences apply here, but could not be saved on this device."
+msgstr ""
+
 msgid "Presentation"
+msgstr ""
+
+msgid "Prevent movement"
+msgstr ""
+
+msgid "Prevent removal"
 msgstr ""
 
 msgid "Preview"
@@ -2993,6 +3851,12 @@ msgid "Primary language"
 msgstr ""
 
 msgid "Primary language uses the Site root address."
+msgstr ""
+
+msgid "Primary navigation"
+msgstr ""
+
+msgid "Primary sidebar"
 msgstr ""
 
 msgid "Primary-language content is shown as a starting point. Saving creates the linked {locale} translation; leaving without saving creates nothing."
@@ -3049,10 +3913,16 @@ msgstr ""
 msgid "Public"
 msgstr ""
 
+msgid "Public footer"
+msgstr ""
+
 msgid "Publication date"
 msgstr ""
 
 msgid "Publish"
+msgstr ""
+
+msgid "Publish Fields"
 msgstr ""
 
 msgid "Publish a Page before choosing Site pages."
@@ -3061,7 +3931,19 @@ msgstr ""
 msgid "Publish a Page before choosing a static homepage."
 msgstr ""
 
+msgid "Publish a post field before adding a condition."
+msgstr ""
+
 msgid "Publish form"
+msgstr ""
+
+msgid "Publish pattern"
+msgstr ""
+
+msgid "Publish this pattern revision? All synchronized uses will update."
+msgstr ""
+
+msgid "Publish this synchronized pattern before previewing it."
 msgstr ""
 
 msgid "Publish {name}?"
@@ -3106,6 +3988,9 @@ msgstr ""
 msgid "Read only"
 msgstr ""
 
+msgid "Read-only"
+msgstr ""
+
 msgid "Read-only value"
 msgstr ""
 
@@ -3116,6 +4001,9 @@ msgid "Recent fields"
 msgstr ""
 
 msgid "Recipients"
+msgstr ""
+
+msgid "Reconnect before applying this resource."
 msgstr ""
 
 msgid "Reconnect with people, follow association updates, and take part in the life of {site}."
@@ -3178,13 +4066,31 @@ msgstr ""
 msgid "Release channel"
 msgstr ""
 
+msgid "Release to move this block."
+msgstr ""
+
 msgid "Reload"
+msgstr ""
+
+msgid "Reload fields"
 msgstr ""
 
 msgid "Reload latest"
 msgstr ""
 
+msgid "Reload notes"
+msgstr ""
+
+msgid "Reload patterns"
+msgstr ""
+
+msgid "Reload saved page"
+msgstr ""
+
 msgid "Reload server version"
+msgstr ""
+
+msgid "Reloading…"
 msgstr ""
 
 msgid "Remove"
@@ -3232,6 +4138,12 @@ msgstr ""
 msgid "Remove file"
 msgstr ""
 
+msgid "Remove group"
+msgstr ""
+
+msgid "Remove invalid conditions"
+msgstr ""
+
 msgid "Remove link"
 msgstr ""
 
@@ -3239,6 +4151,9 @@ msgid "Remove notification"
 msgstr ""
 
 msgid "Remove rule"
+msgstr ""
+
+msgid "Remove selected blocks"
 msgstr ""
 
 msgid "Remove this saved override?"
@@ -3250,7 +4165,16 @@ msgstr ""
 msgid "Removing file…"
 msgstr ""
 
+msgid "Rename"
+msgstr ""
+
+msgid "Rename block"
+msgstr ""
+
 msgid "Renews {date}"
+msgstr ""
+
+msgid "Reopen thread"
 msgstr ""
 
 msgid "Repeat this container"
@@ -3266,6 +4190,9 @@ msgid "Replay"
 msgstr ""
 
 msgid "Reply"
+msgstr ""
+
+msgid "Reply text"
 msgstr ""
 
 msgid "Request timeout (milliseconds)"
@@ -3286,7 +4213,13 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
+msgid "Reset Theme layout"
+msgstr ""
+
 msgid "Reset preview"
+msgstr ""
+
+msgid "Reset styles"
 msgstr ""
 
 msgid "Reset this setting? Its saved translations will also be removed."
@@ -3301,7 +4234,16 @@ msgstr ""
 msgid "Resolve these field issues before publishing."
 msgstr ""
 
+msgid "Resolve thread"
+msgstr ""
+
+msgid "Resolved"
+msgstr ""
+
 msgid "Resource"
+msgstr ""
+
+msgid "Resource settings"
 msgstr ""
 
 msgid "Respondent preview"
@@ -3358,6 +4300,9 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
+msgid "Retry autosave"
+msgstr ""
+
 msgid "Retry continues a failed task. Replay creates a new task from the original input."
 msgstr ""
 
@@ -3371,6 +4316,12 @@ msgid "Retry original request"
 msgstr ""
 
 msgid "Retry the same response"
+msgstr ""
+
+msgid "Return to the previous Post Type to keep editing, or discard its changes to load these fields."
+msgstr ""
+
+msgid "Return to the previous Post to keep editing, or discard its changes to load these fields."
 msgstr ""
 
 msgid "Return to website"
@@ -3412,7 +4363,16 @@ msgstr ""
 msgid "Revisions"
 msgstr ""
 
+msgid "Revisions unavailable"
+msgstr ""
+
 msgid "Rich text"
+msgstr ""
+
+msgid "Rich text exceeds the supported size. Shorten it before saving."
+msgstr ""
+
+msgid "Right"
 msgstr ""
 
 msgid "Role"
@@ -3466,16 +4426,22 @@ msgstr ""
 msgid "Save Draft"
 msgstr ""
 
-msgid "Save Subscription"
+msgid "Save Fields"
 msgstr ""
 
-msgid "Save a Site-local draft first so every block has a revision-safe content owner."
+msgid "Save Subscription"
 msgstr ""
 
 msgid "Save and Continue"
 msgstr ""
 
 msgid "Save and continue"
+msgstr ""
+
+msgid "Save as a new note"
+msgstr ""
+
+msgid "Save as pattern"
 msgstr ""
 
 msgid "Save as reusable template"
@@ -3499,6 +4465,12 @@ msgstr ""
 msgid "Save form"
 msgstr ""
 
+msgid "Save note"
+msgstr ""
+
+msgid "Save pattern draft"
+msgstr ""
+
 msgid "Save profile"
 msgstr ""
 
@@ -3508,10 +4480,16 @@ msgstr ""
 msgid "Save template"
 msgstr ""
 
+msgid "Save this Post Type before adding custom field sections."
+msgstr ""
+
 msgid "Save this content as a draft before adding featured media."
 msgstr ""
 
 msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
+msgstr ""
+
+msgid "Saved"
 msgstr ""
 
 msgid "Saved answers"
@@ -3520,10 +4498,19 @@ msgstr ""
 msgid "Saved for this Site"
 msgstr ""
 
+msgid "Saved patterns"
+msgstr ""
+
 msgid "Saved responses appear here while members continue a form."
 msgstr ""
 
+msgid "Saved title"
+msgstr ""
+
 msgid "Saved translation"
+msgstr ""
+
+msgid "Saved version"
 msgstr ""
 
 msgid "Saving answers…"
@@ -3559,6 +4546,9 @@ msgstr ""
 msgid "Search Networks"
 msgstr ""
 
+msgid "Search Pages"
+msgstr ""
+
 msgid "Search Plugins"
 msgstr ""
 
@@ -3566,6 +4556,15 @@ msgid "Search Themes"
 msgstr ""
 
 msgid "Search administration"
+msgstr ""
+
+msgid "Search blocks and patterns"
+msgstr ""
+
+msgid "Search commands"
+msgstr ""
+
+msgid "Search editor actions or insert a block."
 msgstr ""
 
 msgid "Search fields"
@@ -3587,6 +4586,9 @@ msgid "Search members"
 msgstr ""
 
 msgid "Search options"
+msgstr ""
+
+msgid "Search published Posts"
 msgstr ""
 
 msgid "Search published content"
@@ -3616,6 +4618,9 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
+msgid "Select a block to see its actions."
+msgstr ""
+
 msgid "Select a merge tag"
 msgstr ""
 
@@ -3643,10 +4648,16 @@ msgstr ""
 msgid "Select an option"
 msgstr ""
 
+msgid "Select and copy the block JSON."
+msgstr ""
+
 msgid "Select block type"
 msgstr ""
 
 msgid "Select code block language"
+msgstr ""
+
+msgid "Select data"
 msgstr ""
 
 msgid "Select options"
@@ -3656,6 +4667,15 @@ msgid "Select or paste an URL"
 msgstr ""
 
 msgid "Select or upload one"
+msgstr ""
+
+msgid "Select parent"
+msgstr ""
+
+msgid "Select previous or next block"
+msgstr ""
+
+msgid "Select sibling blocks"
 msgstr ""
 
 msgid "Selected"
@@ -3703,6 +4723,9 @@ msgstr ""
 msgid "Setting"
 msgstr ""
 
+msgid "Setting open: {section}"
+msgstr ""
+
 msgid "Setting saved."
 msgstr ""
 
@@ -3730,10 +4753,16 @@ msgstr ""
 msgid "Settings saved."
 msgstr ""
 
+msgid "Settings sections"
+msgstr ""
+
 msgid "Settings unavailable"
 msgstr ""
 
 msgid "Share to Sites in"
+msgstr ""
+
+msgid "Shared dashboard address"
 msgstr ""
 
 msgid "Show a selected Page"
@@ -3748,7 +4777,16 @@ msgstr ""
 msgid "Show message"
 msgstr ""
 
+msgid "Show on all devices"
+msgstr ""
+
+msgid "Show or hide this block when post fields match. Conditions are evaluated on the server for public pages."
+msgstr ""
+
 msgid "Show page"
+msgstr ""
+
+msgid "Show toolbar labels"
 msgstr ""
 
 msgid "Shown after a response is accepted."
@@ -3892,6 +4930,9 @@ msgstr ""
 msgid "Small"
 msgstr ""
 
+msgid "Some blocks are unavailable. Their content is preserved."
+msgstr ""
+
 msgid "Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving."
 msgstr ""
 
@@ -3919,7 +4960,13 @@ msgstr ""
 msgid "Spam"
 msgstr ""
 
+msgid "Spotlight mode"
+msgstr ""
+
 msgid "Stable"
+msgstr ""
+
+msgid "Stacked"
 msgstr ""
 
 msgid "Standard"
@@ -3962,6 +5009,18 @@ msgid "Stop this worker after its current task batch finishes?"
 msgstr ""
 
 msgid "Stopping…"
+msgstr ""
+
+msgid "Strikethrough"
+msgstr ""
+
+msgid "Style JSON"
+msgstr ""
+
+msgid "Styles"
+msgstr ""
+
+msgid "Styles copied."
 msgstr ""
 
 msgid "Subject"
@@ -4015,6 +5074,21 @@ msgstr ""
 msgid "Switch form. Current form: {name}"
 msgstr ""
 
+msgid "Switch to {label} viewport"
+msgstr ""
+
+msgid "Switch viewport"
+msgstr ""
+
+msgid "Synchronized"
+msgstr ""
+
+msgid "Synchronized pattern"
+msgstr ""
+
+msgid "Synchronized patterns from another Site cannot be saved here. Replace them with local patterns or independent blocks."
+msgstr ""
+
 msgid "System"
 msgstr ""
 
@@ -4031,6 +5105,9 @@ msgid "Tables"
 msgstr ""
 
 msgid "Tables and indexes"
+msgstr ""
+
+msgid "Tablet"
 msgstr ""
 
 msgid "Tablet preview"
@@ -4052,6 +5129,9 @@ msgid "Tags"
 msgstr ""
 
 msgid "Tags could not be loaded."
+msgstr ""
+
+msgid "Take the next step"
 msgstr ""
 
 msgid "Target field"
@@ -4105,6 +5185,9 @@ msgstr ""
 msgid "That change could not be saved. Try again."
 msgstr ""
 
+msgid "That position is unavailable."
+msgstr ""
+
 msgid "The Network settings changed in another session. Load the latest settings before saving again."
 msgstr ""
 
@@ -4118,6 +5201,9 @@ msgid "The Posts Page shows the Site blog. It must be different from the Home Pa
 msgstr ""
 
 msgid "The Site Icon becomes this Site's favicon. A Network's icon is derived from its root Site Icon. Choose a square image from this Site's Media Library."
+msgstr ""
+
+msgid "The Site changed. Reload saved settings before publishing again."
 msgstr ""
 
 msgid "The Site identity could not be saved. Check the values and try again."
@@ -4136,6 +5222,18 @@ msgid "The answers were redacted and are no longer available."
 msgstr ""
 
 msgid "The block change is invalid."
+msgstr ""
+
+msgid "The blocks changed. Close this dialog and choose a placement again."
+msgstr ""
+
+msgid "The blocks changed. Close this dialog and reopen their settings."
+msgstr ""
+
+msgid "The blocks or selection changed. Nothing was removed."
+msgstr ""
+
+msgid "The clipboard write is still pending. Nothing was removed."
 msgstr ""
 
 msgid "The comment changed or the action could not be completed. Refresh the list and try again."
@@ -4186,7 +5284,13 @@ msgstr ""
 msgid "The inherited layout identity remains unchanged."
 msgstr ""
 
+msgid "The latest version could not be loaded. Your changes are kept here."
+msgstr ""
+
 msgid "The name is how it appears on your Site."
+msgstr ""
+
+msgid "The note could not be confirmed. Your text is retained. Retry the same operation."
 msgstr ""
 
 msgid "The operation may have completed. Review its result before discarding this recovery command. Discard it?"
@@ -4198,10 +5302,22 @@ msgstr ""
 msgid "The original operation completed."
 msgstr ""
 
+msgid "The page changed while code was open. Cancel and reopen Code editor."
+msgstr ""
+
+msgid "The page changed while this resource was open. Reopen the picker and try again."
+msgstr ""
+
 msgid "The page you are looking for does not exist or may have moved."
 msgstr ""
 
 msgid "The partial entry could not be deleted. Retry to check its current state."
+msgstr ""
+
+msgid "The pattern could not be inserted. Reload it and try again."
+msgstr ""
+
+msgid "The pattern operation could not be confirmed. Your draft is retained. Retry the same operation."
 msgstr ""
 
 msgid "The primary language uses addresses without a language prefix."
@@ -4225,6 +5341,9 @@ msgstr ""
 msgid "The recovery command has expired."
 msgstr ""
 
+msgid "The replacement target is not empty."
+msgstr ""
+
 msgid "The request could not be completed."
 msgstr ""
 
@@ -4240,7 +5359,28 @@ msgstr ""
 msgid "The result could not be confirmed. Reload before saving again."
 msgstr ""
 
+msgid "The rich editor could not be loaded. Your content is preserved. Reload this page to retry."
+msgstr ""
+
 msgid "The same fields are shown in a print-ready layout. Choose “Save as PDF” in the print dialog."
+msgstr ""
+
+msgid "The save could not be confirmed."
+msgstr ""
+
+msgid "The save could not be confirmed. Check the latest version or retry the same changes."
+msgstr ""
+
+msgid "The save result is unavailable. Reload fields before saving again."
+msgstr ""
+
+msgid "The save result is uncertain. Check the saved version before saving again."
+msgstr ""
+
+msgid "The save result is unknown. Check saved settings before retrying."
+msgstr ""
+
+msgid "The saved page will replace your local document and block changes."
 msgstr ""
 
 msgid "The slug is the URL-friendly version of the name."
@@ -4253,6 +5393,12 @@ msgid "The template could not be saved. Try again."
 msgstr ""
 
 msgid "Theme"
+msgstr ""
+
+msgid "Theme controls unavailable"
+msgstr ""
+
+msgid "Theme layout"
 msgstr ""
 
 msgid "Theme status"
@@ -4273,16 +5419,40 @@ msgstr ""
 msgid "These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported."
 msgstr ""
 
+msgid "These fields changed elsewhere. Reload and compare before publishing."
+msgstr ""
+
 msgid "These fields changed elsewhere. Reload and compare before saving."
+msgstr ""
+
+msgid "These layout choices belong to another Theme release. Reset them to edit the active Theme."
 msgstr ""
 
 msgid "These rules use the same Profile field condition contract as schema-driven forms."
 msgstr ""
 
+msgid "These settings apply to the selected blocks and are saved with the Page."
+msgstr ""
+
 msgid "These settings changed after you opened them. Reload the page before saving again."
 msgstr ""
 
+msgid "These values or their fields changed. Reload and try again."
+msgstr ""
+
+msgid "This Form field cannot be inserted at that location."
+msgstr ""
+
+msgid "This Input uses the field rendered by its Form."
+msgstr ""
+
+msgid "This Theme supplies its default part. Compose its areas below."
+msgstr ""
+
 msgid "This address is used for Site administration notices."
+msgstr ""
+
+msgid "This block has no editable settings."
 msgstr ""
 
 msgid "This block is unavailable. Its content is preserved."
@@ -4339,13 +5509,31 @@ msgstr ""
 msgid "This member is no longer active in this Network."
 msgstr ""
 
+msgid "This note changed. Reload notes before trying again."
+msgstr ""
+
+msgid "This note or thread is no longer available. Your text is kept."
+msgstr ""
+
 msgid "This older response has no saved confirmation. Check your entries before starting another response."
 msgstr ""
 
 msgid "This page cannot be edited here."
 msgstr ""
 
+msgid "This page changed elsewhere. Your local changes are kept here."
+msgstr ""
+
 msgid "This page has no blocks yet."
+msgstr ""
+
+msgid "This pattern changed. Reload the library before inserting or editing it."
+msgstr ""
+
+msgid "This pattern changed. Your draft is retained. Reload the library and compare before saving."
+msgstr ""
+
+msgid "This pattern draft belongs to another Page or language"
 msgstr ""
 
 msgid "This permanently removes the Site and its configuration. This cannot be undone."
@@ -4367,6 +5555,9 @@ msgid "This removes the saved answers and resume link. The member can start a ne
 msgstr ""
 
 msgid "This removes the selected content and cannot be undone."
+msgstr ""
+
+msgid "This resource cannot be inserted at that location."
 msgstr ""
 
 msgid "This response has no answers."
@@ -4408,6 +5599,21 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
+msgid "Toggle filters"
+msgstr ""
+
+msgid "Toggle left sidebar"
+msgstr ""
+
+msgid "Toggle menu bar"
+msgstr ""
+
+msgid "Toggle right sidebar"
+msgstr ""
+
+msgid "Toggle viewport menu"
+msgstr ""
+
 msgid "Too many recent copies. Retry this request later."
 msgstr ""
 
@@ -4417,7 +5623,19 @@ msgstr ""
 msgid "Top level"
 msgstr ""
 
+msgid "Top toolbar"
+msgstr ""
+
+msgid "Top-level blocks"
+msgstr ""
+
 msgid "Total response limit"
+msgstr ""
+
+msgid "Transform"
+msgstr ""
+
+msgid "Transform block"
 msgstr ""
 
 msgid "Translate"
@@ -4483,6 +5701,12 @@ msgstr ""
 msgid "Unavailable Widget"
 msgstr ""
 
+msgid "Unavailable area"
+msgstr ""
+
+msgid "Unavailable template part"
+msgstr ""
+
 msgid "Underline"
 msgstr ""
 
@@ -4495,13 +5719,22 @@ msgstr ""
 msgid "Unfinished operations"
 msgstr ""
 
+msgid "Ungroup"
+msgstr ""
+
 msgid "Unknown author"
+msgstr ""
+
+msgid "Unpublished changes"
 msgstr ""
 
 msgid "Unread notification."
 msgstr ""
 
 msgid "Unsaved changes"
+msgstr ""
+
+msgid "Unsaved note belongs to another block"
 msgstr ""
 
 msgid "Untitled"
@@ -4588,10 +5821,16 @@ msgstr ""
 msgid "Usage"
 msgstr ""
 
+msgid "Use a name of up to {count} characters without control characters."
+msgstr ""
+
 msgid "Use an active browser language for public content and UI when available; otherwise use the Site default."
 msgstr ""
 
 msgid "Use an identity already approved by the provider."
+msgstr ""
+
+msgid "Use arrow keys to choose a position. Press Enter or Space to move, or Escape to cancel."
 msgstr ""
 
 msgid "Use as Site Icon"
@@ -4615,7 +5854,13 @@ msgstr ""
 msgid "Use as the default role for signed-in users"
 msgstr ""
 
+msgid "Use block JSON from this editor. Pasted HTML and scripts are not accepted."
+msgstr ""
+
 msgid "Use default"
+msgstr ""
+
+msgid "Use default responsive layout"
 msgstr ""
 
 msgid "Use inherited"
@@ -4628,6 +5873,9 @@ msgid "Use the exact HTTPS send endpoint without credentials or query parameters
 msgstr ""
 
 msgid "Use the full canonical address, including an optional port and path prefix."
+msgstr ""
+
+msgid "Use the shared dashboard workspace for coordinated administration."
 msgstr ""
 
 msgid "Use tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
@@ -4660,6 +5908,9 @@ msgstr ""
 msgid "Uses the content ID."
 msgstr ""
 
+msgid "Utility navigation"
+msgstr ""
+
 msgid "Value"
 msgstr ""
 
@@ -4682,6 +5933,9 @@ msgid "Videos"
 msgstr ""
 
 msgid "View"
+msgstr ""
+
+msgid "View Page"
 msgstr ""
 
 msgid "View Plugins"
@@ -4714,6 +5968,9 @@ msgstr ""
 msgid "Visible"
 msgstr ""
 
+msgid "Visual editor"
+msgstr ""
+
 msgid "We could not confirm your response. Check again before starting another response."
 msgstr ""
 
@@ -4735,16 +5992,28 @@ msgstr ""
 msgid "Week starts on"
 msgstr ""
 
+msgid "Welcome"
+msgstr ""
+
 msgid "Who can take this membership?"
 msgstr ""
 
+msgid "Widget area"
+msgstr ""
+
 msgid "Widgets"
+msgstr ""
+
+msgid "Words"
 msgstr ""
 
 msgid "Worker status"
 msgstr ""
 
 msgid "Workspace"
+msgstr ""
+
+msgid "Workspace connection"
 msgstr ""
 
 msgid "Write a reply"
@@ -4766,6 +6035,9 @@ msgid "You appear to be offline"
 msgstr ""
 
 msgid "You are customising"
+msgstr ""
+
+msgid "You are offline. Your changes are kept here. Reconnect and save again."
 msgstr ""
 
 msgid "Your Site administration access changed before these settings could be saved."
@@ -4792,10 +6064,16 @@ msgstr ""
 msgid "Your account cannot view this profile."
 msgstr ""
 
+msgid "Your answer"
+msgstr ""
+
 msgid "Your answers are saved until {expires}. Keep this link and sign in with the same account to continue."
 msgstr ""
 
 msgid "Your answers could not be saved. They are still here; try again. If another tab changed this saved response, reload it or start a new saved response."
+msgstr ""
+
+msgid "Your changes"
 msgstr ""
 
 msgid "Your comment is awaiting moderation."
@@ -4814,6 +6092,9 @@ msgid "Your file could not be confirmed. Retry with the same file, or remove it 
 msgstr ""
 
 msgid "Your profile could not be saved. Try again."
+msgstr ""
+
+msgid "Your question"
 msgstr ""
 
 msgid "Your response was not submitted. Your answers are still here, so you can try again."
@@ -4835,6 +6116,12 @@ msgid "Your sign-in expired. Sign in again to resume your saved answers."
 msgstr ""
 
 msgid "You’re all caught up."
+msgstr ""
+
+msgid "Zoom viewport in"
+msgstr ""
+
+msgid "Zoom viewport out"
 msgstr ""
 
 msgid "and its stored bytes will be removed. This cannot be undone."
@@ -4891,7 +6178,16 @@ msgstr ""
 msgid "items"
 msgstr ""
 
+msgid "loading"
+msgstr ""
+
+msgid "maximize"
+msgstr ""
+
 msgid "media"
+msgstr ""
+
+msgid "minimize"
 msgstr ""
 
 msgid "no"
@@ -4928,6 +6224,9 @@ msgid "poll"
 msgstr ""
 
 msgid "primary language fallback"
+msgstr ""
+
+msgid "redo"
 msgstr ""
 
 msgid "replies"
@@ -4981,6 +6280,9 @@ msgstr ""
 msgid "unconfigured"
 msgstr ""
 
+msgid "undo"
+msgstr ""
+
 msgid "video"
 msgstr ""
 
@@ -4991,6 +6293,15 @@ msgid "will be removed and cannot be restored."
 msgstr ""
 
 msgid "{count} active"
+msgstr ""
+
+msgid "{count} blocks"
+msgstr ""
+
+msgid "{count} blocks selected"
+msgstr ""
+
+msgid "{count} blocks use unavailable fields. Review their display conditions."
 msgstr ""
 
 msgid "{count} comments permanently deleted."
@@ -5005,10 +6316,22 @@ msgstr ""
 msgid "{count} locations"
 msgstr ""
 
+msgid "{count} min"
+msgstr ""
+
 msgid "{count} of {maximum} alternate addresses used."
 msgstr ""
 
 msgid "{count} per page"
+msgstr ""
+
+msgid "{count} replies"
+msgstr ""
+
+msgid "{count} result"
+msgstr ""
+
+msgid "{count} results"
 msgstr ""
 
 msgid "{count} roles"
@@ -5039,6 +6362,9 @@ msgid "{label} pages"
 msgstr ""
 
 msgid "{label} view"
+msgstr ""
+
+msgid "{label}: {group}, position {position} of {count}."
 msgstr ""
 
 msgid "{name} responses"
@@ -5074,6 +6400,9 @@ msgstr ""
 msgid "{title} — Plugin status could not be loaded"
 msgstr ""
 
+msgid "{type} Fields"
+msgstr ""
+
 msgid "{type}, descriptions, dependencies, and activation state for {scope}"
 msgstr ""
 
@@ -5081,5 +6410,8 @@ msgid "{used} of {maximum}"
 msgstr ""
 
 msgid "{visible}/{total} loaded"
+msgstr ""
+
+msgid "{zoom}% (Auto)"
 msgstr ""
 

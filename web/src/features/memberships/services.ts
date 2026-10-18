@@ -27,15 +27,16 @@ import type {
 } from './types';
 
 export const networkSubscriptionAdminService: NetworkSubscriptionAdminService = {
-  async list(request) {
+  async list(request, signal) {
     const response = await apiRequest<NetworkSubscriptionPage>(
       `/api/v1/admin/platform/network-subscriptions?${listParameters(request)}`,
+      { signal },
     );
     return { items: response.items.map(networkSubscription), total: response.page.total };
   },
 
-  async listPlans() {
-    const plans = await apiRequest<NetworkPlan[]>('/api/v1/admin/platform/network-plans');
+  async listPlans(signal) {
+    const plans = await apiRequest<NetworkPlan[]>('/api/v1/admin/platform/network-plans', { signal });
     return plans.map((plan) => ({ id: plan.id, key: plan.plan_key, name: plan.name, summary: plan.description }));
   },
 
@@ -75,9 +76,10 @@ export const networkSubscriptionAdminService: NetworkSubscriptionAdminService = 
 };
 
 export const userMembershipAdminService: UserMembershipAdminService = {
-  async listPlans(request) {
+  async listPlans(request, signal) {
     const response = await apiRequest<UserMembershipPlanPage>(
       `/api/v1/admin/network/user-membership-plans?${listParameters(request)}`,
+      { signal },
     );
     return { items: response.items.map(userMembershipPlan), total: response.page.total };
   },
@@ -104,8 +106,8 @@ export const userMembershipAdminService: UserMembershipAdminService = {
     );
   },
 
-  async getPlanOptions() {
-    const options = await membershipPlanOptions();
+  async getPlanOptions(signal) {
+    const options = await membershipPlanOptions(signal);
     return {
       roles: options.roles.map((role) => ({ key: role.role_key, name: role.name })),
       fields: options.eligibility_fields.map((field) => ({
@@ -119,15 +121,16 @@ export const userMembershipAdminService: UserMembershipAdminService = {
     };
   },
 
-  async searchUsers(search) {
+  async searchUsers(search, signal) {
     const parameters = new URLSearchParams({ scope_type: 'network', search, limit: '10', offset: '0' });
-    const response = await apiRequest<NetworkAdminUserPage>(`/api/v1/admin/network/users?${parameters}`);
+    const response = await apiRequest<NetworkAdminUserPage>(`/api/v1/admin/network/users?${parameters}`, { signal });
     return response.items.map((user) => ({ id: user.id, name: user.display_name, email: user.email }));
   },
 
-  async listMemberships(request) {
+  async listMemberships(request, signal) {
     const response = await apiRequest<UserMembershipPage>(
       `/api/v1/admin/network/user-memberships?${listParameters(request)}`,
+      { signal },
     );
     return { items: response.items.map(userMembership), total: response.page.total };
   },
@@ -231,8 +234,8 @@ function userMembership(value: UserMembershipSummary): UserMembership {
   };
 }
 
-function membershipPlanOptions() {
-  return apiRequest<UserMembershipPlanOptions>('/api/v1/admin/network/user-membership-plans/options');
+function membershipPlanOptions(signal?: AbortSignal) {
+  return apiRequest<UserMembershipPlanOptions>('/api/v1/admin/network/user-membership-plans/options', { signal });
 }
 
 function listParameters(request: { search: string; status?: string; limit: number; offset: number }): URLSearchParams {

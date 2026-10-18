@@ -110,6 +110,8 @@ function publishedPost(
   const item: PublishedPost = {
     id: record.id,
     post_type: record.postType,
+    template_key: record.templateKey,
+    comments_enabled: definition.editor_features.includes('comments'),
     source_site_id: record.sourceSiteId,
     locale: record.locale,
     permalink_path: publishedPostPermalink(

@@ -290,7 +290,7 @@ function rowsAfterTransitions(rows: readonly LifecycleRow[], changes: readonly L
       && row.networkId === (change.scope.networkId ?? null)
       && row.siteId === (change.scope.siteId ?? null)));
     if (change.desiredState === 'inherit') return retained;
-    if (exclusiveEnabled && change.desiredState === 'enabled') {
+    if (exclusiveEnabled && change.scope.scopeType === 'site' && change.desiredState === 'enabled') {
       retained = retained.map((row) => row.networkId === (change.scope.networkId ?? null)
         && row.siteId === (change.scope.siteId ?? null)
         && row.status === 'enabled'

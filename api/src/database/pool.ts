@@ -35,6 +35,8 @@ export type TransactionContext = {
   /** Trusted host operation lifetime; these fields are never SQL/identity data. */
   signal?: AbortSignal;
   assertActive?: () => void;
+  /** Trusted owning read snapshot; selected before any scoped SQL executes. */
+  isolation?: 'repeatable-read';
 };
 
 export function databasePool(): Pool {
@@ -75,6 +77,9 @@ export async function withReadOnlyTransaction<T>(
  * able to smuggle malformed or orphaned tenant identifiers into RLS settings.
  */
 export function assertTransactionContext(context: TransactionContext): void {
+  if (context.isolation !== undefined && context.isolation !== 'repeatable-read') {
+    throw new TypeError('Transaction isolation is invalid');
+  }
   for (const [name, value] of [
     ['networkId', context.networkId],
     ['siteId', context.siteId],
@@ -114,7 +119,7 @@ async function runTransaction<T>(
   try {
     assertActive();
     transactionStarted = true;
-    await client.query('BEGIN');
+    await client.query(context.isolation === 'repeatable-read' ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN');
     assertActive();
     if (readOnly) await client.query('SET TRANSACTION READ ONLY');
     assertActive();

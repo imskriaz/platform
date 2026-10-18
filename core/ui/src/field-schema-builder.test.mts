@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { conditionOperators, fieldRenderTypes, fieldSettingPaths, fieldTypes, fieldSubmissionLimits, addFieldPreset, addPage, createFieldSchemaDocument, type FieldDefinition } from '@platform/field';
+import { compareNumericValues, conditionOperators, fieldRenderTypes, fieldSettingPaths, fieldTypes, fieldSubmissionLimits, fieldWidths, fieldWidthAfterDrag, updateField, addFieldPreset, addPage, createFieldSchemaDocument, type FieldDefinition } from '@platform/field';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 
 const source = await readFile(new URL('./field-schema-builder.tsx', import.meta.url), 'utf8');
+
+test('condition and impact parsing preserves exact numeric values', () => {
+  const javascript = ts.transpileModule(source.slice(source.indexOf('function parseImpactValue(')), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const { parseImpactValue, parseConditionValue } = new Function('compareNumericValues', `${javascript}\nreturn { parseImpactValue, parseConditionValue };`)(compareNumericValues);
+  for (const exact of ['9007199254740992', '9223372036854775807', '-9223372036854775808', '1000000000000.000000000001', '9'.repeat(400)]) {
+    assert.equal(parseImpactValue(exact), exact);
+    assert.equal(parseConditionValue('equals', exact), exact);
+    assert.deepEqual(parseConditionValue('in', `10, ${exact}, ,false`), [10, exact, false]);
+  }
+  for (const [text, value] of [['10', 10], ['-10.5', -10.5], ['true', true], ['false', false], ['null', null], ['010', '010'], ['', '']]) {
+    assert.equal(parseImpactValue(text), value);
+  }
+});
 
 test('provides the compact shared builder and modal settings contract', () => {
   for (const label of ['General', 'Display', 'Input', 'Suggestions', 'Conditions']) {
@@ -68,6 +83,7 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /onPointerUp=\{onPointerEnd\}/);
   assert.match(source, /setPointerCapture\(event\.pointerId\)/);
   assert.match(source, /elementFromPoint\(event\.clientX, event\.clientY\)/);
+  assert.match(source, /onPointerCancel=\{onPointerCancel\} onLostPointerCapture=\{onPointerCancel\}/);
   assert.match(source, /data-layout-grid/);
   assert.match(source, /data-field-key=\{field\.key\}/);
   assert.doesNotMatch(source, /Make \$\{field\.general\.label\} (narrower|wider)/);
@@ -107,7 +123,7 @@ test('keeps every audience rule removable and independently labelled', () => {
     assert.ok(source.includes(`aria-label={translate('${message} {number}').replace('{number}', String(ruleNumber))}`));
   }
   assert.match(source, /Remove audience rule/);
-  assert.match(source, /min-h-11[\s\S]*sm:min-h-10/);
+  assert.doesNotMatch(source, /sm:(?:min-h|h|min-w|w)-(?:8|9|10)\b/u);
 });
 
 test('changing an audience type clears incompatible values without mutating sibling rules', async () => {
@@ -165,6 +181,239 @@ test('Core builder accepts controlled schema and translation without web or Form
   assert.doesNotMatch(source, /from ['"]@\/|useAdminTranslations|fetch\(|localStorage|sessionStorage/u);
 });
 
+test('move controls stay keyboard reachable and keep inherited schemas structurally locked', () => {
+  const PreviewGroup = previewGroupHelpers((message) => `translated:${message}`);
+  const page = addPage({ ...createFieldSchemaDocument({ context_key: 'profile', schema_key: 'member' }), revision: 'r'.repeat(43) });
+  const added = addFieldPreset(page.schema, page.groupKey, 'text', 'Authored field');
+  const group = { ...added.schema.groups[0]!, label: 'Authored container' };
+  const props = { group, moveHintId: 'move-hint', onKeyboardMove: () => {}, structuralEditing: true };
+  const html = renderToStaticMarkup(React.createElement(PreviewGroup, props));
+  assert.match(html, /<button[^>]+data-field-drag-handle="field_1"/u);
+  assert.match(html, /aria-label="translated:Move Authored field"/u);
+  assert.match(html, /aria-label="translated:Move Authored container"/u);
+  assert.match(html, /aria-describedby="move-hint"/u);
+  const targets = elementTree(PreviewGroup(props)).filter((node) => node.type === 'button');
+  for (const target of targets) {
+    assert.match(target.props.className, /min-h-11/u);
+    assert.doesNotMatch(target.props.className, /sm:(?:min-h|h)-(?:8|9|10)\b/u);
+  }
+  assert.doesNotMatch(html, /translated:Authored/u);
+  const inherited = renderToStaticMarkup(React.createElement(PreviewGroup, { ...props, structuralEditing: false }));
+  assert.doesNotMatch(inherited, /data-field-drag-handle|data-group-drag-handle|translated:Duplicate/u);
+  assert.match(inherited, /translated:Settings for Authored field/u);
+});
+
+test('field previews open the existing settings contract through a native button without nested inputs', () => {
+  const translate = (message: string) => `translated:${message}`;
+  const PreviewGroup = previewGroupHelpers(translate, previewHelpers(translate).FieldPreviewControl);
+  const page = addPage({ ...createFieldSchemaDocument({ context_key: 'form', schema_key: 'direct-edit' }), revision: 'r'.repeat(43) });
+  const added = addFieldPreset(page.schema, page.groupKey, 'month', 'Authored month', 'month');
+  const group = added.schema.groups[0]!;
+  const before = JSON.stringify(group);
+  const edited: unknown[] = [];
+  const selected: unknown[] = [];
+  const props = { group, isPage: true, moveHintId: 'move-hint', onEdit: (selection: unknown) => edited.push(selection), onSelect: (selection: unknown) => selected.push(selection) };
+
+  for (const structuralEditing of [true, false]) {
+    const tree = PreviewGroup({ ...props, structuralEditing });
+    const nodes = elementTree(tree);
+    const preview = nodes.find((node) => node.type === 'button' && node.props['aria-label'] === 'translated:Settings for Authored month');
+    assert.ok(preview);
+    assert.equal(preview.props.type, 'button');
+    assert.equal(preview.props.tabIndex, undefined, 'A native button keeps its standard keyboard activation.');
+    assert.match(preview.props.className, /min-h-11/u);
+    const html = renderToStaticMarkup(preview);
+    assert.equal((html.match(/<button\b/gu) ?? []).length, 1);
+    assert.doesNotMatch(html, /<(?:input|textarea|select|a)\b/u);
+    assert.match(html, /Authored month/u);
+    assert.match(html, /translated:Month/u);
+    const card = nodes.find((node) => node.props['data-field-key'] === added.fieldKey);
+    assert.ok(card);
+    card.props.onFocusCapture();
+    preview.props.onClick();
+    assert.deepEqual(selected.at(-1), { kind: 'field', key: added.fieldKey });
+    assert.deepEqual(edited.at(-1), { kind: 'field', key: added.fieldKey });
+    if (!structuralEditing) assert.equal(nodes.filter((node) => node.props['data-field-drag-handle'] || /^translated:(?:Duplicate|Delete) /u.test(node.props['aria-label'] ?? '')).length, 0);
+  }
+  assert.equal(edited.length, 2, 'Each activation opens one existing settings draft.');
+  assert.equal(JSON.stringify(group), before, 'Opening settings does not alter the schema.');
+});
+
+test('field actions use one contextual row after the edit target with full touch targets', () => {
+  const Resize = resizeHandleHelpers();
+  const PreviewGroup = previewGroupHelpers((message) => message, undefined, Resize);
+  const page = addPage({ ...createFieldSchemaDocument({ context_key: 'form', schema_key: 'contextual-actions' }), revision: 'r'.repeat(43) });
+  const added = addFieldPreset(page.schema, page.groupKey, 'text', 'Name');
+  const group = added.schema.groups[0]!;
+  const props = { group, isPage: true, structuralEditing: true, moveHintId: 'move-hint' };
+  const idle = elementTree(PreviewGroup(props));
+  const active = elementTree(PreviewGroup({ ...props, selection: { kind: 'field', key: added.fieldKey } }));
+  const actionRow = (nodes: TestElement[]) => nodes.find((node) => node.type === 'div' && elementTree(node.props.children).some((child) => child.props['data-field-drag-handle'] === added.fieldKey) && node.props.className?.includes('justify-end'));
+  const idleRow = actionRow(idle);
+  const activeRow = actionRow(active);
+  assert.ok(idleRow);
+  assert.ok(activeRow);
+  assert.match(idleRow.props.className, /hidden group-hover:flex group-focus-within:flex/u);
+  assert.doesNotMatch(activeRow.props.className, /hidden/u);
+  assert.ok(idle.findIndex((node) => node.props['aria-label'] === 'Settings for Name') < idle.indexOf(idleRow), 'Revealing actions below the preview cannot cover the pointer activation.');
+  const actions = elementTree(activeRow.props.children).filter((node) => node.type === 'button');
+  assert.equal(actions.length, 3);
+  const resize = elementTree(activeRow.props.children).find((node) => node.type === Resize);
+  assert.ok(resize, 'The selected resize slider belongs inside the contextual action row.');
+  const slider = Resize(resize.props);
+  assert.equal(slider.props.role, 'slider');
+  assert.equal(slider.props['aria-orientation'], 'horizontal');
+  assert.equal(slider.props['aria-label'], 'Resize Name');
+  assert.equal((renderToStaticMarkup(activeRow).match(/<button\b/gu) ?? []).length, 4);
+  const actionTree = elementTree(activeRow.props.children);
+  assert.ok(actionTree.findIndex((node) => node.type === Resize) > actionTree.findIndex((node) => node.props['aria-label'] === 'Delete Name'));
+  assert.doesNotMatch(slider.props.className, /absolute|translate-/u);
+  for (const action of [...actions, slider]) {
+    assert.match(action.props.className, /min-h-11 min-w-11/u);
+    assert.doesNotMatch(action.props.className, /min-h-0|min-w-0/u);
+  }
+  assert.equal(elementTree(PreviewGroup({ ...props, structuralEditing: false, selection: { kind: 'field', key: added.fieldKey } })).filter((node) => node.type === Resize).length, 0);
+  assert.doesNotMatch(source, /px-2 pb-2 pt-12/u);
+});
+
+test('keyboard notices remain visible while pointer announcements keep drop geometry stationary', () => {
+  const file = ts.createSourceFile('builder.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let status: ts.JsxElement | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'p'
+      && node.openingElement.attributes.properties.some((attribute) => ts.isJsxAttribute(attribute)
+        && attribute.name.getText(file) === 'role' && attribute.initializer?.getText(file) === '"status"')) status = node;
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  assert.ok(status);
+  assert.ok(ts.isJsxElement(status.parent));
+  assert.equal(status.parent.openingElement.tagName.getText(file), 'section', 'No zero-height or positioned ancestor may overlay the fields.');
+  const javascript = ts.transpileModule(`return (${status.getText(file)});`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
+  }).outputText;
+  const render = new Function('React', 'moveNotice', 'keyboardMove', 'moveTarget', 'draggedFieldKey', 'draggedGroupKey', javascript) as
+    (react: typeof React, notice: string, keyboard?: unknown, target?: unknown, field?: string, group?: string) => TestElement;
+  for (const active of [[{}, undefined, undefined, undefined]] as const) {
+    const notice = render(React, 'Name: Page 1, position 2 of 3.', ...active);
+    assert.equal(notice.props.role, 'status');
+    assert.equal(notice.props['aria-live'], 'polite');
+    assert.equal(notice.props['aria-atomic'], 'true');
+    assert.doesNotMatch(notice.props.className, /sr-only|sticky|absolute|fixed|\bh-0\b/u);
+    assert.match(notice.props.className, /\bp-2\b/u);
+    assert.match(renderToStaticMarkup(notice), /Name: Page 1, position 2 of 3\./u);
+  }
+  for (const active of [[undefined, {}, undefined, undefined], [undefined, undefined, 'field', undefined],
+    [undefined, undefined, undefined, 'group']] as const) {
+    const notice = render(React, 'Name: Page 1, position 2 of 3.', ...active);
+    assert.equal(notice.props.className, 'sr-only', 'A pointer/native drag cannot insert a row and move its own hit targets.');
+    assert.equal(notice.props['aria-live'], 'polite');
+    assert.equal(notice.props.children, 'Name: Page 1, position 2 of 3.', 'Pointer targets remain announced for assistive technology.');
+  }
+  for (const text of ['', 'Moved Name.', 'Move cancelled.', 'Content changed. Start the move again.']) {
+    const notice = render(React, text);
+    assert.equal(notice.props.className, 'sr-only', 'Inactive notices reserve no permanent row.');
+    assert.equal(notice.props.children, text, 'Completed/cancelled moves remain announced.');
+  }
+  assert.equal(render(React, '', {}).props.className, 'sr-only');
+});
+
+test('inline resizing uses the owning grid and preserves pointer completion, cancellation and bounded keyboard changes', () => {
+  const Resize = resizeHandleHelpers();
+  const page = addPage({ ...createFieldSchemaDocument({ context_key: 'form', schema_key: 'inline-resize' }), revision: 'r'.repeat(43) });
+  const added = addFieldPreset(page.schema, page.groupKey, 'text', 'Name');
+  let schema = updateField(added.schema, added.fieldKey, (field) => ({ ...field, general: { ...field.general, width: 6 } }));
+  const width = () => schema.groups[0]!.fields[0]!.general.width;
+  const render = () => Resize({ field: schema.groups[0]!.fields[0]!, onChange: (next: FieldDefinition['general']['width']) => { schema = updateField(schema, added.fieldKey, (field) => ({ ...field, general: { ...field.general, width: next } })); } });
+  const captured = new Set<number>();
+  let captureFails = false;
+  const geometry: string[] = [];
+  const grid = { getBoundingClientRect: () => ({ width: 1200 }) };
+  const card = { closest: (selector: string) => { geometry.push(selector); return grid; }, getBoundingClientRect: () => ({ width: 600 }) };
+  const control = {
+    closest: (selector: string) => { geometry.push(selector); return card; },
+    setPointerCapture: (id: number) => { if (captureFails) throw new Error('Detached pointer'); captured.add(id); },
+    hasPointerCapture: (id: number) => captured.has(id),
+    releasePointerCapture: (id: number) => { captured.delete(id); },
+  };
+  const pointer = (clientX: number, pointerId = 1) => ({ currentTarget: control, clientX, pointerId, button: 0, isPrimary: true, preventDefault() {}, stopPropagation() {} });
+  const key = (value: string) => render().props.onKeyDown({ key: value, currentTarget: control, preventDefault() {} });
+
+  const resize = render();
+  assert.equal(resize.props.role, 'slider');
+  assert.equal(resize.props['aria-orientation'], 'horizontal');
+  assert.equal(resize.props.children.type, 'svg');
+  assert.equal(resize.props.children.props.className, 'h-4 w-4');
+  assert.equal(resize.props.children.props['aria-hidden'], 'true');
+
+  render().props.onPointerDown(pointer(100));
+  render().props.onPointerMove(pointer(400, 2));
+  assert.equal(width(), 6, 'A different pointer cannot resize the field.');
+  render().props.onPointerMove(pointer(300));
+  assert.equal(width(), 8, 'The delta uses the 1200px owning grid, rather than the 600px field or toolbar.');
+  render().props.onPointerUp(pointer(300));
+  render().props.onLostPointerCapture(pointer(300));
+  assert.equal(width(), 8, 'Releasing capture after completion cannot roll back the accepted width.');
+  assert.equal(captured.size, 0);
+  assert.deepEqual(geometry.slice(0, 2), ['[data-field-key]', '[data-layout-grid]']);
+
+  render().props.onPointerDown(pointer(100));
+  render().props.onPointerMove(pointer(1000));
+  assert.equal(width(), 12);
+  render().props.onPointerCancel(pointer(1000));
+  assert.equal(width(), 8);
+  assert.equal(captured.size, 0);
+  render().props.onPointerDown(pointer(100));
+  render().props.onPointerMove(pointer(-1000));
+  assert.equal(width(), 3);
+  key('Escape');
+  assert.equal(width(), 8);
+  assert.equal(captured.size, 0);
+
+  key('Home'); assert.equal(width(), 3);
+  key('ArrowLeft'); assert.equal(width(), 3);
+  key('End'); assert.equal(width(), 12);
+  key('ArrowRight'); assert.equal(width(), 12);
+  key('ArrowDown'); assert.equal(width(), 9);
+  key('ArrowUp'); assert.equal(width(), 12);
+  assert.equal(schema.groups[0]!.fields[0]!.key, added.fieldKey);
+
+  captureFails = true;
+  render().props.onPointerDown(pointer(100));
+  render().props.onPointerMove(pointer(-1000));
+  assert.equal(width(), 12, 'Failed capture cannot leave an active resize session.');
+  captureFails = false;
+  render().props.onPointerDown(pointer(100));
+  render().props.onPointerMove(pointer(-200));
+  assert.equal(width(), 9, 'A failed capture does not block the next explicit resize.');
+  render().props.onLostPointerCapture(pointer(-200));
+  assert.equal(width(), 12);
+});
+
+test('a completed or canceled drag suppresses exactly its synthetic click before direct editing', () => {
+  const file = ts.createSourceFile('builder.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let capture: ts.ArrowFunction | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxAttribute(node) && node.name.getText(file) === 'onClickCapture' && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression && ts.isArrowFunction(node.initializer.expression)) capture = node.initializer.expression;
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  assert.ok(capture);
+  const javascript = ts.transpileModule(`const capture = ${capture.getText(file)};\nreturn capture;`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const pending = { current: true };
+  const captureClick = new Function('suppressDragClick', javascript)(pending);
+  let prevented = 0;
+  let stopped = 0;
+  const event = { preventDefault: () => prevented++, stopPropagation: () => stopped++ };
+  captureClick(event);
+  assert.equal(pending.current, false);
+  assert.equal(prevented, 1);
+  assert.equal(stopped, 1);
+  captureClick(event);
+  assert.equal(prevented, 1);
+  assert.equal(stopped, 1);
+});
+
 test('static builder copy is extracted as translation literals and preserves authored values', () => {
   const file = ts.createSourceFile('FieldSchemaBuilder.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const untranslated: string[] = [];
@@ -206,8 +455,8 @@ test('sentinel translation reaches enum labels and previews without translating 
   assert.doesNotMatch(textHtml, /translated:Authored/u);
   const month = addFieldPreset(page.schema, page.groupKey, 'month', 'Authored month', 'month');
   const monthHtml = renderToStaticMarkup(React.createElement(helpers.FieldPreviewControl, { field: month.schema.groups[0]!.fields[0]! }));
-  assert.match(monthHtml, /type="month"/u);
-  assert.match(monthHtml, /disabled=""/u);
+  assert.match(monthHtml, /translated:Month/u);
+  assert.doesNotMatch(monthHtml, /<(?:input|button|select|textarea)\b/u);
 });
 
 test('month default editor uses the canonical native bounds and preserves month strings', () => {
@@ -241,7 +490,31 @@ function previewHelpers(translate: (message: string) => string): {
   const moduleSource = `${declarations.map((node) => node.getText(file)).join('\n')}\nreturn { staticLabel, FieldPreviewControl };`;
   const javascript = ts.transpileModule(moduleSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
   const icon = () => React.createElement('svg');
-  return new Function('React', 'useFieldTranslation', 'Search', 'ChevronDown', 'FileUp', 'EyeOff', javascript)(React, () => translate, icon, icon, icon, icon);
+  return new Function('React', 'useFieldTranslation', 'Search', 'ChevronDown', 'FileUp', 'EyeOff', 'CalendarDays', javascript)(React, () => translate, icon, icon, icon, icon, icon);
+}
+
+type TestElement = React.ReactElement<Record<string, any>>;
+
+function elementTree(node: React.ReactNode): TestElement[] {
+  return React.Children.toArray(node).flatMap((child) => React.isValidElement<Record<string, any>>(child) ? [child, ...elementTree(child.props.children)] : []);
+}
+
+function previewGroupHelpers(translate: (message: string) => string, FieldPreviewControl: React.ComponentType<any> = () => null, FieldResizeHandle: React.ComponentType<any> = () => null) {
+  const file = ts.createSourceFile('builder.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const declaration = file.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'PreviewGroup');
+  assert.ok(declaration);
+  const javascript = ts.transpileModule(`${declaration.getText(file)}\nreturn PreviewGroup;`, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
+  const icon = () => React.createElement('svg');
+  return new Function('React', 'useFieldTranslation', 'GripVertical', 'Grid2X2', 'Settings2', 'Copy', 'Trash2', 'Plus', 'FieldPreviewControl', 'FieldResizeHandle', javascript)(React, () => translate, icon, icon, icon, icon, icon, icon, FieldPreviewControl, FieldResizeHandle);
+}
+
+function resizeHandleHelpers() {
+  const file = ts.createSourceFile('builder.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const declaration = file.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'FieldResizeHandle');
+  assert.ok(declaration);
+  const javascript = ts.transpileModule(`${declaration.getText(file)}\nreturn FieldResizeHandle;`, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
+  const drag = { current: null };
+  return new Function('React', 'useFieldTranslation', 'useRef', 'fieldWidths', 'fieldWidthAfterDrag', 'MoveHorizontal', javascript)(React, () => (message: string) => message, () => drag, fieldWidths, fieldWidthAfterDrag, 'svg');
 }
 
 type AudienceRule = {

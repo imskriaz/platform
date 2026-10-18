@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { diagnosticConfiguration, requestLifetimeConfiguration } from '@platform/api';
+import { diagnosticConfiguration } from '@platform/api/diagnostics';
+import { requestLifetimeConfiguration } from '@platform/api/request-configuration';
 import { webConfiguration } from './configuration.ts';
 
 test('web host consumes canonical request deadlines and diagnostic bounds', () => {

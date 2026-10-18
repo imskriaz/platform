@@ -44,6 +44,9 @@ test('rejects malformed, repeated, out-of-range, and unknown query parameters', 
     'tag=featured&author=amina',
     'search=news&category=updates',
     'locale=bn_BD',
+    'post_id=', 'post_id=0', 'post_id=01', 'post_id=-1', 'post_id=1.2',
+    'post_id=9223372036854775808', 'post_id=1&post_id=2', 'post_id=1&search=news',
+    'post_id=1&category=updates', 'post_id=1&tag=tag', 'post_id=1&author=amina',
   ]) {
     assert.throws(
       () => readPublicPostListQuery(request(query)),
@@ -51,6 +54,12 @@ test('rejects malformed, repeated, out-of-range, and unknown query parameters', 
       query,
     );
   }
+});
+
+test('exact public ID selection stays bounded and preserves locale and pagination', () => {
+  assert.deepEqual(readPublicPostListQuery(request('post_id=9223372036854775807&limit=1&locale=bn')), {
+    limit: 1, offset: 0, locale: 'bn', post_id: '9223372036854775807',
+  });
 });
 
 function request(query = ''): Request {

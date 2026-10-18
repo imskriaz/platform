@@ -16,27 +16,27 @@ export class SettingsService {
 
   async getNetwork(tenant: SettingsTenant): Promise<NetworkSettings> {
     const result = await this.store.getNetwork(tenant);
-    return this.hooks ? this.hooks.applyFilters('core.settings.network.get', result, tenant) : result;
+    return this.hooks ? this.hooks.applyFilters('core.settings.network.get', result, hookTenant(tenant)) : result;
   }
 
   async updateNetwork(tenant: SettingsTenant, input: UpdateNetworkSettingsInput): Promise<NetworkSettings> {
     const normalized = normalizeNetworkSettings(input);
     const result = await this.store.updateNetwork(tenant, normalized);
-    await this.hooks?.doAction('core.settings.network.updated', tenant, normalized, result);
+    await this.hooks?.doAction('core.settings.network.updated', hookTenant(tenant), normalized, result);
     return result;
   }
 
   async getSite(tenant: SettingsTenant): Promise<SiteSettings> {
     const [stored, activePluginKeys] = await Promise.all([this.store.getSite(tenant), this.activePluginKeys(tenant)]);
     const result = { ...stored, presentation: { ...stored.presentation, active_plugin_keys: [...activePluginKeys] } };
-    return this.hooks ? this.hooks.applyFilters('core.settings.site.get', result, tenant) : result;
+    return this.hooks ? this.hooks.applyFilters('core.settings.site.get', result, hookTenant(tenant)) : result;
   }
 
   async updateSite(tenant: SettingsTenant, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
     const normalized = normalizeSiteSettings(input);
     const stored = await this.store.updateSite(tenant, normalized);
     const result = { ...stored, presentation: { ...stored.presentation, active_plugin_keys: [...await this.activePluginKeys(tenant)] } };
-    await this.hooks?.doAction('core.settings.site.updated', tenant, normalized, result);
+    await this.hooks?.doAction('core.settings.site.updated', hookTenant(tenant), normalized, result);
     return result;
   }
 
@@ -54,12 +54,18 @@ export class SettingsService {
 
   async getPermalinks(tenant: SettingsTenant): Promise<SitePermalinkSettings> {
     const result = await this.store.getPermalinks(tenant);
-    return this.hooks ? this.hooks.applyFilters('core.settings.permalinks.get', result, tenant) : result;
+    return this.hooks ? this.hooks.applyFilters('core.settings.permalinks.get', result, hookTenant(tenant)) : result;
   }
 
   async updatePermalinks(tenant: SettingsTenant, input: UpdateSitePermalinkSettingsInput): Promise<SitePermalinkSettings> {
     const result = await this.store.updatePermalinks(tenant, input);
-    await this.hooks?.doAction('core.settings.permalinks.updated', tenant, input, result);
+    await this.hooks?.doAction('core.settings.permalinks.updated', hookTenant(tenant), input, result);
     return result;
   }
+}
+
+function hookTenant(tenant: SettingsTenant): Omit<SettingsTenant, 'request_context'> {
+  const scope = { ...tenant };
+  delete scope.request_context;
+  return scope;
 }

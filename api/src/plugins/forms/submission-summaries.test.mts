@@ -60,7 +60,7 @@ test('preexisting mixed-owner historical detail retains every answer without att
       : sql.includes('AS submissions') ? [{submission_key:key,submitted_by_user_id:null,submitted_at:time,answer_count:'2',state:'active'}]
       : sql.includes('SELECT lock_form_submission') ? []
       : sql.includes('JOIN fields AS field') ? ['101','102'].map((owner,index)=>({
-        field_key:`legacy_${index}`,occurrence_path:[],value_kind:'text',
+        field_key:`legacy_${index}`,field_label:`Legacy label ${index}`,occurrence_path:[],value_kind:'text',
         value_text:`Answer ${index}`,submitted_by_user_id:owner,submitted_at:time,
       })) : undefined;
     assert.ok(rows,`Unexpected query ${sql}`);
@@ -73,8 +73,8 @@ test('preexisting mixed-owner historical detail retains every answer without att
   assert.deepEqual(detail,{
     submission_key:key,submitted_by_user_id:null,submitted_at:time.toISOString(),answer_count:2,state:'active',
     answers:[
-      {field_key:'legacy_0',occurrence_path:[],value_kind:'text',value:'Answer 0'},
-      {field_key:'legacy_1',occurrence_path:[],value_kind:'text',value:'Answer 1'},
+      {field_key:'legacy_0',field_label:'Legacy label 0',occurrence_path:[],value_kind:'text',value:'Answer 0'},
+      {field_key:'legacy_1',field_label:'Legacy label 1',occurrence_path:[],value_kind:'text',value:'Answer 1'},
     ],
   });
 });

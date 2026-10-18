@@ -89,11 +89,16 @@ export class AdminAssetRepository implements AssetMutationRepository {
     };
   }
 
-  async active(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined> {
+  async active(client: PoolClient, tenant: TenantContext, assetId: string, includePresentationLogo = false): Promise<AssetMetadata | undefined> {
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
       size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
-      FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='active' AND storage_state='ready'`,
-    [assetId, tenant.network_id, tenant.site_id]);
+      FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT
+        AND (site_id=$3::BIGINT OR ($4::BOOLEAN AND mime_type LIKE 'image/%' AND EXISTS (
+          SELECT 1 FROM sites AS primary_site
+          WHERE primary_site.network_id=assets.network_id AND primary_site.id=assets.site_id AND primary_site.is_primary=TRUE
+            AND assets.id::TEXT=effective_site_design_system(primary_site.network_id,primary_site.id)->>'logo_asset_id')))
+        AND status='active' AND storage_state='ready'`,
+    [assetId, tenant.network_id, tenant.site_id, includePresentationLogo]);
     const row = result.rows[0];
     return row ? { ...assetFromRow(row), object_key: row.object_key } : undefined;
   }
@@ -353,7 +358,7 @@ export class AdminAssetReadService {
 
   async content(tenant: TenantContext, assetId: string): Promise<{ asset: AssetMetadata; body: Buffer }> {
     if (!/^[1-9][0-9]*$/u.test(assetId)) throw new AssetNotFoundError('Asset was not found.');
-    const asset = await this.runTransaction(transactionContext(tenant), (client) => this.repository.active(client, tenant, assetId));
+    const asset = await this.runTransaction(transactionContext(tenant), (client) => this.repository.active(client, tenant, assetId, true));
     if (!asset) throw new AssetNotFoundError('Asset was not found.');
     const body = await this.objectStore.open(asset.object_key);
     if (body.byteLength !== asset.size_bytes || createHash('sha256').update(body).digest('hex') !== asset.checksum_sha256) {
@@ -368,7 +373,7 @@ export class AdminAssetReadService {
     range?: { start: number; end: number },
   ): Promise<{ asset: AssetMetadata; stream: NodeJS.ReadableStream; size: number; range?: { start: number; end: number } }> {
     if (!/^[1-9][0-9]*$/u.test(assetId)) throw new AssetNotFoundError('Asset was not found.');
-    const asset = await this.runTransaction(transactionContext(tenant), (client) => this.repository.active(client, tenant, assetId));
+    const asset = await this.runTransaction(transactionContext(tenant), (client) => this.repository.active(client, tenant, assetId, true));
     if (!asset) throw new AssetNotFoundError('Asset was not found.');
     if (range && (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) || range.start < 0 || range.end < range.start || range.end >= asset.size_bytes)) {
       throw new AssetRangeNotSatisfiableError('Asset range is unavailable.');

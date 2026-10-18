@@ -4,6 +4,7 @@ import * as React from 'react';
 import { FieldTranslationContext, useFieldTranslation } from './field-translation';
 
 import {
+  compareNumericValues,
   conditionOperators,
   fieldSettingPaths,
   fieldRenderTypes,
@@ -64,6 +65,7 @@ import {
   LockKeyhole,
   Mail,
   MapPin,
+  MoveHorizontal,
   PenTool,
   Percent,
   Phone,
@@ -79,6 +81,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { fieldMoveTargets, initialFieldMoveTarget, moveSelectionToPosition, nextFieldMoveTarget, type FieldMoveTarget } from './field-builder-move';
 import {
   addFieldPreset,
   addContainer,
@@ -225,6 +228,8 @@ function FieldSchemaBuilderContent({
   favoriteFieldKeys,
   onToggleFavorite,
   capabilities,
+  moveBoundaryRef,
+  referenceFields,
 }: {
   definition: FieldSchemaDefinition;
   onChange: (definition: FieldSchemaDefinition) => void;
@@ -239,6 +244,8 @@ function FieldSchemaBuilderContent({
   onToggleFavorite?: (key: string) => void;
   translate?: (message: string) => string;
   capabilities?: FieldSubmissionOptions['capabilities'];
+  moveBoundaryRef?: React.RefObject<HTMLElement | null>;
+  referenceFields?: readonly FieldDefinition[];
 }) {
   const translate = useFieldTranslation();
   const firstSelection = useMemo(() => definition.groups[0]
@@ -253,24 +260,63 @@ function FieldSchemaBuilderContent({
   const [draggedFieldKey, setDraggedFieldKey] = useState<string>();
   const [draggedGroupKey, setDraggedGroupKey] = useState<string>();
   const [draggedPaletteField, setDraggedPaletteField] = useState<PaletteField>();
+  const [keyboardMove, setKeyboardMove] = useState<{ selection: FieldSelection; baseline: FieldSchemaDefinition; targets: FieldMoveTarget[]; index: number }>();
+  const keyboardMoveRef = useRef(keyboardMove);
+  keyboardMoveRef.current = keyboardMove;
+  const [moveTarget, setMoveTarget] = useState<FieldMoveTarget>();
+  const [moveNotice, setMoveNotice] = useState('');
+  const builderRef = useRef<HTMLElement>(null);
+  const moveHintId = useId();
+  const dragBaseline = useRef<FieldSchemaDefinition | undefined>(undefined);
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
   const latestDefinition = useRef(definition);
   latestDefinition.current = definition;
   const commitDefinition = (next: FieldSchemaDefinition) => { latestDefinition.current = next; onChange(next); };
-  const pointerDrag = useRef<{ selection: FieldSelection; pointerId: number; startX: number; startY: number; moved: boolean } | undefined>(undefined);
+  const pointerDrag = useRef<{ selection: FieldSelection; pointerId: number; element: HTMLElement; startX: number; startY: number; moved: boolean } | undefined>(undefined);
   const suppressDragClick = useRef(false);
   const paletteCloseTimer = useRef<number | undefined>(undefined);
+  const resetMovement = useCallback((notice?: string) => {
+    const pointer = pointerDrag.current;
+    pointerDrag.current = undefined;
+    if (pointer?.moved) suppressDragClick.current = true;
+    if (pointer?.element.hasPointerCapture(pointer.pointerId)) pointer.element.releasePointerCapture(pointer.pointerId);
+    window.clearTimeout(paletteCloseTimer.current);
+    paletteCloseTimer.current = undefined;
+    dragBaseline.current = undefined;
+    keyboardMoveRef.current = undefined;
+    setKeyboardMove(undefined);
+    setMoveTarget(undefined);
+    setDraggedFieldKey(undefined);
+    setDraggedGroupKey(undefined);
+    setDraggedPaletteField(undefined);
+    if (notice) setMoveNotice(notice);
+  }, []);
   useEffect(() => {
-    const clearDrag = () => { window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = undefined; setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(undefined); };
-    const cancel = (event: KeyboardEvent) => { if (event.key === 'Escape') clearDrag(); };
+    const clearDrag = () => resetMovement();
+    const cancel = (event: KeyboardEvent) => { if (event.key === 'Escape' && dragBaseline.current) resetMovement(translate('Move cancelled.')); };
+    const blur = () => { if (dragBaseline.current) resetMovement(translate('Move cancelled.')); };
     document.addEventListener('dragend', clearDrag);
     document.addEventListener('drop', clearDrag);
     document.addEventListener('keydown', cancel);
-    window.addEventListener('blur', clearDrag);
-    return () => { window.clearTimeout(paletteCloseTimer.current); document.removeEventListener('dragend', clearDrag); document.removeEventListener('drop', clearDrag); document.removeEventListener('keydown', cancel); window.removeEventListener('blur', clearDrag); };
+    window.addEventListener('blur', blur);
+    return () => { window.clearTimeout(paletteCloseTimer.current); document.removeEventListener('dragend', clearDrag); document.removeEventListener('drop', clearDrag); document.removeEventListener('keydown', cancel); window.removeEventListener('blur', blur); };
+  }, [resetMovement, translate]);
+  useEffect(() => {
+    if (dragBaseline.current && (dragBaseline.current !== definition || mode !== 'definition')) resetMovement(translate('Content changed. Start the move again.'));
+  }, [definition, mode, resetMovement, translate]);
+  useEffect(() => () => {
+    const pointer = pointerDrag.current;
+    pointerDrag.current = undefined;
+    if (pointer?.element.hasPointerCapture(pointer.pointerId)) pointer.element.releasePointerCapture(pointer.pointerId);
   }, []);
   const [internalActivePageKey, setInternalActivePageKey] = useState<string | undefined>(definition.groups[0]?.key);
   const activePageKey = controlledActivePageKey ?? internalActivePageKey;
+  const previousActivePageKey = useRef(activePageKey);
+  useEffect(() => {
+    const changed = previousActivePageKey.current !== activePageKey;
+    previousActivePageKey.current = activePageKey;
+    if (changed && (keyboardMoveRef.current || pointerDrag.current)) resetMovement(translate('Move cancelled.'));
+  }, [activePageKey, resetMovement, translate]);
   const setActivePageKey = useCallback((pageKey: string | undefined) => {
     setInternalActivePageKey(pageKey);
     if (pageKey) onActivePageChange?.(pageKey);
@@ -281,7 +327,7 @@ function FieldSchemaBuilderContent({
   const selectionRemovable = Boolean(selection && !(selection.kind === 'group'
     && definition.groups.length === 1
     && definition.groups[0]?.key === selection.key));
-  const allFields = useMemo(() => flattenFields(definition.groups), [definition.groups]);
+  const allFields = useMemo(() => referenceFields ?? flattenFields(definition.groups), [definition.groups, referenceFields]);
 
   useEffect(() => {
     if (selection?.kind === 'group' && !findGroup(latestDefinition.current, selection.key)) setSelection(firstSelection);
@@ -340,6 +386,7 @@ function FieldSchemaBuilderContent({
   };
 
   const createBasicElementAt = (field: PaletteField, groupKey: string, index: number) => {
+    if (dragBaseline.current && dragBaseline.current !== latestDefinition.current) { resetMovement(translate('Content changed. Start the move again.')); return; }
     const result = addFieldPreset(latestDefinition.current, groupKey, field.type, field.label, field.preset);
     const schema = moveFieldToGroup(result.schema, result.fieldKey, groupKey, index);
     commitDefinition(schema);
@@ -426,17 +473,90 @@ function FieldSchemaBuilderContent({
 
   const moveDraggedGroup = (groupKey: string, targetParentKey: string | null, targetIndex: number) => {
     if (mode !== 'definition' || groupKey === targetParentKey) return;
-    const next = moveGroupToParent(latestDefinition.current, groupKey, targetParentKey, targetIndex);
-    if (next === definition) return;
+    const schema = latestDefinition.current;
+    if (dragBaseline.current && dragBaseline.current !== schema) { resetMovement(translate('Content changed. Start the move again.')); return; }
+    const next = moveGroupToParent(schema, groupKey, targetParentKey, targetIndex);
+    if (next === schema) return;
     commitDefinition(next);
     setSelection({ kind: 'group', key: groupKey });
     if (targetParentKey && definition.groups.some((group) => group.key === targetParentKey)) setActivePageKey(targetParentKey);
     setDraggedGroupKey(undefined);
   };
 
+  const selectionLabel = (item: FieldSelection) => item.kind === 'field'
+    ? findField(latestDefinition.current, item.key)?.general.label ?? item.key
+    : findGroup(latestDefinition.current, item.key)?.label ?? item.key;
+  const describeTarget = (item: FieldSelection, target: FieldMoveTarget) => {
+    const parts: Record<string, string> = {
+      '{label}': selectionLabel(item),
+      '{group}': target.parentKey ? findGroup(latestDefinition.current, target.parentKey)?.label || translate('Untitled container') : translate('Pages'),
+      '{position}': String(target.position), '{count}': String(target.count),
+    };
+    return translate('{label}: {group}, position {position} of {count}.').replace(/\{(?:label|group|position|count)\}/gu, (token) => parts[token]);
+  };
+  const beginNativeMove = (item: FieldSelection) => {
+    resetMovement();
+    dragBaseline.current = latestDefinition.current;
+    setSelection(item);
+    if (item.kind === 'field') setDraggedFieldKey(item.key);
+    else setDraggedGroupKey(item.key);
+    const targets = fieldMoveTargets(latestDefinition.current, item);
+    const target = targets[initialFieldMoveTarget(latestDefinition.current, item, targets)];
+    if (target) setMoveNotice(describeTarget(item, target));
+  };
+  const beginKeyboardMove = (item: FieldSelection, event: React.KeyboardEvent<HTMLElement>) => {
+    if (mode !== 'definition' || keyboardMoveRef.current || ![' ', 'Enter'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    resetMovement();
+    const baseline = latestDefinition.current;
+    const targets = fieldMoveTargets(baseline, item);
+    if (!targets.length) return;
+    const index = initialFieldMoveTarget(baseline, item, targets);
+    const session = { selection: item, baseline, targets, index };
+    keyboardMoveRef.current = session;
+    dragBaseline.current = baseline;
+    setKeyboardMove(session);
+    setSelection(item);
+    setMoveTarget(targets[index]);
+    setMoveNotice(describeTarget(item, targets[index]));
+  };
+  const moveWithKeyboard = (event: React.KeyboardEvent<HTMLElement>) => {
+    const session = keyboardMoveRef.current;
+    if (!session) return;
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'].includes(event.key)) return;
+    if (event.key !== 'Tab') event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) return;
+    if (['Escape', 'Tab'].includes(event.key)) { resetMovement(translate('Move cancelled.')); return; }
+    if (session.baseline !== latestDefinition.current) { resetMovement(translate('Content changed. Start the move again.')); return; }
+    if (event.key === 'Enter' || event.key === ' ') {
+      const target = session.targets[session.index];
+      const next = moveSelectionToPosition(latestDefinition.current, session.selection, target.parentKey, target.index);
+      const label = selectionLabel(session.selection);
+      resetMovement(translate('Moved {label}.').replace('{label}', label));
+      commitDefinition(next);
+      if (target.pageKey) setActivePageKey(target.pageKey);
+      window.requestAnimationFrame(() => {
+        if (latestDefinition.current !== next) return;
+        const attribute = session.selection.kind === 'field' ? 'data-field-drag-handle' : 'data-group-drag-handle';
+        Array.from(builderRef.current?.querySelectorAll<HTMLElement>(`[${attribute}]`) ?? []).find((element) => element.getAttribute(attribute) === session.selection.key)?.focus();
+      });
+      return;
+    }
+    const index = nextFieldMoveTarget(session.index, event.key, session.targets.length);
+    const next = { ...session, index };
+    keyboardMoveRef.current = next;
+    setKeyboardMove(next);
+    setMoveTarget(next.targets[index]);
+    setMoveNotice(describeTarget(next.selection, next.targets[index]));
+  };
+
   const dropOnPage = (groupKey: string, index: number, event: React.DragEvent<HTMLElement>) => {
     if (mode !== 'definition') return;
     const schema = latestDefinition.current;
+    if (dragBaseline.current && dragBaseline.current !== schema) { resetMovement(translate('Content changed. Start the move again.')); return; }
     const page = findGroup(schema, groupKey);
     if (!page || (!draggedFieldKey && !draggedGroupKey && !draggedPaletteField)) return;
     event.preventDefault();
@@ -454,87 +574,105 @@ function FieldSchemaBuilderContent({
 
   const beginPointerDrag = (key: string, event: React.PointerEvent<HTMLElement>, kind: FieldSelection['kind'] = 'field') => {
     const actionButton = (event.target as HTMLElement).closest<HTMLButtonElement>('button[aria-label]');
-    if (mode !== 'definition' || event.pointerType === 'mouse' || event.button !== 0 || !event.isPrimary || pointerDrag.current || actionButton || !(event.target as HTMLElement).closest('[data-field-drag-handle], [data-group-drag-handle]')) return;
-    pointerDrag.current = { selection: { kind, key }, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (mode !== 'definition' || event.pointerType === 'mouse' || event.button !== 0 || !event.isPrimary || pointerDrag.current || actionButton && !actionButton.matches('[data-field-drag-handle], [data-group-drag-handle]') || !(event.target as HTMLElement).closest('[data-field-drag-handle], [data-group-drag-handle]')) return;
+    dragBaseline.current = latestDefinition.current;
+    pointerDrag.current = { selection: { kind, key }, pointerId: event.pointerId, element: event.currentTarget, startX: event.clientX, startY: event.clientY, moved: false };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { resetMovement(translate('Move cancelled.')); }
+  };
+
+  const pointerTargetAt = (item: FieldSelection, event: React.PointerEvent<HTMLElement>): FieldMoveTarget | undefined => {
+    const schema = latestDefinition.current;
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    if (!target || !(moveBoundaryRef?.current ?? builderRef.current)?.contains(target)) return undefined;
+    const pageKey = target?.closest<HTMLElement>('[data-page-key]')?.dataset.pageKey;
+    const gridKey = target.closest<HTMLElement>('[data-layout-grid]')?.dataset.layoutGrid;
+    const groupKey = target.closest<HTMLElement>('[data-group-key]')?.dataset.groupKey;
+    let parentKey: string | null | undefined;
+    let boundary = 0;
+    if (item.kind === 'group') {
+      if (pageKey) {
+        if (schema.groups.some((group) => group.key === item.key)) {
+          parentKey = null;
+          const page = target.closest<HTMLElement>('[data-page-key]')!;
+          const rect = page.getBoundingClientRect();
+          boundary = schema.groups.findIndex((group) => group.key === pageKey) + (event.clientX >= rect.x + rect.width / 2 ? 1 : 0);
+        } else { parentKey = pageKey; boundary = findGroup(schema, pageKey)?.groups.length ?? 0; }
+      } else if (gridKey) { parentKey = gridKey; boundary = findGroup(schema, gridKey)?.groups.length ?? 0; }
+      else if (groupKey) {
+        parentKey = groupParentKey(schema, groupKey) ?? null;
+        const siblings = parentKey ? findGroup(schema, parentKey)?.groups ?? [] : schema.groups;
+        const header = target.closest<HTMLElement>('[data-group-drag-handle]');
+        const rect = header?.getBoundingClientRect();
+        boundary = siblings.findIndex((group) => group.key === groupKey) + (rect && event.clientY >= rect.y + rect.height / 2 ? 1 : 0);
+      }
+    } else {
+      parentKey = gridKey ?? pageKey;
+      if (!parentKey) return undefined;
+      const fields = findGroup(schema, parentKey)?.fields ?? [];
+      const targetField = target.closest<HTMLElement>('[data-field-key]');
+      const targetIndex = targetField ? fields.findIndex((field) => field.key === targetField.dataset.fieldKey) : -1;
+      const rect = targetField?.getBoundingClientRect();
+      const after = rect && targetIndex >= 0 && (fields[targetIndex].general.width < 12 ? event.clientX >= rect.x + rect.width / 2 : event.clientY >= rect.y + rect.height / 2);
+      boundary = targetIndex >= 0 ? targetIndex + (after ? 1 : 0) : fields.length;
+    }
+    if (parentKey === undefined) return undefined;
+    const siblings = item.kind === 'field' ? findGroup(schema, parentKey ?? '')?.fields ?? [] : parentKey ? findGroup(schema, parentKey)?.groups ?? [] : schema.groups;
+    const sourceIndex = siblings.findIndex((candidate) => candidate.key === item.key);
+    const index = boundary - (sourceIndex >= 0 && sourceIndex < boundary ? 1 : 0);
+    return fieldMoveTargets(schema, item).find((candidate) => candidate.parentKey === parentKey && candidate.index === index);
   };
 
   const updatePointerDrag = (event: React.PointerEvent<HTMLElement>) => {
     const drag = pointerDrag.current;
-    if (!drag || drag.pointerId !== event.pointerId || drag.moved) return;
-    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (dragBaseline.current !== latestDefinition.current) { resetMovement(translate('Content changed. Start the move again.')); return; }
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
     drag.moved = true;
+    event.preventDefault();
     setSelection(drag.selection);
     if (drag.selection.kind === 'field') setDraggedFieldKey(drag.selection.key);
     else setDraggedGroupKey(drag.selection.key);
+    const target = pointerTargetAt(drag.selection, event);
+    setMoveTarget(target);
+    setMoveNotice(target ? describeTarget(drag.selection, target) : translate('That position is unavailable.'));
   };
 
   const finishPointerDrag = (event: React.PointerEvent<HTMLElement>) => {
     const drag = pointerDrag.current;
-    if (drag?.pointerId !== event.pointerId) return;
-    pointerDrag.current = undefined;
-    if (!drag?.moved) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved) { resetMovement(); return; }
     suppressDragClick.current = true;
-    const target = document.elementFromPoint(event.clientX, event.clientY);
-    const pageKey = target?.closest<HTMLElement>('[data-page-key]')?.dataset.pageKey;
-    if (drag.selection.kind === 'group') {
-      const schema = latestDefinition.current;
-      const gridKey = target?.closest<HTMLElement>('[data-layout-grid]')?.dataset.layoutGrid;
-      const groupKey = target?.closest<HTMLElement>('[data-group-key]')?.dataset.groupKey;
-      if (pageKey) {
-        if (schema.groups.some((group) => group.key === drag.selection.key)) moveDraggedGroup(drag.selection.key, null, schema.groups.findIndex((group) => group.key === pageKey));
-        else moveDraggedGroup(drag.selection.key, pageKey, findGroup(schema, pageKey)?.groups.length ?? 0);
-      } else if (gridKey) moveDraggedGroup(drag.selection.key, gridKey, findGroup(schema, gridKey)?.groups.length ?? 0);
-      else if (groupKey) {
-        const parentKey = groupParentKey(schema, groupKey) ?? null;
-        const siblings = parentKey ? findGroup(schema, parentKey)?.groups ?? [] : schema.groups;
-        moveDraggedGroup(drag.selection.key, parentKey, siblings.findIndex((group) => group.key === groupKey));
-      }
-      setDraggedGroupKey(undefined);
-      return;
-    }
-    if (pageKey && findGroup(latestDefinition.current, pageKey)) {
-      commitDefinition(moveFieldToGroup(latestDefinition.current, drag.selection.key, pageKey, findGroup(latestDefinition.current, pageKey)!.fields.length));
-      setActivePageKey(pageKey);
-      setDraggedFieldKey(undefined);
-      return;
-    }
-    const grid = target?.closest<HTMLElement>('[data-layout-grid]');
-    if (!grid) {
-      setDraggedFieldKey(undefined);
-      return;
-    }
-    const targetField = target?.closest<HTMLElement>('[data-field-key]');
-    const fields = findGroup(latestDefinition.current, grid.dataset.layoutGrid!)?.fields ?? [];
-    const targetIndex = targetField ? fields.findIndex((field) => field.key === targetField.dataset.fieldKey) : -1;
-    const rect = targetField?.getBoundingClientRect();
-    const after = rect && targetIndex >= 0 && (fields[targetIndex].general.width < 12 ? event.clientX >= rect.x + rect.width / 2 : event.clientY >= rect.y + rect.height / 2);
-    const index = targetIndex >= 0 ? targetIndex + (after ? 1 : 0) : fields.length;
-    commitDefinition(moveFieldToGroup(latestDefinition.current, drag.selection.key, grid.dataset.layoutGrid!, index));
-    setDraggedFieldKey(undefined);
-    setDraggedGroupKey(undefined);
+    if (dragBaseline.current !== latestDefinition.current) { resetMovement(translate('Content changed. Start the move again.')); return; }
+    const target = pointerTargetAt(drag.selection, event);
+    if (!target) { resetMovement(translate('Move cancelled.')); return; }
+    const next = moveSelectionToPosition(latestDefinition.current, drag.selection, target.parentKey, target.index);
+    resetMovement(translate('Moved {label}.').replace('{label}', selectionLabel(drag.selection)));
+    commitDefinition(next);
+    if (target.pageKey) setActivePageKey(target.pageKey);
   };
 
   const cancelPointerDrag = () => {
     if (!pointerDrag.current) return;
-    pointerDrag.current = undefined;
-    setDraggedFieldKey(undefined);
-    setDraggedGroupKey(undefined);
+    suppressDragClick.current = pointerDrag.current.moved;
+    resetMovement(translate('Move cancelled.'));
   };
 
   return (
     <>
-      <section className="w-full min-w-0 bg-[var(--surface)]" aria-label={translate('{label} builder').replace('{label}', schemaLabel)} onPointerDownCapture={() => { suppressDragClick.current = false; }} onKeyDownCapture={(event) => { suppressDragClick.current = false; if (event.key === 'Escape') cancelPointerDrag(); }} onClickCapture={(event) => { if (suppressDragClick.current) { suppressDragClick.current = false; event.preventDefault(); event.stopPropagation(); } }}>
+      <section ref={builderRef} className="w-full min-w-0 bg-[var(--surface)]" aria-label={translate('{label} builder').replace('{label}', schemaLabel)} onPointerDownCapture={() => { suppressDragClick.current = false; if (keyboardMoveRef.current) resetMovement(translate('Move cancelled.')); }} onKeyDownCapture={(event) => { suppressDragClick.current = false; moveWithKeyboard(event); if (event.key === 'Escape') cancelPointerDrag(); }} onBlurCapture={(event) => { if (keyboardMoveRef.current && !event.currentTarget.contains(event.relatedTarget)) resetMovement(translate('Move cancelled.')); }} onClickCapture={(event) => { if (suppressDragClick.current) { suppressDragClick.current = false; event.preventDefault(); event.stopPropagation(); } }}>
+        <span id={moveHintId} className="sr-only">{translate('Use arrow keys to choose a position. Press Enter or Space to move, or Escape to cancel.')}</span>
+        {/* Pointer announcements must not shift the cards under the finger. */}
+        <p role="status" aria-live="polite" aria-atomic="true" className={moveNotice && keyboardMove ? 'border border-[var(--focus)] bg-[var(--surface-2)] p-2 text-xs text-[var(--text-secondary)]' : 'sr-only'}>{moveNotice}</p>
         <div className="grid w-full min-w-0 items-start gap-2">
           <div className="w-full min-w-0">
             {definition.groups.length > 0 && (
             <Tabs value={activePageKey ?? ''} onValueChange={(pageKey) => { setActivePageKey(pageKey); setSelection({ kind: 'group', key: pageKey }); }}>
               {showPageNavigation && <div className="flex min-w-0 items-end border border-[var(--border-strong)] bg-[var(--surface-2)] pl-1 pt-1" aria-label={translate('Page tabs')}>
                 <TabsList aria-label={translate('{label} pages').replace('{label}', schemaLabel)} className="min-w-0 flex-1 overflow-x-auto border-0 bg-transparent">
-                  {definition.groups.map((group, index) => <TabsTrigger key={group.key} value={group.key} data-page-key={group.key} draggable={mode === 'definition'} onDragStart={(event) => { if (mode !== 'definition') return; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); setDraggedGroupKey(group.key); }} onDragOver={(event) => { if (draggedFieldKey || draggedGroupKey || draggedPaletteField) { event.preventDefault(); if (!draggedGroupKey || !latestDefinition.current.groups.some((page) => page.key === draggedGroupKey)) setActivePageKey(group.key); } }} onDrop={(event) => dropOnPage(group.key, index, event)} onDragEnd={() => setDraggedGroupKey(undefined)} className="min-h-10 shrink-0 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-[var(--surface)] data-[state=active]:font-semibold data-[state=active]:text-[var(--link)] sm:min-h-8">{group.label || translate('Page {number}').replace('{number}', String(group.sort_order + 1))}</TabsTrigger>)}
-                  {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[var(--link)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label={translate('Add page')} title={translate('Add page')} onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
+                  {definition.groups.map((group, index) => <TabsTrigger key={group.key} value={group.key} data-page-key={group.key} data-group-drag-handle={group.key} style={{ touchAction: mode === 'definition' ? 'none' : undefined }} aria-describedby={mode === 'definition' ? moveHintId : undefined} onKeyDown={(event) => beginKeyboardMove({ kind: 'group', key: group.key }, event)} onPointerDown={(event) => beginPointerDrag(group.key, event, 'group')} onPointerMove={updatePointerDrag} onPointerUp={finishPointerDrag} onPointerCancel={cancelPointerDrag} onLostPointerCapture={cancelPointerDrag} draggable={mode === 'definition'} onDragStart={(event) => { if (mode !== 'definition') return; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); beginNativeMove({ kind: 'group', key: group.key }); }} onDragOver={(event) => { if (draggedFieldKey || draggedGroupKey || draggedPaletteField) { event.preventDefault(); if (!draggedGroupKey || !latestDefinition.current.groups.some((page) => page.key === draggedGroupKey)) setActivePageKey(group.key); } }} onDrop={(event) => dropOnPage(group.key, index, event)} onDragEnd={() => setDraggedGroupKey(undefined)} className="min-h-11 shrink-0 sm:min-h-11 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-[var(--surface)] data-[state=active]:font-semibold data-[state=active]:text-[var(--link)]">{group.label || translate('Page {number}').replace('{number}', String(group.sort_order + 1))}</TabsTrigger>)}
+                  {mode === 'definition' && <button type="button" className="grid min-h-11 min-w-11 shrink-0 place-items-center text-[var(--link)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" aria-label={translate('Add page')} title={translate('Add page')} onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
                 </TabsList>
-                {activePageKey && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] sm:min-h-8 sm:min-w-8" aria-label={translate('Page settings')} title={translate('Page settings')} onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
+                {activePageKey && <button type="button" className="grid min-h-11 min-w-11 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" aria-label={translate('Page settings')} title={translate('Page settings')} onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
               </div>}
             {definition.groups.map((group) => (
                   <TabsContent key={group.key} value={group.key} className={`relative w-full border border-[var(--border)] bg-[var(--surface)] p-1 ${showPageNavigation ? 'border-t-0' : ''}`}>
@@ -542,14 +680,21 @@ function FieldSchemaBuilderContent({
                     group={group}
                     structuralEditing={mode === 'definition'}
                     isPage
-                    pageAction={!showPageNavigation && activePageKey && group.key === activePageKey && <button type="button" className="grid h-11 w-11 shrink-0 self-start place-items-center border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] sm:h-8 sm:w-8" aria-label={translate('Page settings')} title={translate('Page settings')} onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
+                    pageAction={!showPageNavigation && activePageKey && group.key === activePageKey && <>
+                      {mode === 'definition' && <button type="button" data-group-drag-handle={group.key} aria-label={translate('Move {label}').replace('{label}', group.label)} aria-describedby={moveHintId} style={{ touchAction: 'none' }} className="grid h-11 w-11 shrink-0 self-start place-items-center border border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" onKeyDown={(event) => beginKeyboardMove({ kind: 'group', key: group.key }, event)} onPointerDown={(event) => beginPointerDrag(group.key, event, 'group')} onPointerMove={updatePointerDrag} onPointerUp={finishPointerDrag} onPointerCancel={cancelPointerDrag} onLostPointerCapture={cancelPointerDrag}><GripVertical className="h-4 w-4" aria-hidden="true" /></button>}
+                      <button type="button" className="grid h-11 w-11 shrink-0 self-start place-items-center border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" aria-label={translate('Page settings')} title={translate('Page settings')} onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>
+                    </>}
                     draggedFieldKey={draggedFieldKey}
                     draggedPaletteField={draggedPaletteField}
                     draggedGroupKey={draggedGroupKey}
                     selection={selection}
+                    moveTarget={moveTarget}
+                    moveHintId={moveHintId}
+                    onKeyboardMove={beginKeyboardMove}
                     onDragEnd={() => setDraggedFieldKey(undefined)}
-                    onDragStart={(key) => { setDraggedFieldKey(key); setDraggedGroupKey(undefined); setDraggedPaletteField(undefined); setSelection({ kind: 'field', key }); }}
+                    onDragStart={(key) => beginNativeMove({ kind: 'field', key })}
                     onDropField={(fieldKey, groupKey, index) => {
+                      if (dragBaseline.current && dragBaseline.current !== latestDefinition.current) { resetMovement(translate('Content changed. Start the move again.')); return; }
                       commitDefinition(moveFieldToGroup(latestDefinition.current, fieldKey, groupKey, index));
                       setSelection({ kind: 'field', key: fieldKey });
                       setDraggedFieldKey(undefined);
@@ -557,7 +702,7 @@ function FieldSchemaBuilderContent({
                     onDropPalette={createBasicElementAt}
                     onAddPaletteField={openPaletteAt}
                     onSelect={setSelection}
-                    onGroupDragStart={(key) => { setDraggedGroupKey(key); setDraggedFieldKey(undefined); setDraggedPaletteField(undefined); setSelection({ kind: 'group', key }); }}
+                    onGroupDragStart={(key) => beginNativeMove({ kind: 'group', key })}
                     onGroupDragEnd={() => setDraggedGroupKey(undefined)}
                     onGroupDrop={(groupKey, targetGroupKey, targetIsPage, inside, after = false) => {
                       if (inside) {
@@ -588,7 +733,7 @@ function FieldSchemaBuilderContent({
               <div>
                 <p className="text-sm font-medium">{translate('Start your first page.')}</p>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">{translate('Choose a field to create the first page automatically, or start with an empty page.')}</p>
-                {mode === 'definition' && <Button type="button" size="sm" variant="outline" className="mt-2 rounded-[2px]" onClick={createPageElement}>{translate('Add empty page')}</Button>}
+                {mode === 'definition' && <Button type="button" size="sm" variant="outline" className="min-h-11 mt-2 rounded-[2px]" onClick={createPageElement}>{translate('Add empty page')}</Button>}
               </div>
             </div>
             )}
@@ -603,7 +748,7 @@ function FieldSchemaBuilderContent({
             <DialogDescription className="sr-only">{translate('Choose one element for the current page.')}</DialogDescription>
           </DialogHeader>
           <DialogBody className="min-h-0 overflow-y-auto p-0">
-            <ElementPickerPanel capabilities={capabilities} presentation="dialog" recentFieldKeys={recentFieldKeys} onRecentFieldKey={onRecentFieldKey} favoriteFieldKeys={favoriteFieldKeys} onToggleFavorite={onToggleFavorite} onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); onRecentFieldKey?.(field.key); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
+            <ElementPickerPanel capabilities={capabilities} presentation="dialog" recentFieldKeys={recentFieldKeys} onRecentFieldKey={onRecentFieldKey} favoriteFieldKeys={favoriteFieldKeys} onToggleFavorite={onToggleFavorite} onAddField={createBasicElement} onAddContainer={createContainerElement} onPaletteDragStart={(field) => { dragBaseline.current = latestDefinition.current; setDraggedFieldKey(undefined); setDraggedGroupKey(undefined); setDraggedPaletteField(field); onRecentFieldKey?.(field.key); window.clearTimeout(paletteCloseTimer.current); paletteCloseTimer.current = window.setTimeout(() => { paletteCloseTimer.current = undefined; setMobileLibraryOpen(false); }, 0); }} onPaletteDragEnd={() => setDraggedPaletteField(undefined)} />
           </DialogBody>
         </DialogContent>
       </Dialog>
@@ -618,14 +763,14 @@ function FieldSchemaBuilderContent({
             {selectedField ? (
               <>
                 {mode === 'definition' && (
-                  <div className="grid gap-2 border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-2 border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5">
                     <Control label={translate('Place in')} htmlFor="field-placement">
                       <select id="field-placement" className={controlClass} value={fieldTargetGroupKey} onChange={(event) => { setFieldTargetGroupKey(event.target.value); setPlacementIndex(findGroup(latestDefinition.current, event.target.value)?.fields.filter((field) => field.key !== selectedField.key).length ?? 0); }}>
                         {flattenGroups(definition.groups).map((group) => <option key={group.key} value={group.key}>{definition.groups.some((page) => page.key === group.key) ? translate('Page: {label}').replace('{label}', group.label) : translate('Container: {label}').replace('{label}', group.label)}</option>)}
                       </select>
                     </Control>
                     <Control label={translate('Position')} htmlFor="field-position">
-                      <Input id="field-position" type="number" min={1} max={(findGroup(definition, fieldTargetGroupKey ?? '')?.fields.filter((field) => field.key !== selectedField.key).length ?? 0) + 1} value={placementIndex + 1} onChange={(event) => setPlacementIndex(Math.max(0, Number(event.target.value) - 1))} />
+                      <Input className="min-h-11" id="field-position" type="number" min={1} max={(findGroup(definition, fieldTargetGroupKey ?? '')?.fields.filter((field) => field.key !== selectedField.key).length ?? 0) + 1} value={placementIndex + 1} onChange={(event) => setPlacementIndex(Math.max(0, Number(event.target.value) - 1))} />
                     </Control>
                   </div>
                 )}
@@ -638,7 +783,7 @@ function FieldSchemaBuilderContent({
               </>
             ) : selectedGroup ? (
               <>
-              {mode === 'definition' && <div className="grid gap-2 border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 sm:grid-cols-2">
+              {mode === 'definition' && <div className="grid grid-cols-2 gap-2 border-b border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5">
                 <Control label={translate('Place in')} htmlFor="group-placement">
                   <select id="group-placement" className={controlClass} value={groupTargetParentKey ?? ''} onChange={(event) => { const parentKey = event.target.value || null; setGroupTargetParentKey(parentKey); const siblings = parentKey ? findGroup(latestDefinition.current, parentKey)?.groups ?? [] : latestDefinition.current.groups; setPlacementIndex(siblings.filter((group) => group.key !== selectedGroup.key).length); }}>
                     {!selectedGroup.repeat && <option value="">{translate('Pages')}</option>}
@@ -646,7 +791,7 @@ function FieldSchemaBuilderContent({
                   </select>
                 </Control>
                 <Control label={translate('Position')} htmlFor="group-position">
-                  <Input id="group-position" type="number" min={1} max={(groupTargetParentKey ? findGroup(definition, groupTargetParentKey)?.groups ?? [] : definition.groups).filter((group) => group.key !== selectedGroup.key).length + 1} value={placementIndex + 1} onChange={(event) => setPlacementIndex(Math.max(0, Number(event.target.value) - 1))} />
+                  <Input className="min-h-11" id="group-position" type="number" min={1} max={(groupTargetParentKey ? findGroup(definition, groupTargetParentKey)?.groups ?? [] : definition.groups).filter((group) => group.key !== selectedGroup.key).length + 1} value={placementIndex + 1} onChange={(event) => setPlacementIndex(Math.max(0, Number(event.target.value) - 1))} />
                 </Control>
               </div>}
               <GroupInspector
@@ -662,8 +807,8 @@ function FieldSchemaBuilderContent({
             <div className="flex w-full items-center gap-2">
               {selectionRemovable && mode === 'definition' && <IconButton label={translate('Remove element')} danger onClick={removeSelected}><Trash2 /></IconButton>}
               <div className="ml-auto flex items-center gap-2">
-                <Button type="button" variant="outline" onClick={closeSettings}>{translate('Cancel')}</Button>
-                <Button type="button" onClick={applySettings}>{translate('Apply')}</Button>
+                <Button className="min-h-11" type="button" variant="outline" onClick={closeSettings}>{translate('Cancel')}</Button>
+                <Button className="min-h-11" type="button" onClick={applySettings}>{translate('Apply')}</Button>
               </div>
             </div>
           </DialogFooter>
@@ -720,7 +865,7 @@ function ElementPickerPanel({
         <label className={`relative block ${presentation === 'sidebar' ? 'mt-2' : ''}`}>
           <span className="sr-only">{translate('Search fields')}</span>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
-          <Input type="search" value={search} className="h-10 rounded-[2px] bg-[var(--surface)] pl-8 text-[13px]" placeholder={translate('Search fields')} onChange={(event) => setSearch(event.target.value)} />
+          <Input type="search" value={search} className="min-h-11 rounded-[2px] bg-[var(--surface)] pl-8 text-[13px]" placeholder={translate('Search fields')} onChange={(event) => setSearch(event.target.value)} />
         </label>
       </div>
 
@@ -747,7 +892,7 @@ function ElementPickerPanel({
               <h4 id={`field-library-${category.key}`}>
                 <button
                   type="button"
-                  className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] sm:min-h-8"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
                   aria-expanded={expanded}
                   aria-controls={`field-library-${category.key}-fields`}
                   onClick={() => setExpandedCategories((current) => {
@@ -780,7 +925,7 @@ function PaletteButton({ label, icon: Icon, favorite, favoriteLabel, onToggleFav
       <button type="button" draggable={Boolean(onDragStart)} className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left text-[13px] font-medium leading-4 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" title={label} onClick={onClick} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <Icon className="h-4 w-4 shrink-0 text-[var(--link)] group-disabled:text-[var(--text-secondary)]" aria-hidden="true" /><span className="truncate">{label}</span>
       </button>
-      {onToggleFavorite && <button type="button" className="grid min-h-11 min-w-10 shrink-0 place-items-center border-l border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" aria-label={favoriteLabel} title={favoriteLabel} aria-pressed={favorite} onClick={onToggleFavorite}><Star className={`h-3.5 w-3.5 ${favorite ? 'fill-current text-[var(--link)]' : ''}`} aria-hidden="true" /></button>}
+      {onToggleFavorite && <button type="button" className="grid min-h-11 min-w-11 shrink-0 place-items-center border-l border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" aria-label={favoriteLabel} title={favoriteLabel} aria-pressed={favorite} onClick={onToggleFavorite}><Star className={`h-3.5 w-3.5 ${favorite ? 'fill-current text-[var(--link)]' : ''}`} aria-hidden="true" /></button>}
     </div>
   );
 }
@@ -810,6 +955,9 @@ function PreviewGroup({
   onPointerMove,
   onPointerEnd,
   onPointerCancel,
+  moveTarget,
+  moveHintId,
+  onKeyboardMove,
   selection,
 }: {
   draggedFieldKey?: string;
@@ -837,8 +985,12 @@ function PreviewGroup({
   onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerEnd: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerCancel: () => void;
+  moveTarget?: FieldMoveTarget;
+  moveHintId: string;
+  onKeyboardMove: (selection: FieldSelection, event: React.KeyboardEvent<HTMLElement>) => void;
 }) {
   const translate = useFieldTranslation();
+  const fieldActionControlClass = 'grid min-h-11 min-w-11 place-items-center';
   const groupSelected = selection?.kind === 'group' && selection.key === group.key;
   const activeDrag = Boolean(draggedFieldKey || draggedPaletteField || draggedGroupKey);
   const empty = group.fields.every((field) => field.input.remove_field) && group.groups.length === 0;
@@ -857,16 +1009,20 @@ function PreviewGroup({
       }}
     >
       {!isPage && (
-        <button type="button" data-group-drag-handle style={{ touchAction: 'none' }} onPointerDown={(event) => onPointerStart(group.key, event, 'group')} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerCancel} onLostPointerCapture={onPointerCancel} draggable={structuralEditing} className="flex min-h-11 w-full items-center gap-1.5 border-b sm:min-h-8 border-[var(--border)] bg-[var(--surface-2)] px-2 text-left text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]" onClick={() => onEdit({ kind: 'group', key: group.key })} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); onGroupDragStart(group.key); }} onDragEnd={onGroupDragEnd}>
+        <div className="flex border-b border-[var(--border)] bg-[var(--surface-2)]">
+        {structuralEditing && <button type="button" data-group-drag-handle={group.key} style={{ touchAction: 'none' }} aria-label={translate('Move {label}').replace('{label}', group.label)} aria-describedby={moveHintId} className="grid min-h-11 min-w-11 place-items-center text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" onKeyDown={(event) => onKeyboardMove({ kind: 'group', key: group.key }, event)} onPointerDown={(event) => onPointerStart(group.key, event, 'group')} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerCancel} onLostPointerCapture={onPointerCancel} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData(FIELD_GROUP_DRAG_TYPE, group.key); onGroupDragStart(group.key); }} onDragEnd={onGroupDragEnd}><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+        <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]" onClick={() => onEdit({ kind: 'group', key: group.key })}>
           <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="truncate font-semibold">{group.label || translate('Untitled container')}</span>
           {group.repeat && <span className="shrink-0 text-[var(--link)]">{translate('Repeater')}</span>}
           <Settings2 className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </button>
+        </div>
       )}
       {isPage && group.description && <p className="border-b border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]">{group.description}</p>}
       <div
-        className={`grid ${isPage ? 'p-2' : 'p-1.5'} grid-cols-12 items-start gap-2 border border-dashed ${activeDrag ? 'border-[var(--teal-600)] bg-[var(--surface-2)]' : 'border-transparent'}`}
+        className={`grid ${isPage ? 'p-2' : 'p-1.5'} grid-cols-12 items-start gap-2 border border-dashed ${moveTarget?.parentKey === group.key ? 'border-[var(--focus)] ring-1 ring-[var(--focus)] bg-[var(--surface-2)]' : activeDrag ? 'border-[var(--border-strong)] bg-[var(--surface-2)]' : 'border-transparent'}`}
+        data-field-move-target={moveTarget?.parentKey === group.key ? moveTarget.position : undefined}
         data-layout-grid={group.key}
         onDragOver={(event) => { if (activeDrag) event.preventDefault(); }}
         onDrop={(event) => {
@@ -916,25 +1072,27 @@ function PreviewGroup({
               else if (draggedFieldKey) onDropField(draggedFieldKey, group.key, index);
             }}
           >
-            <div className={`absolute right-1 top-1 z-20 flex items-center border border-[var(--border-strong)] bg-[var(--surface)] text-[11px] text-[var(--text-secondary)] shadow-sm sm:-top-3 sm:transition-opacity ${selection?.kind === 'field' && selection.key === field.key ? 'opacity-100' : 'pointer-events-none opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}>
-              {structuralEditing && <span data-field-drag-handle style={{ touchAction: 'none' }} className="grid min-h-11 min-w-11 sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 cursor-grab place-items-center" title={translate('Drag field')}><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /></span>}
-              {structuralEditing && <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]" aria-label={translate('Duplicate {label}').replace('{label}', field.general.label)} title={translate('Duplicate')} onClick={() => onDuplicateField(field.key)}><Copy className="h-3.5 w-3.5" /></button>}
-              <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]" aria-label={translate('Settings for {label}').replace('{label}', field.general.label)} title={translate('Settings')} onClick={() => onEdit({ kind: 'field', key: field.key })}><Settings2 className="h-3.5 w-3.5" /></button>
-              {structuralEditing && <button type="button" className="grid min-h-11 min-w-11 place-items-center border-l sm:h-7 sm:w-7 sm:min-h-0 sm:min-w-0 border-[var(--border)] hover:bg-[var(--danger-surface)] hover:text-[var(--danger)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--danger)]" aria-label={translate('Delete {label}').replace('{label}', field.general.label)} title={translate('Delete')} onClick={() => onRemoveField(field.key)}><Trash2 className="h-3.5 w-3.5" /></button>}
-            </div>
-            <div className={`block w-full px-2 pb-2 text-left ${selection?.kind === 'field' && selection.key === field.key ? 'pt-12 sm:pt-2' : 'pt-2'}`}>
-              {field.general.label_visibility === 'visible' && <span className="mb-1 block break-words text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-[var(--danger)]">*</span>}</span>}
-              <FieldPreviewControl field={field} />
-              {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
-            </div>
-            {structuralEditing && selection?.kind === 'field' && selection.key === field.key && <FieldResizeHandle field={field} onChange={(width) => onSetFieldWidth(field.key, width)} />}
+            <button type="button" className="flex min-h-11 w-full min-w-0 items-start gap-2 px-2 py-2 text-left hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" aria-label={translate('Settings for {label}').replace('{label}', field.general.label)} onClick={() => onEdit({ kind: 'field', key: field.key })}>
+              <span className="block min-w-0 flex-1">
+                {field.general.label_visibility === 'visible' && <span className="mb-1 block break-words text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-[var(--danger)]">*</span>}</span>}
+                <FieldPreviewControl field={field} />
+                {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
+              </span>
+              <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+            </button>
+            {structuralEditing && <div data-field-actions={field.key} className={`flex-wrap items-center justify-end border-t border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] ${selection?.kind === 'field' && selection.key === field.key ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
+              <button type="button" data-field-drag-handle={field.key} style={{ touchAction: 'none' }} aria-label={translate('Move {label}').replace('{label}', field.general.label)} aria-describedby={moveHintId} className={`${fieldActionControlClass} cursor-grab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]`} title={translate('Drag field')} onClick={() => onSelect({ kind: 'field', key: field.key })} onKeyDown={(event) => onKeyboardMove({ kind: 'field', key: field.key }, event)}><GripVertical className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" className={`${fieldActionControlClass} border-l border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--focus)]`} aria-label={translate('Duplicate {label}').replace('{label}', field.general.label)} title={translate('Duplicate')} onClick={() => onDuplicateField(field.key)}><Copy className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" className={`${fieldActionControlClass} border-l border-[var(--border)] hover:bg-[var(--danger-surface)] hover:text-[var(--danger)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--danger)]`} aria-label={translate('Delete {label}').replace('{label}', field.general.label)} title={translate('Delete')} onClick={() => onRemoveField(field.key)}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
+              {selection?.kind === 'field' && selection.key === field.key && <FieldResizeHandle field={field} onChange={(width) => onSetFieldWidth(field.key, width)} />}
+            </div>}
           </div>
         ))}
         {(structuralEditing || pageAction) && (
           <div className="col-span-12 flex min-w-0 items-start gap-2">
           {structuralEditing && <button
             type="button"
-            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 border border-dashed border-[var(--border)] bg-[var(--surface)] text-[13px] font-medium text-[var(--link)] transition-colors hover:border-[var(--focus)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${empty ? 'min-h-24' : 'min-h-11 sm:min-h-8'}`}
+            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 border border-dashed border-[var(--border)] bg-[var(--surface)] text-[13px] font-medium text-[var(--link)] transition-colors hover:border-[var(--focus)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${empty ? 'min-h-24' : 'min-h-11'}`}
             aria-label={translate('Add field to this page')}
             onClick={() => onAddPaletteField(group.key)}
           >
@@ -943,20 +1101,9 @@ function PreviewGroup({
           </div>
         )}
       </div>
-      {group.groups.length > 0 && <div className="mx-2 mb-2 grid gap-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} structuralEditing={structuralEditing} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} draggedGroupKey={draggedGroupKey} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onAddPaletteField={onAddPaletteField} onGroupDragStart={onGroupDragStart} onGroupDragEnd={onGroupDragEnd} onGroupDrop={onGroupDrop} onSelect={onSelect} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onSetFieldWidth={onSetFieldWidth} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
+      {group.groups.length > 0 && <div className="mx-2 mb-2 grid gap-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} structuralEditing={structuralEditing} draggedFieldKey={draggedFieldKey} draggedPaletteField={draggedPaletteField} draggedGroupKey={draggedGroupKey} selection={selection} moveTarget={moveTarget} moveHintId={moveHintId} onKeyboardMove={onKeyboardMove} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDropPalette={onDropPalette} onAddPaletteField={onAddPaletteField} onGroupDragStart={onGroupDragStart} onGroupDragEnd={onGroupDragEnd} onGroupDrop={onGroupDrop} onSelect={onSelect} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onSetFieldWidth={onSetFieldWidth} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
     </section>
   );
-}
-
-function moveSelectionToPosition(schema: FieldSchemaDefinition, selection: FieldSelection, parentKey: string | null, index: number): FieldSchemaDefinition {
-  if (selection.kind === 'field') {
-    if (!parentKey) return schema;
-    const source = findGroup(schema, parentKey)?.fields.findIndex((field) => field.key === selection.key) ?? -1;
-    return moveFieldToGroup(schema, selection.key, parentKey, source >= 0 && source < index ? index + 1 : index);
-  }
-  const siblings = parentKey ? findGroup(schema, parentKey)?.groups ?? [] : schema.groups;
-  const source = siblings.findIndex((group) => group.key === selection.key);
-  return moveGroupToParent(schema, selection.key, parentKey, source >= 0 && source < index ? index + 1 : index);
 }
 
 function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChange: (width: FieldDefinition['general']['width']) => void }) {
@@ -968,11 +1115,11 @@ function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChan
     if (event.button !== 0 || !event.isPrimary || drag.current) return;
     event.preventDefault();
     event.stopPropagation();
-    const fieldElement = event.currentTarget.parentElement;
-    const gridElement = fieldElement?.parentElement;
+    const fieldElement = event.currentTarget.closest<HTMLElement>('[data-field-key]');
+    const gridElement = fieldElement?.closest<HTMLElement>('[data-layout-grid]');
     const gridWidth = gridElement?.getBoundingClientRect().width ?? fieldElement?.getBoundingClientRect().width ?? 1;
     drag.current = { startX: event.clientX, startWidth: field.general.width, gridWidth, pointerId: event.pointerId };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { drag.current = null; }
   };
   const move = (event: React.PointerEvent<HTMLButtonElement>) => {
     const state = drag.current;
@@ -1009,10 +1156,7 @@ function FieldResizeHandle({ field, onChange }: { field: FieldDefinition; onChan
     onChange(widths[Math.max(0, Math.min(widths.length - 1, currentIndex + direction))]);
   };
   const props = { onPointerDown: begin, onPointerMove: move, onPointerUp: end, onPointerCancel: cancel, onLostPointerCapture: cancel, onKeyDown: keyboard, role: 'slider' as const, tabIndex: 0, 'aria-valuemin': widths[0], 'aria-valuemax': widths[widths.length - 1], 'aria-valuenow': field.general.width, 'aria-label': translate('Resize {label}').replace('{label}', field.general.label), title: translate('Resize {label}').replace('{label}', field.general.label), style: { touchAction: 'none' } };
-  return <>
-    <button type="button" {...props} className="absolute right-0 top-1/2 z-30 flex h-11 w-11 -translate-y-1/2 translate-x-1/2 cursor-ew-resize items-center justify-center bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" aria-orientation="horizontal"><span className="h-2 w-2 border border-[var(--focus)] bg-[var(--surface)]" aria-hidden="true" /></button>
-    <button type="button" {...props} className="absolute bottom-0 right-0 z-30 flex h-11 w-11 translate-x-1/2 translate-y-1/2 cursor-ew-resize items-center justify-center bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"><span className="h-2 w-2 border border-[var(--focus)] bg-[var(--surface)]" aria-hidden="true" /></button>
-  </>;
+  return <button type="button" {...props} className="flex min-h-11 min-w-11 shrink-0 cursor-ew-resize items-center justify-center border-l border-[var(--border)] bg-transparent p-0 hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]" aria-orientation="horizontal"><MoveHorizontal className="h-4 w-4" aria-hidden="true" /></button>;
 }
 
 function FieldPreviewControl({ field }: { field: FieldDefinition }) {
@@ -1020,7 +1164,7 @@ function FieldPreviewControl({ field }: { field: FieldDefinition }) {
   const label = field.general.placeholder || previewLabel(field, translate);
   const frame = 'flex min-h-9 items-center border border-[var(--border-strong)] bg-[var(--surface-2)] px-2 py-1.5 text-[13px] font-normal text-[var(--text-secondary)]';
 
-  if (field.field_type === 'month') return <input type="month" disabled tabIndex={-1} aria-hidden="true" className={`${frame} pointer-events-none w-full`} />;
+  if (field.field_type === 'month') return <span title={translate('Month')} className={`${frame} justify-between gap-2`}><span>{label}</span><CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" /></span>;
   if (field.general.render_type === 'searchable_multiselect') {
     const options = field.options?.entries?.slice(0, 2) ?? [];
     return <span className="grid gap-1.5 text-[12px] font-normal text-[var(--text-secondary)]">
@@ -1043,7 +1187,7 @@ function GroupInspector({ group, identityLocked, isPage, onChange }: { group: Fi
   const columnLayout = directFieldColumnLayout(group);
   return (
     <div className="grid gap-3 p-4 sm:grid-cols-2">
-        <Control label={isPage ? translate('Page label') : translate('Container label')} htmlFor="group-label" hint={identityLocked ? translate('The inherited layout identity remains unchanged.') : undefined}><Input id="group-label" value={group.label} maxLength={160} onChange={(event) => onChange({ ...group, label: event.target.value, step: group.step ? { ...group.step, label: event.target.value } : group.step })} /></Control>
+        <Control label={isPage ? translate('Page label') : translate('Container label')} htmlFor="group-label" hint={identityLocked ? translate('The inherited layout identity remains unchanged.') : undefined}><Input className="min-h-11" id="group-label" value={group.label} maxLength={160} onChange={(event) => onChange({ ...group, label: event.target.value, step: group.step ? { ...group.step, label: event.target.value } : group.step })} /></Control>
         <Control label={translate('Field columns')} htmlFor="group-columns" hint={translate('Sets the grid width of fields directly inside this page or container.')}>
           <select id="group-columns" className={controlClass} value={columnLayout} onChange={(event) => onChange(groupWithColumnLayout(group, Number(event.target.value) as 1 | 2 | 3))}>
             {columnLayout === 'custom' && <option value="custom" disabled>{translate('Custom widths')}</option>}
@@ -1059,7 +1203,7 @@ function GroupInspector({ group, identityLocked, isPage, onChange }: { group: Fi
   );
 }
 
-function FieldInspector({ field, allFields, identityLocked, onChange }: { field: FieldDefinition; allFields: FieldDefinition[]; identityLocked: boolean; onChange: (field: FieldDefinition) => void }) {
+function FieldInspector({ field, allFields, identityLocked, onChange }: { field: FieldDefinition; allFields: readonly FieldDefinition[]; identityLocked: boolean; onChange: (field: FieldDefinition) => void }) {
   const [tab, setTab] = useState<InspectorTab>('general');
   return (
     <div>
@@ -1081,14 +1225,14 @@ function GeneralSettings({ field, identityLocked, onChange }: { field: FieldDefi
   const translate = useFieldTranslation();
   const supportsPlaceholder = !['checkbox', 'toggle', 'file', 'hidden', 'date', 'month', 'datetime'].includes(field.field_type);
   return <div className="grid gap-3 sm:grid-cols-2">
-    <Control label={translate('Field label')} htmlFor="field-label"><Input id="field-label" value={field.general.label} maxLength={160} onChange={(event) => onChange({ ...field, general: { ...field.general, label: event.target.value } })} /></Control>
+    <Control label={translate('Field label')} htmlFor="field-label"><Input className="min-h-11" id="field-label" value={field.general.label} maxLength={160} onChange={(event) => onChange({ ...field, general: { ...field.general, label: event.target.value } })} /></Control>
     <Control label={translate('Field type')} htmlFor="field-type" hint={identityLocked ? translate('Defined by the base schema so stored values remain compatible.') : undefined}>
       <select id="field-type" className={controlClass} disabled={identityLocked} value={field.field_type} onChange={(event) => onChange(fieldWithType(field, event.target.value as FieldDefinition['field_type']))}>
         {fieldTypes.map((type) => <option key={type} value={type}>{staticLabel(type, translate)}</option>)}
       </select>
     </Control>
     <Control label={translate('Presentation')} htmlFor="render-type"><select id="render-type" className={controlClass} value={field.general.render_type} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value as FieldDefinition['general']['render_type'] } })}>{renderTypesForFieldType(field.field_type).map((renderType) => <option key={renderType} value={renderType}>{staticLabel(renderType, translate)}</option>)}</select></Control>
-    {supportsPlaceholder && <Control label={translate('Placeholder')} htmlFor="field-placeholder"><Input id="field-placeholder" value={field.general.placeholder} maxLength={300} onChange={(event) => onChange({ ...field, general: { ...field.general, placeholder: event.target.value } })} /></Control>}
+    {supportsPlaceholder && <Control label={translate('Placeholder')} htmlFor="field-placeholder"><Input className="min-h-11" id="field-placeholder" value={field.general.placeholder} maxLength={300} onChange={(event) => onChange({ ...field, general: { ...field.general, placeholder: event.target.value } })} /></Control>}
     <div className="sm:col-span-2"><RepeatSettings label={translate('Repeat this field')} disabled={identityLocked} repeat={field.repeat} onChange={(repeat) => onChange({ ...field, repeat })} /></div>
     <div className="sm:col-span-2"><Control label={translate('Description')} htmlFor="field-description"><textarea id="field-description" className={controlClass} rows={2} value={field.general.description} maxLength={1000} onChange={(event) => onChange({ ...field, general: { ...field.general, description: event.target.value } })} /></Control></div>
   </div>;
@@ -1104,9 +1248,9 @@ function RepeatSettings({ label, onChange, repeat, disabled = false }: { disable
       <Check label={label} checked={enabled} onChange={(checked) => onChange(checked ? value : undefined)} />
       {enabled && (
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <Control label={translate('Minimum')} htmlFor="repeat-minimum"><Input id="repeat-minimum" type="number" min={0} max={100} value={value.minimum_items} onChange={(event) => { const minimum = boundedInteger(event.target.value); onChange({ minimum_items: minimum, initial_items: Math.max(minimum, value.initial_items), maximum_items: Math.max(minimum, value.maximum_items) }); }} /></Control>
-          <Control label={translate('Initially shown')} htmlFor="repeat-initial"><Input id="repeat-initial" type="number" min={value.minimum_items} max={value.maximum_items} value={value.initial_items} onChange={(event) => onChange({ ...value, initial_items: Math.max(value.minimum_items, Math.min(value.maximum_items, boundedInteger(event.target.value))) })} /></Control>
-          <Control label={translate('Maximum')} htmlFor="repeat-maximum"><Input id="repeat-maximum" type="number" min={value.initial_items} max={100} value={value.maximum_items} onChange={(event) => onChange({ ...value, maximum_items: Math.max(value.initial_items, boundedInteger(event.target.value)) })} /></Control>
+          <Control label={translate('Minimum')} htmlFor="repeat-minimum"><Input className="min-h-11" id="repeat-minimum" type="number" min={0} max={100} value={value.minimum_items} onChange={(event) => { const minimum = boundedInteger(event.target.value); onChange({ minimum_items: minimum, initial_items: Math.max(minimum, value.initial_items), maximum_items: Math.max(minimum, value.maximum_items) }); }} /></Control>
+          <Control label={translate('Initially shown')} htmlFor="repeat-initial"><Input className="min-h-11" id="repeat-initial" type="number" min={value.minimum_items} max={value.maximum_items} value={value.initial_items} onChange={(event) => onChange({ ...value, initial_items: Math.max(value.minimum_items, Math.min(value.maximum_items, boundedInteger(event.target.value))) })} /></Control>
+          <Control label={translate('Maximum')} htmlFor="repeat-maximum"><Input className="min-h-11" id="repeat-maximum" type="number" min={value.initial_items} max={100} value={value.maximum_items} onChange={(event) => onChange({ ...value, maximum_items: Math.max(value.initial_items, boundedInteger(event.target.value)) })} /></Control>
         </div>
       )}
     </fieldset>
@@ -1148,7 +1292,7 @@ function DisplaySettings({ field, onChange }: { field: FieldDefinition; onChange
     <fieldset className="border-t border-[var(--border)] pt-4">
       <legend className="mb-2 text-[13px] font-semibold">{translate('Audience visibility')}</legend>
       <p className="text-xs text-[var(--text-secondary)]">{translate('Role, Member Type, and User Membership rules use the shared condition processor at render and access boundaries.')}</p>
-      <Button ref={addAudienceRuleRef} type="button" size="sm" variant="outline" className="mt-3 rounded-[2px]" onClick={() => onChange({ ...field, visibility: [...field.visibility, { audience: 'role', values: [], access: 'editable' }] })}>{translate('Add audience rule')}</Button>
+      <Button ref={addAudienceRuleRef} type="button" size="sm" variant="outline" className="min-h-11 mt-3 rounded-[2px]" onClick={() => onChange({ ...field, visibility: [...field.visibility, { audience: 'role', values: [], access: 'editable' }] })}>{translate('Add audience rule')}</Button>
       {field.visibility.map((rule, index) => (
         <AudienceRuleEditor
           key={index}
@@ -1243,7 +1387,7 @@ function AudienceRuleEditor({
              id={valuesId}
              aria-label={translate('Values for rule {number}').replace('{number}', String(ruleNumber))}
              aria-describedby={valuesHintId}
-             className="mt-1 rounded-[2px]"
+             className="min-h-11 mt-1 rounded-[2px]"
              value={valuesText}
              onChange={(event) => {
                const nextText = event.target.value;
@@ -1268,7 +1412,7 @@ function AudienceRuleEditor({
         type="button"
         size="sm"
         variant="ghost"
-        className="mt-2 rounded-[2px] px-2 text-[var(--danger)] hover:bg-[var(--danger-surface)] hover:text-red-800"
+        className="min-h-11 mt-2 rounded-[2px] px-2 text-[var(--danger)] hover:bg-[var(--danger-surface)] hover:text-red-800"
         aria-label={translate('Remove audience rule {number}').replace('{number}', String(ruleNumber))}
         onClick={onRemove}
       >
@@ -1303,11 +1447,11 @@ function InputSettings({ field, onChange }: { field: FieldDefinition; onChange: 
   const supportsMask = ['text', 'email', 'phone', 'url', 'password'].includes(field.field_type);
   return <div className="space-y-3">
     <Check label={translate('Required')} checked={field.input.required} onChange={(value) => setInput('required', value)} />
-    {supportsMask && <Control label={translate('Input mask')} htmlFor="input-mask"><Input id="input-mask" value={field.input.mask} maxLength={160} onChange={(event) => setInput('mask', event.target.value)} /></Control>}
+    {supportsMask && <Control label={translate('Input mask')} htmlFor="input-mask"><Input className="min-h-11" id="input-mask" value={field.input.mask} maxLength={160} onChange={(event) => setInput('mask', event.target.value)} /></Control>}
     <Check label={translate('Read only')} checked={field.input.read_only} onChange={(value) => setInput('read_only', value)} />
     {supportsMask && <Check label={translate('Password entry')} checked={field.input.password} onChange={(value) => setInput('password', value)} />}
     <Control label={translate('Edit lock')} htmlFor="edit-lock"><select id="edit-lock" className={controlClass} value={field.input.edit_lock} onChange={(event) => { const input = { ...field.input, edit_lock: event.target.value as FieldDefinition['input']['edit_lock'] }; if (input.edit_lock === 'timed') input.edit_lock_seconds = input.edit_lock_seconds ?? 3600; else delete input.edit_lock_seconds; onChange({ ...field, input }); }}><option value="none">{translate('No lock')}</option><option value="after_first_save">{translate('Lock after first save')}</option><option value="timed">{translate('Timed lock')}</option></select></Control>
-    {field.input.edit_lock === 'timed' && <Control label={translate('Editable for')} htmlFor="edit-lock-seconds" hint={translate('Seconds after the first saved value.')}><Input id="edit-lock-seconds" type="number" min={60} max={31_536_000} value={field.input.edit_lock_seconds ?? 3600} onChange={(event) => setInput('edit_lock_seconds', Number(event.target.value))} /></Control>}
+    {field.input.edit_lock === 'timed' && <Control label={translate('Editable for')} htmlFor="edit-lock-seconds" hint={translate('Seconds after the first saved value.')}><Input className="min-h-11" id="edit-lock-seconds" type="number" min={60} max={31_536_000} value={field.input.edit_lock_seconds ?? 3600} onChange={(event) => setInput('edit_lock_seconds', Number(event.target.value))} /></Control>}
     <Check label={translate('Redact stored value')} checked={field.input.redact} onChange={(value) => setInput('redact', value)} />
     <Check label={translate('Require moderation')} checked={field.input.moderation} onChange={(value) => setInput('moderation', value)} />
     <Check label={translate('Remove field from forms')} checked={field.input.remove_field} onChange={(value) => setInput('remove_field', value)} />
@@ -1316,7 +1460,7 @@ function InputSettings({ field, onChange }: { field: FieldDefinition; onChange: 
   </div>;
 }
 
-function SuggestionSettings({ field, fields, onChange }: { field: FieldDefinition; fields: FieldDefinition[]; onChange: (field: FieldDefinition) => void }) {
+function SuggestionSettings({ field, fields, onChange }: { field: FieldDefinition; fields: readonly FieldDefinition[]; onChange: (field: FieldDefinition) => void }) {
   const translate = useFieldTranslation();
   if (['toggle', 'file', 'hidden', 'password'].includes(field.field_type)) {
     return <p className="border border-dashed border-[var(--border-strong)] p-3 text-[13px] text-[var(--text-secondary)]">{translate('Suggestions do not apply to this field type.')}</p>;
@@ -1324,11 +1468,11 @@ function SuggestionSettings({ field, fields, onChange }: { field: FieldDefinitio
   const suggestions = field.suggestions ?? { enabled: false, mode: 'suggest' as const, source: { type: 'entries' as const, entries: [] }, mappings: [] };
   return <div className="space-y-4">
     <Check label={translate('Enable suggestions')} checked={suggestions.enabled} onChange={(enabled) => onChange({ ...field, suggestions: { ...suggestions, enabled } })} />
-    {suggestions.enabled && <><Control label={translate('Behavior')} htmlFor="suggestion-mode"><select id="suggestion-mode" className={controlClass} value={suggestions.mode} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mode: event.target.value as 'suggest' | 'auto_fill' } })}><option value="suggest">{translate('Suggest values')}</option><option value="auto_fill">{translate('Auto-fill mapped fields')}</option></select></Control><ValueSourceEditor value={suggestions.source} onChange={(source) => onChange({ ...field, suggestions: { ...suggestions, source } })} />{suggestions.mode === 'auto_fill' && <div className="border-l-4 border-[#72aee6] bg-[var(--surface-2)] px-3 py-2 text-xs text-[#1d2327]"><p>{translate('Auto-fill uses provider field mappings. Users can review populated values before saving.')}</p>{suggestions.mappings.map((mapping, index) => <div key={index} className="mt-2 grid grid-cols-2 gap-2"><Input aria-label={translate('Provider field')} placeholder={translate('Provider field')} value={mapping.source_field} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, source_field: event.target.value } : item) } })} /><select aria-label={translate('Target field')} className={controlClass} value={mapping.target_field_key} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, target_field_key: event.target.value } : item) } })}>{fields.filter((item) => item.key !== field.key).map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select></div>)}<button type="button" className="mt-2 min-h-9 text-[var(--link)]" disabled={fields.length < 2} onClick={() => { const target = fields.find((item) => item.key !== field.key); if (target) onChange({ ...field, suggestions: { ...suggestions, mappings: [...suggestions.mappings, { source_field: '', target_field_key: target.key }] } }); }}>{translate('+ Add mapping')}</button></div>}</>}
+    {suggestions.enabled && <><Control label={translate('Behavior')} htmlFor="suggestion-mode"><select id="suggestion-mode" className={controlClass} value={suggestions.mode} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mode: event.target.value as 'suggest' | 'auto_fill' } })}><option value="suggest">{translate('Suggest values')}</option><option value="auto_fill">{translate('Auto-fill mapped fields')}</option></select></Control><ValueSourceEditor value={suggestions.source} onChange={(source) => onChange({ ...field, suggestions: { ...suggestions, source } })} />{suggestions.mode === 'auto_fill' && <div className="border-l-4 border-[#72aee6] bg-[var(--surface-2)] px-3 py-2 text-xs text-[#1d2327]"><p>{translate('Auto-fill uses provider field mappings. Users can review populated values before saving.')}</p>{suggestions.mappings.map((mapping, index) => <div key={index} className="mt-2 grid grid-cols-2 gap-2"><Input className="min-h-11" aria-label={translate('Provider field')} placeholder={translate('Provider field')} value={mapping.source_field} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, source_field: event.target.value } : item) } })} /><select aria-label={translate('Target field')} className={controlClass} value={mapping.target_field_key} onChange={(event) => onChange({ ...field, suggestions: { ...suggestions, mappings: suggestions.mappings.map((item, itemIndex) => itemIndex === index ? { ...item, target_field_key: event.target.value } : item) } })}>{fields.filter((item) => item.key !== field.key).map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select></div>)}<button type="button" className="mt-2 min-h-11 text-[var(--link)]" disabled={fields.length < 2} onClick={() => { const target = fields.find((item) => item.key !== field.key); if (target) onChange({ ...field, suggestions: { ...suggestions, mappings: [...suggestions.mappings, { source_field: '', target_field_key: target.key }] } }); }}>{translate('+ Add mapping')}</button></div>}</>}
   </div>;
 }
 
-function ConditionSettings({ field, fields, onChange }: { field: FieldDefinition; fields: FieldDefinition[]; onChange: (field: FieldDefinition) => void }) {
+function ConditionSettings({ field, fields, onChange }: { field: FieldDefinition; fields: readonly FieldDefinition[]; onChange: (field: FieldDefinition) => void }) {
   const translate = useFieldTranslation();
   const candidates = fields.filter((candidate) => candidate.key !== field.key);
   const addCondition = () => {
@@ -1338,43 +1482,43 @@ function ConditionSettings({ field, fields, onChange }: { field: FieldDefinition
     onChange({ ...field, conditions: [...field.conditions, condition] });
   };
   return <div>
-    <div className="flex items-center justify-between"><div><h3 className="text-[13px] font-semibold">{translate('Conditional actions')}</h3><p className="mt-1 text-xs text-[var(--text-secondary)]">{translate('Apply field settings when all or any rules match.')}</p></div><Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={candidates.length === 0} onClick={addCondition}>{translate('Add condition')}</Button></div>
+    <div className="flex items-center justify-between"><div><h3 className="text-[13px] font-semibold">{translate('Conditional actions')}</h3><p className="mt-1 text-xs text-[var(--text-secondary)]">{translate('Apply field settings when all or any rules match.')}</p></div><Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" disabled={candidates.length === 0} onClick={addCondition}>{translate('Add condition')}</Button></div>
     {candidates.length === 0 && <p className="mt-4 border border-dashed border-[var(--border-strong)] p-3 text-xs text-[var(--text-secondary)]">{translate('Add another field before creating a condition.')}</p>}
     {field.conditions.map((condition, index) => <ConditionEditor key={condition.key} condition={condition} fields={candidates} onChange={(next) => onChange({ ...field, conditions: field.conditions.map((item, itemIndex) => itemIndex === index ? next : item) })} onRemove={() => onChange({ ...field, conditions: field.conditions.filter((_, itemIndex) => itemIndex !== index) })} />)}
   </div>;
 }
 
-function ConditionEditor({ condition, fields, onChange, onRemove }: { condition: FieldCondition; fields: FieldDefinition[]; onChange: (condition: FieldCondition) => void; onRemove: () => void }) {
+function ConditionEditor({ condition, fields, onChange, onRemove }: { condition: FieldCondition; fields: readonly FieldDefinition[]; onChange: (condition: FieldCondition) => void; onRemove: () => void }) {
   const translate = useFieldTranslation();
   return <div className="mt-4 border border-[var(--border)] bg-[var(--surface-2)] p-3">
-    <div className="mb-3 flex items-center justify-between"><select aria-label={translate('Rule matching')} className={`${controlClass} w-auto`} value={condition.match} onChange={(event) => onChange({ ...condition, match: event.target.value as 'all' | 'any' })}><option value="all">{translate('Match all rules')}</option><option value="any">{translate('Match any rule')}</option></select><button type="button" className="min-h-9 px-2 text-xs text-[var(--danger)]" onClick={onRemove}>{translate('Remove')}</button></div>
+    <div className="mb-3 flex items-center justify-between"><select aria-label={translate('Rule matching')} className={`${controlClass} w-auto`} value={condition.match} onChange={(event) => onChange({ ...condition, match: event.target.value as 'all' | 'any' })}><option value="all">{translate('Match all rules')}</option><option value="any">{translate('Match any rule')}</option></select><button type="button" className="min-h-11 px-2 text-xs text-[var(--danger)]" onClick={onRemove}>{translate('Remove')}</button></div>
     <div className="space-y-2">{condition.rules.map((rule, index) => <RuleEditor key={`${condition.key}-rule-${index}`} rule={rule} fields={fields} onChange={(next) => onChange({ ...condition, rules: condition.rules.map((item, itemIndex) => itemIndex === index ? next : item) })} onRemove={condition.rules.length > 1 ? () => onChange({ ...condition, rules: condition.rules.filter((_, itemIndex) => itemIndex !== index) }) : undefined} />)}</div>
-    <button type="button" className="mt-2 min-h-9 text-xs text-[var(--link)]" onClick={() => onChange({ ...condition, rules: [...condition.rules, { field_key: fields[0]!.key, operator: 'equals', value: '' }] })}>{translate('+ Add rule')}</button>
+    <button type="button" className="mt-2 min-h-11 text-xs text-[var(--link)]" onClick={() => onChange({ ...condition, rules: [...condition.rules, { field_key: fields[0]!.key, operator: 'equals', value: '' }] })}>{translate('+ Add rule')}</button>
     <div className="my-3 border-t border-[var(--border)]" />
     <div className="space-y-2">{condition.impacts.map((impact, index) => <ImpactEditor key={`${condition.key}-impact-${index}`} impact={impact} onChange={(next) => onChange({ ...condition, impacts: condition.impacts.map((item, itemIndex) => itemIndex === index ? next : item) })} onRemove={condition.impacts.length > 1 ? () => onChange({ ...condition, impacts: condition.impacts.filter((_, itemIndex) => itemIndex !== index) }) : undefined} />)}</div>
-    <button type="button" className="mt-2 min-h-9 text-xs text-[var(--link)]" onClick={() => onChange({ ...condition, impacts: [...condition.impacts, { setting: 'display.visible', value: true }] })}>{translate('+ Add action')}</button>
+    <button type="button" className="mt-2 min-h-11 text-xs text-[var(--link)]" onClick={() => onChange({ ...condition, impacts: [...condition.impacts, { setting: 'display.visible', value: true }] })}>{translate('+ Add action')}</button>
   </div>;
 }
 
-function RuleEditor({ rule, fields, onChange, onRemove }: { rule: FieldCondition['rules'][number]; fields: FieldDefinition[]; onChange: (rule: FieldCondition['rules'][number]) => void; onRemove?: () => void }) {
+function RuleEditor({ rule, fields, onChange, onRemove }: { rule: FieldCondition['rules'][number]; fields: readonly FieldDefinition[]; onChange: (rule: FieldCondition['rules'][number]) => void; onRemove?: () => void }) {
   const translate = useFieldTranslation();
-  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><select aria-label={translate('Source field')} className={controlClass} value={rule.field_key} onChange={(event) => onChange({ ...rule, field_key: event.target.value })}>{fields.map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select><select aria-label={translate('Operator')} className={controlClass} value={rule.operator} onChange={(event) => onChange({ ...rule, operator: event.target.value as ConditionOperator })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{staticLabel(operator, translate)}</option>)}</select>{!['is_empty', 'is_not_empty'].includes(rule.operator) && <Input aria-label={translate('Matching value')} value={Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '')} onChange={(event) => onChange({ ...rule, value: parseConditionValue(rule.operator, event.target.value) })} />}{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-[var(--danger)]" onClick={onRemove}>{translate('Remove rule')}</button>}</div>;
+  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><select aria-label={translate('Source field')} className={controlClass} value={rule.field_key} onChange={(event) => onChange({ ...rule, field_key: event.target.value })}>{fields.map((item) => <option key={item.key} value={item.key}>{item.general.label}</option>)}</select><select aria-label={translate('Operator')} className={controlClass} value={rule.operator} onChange={(event) => onChange({ ...rule, operator: event.target.value as ConditionOperator })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{staticLabel(operator, translate)}</option>)}</select>{!['is_empty', 'is_not_empty'].includes(rule.operator) && <Input className="min-h-11" aria-label={translate('Matching value')} value={Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '')} onChange={(event) => onChange({ ...rule, value: parseConditionValue(rule.operator, event.target.value) })} />}{onRemove && <button type="button" className="min-h-11 justify-self-start text-xs text-[var(--danger)]" onClick={onRemove}>{translate('Remove rule')}</button>}</div>;
 }
 
 function ImpactEditor({ impact, onChange, onRemove }: { impact: FieldCondition['impacts'][number]; onChange: (impact: FieldCondition['impacts'][number]) => void; onRemove?: () => void }) {
   const translate = useFieldTranslation();
-  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><select aria-label={translate('Setting to change')} className={controlClass} value={impact.setting} onChange={(event) => onChange(defaultImpact(event.target.value as FieldSettingPath))}>{fieldSettingPaths.map((setting) => <option key={setting} value={setting}>{staticLabel(setting, translate)}</option>)}</select><Input aria-label={translate('Setting value')} value={String(impact.value ?? '')} onChange={(event) => onChange(impactWithValue(impact, event.target.value))} />{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-[var(--danger)]" onClick={onRemove}>{translate('Remove action')}</button>}</div>;
+  return <div className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><select aria-label={translate('Setting to change')} className={controlClass} value={impact.setting} onChange={(event) => onChange(defaultImpact(event.target.value as FieldSettingPath))}>{fieldSettingPaths.map((setting) => <option key={setting} value={setting}>{staticLabel(setting, translate)}</option>)}</select><Input className="min-h-11" aria-label={translate('Setting value')} value={String(impact.value ?? '')} onChange={(event) => onChange(impactWithValue(impact, event.target.value))} />{onRemove && <button type="button" className="min-h-11 justify-self-start text-xs text-[var(--danger)]" onClick={onRemove}>{translate('Remove action')}</button>}</div>;
 }
 
 function ValueSourceEditor({ value, onChange, compact = false }: { value: FieldSource; onChange: (source: FieldSource) => void; compact?: boolean }) {
   const translate = useFieldTranslation();
   const prefix = compact ? 'default-source' : 'value-source';
-  return <div className="mt-3 space-y-3"><Control label={translate('Source')} htmlFor={`${prefix}-type`}><select id={`${prefix}-type`} className={controlClass} value={value.type} onChange={(event) => onChange({ type: event.target.value as FieldSourceKind })}>{(['custom', 'entries', 'query', 'database', 'delegate'] as const).map((type) => <option key={type} value={type}>{staticLabel(type, translate)}</option>)}</select></Control>{value.type === 'entries' || (value.type === 'custom' && !compact) ? <Control label={translate('Entries')} htmlFor={`${prefix}-entries`} hint={translate('One value and label per line, separated by |.')}><textarea id={`${prefix}-entries`} className={controlClass} rows={compact ? 2 : 4} value={(value.entries ?? []).map((entry) => `${entry.value}|${entry.label}`).join('\n')} onChange={(event) => onChange({ ...value, entries: event.target.value.split('\n').filter(Boolean).map((line) => { const [entryValue = '', label = entryValue] = line.split('|'); return { value: entryValue.trim(), label: label.trim() }; }) })} /></Control> : value.type === 'delegate' ? <Control label={translate('Delegate field')} htmlFor={`${prefix}-delegate-field`}><Input id={`${prefix}-delegate-field`} value={value.delegate_field_key ?? ''} onChange={(event) => onChange({ ...value, delegate_field_key: event.target.value })} /></Control> : value.type === 'query' || value.type === 'database' ? <QuerySourceEditor value={value} onChange={onChange} prefix={prefix} /> : null}</div>;
+  return <div className="mt-3 space-y-3"><Control label={translate('Source')} htmlFor={`${prefix}-type`}><select id={`${prefix}-type`} className={controlClass} value={value.type} onChange={(event) => onChange({ type: event.target.value as FieldSourceKind })}>{(['custom', 'entries', 'query', 'database', 'delegate'] as const).map((type) => <option key={type} value={type}>{staticLabel(type, translate)}</option>)}</select></Control>{value.type === 'entries' || (value.type === 'custom' && !compact) ? <Control label={translate('Entries')} htmlFor={`${prefix}-entries`} hint={translate('One value and label per line, separated by |.')}><textarea id={`${prefix}-entries`} className={controlClass} rows={compact ? 2 : 4} value={(value.entries ?? []).map((entry) => `${entry.value}|${entry.label}`).join('\n')} onChange={(event) => onChange({ ...value, entries: event.target.value.split('\n').filter(Boolean).map((line) => { const [entryValue = '', label = entryValue] = line.split('|'); return { value: entryValue.trim(), label: label.trim() }; }) })} /></Control> : value.type === 'delegate' ? <Control label={translate('Delegate field')} htmlFor={`${prefix}-delegate-field`}><Input className="min-h-11" id={`${prefix}-delegate-field`} value={value.delegate_field_key ?? ''} onChange={(event) => onChange({ ...value, delegate_field_key: event.target.value })} /></Control> : value.type === 'query' || value.type === 'database' ? <QuerySourceEditor value={value} onChange={onChange} prefix={prefix} /> : null}</div>;
 }
 
 function DefaultValueEditor({ fieldType, value, onChange }: { fieldType: FieldType; value: NonNullable<FieldDefinition['default']>; onChange: (source: NonNullable<FieldDefinition['default']>) => void }) {
   const translate = useFieldTranslation();
-  return <div><ValueSourceEditor value={value} compact onChange={(source) => onChange({ ...source, value: source.type === 'custom' ? value.value : undefined })} />{value.type === 'custom' && <Control label={translate('Value')} htmlFor="default-source-value"><Input id="default-source-value" type={fieldType === 'month' ? 'month' : 'text'} min={fieldType === 'month' ? fieldSubmissionLimits.monthMinimum : undefined} max={fieldType === 'month' ? fieldSubmissionLimits.monthMaximum : undefined} value={Array.isArray(value.value) ? value.value.join(', ') : String(value.value ?? '')} onChange={(event) => onChange({ ...value, value: fieldType === 'month' ? event.target.value : parseImpactValue(event.target.value) })} /></Control>}</div>;
+  return <div><ValueSourceEditor value={value} compact onChange={(source) => onChange({ ...source, value: source.type === 'custom' ? value.value : undefined })} />{value.type === 'custom' && <Control label={translate('Value')} htmlFor="default-source-value"><Input className="min-h-11" id="default-source-value" type={fieldType === 'month' ? 'month' : 'text'} min={fieldType === 'month' ? fieldSubmissionLimits.monthMinimum : undefined} max={fieldType === 'month' ? fieldSubmissionLimits.monthMaximum : undefined} value={Array.isArray(value.value) ? value.value.join(', ') : String(value.value ?? '')} onChange={(event) => onChange({ ...value, value: fieldType === 'month' ? event.target.value : parseImpactValue(event.target.value) })} /></Control>}</div>;
 }
 
 function QuerySourceEditor({ value, onChange, prefix }: { value: FieldSource; onChange: (source: FieldSource) => void; prefix: string }) {
@@ -1382,39 +1526,39 @@ function QuerySourceEditor({ value, onChange, prefix }: { value: FieldSource; on
   const query = value.query ?? { resource: '', label_field: 'label', value_field: 'value', limit: 20 };
   const updateQuery = (next: typeof query) => onChange({ ...value, query: next });
   return <div className="space-y-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
-    <Control label={translate('Approved provider')} htmlFor={`${prefix}-provider`} hint={translate('Providers are registered by Core or a Plugin; raw database access is never accepted here.')}><Input id={`${prefix}-provider`} value={value.provider_key ?? ''} onChange={(event) => onChange({ ...value, provider_key: event.target.value })} /></Control>
-    <Control label={translate('Resource')} htmlFor={`${prefix}-resource`}><Input id={`${prefix}-resource`} value={query.resource} maxLength={160} onChange={(event) => updateQuery({ ...query, resource: event.target.value })} /></Control>
-    <div className="grid grid-cols-2 gap-2"><Control label={translate('Label field')} htmlFor={`${prefix}-label-field`}><Input id={`${prefix}-label-field`} value={query.label_field} maxLength={100} onChange={(event) => updateQuery({ ...query, label_field: event.target.value })} /></Control><Control label={translate('Value field')} htmlFor={`${prefix}-value-field`}><Input id={`${prefix}-value-field`} value={query.value_field} maxLength={100} onChange={(event) => updateQuery({ ...query, value_field: event.target.value })} /></Control></div>
-    <div className="grid grid-cols-2 gap-2"><Control label={translate('Match field')} htmlFor={`${prefix}-search-field`}><Input id={`${prefix}-search-field`} value={query.search_field ?? ''} maxLength={100} onChange={(event) => updateQuery({ ...query, search_field: event.target.value })} /></Control><Control label={translate('Result limit')} htmlFor={`${prefix}-limit`}><Input id={`${prefix}-limit`} type="number" min={1} max={100} value={query.limit ?? 20} onChange={(event) => updateQuery({ ...query, limit: Number(event.target.value) })} /></Control></div>
-    <Control label={translate('Order by')} htmlFor={`${prefix}-order`}><div className="grid grid-cols-[1fr_100px] gap-2"><Input id={`${prefix}-order`} value={query.order?.field ?? ''} maxLength={100} onChange={(event) => updateQuery({ ...query, order: { field: event.target.value, direction: query.order?.direction ?? 'asc' } })} /><select aria-label={translate('Order direction')} className={controlClass} value={query.order?.direction ?? 'asc'} onChange={(event) => updateQuery({ ...query, order: { field: query.order?.field ?? '', direction: event.target.value as 'asc' | 'desc' } })}><option value="asc">{translate('Ascending')}</option><option value="desc">{translate('Descending')}</option></select></div></Control>
-    <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={() => updateQuery({ ...query, filters: [...(query.filters ?? []), { field: '', operator: 'equals', value: '' }] })}>{translate('Add query filter')}</Button>
-    {query.filters?.map((filter, index) => <div key={index} className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><Input aria-label={translate('Filter field')} value={filter.field} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, field: event.target.value } : item) })} /><select aria-label={translate('Filter operator')} className={controlClass} value={filter.operator} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, operator: event.target.value as ConditionOperator } : item) })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{staticLabel(operator, translate)}</option>)}</select><Input aria-label={translate('Filter value')} value={String(filter.value ?? '')} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, value: parseConditionValue(item.operator, event.target.value) } : item) })} /></div>)}
+    <Control label={translate('Approved provider')} htmlFor={`${prefix}-provider`} hint={translate('Providers are registered by Core or a Plugin; raw database access is never accepted here.')}><Input className="min-h-11" id={`${prefix}-provider`} value={value.provider_key ?? ''} onChange={(event) => onChange({ ...value, provider_key: event.target.value })} /></Control>
+    <Control label={translate('Resource')} htmlFor={`${prefix}-resource`}><Input className="min-h-11" id={`${prefix}-resource`} value={query.resource} maxLength={160} onChange={(event) => updateQuery({ ...query, resource: event.target.value })} /></Control>
+    <div className="grid grid-cols-2 gap-2"><Control label={translate('Label field')} htmlFor={`${prefix}-label-field`}><Input className="min-h-11" id={`${prefix}-label-field`} value={query.label_field} maxLength={100} onChange={(event) => updateQuery({ ...query, label_field: event.target.value })} /></Control><Control label={translate('Value field')} htmlFor={`${prefix}-value-field`}><Input className="min-h-11" id={`${prefix}-value-field`} value={query.value_field} maxLength={100} onChange={(event) => updateQuery({ ...query, value_field: event.target.value })} /></Control></div>
+    <div className="grid grid-cols-2 gap-2"><Control label={translate('Match field')} htmlFor={`${prefix}-search-field`}><Input className="min-h-11" id={`${prefix}-search-field`} value={query.search_field ?? ''} maxLength={100} onChange={(event) => updateQuery({ ...query, search_field: event.target.value })} /></Control><Control label={translate('Result limit')} htmlFor={`${prefix}-limit`}><Input className="min-h-11" id={`${prefix}-limit`} type="number" min={1} max={100} value={query.limit ?? 20} onChange={(event) => updateQuery({ ...query, limit: Number(event.target.value) })} /></Control></div>
+    <Control label={translate('Order by')} htmlFor={`${prefix}-order`}><div className="grid grid-cols-[1fr_100px] gap-2"><Input className="min-h-11" id={`${prefix}-order`} value={query.order?.field ?? ''} maxLength={100} onChange={(event) => updateQuery({ ...query, order: { field: event.target.value, direction: query.order?.direction ?? 'asc' } })} /><select aria-label={translate('Order direction')} className={controlClass} value={query.order?.direction ?? 'asc'} onChange={(event) => updateQuery({ ...query, order: { field: query.order?.field ?? '', direction: event.target.value as 'asc' | 'desc' } })}><option value="asc">{translate('Ascending')}</option><option value="desc">{translate('Descending')}</option></select></div></Control>
+    <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" onClick={() => updateQuery({ ...query, filters: [...(query.filters ?? []), { field: '', operator: 'equals', value: '' }] })}>{translate('Add query filter')}</Button>
+    {query.filters?.map((filter, index) => <div key={index} className="grid gap-2 border border-[var(--border)] bg-[var(--surface)] p-2"><Input className="min-h-11" aria-label={translate('Filter field')} value={filter.field} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, field: event.target.value } : item) })} /><select aria-label={translate('Filter operator')} className={controlClass} value={filter.operator} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, operator: event.target.value as ConditionOperator } : item) })}>{conditionOperators.map((operator) => <option key={operator} value={operator}>{staticLabel(operator, translate)}</option>)}</select><Input className="min-h-11" aria-label={translate('Filter value')} value={String(filter.value ?? '')} onChange={(event) => updateQuery({ ...query, filters: query.filters?.map((item, itemIndex) => itemIndex === index ? { ...item, value: parseConditionValue(item.operator, event.target.value) } : item) })} /></div>)}
   </div>;
 }
 
 function SettingsTabs() {
   const translate = useFieldTranslation();
   return (
-    <TabsList aria-label={translate('Field settings')} className="max-w-full overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-2)] p-1">
-      {tabs.map((item) => <TabsTrigger key={item.key} value={item.key} className="min-h-9 shrink-0 px-2.5 text-[12px] sm:min-h-8">{staticLabel(item.label, translate)}</TabsTrigger>)}
+    <TabsList aria-label={translate('Field settings')} className="max-w-full flex-wrap border-b border-[var(--border)] bg-[var(--surface-2)] p-1">
+      {tabs.map((item) => <TabsTrigger key={item.key} value={item.key} className="min-h-11 min-w-11 max-w-full flex-auto shrink-0 whitespace-normal break-words px-1 text-[12px] sm:min-h-11">{staticLabel(item.label, translate)}</TabsTrigger>)}
     </TabsList>
   );
 }
 
 function Control({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
-  return <div><label htmlFor={htmlFor} className="mb-1 block break-words text-[13px] font-semibold">{label}</label>{children}{hint && <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{hint}</p>}</div>;
+  return <div className="min-w-0"><label htmlFor={htmlFor} className="mb-1 block break-words text-[13px] font-semibold">{label}</label>{children}{hint && <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{hint}</p>}</div>;
 }
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label className="flex min-h-10 items-center gap-2 text-[13px]"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /> {label}</label>;
+  return <label className="flex min-h-11 items-center gap-2 text-[13px]"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /> {label}</label>;
 }
 
 function IconButton({ label, danger = false, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactElement<{ className?: string }> }) {
-  return <button type="button" aria-label={label} title={label} className={`grid h-10 w-10 shrink-0 place-items-center border border-[var(--border-strong)] bg-[var(--surface)] ${danger ? 'text-[var(--danger)]' : 'text-[var(--link)]'}`} onClick={onClick}>{children}</button>;
+  return <button type="button" aria-label={label} title={label} className={`grid h-11 w-11 shrink-0 place-items-center border border-[var(--border-strong)] bg-[var(--surface)] ${danger ? 'text-[var(--danger)]' : 'text-[var(--link)]'}`} onClick={onClick}>{children}</button>;
 }
 
-const controlClass = 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] focus:border-[var(--focus)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] disabled:bg-[#f0f0f1] disabled:text-[#646970]';
-const audienceControlClass = 'mt-1 min-h-11 w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] focus:border-[var(--focus)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] disabled:bg-[#f0f0f1] disabled:text-[#646970] sm:min-h-10';
+const controlClass = 'min-h-11 w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] focus:border-[var(--focus)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] disabled:bg-[#f0f0f1] disabled:text-[#646970]';
+const audienceControlClass = 'mt-1 min-h-11 w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px] focus:border-[var(--focus)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] disabled:bg-[#f0f0f1] disabled:text-[#646970]';
 
 function previewLabel(field: FieldDefinition, translate: (message: string) => string): string {
   if (field.field_type === 'select') return translate('Select an option');
@@ -1594,11 +1738,7 @@ function impactWithValue(impact: FieldConditionImpact, rawValue: string): FieldC
 }
 
 function parseImpactValue(value: string): FieldValue {
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  if (value === 'null') return null;
-  if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u.test(value)) return Number(value);
-  return value;
+  return parseScalarValue(value);
 }
 
 function parseConditionValue(operator: ConditionOperator, value: string): FieldValue {
@@ -1612,6 +1752,11 @@ function parseScalarValue(value: string): FieldScalarValue {
   if (value === 'true') return true;
   if (value === 'false') return false;
   if (value === 'null') return null;
-  if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u.test(value)) return Number(value);
+  if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u.test(value)) {
+    const numeric = Number(value);
+    if (Number.isFinite(numeric)
+      && (!Number.isInteger(numeric) || Number.isSafeInteger(numeric))
+      && compareNumericValues(value, numeric) === 0) return numeric;
+  }
   return value;
 }

@@ -1,6 +1,6 @@
 # Form Builder Product and Delivery Plan
 
-Ready-library research and proposed adoption gates are in the
+Ready-library selection evidence and adoption gates are in the
 [builder library evaluation](34-BUILDER_LIBRARY_EVALUATION_PLAN.md). This document
 continues to own Forms capabilities and acceptance.
 
@@ -33,7 +33,15 @@ Current behavior and remaining gaps:
 2. Publish review remains intentionally blocked until the shared capability
    validator reports no issues and at least one field exists.
 3. Drag-created fields and clickable field cards now use the shared inspector
-   selection flow; remaining polish is keyboard drag feedback.
+   selection flow. Shared move handles now support Enter/Space pickup, arrow and
+   Home/End positioning, one commit, Escape/Tab/blur cancellation and focus
+   restoration. Pointer/touch and keyboard movement use the same bounded targets
+   across pages and nested containers; override-only consumers cannot reorder.
+   Touch/coarse inputs show the 44px field actions at rest with label clearance;
+   fine-hover desktop inputs retain compact controls. Network Profile separates
+   inherited editing from owned definitions while preserving validated inherited
+   condition/suggestion references to owned fields.
+   Rendered acceptance of the new movement flow is tracked in doc34.
 4. Confirmations persist a default message, page, or redirect plus up to 20
    ordered conditional rules. Each rule supports all/any matching across
    bounded field conditions, and the public form selects the first matching
@@ -104,9 +112,10 @@ Current behavior and remaining gaps:
    filtering only its first 100 loaded forms. Save conflicts now expose a
    reload-server-version action; a side-by-side compare remains future work.
 8. Field, container, and page drag/drop now share bounded move operations,
-   including cross-page moves and cycle rejection. Selected fields use direct
-   square edge/corner resize handles, keyboard arrows/Home/End and cancellation
-   rollback. Redundant step buttons and width badges are removed.
+   including cross-page moves and cycle rejection. Selected fields use one
+   inline 44px Resize slider beside Move/Duplicate/Delete, with pointer movement,
+   keyboard arrows/Home/End and cancellation rollback. Redundant edge handles,
+   step buttons and width badges are removed.
 9. Zero-visible-field submissions persist an immutable receipt with no answer
    rows. Core still enforces visible required fields. Shared response summaries
    include receipt-only entries in counts, search, pagination, detail and CSV;
@@ -321,87 +330,68 @@ them; respondent projection keeps the authoritative revision for submission.
 
 ## Current acceptance
 
-The canvas has no duplicate instruction/Add field row or reserved field-picker
-column. Mouse and touch gestures cover field/container reorder, nesting and
-cross-page moves; page reorder retains the selected page and URL. Separate drag
-kinds preserve imported keys even when field and container identities overlap.
-Raw insertion boundaries include hidden fields. Shared moves reject malformed
-indexes, cycles, repeat/step conflicts and Core nesting-limit violations.
-Keyboard placement is available through inspector parent/position controls.
+The shared canvas has no reserved field-picker column or duplicate Add field row.
+Pointer/touch and keyboard move handles share bounded field/container/page moves,
+including nesting, cross-page placement and selected-page/URL retention. Keyboard
+pickup uses Enter/Space, arrows/Home/End and one commit; Escape/Tab/blur cancels and
+restores focus. Imported keys and hidden-field insertion boundaries are preserved;
+malformed indexes, cycles, repeat/step conflicts and nesting overflow are rejected.
 
-Resize uses direct square edge/corner handles and bounded grid widths; pointer,
-Home/End/arrows, Escape rollback and save/reload pass rendered assertions.
-Palette-to-page drops persist. Edits made during an in-flight save survive its
-response at the new revision; duplicate saves remain disabled, leaving the form
-is guarded, and page/settings navigation preserves the draft. Initial deep links
-survive loading; switching form identity resets editor and Entries local state.
+Selected fields use one inline 44px Resize slider beside Move/Duplicate/Delete,
+with bounded grid widths, pointer/keyboard adjustment and cancellation rollback.
+Redundant edge/corner handles are removed. Edits during an in-flight save survive
+its receipt; duplicate saves stay disabled. Page/settings navigation retains the
+draft, leaving is guarded, deep links survive loading, and switching Form identity
+resets editor/Entries local state. Conflict reload requires discard consent before
+a fresh owning read; failures and intervening edits retain drafts, and foreign
+Form read/save receipts fail shared transport validation.
 
-Playwright uses one authenticated context, the committed browser configuration,
-owned disposable fixtures and all four required viewports. Builder, General,
-Confirmations, Notifications, PDF and Entries pass overflow and runtime checks
-(24 screens plus 12 inspector/picker dialogs); evidence remains ignored under
-output/playwright. Form switching resets drafts correctly. Pending-save
-navigation rejection, later-edit recovery, mouse/touch drag and resize have
-explicit gesture assertions. No new persistent queue/storage lifecycle is added;
-offline/conflict/timeout/dependency failures retain unsaved changes and ordinary
-save retry. Reboot/unload uses the existing unsaved-change warning; cancelled
-pointer work restores its start state. Server authorization, tenancy, payload
-bounds and revision validation remain authoritative.
+Full source gates pass frozen tree 9d0604 as recorded in doc34. Combined rendered
+acceptance remains open: the active four-width/two-Theme matrix includes Builder,
+General, Confirmations, Notifications, PDF, Entries, picker/inspector dialogs,
+translation, keyboard/touch, overflow, save/reload and recovery. Prior scoped
+rendered passes do not accept the complete current matrix. Playwright uses one
+reused authenticated context, committed configuration and owned disposable data;
+evidence/auth stays ignored under output/playwright and auth is removed afterward.
 
-Final builder acceptance passes focused30, root68, full workspace API1125 with30
-environment skips, web432, PostgreSQL API1159 without skips, types/lint/build,
-OpenAPI216, generated-client
-checks, migration85 smoke and query-plan gates. Save and Continue passes opt-in
-persistence, member-owned forced-RLS drafts, version fencing, exact replay,
-immutable expiry, bounded cleanup, offline/cancel/deadline/conflict recovery and
-four-viewport acceptance. One earlier response fixture form16 remains archived
-under append-only integrity rules.
+No new persistent queue or local draft store is added. Offline/conflict/timeout/
+dependency failures preserve unsaved edits and explicit retry. Reboot/unload uses
+the existing unsaved-change warning; cancelled pointer work restores its start.
+Authorization, tenancy, payload bounds and revisions remain authoritative.
+Earlier accepted Save and Continue retains opt-in persistence, member-owned
+forced-RLS drafts, version fencing, exact replay, immutable expiry and bounded
+cleanup. One earlier response fixture, form16, remains archived under append-only
+integrity rules; this milestone does not authorize its deletion.
 
-Respondent preview is URL-addressable at `?section=preview` and uses the current
-unsaved definition. Pages, repeaters, conditional visibility and confirmation
-selection use the respondent renderer and Core validation. Reset clears values,
-occurrences and page state; confirmation destinations are shown without leaving
-preview. Four-viewport browser checks cover repeated all-condition matching,
-numeric normalization, fallback redirect suppression, recipient typing/save and
-deep-link reload. Preview produces no response/draft/delivery writes; its owned
-empty database fixture is removed after verification.
+Respondent preview at ?section=preview uses the unsaved definition, canonical
+renderer and validation for pages/repeaters/conditions/confirmations. Reset clears
+values, occurrences and page state; destinations display without navigating.
+Preview writes no response/draft/delivery. Deterministic repeat UUIDs preserve
+SSR/hydration. Response normalization omits hidden/read-only values; repeated
+confirmations aggregate occurrences. Imports share bounded mailbox/text constraints
+with the API and reject duplicate destinations or unknown confirmation keys.
 
-Shared repeat initialization now creates deterministic valid UUIDs, preserving
-SSR/hydration and avoiding restored identities. Response preparation uses Core
-normalization and omits hidden/read-only values. Repeated confirmations aggregate
-occurrences; definition imports share delivery mailbox/text byte constraints
-with the API and reject duplicate destinations and unknown confirmation keys.
-Offline preview and twelve page/success renders across the four widths pass,
-without runtime/console errors or durable writes. Keyboard navigation and submit
-pass. Focused26, root68, web436, PostgreSQL1159, full workspace (API1125 and30
-environment skips), types/lint/build, client drift, catalog1091+52, OpenAPI216,
-migration85 smoke and query-plan gates pass.
+Accepted conditional notification delivery reserves outbox work in the response
+transaction; replay does not enqueue again. Composed PostgreSQL evidence covers
+encrypted merge tags, unchanged receipt replay, capacity rollback, draft retention,
+same-key retry, later expansion/SQL failure, tenant isolation, migration backfill
+and Core driver retry without external sends. Migration86 redacts sensitive titles
+and fixes metadata; actual subject/body remain encrypted. Physical disk exhaustion
+was represented by injected SQL failure. Accepted respondent confirmation snapshots
+survive edited/archived definitions through owner-only recovery and exact replay;
+retention/redaction and append-only audit use migration94 and bounded maintenance.
 
-Remaining product gates: conditional persisted delivery and respondent-confirmation
-replay acceptance; partial entries, spam controls, attachments, templates and
-Plugin-owned provider/add-on capabilities. Response retention and append-only
-audit history use migration94, scoped redaction, and a bounded worker. Focused
-database/security and four-width rendered acceptance pass. Final PostgreSQL
-regression1213/1213 without skips, migration94 smoke, query plans, OpenAPI222,
-workspace/types/lint/build and stable performance400 requests pass. The earlier
-post-regression latency/readiness misses are retained in the acceptance evidence.
-Delivery acceptance must first fix plaintext sensitive subject metadata through
-shared Core, preserving actual subject/body only in the encrypted payload, then
-prove the composed Forms/outbox transaction under replay, capacity, failure,
-tenancy and driver retry.
-Migration86 redacts existing sensitive titles and enforces fixed metadata;
-encrypted subjects and original request hashes retain queued delivery identity.
-Composed PostgreSQL acceptance proves routing, encrypted merge tags, unchanged
-receipt replay, active/payload capacity rollback, draft retention and same-key
-retry, later expansion/SQL failures, tenant isolation, migration backfill and
-Core driver retry without external sends. Focused54, PostgreSQL1162 without
-skips, root68, web436, full workspace (API1127 and31 environment skips),
-types/lint/build, client drift, catalog1091+52, OpenAPI216, migration86 smoke
-and query-plan gates pass. Edited-definition confirmation replay/reload remains
-open; physical disk exhaustion was represented by an injected SQL failure.
-This interaction milestone does not close the broader Gravity-style goal.
+The broader Gravity-style scope retains partial entries, notification attachment
+delivery and Plugin-owned provider/add-on capabilities under the inventory.
+Accepted honeypot, private uploads and starter/reusable templates retain their
+specific contracts; they do not imply all spam defenses or attachment delivery.
+Current source, database/contracts and bounded runtime receipts live in doc34;
+final combined browser/cleanup/restoration gates remain open.
 
-The canvas builder is a shared Core UI contract: @platform/ui exports the controlled JSON FieldSchemaBuilder, while @platform/field exports its pure schema editing model. Forms, Profile, and Post Fields supply storage, authorization, and translation adapters, so another package can consume the same builder without importing Forms business logic.
+The canvas builder is shared Core UI: @platform/ui exports controlled JSON
+FieldSchemaBuilder and @platform/field its pure schema editing model. Forms,
+Profile and Post Fields provide storage, authorization and translation adapters;
+consumers do not import Forms business logic.
 
 Notification delivery remains a Core contract and outbox concern. The
 `notifications` Plugin supplies the provider adapters used by Forms and other

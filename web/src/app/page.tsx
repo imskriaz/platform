@@ -6,13 +6,17 @@ import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
 import { SiteLink as Link } from "@/components/SitePathProvider";
 import { formatMediumDate } from "@/lib/dateFormat";
 import { PublicPostBlocks } from "@/components/public/PublicPostBlocks";
+import { PublicPostContent } from "@/components/public/PublicPostContent";
+import { useSearchParams } from "react-router";
 
 export default function HomePage() {
+  const [searchParams] = useSearchParams();
+  const requestedPostId = searchParams.get('p');
   const { info, presentation, session, site, surface, navigation, theme, layoutAreas, locale, __ } =
     useSitePresentation();
   const posts = usePosts(
-    { limit: presentation.data?.posts_per_page ?? 10, offset: 0, locale },
-    { enabled: Boolean(presentation.data) },
+    { limit: requestedPostId ? 1 : presentation.data?.posts_per_page ?? 10, offset: 0, locale, ...(requestedPostId ? { post_id: requestedPostId } : {}) },
+    { enabled: Boolean(presentation.data), retry: false },
   );
 
   if (info.isLoading || presentation.isLoading) {
@@ -50,12 +54,20 @@ export default function HomePage() {
     publishedLabel: post.published_at ? formatMediumDate(post.published_at, "") : "",
   }));
 
+  const selectedPost = requestedPostId ? posts.data?.items.find((post) => post.id === requestedPostId) : undefined;
+  if (requestedPostId && !selectedPost) {
+    return <SitePageChrome><RemoteDataContainer data={posts.data} emptyTitle={__('Content unavailable')} emptyDescription="" error={posts.error} isEmpty={() => true} isLoading={posts.isLoading} onRetry={() => posts.refetch()}>{() => null}</RemoteDataContainer></SitePageChrome>;
+  }
+  if (requestedPostId && selectedPost) {
+    return <SitePageChrome><PublicPostContent post={selectedPost} path={selectedPost.permalink_path} /></SitePageChrome>;
+  }
+
   if (presentation.data?.homepage_mode === 'page' && presentation.data.homepage_post) {
     return (
       <SitePageChrome>
-        <theme.Page title={presentation.data.homepage_post.title}>
-          <PublicPostBlocks post={presentation.data.homepage_post} path="/" />
-        </theme.Page>
+        <div data-site-page-setting="home" data-site-post-id={presentation.data.homepage_post.id} data-site-post-type="page" data-site-post-site-id={info.data.site_id} className="contents"><theme.Page title={presentation.data.homepage_post.title} template={presentation.data.homepage_post.template_key === 'default' ? 'page' : presentation.data.homepage_post.template_key}>
+          <PublicPostBlocks post={presentation.data.homepage_post} path="/" postType="page" />
+        </theme.Page></div>
       </SitePageChrome>
     );
   }

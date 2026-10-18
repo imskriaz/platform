@@ -10,7 +10,7 @@ export type AdminResource<T> = {
 };
 
 export function useAdminResource<T>(
-  load: () => Promise<T>,
+  load: (signal: AbortSignal) => Promise<T>,
   dependencies: readonly unknown[],
 ): AdminResource<T> {
   const [version, setVersion] = useState(0);
@@ -20,18 +20,19 @@ export function useAdminResource<T>(
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
     setData(null);
 
-    load().then(
+    load(controller.signal).then(
       (next) => {
-        if (!active) return;
+        if (!active || controller.signal.aborted) return;
         setData(next);
         setLoading(false);
       },
       (reason: unknown) => {
-        if (!active) return;
+        if (!active || controller.signal.aborted) return;
         setError(reason instanceof Error ? reason : new Error('The request failed.'));
         setLoading(false);
       },
@@ -39,6 +40,7 @@ export function useAdminResource<T>(
 
     return () => {
       active = false;
+      controller.abort();
     };
     // Callers provide the complete request identity as dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller owns the complete request identity.

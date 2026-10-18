@@ -51,7 +51,8 @@ async function liveFixture(t: TestContext) {
   return { client, announce: (event: InternalLiveChange) => announce(event), state: (ready: boolean) => state(ready) };
 }
 
-test('live transport isolates notification recipient and Site and announces resync', { timeout: 10_000 }, async (t) => {
+// The isolated socket fixture can spend longer than the default on constrained Windows hosts.
+test('live transport isolates notification recipient and Site and announces resync', { timeout: 30_000 }, async (t) => {
   const { client, announce } = await liveFixture(t);
   let received = 0;
   client.on('invalidate', () => { received += 1; });

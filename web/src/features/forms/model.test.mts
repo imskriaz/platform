@@ -22,8 +22,32 @@ test('normalizes respondent values through Core and omits hidden, removed and re
   assert.deepEqual(prepared.answers, [{ field_key: 'amount', occurrence_path: [], value: '5' }]);
   assert.deepEqual({ ...prepared.values }, { amount: 5 });
   assert.equal(prepareFormResponse(schema, { amount: '9007199254740993' }).values.amount, '9007199254740993');
+  assert.equal(prepareFormResponse(schema, { amount: '1000000000000' }).values.amount, 1000000000000);
   assert.throws(() => prepareFormResponse(schema, { amount: 'invalid' }));
   assert.throws(() => prepareFormResponse(schema, { unknown: 'unknown' }));
+});
+
+test('preserves precise decimal answers in the respondent model and applies numeric visibility', () => {
+  const amount = field({ key: 'amount', label: 'Amount', field_type: 'number', value_kind: 'decimal' });
+  const dependent = field({
+    key: 'dependent',
+    label: 'Dependent',
+    conditions: [{
+      key: 'show-after-amount',
+      match: 'all',
+      rules: [{ field_key: 'amount', operator: 'greater_than', value: '1000000000000.000000000001' }],
+      impacts: [{ setting: 'input.required', value: true }],
+    }],
+  });
+  const schema = { context_key: 'form', schema_key: 'precise', revision: '1', groups: [group({ key: 'page', label: 'Page', fields: [amount, dependent] })] };
+  const precise = '1000000000000.000000000002';
+  const prepared = prepareFormResponse(schema, { amount: precise, dependent: 'ready' });
+  assert.equal(prepared.answers[0]?.value, precise);
+  assert.equal(prepared.values.amount, precise);
+  assert.equal(prepared.values.dependent, 'ready');
+  assert.deepEqual(prepareFormResponse(schema, { amount: '1000000000000.000000000001' }).answers, [
+    { field_key: 'amount', occurrence_path: [], value: '1000000000000.000000000001' },
+  ]);
 });
 
 test('serializes stable repeat identities without confusing checkbox arrays', () => {

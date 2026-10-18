@@ -1,0 +1,24 @@
+[data-widget-area]:empty { display: none; }
+
+[data-site-responsive-layout] {
+  --site-responsive-page-gutter: var(--site-mobile-page-gutter);
+  --site-responsive-header-height: var(--site-mobile-header-height);
+  --site-responsive-content-width: var(--site-mobile-content-width);
+  --site-responsive-navigation-width: var(--site-mobile-navigation-width);
+}
+@media (min-width: 640px) {
+  [data-site-responsive-layout] {
+    --site-responsive-page-gutter: var(--site-tablet-page-gutter);
+    --site-responsive-header-height: var(--site-tablet-header-height);
+    --site-responsive-content-width: var(--site-tablet-content-width);
+    --site-responsive-navigation-width: var(--site-tablet-navigation-width);
+  }
+}
+@media (min-width: 1024px) {
+  [data-site-responsive-layout] {
+    --site-responsive-page-gutter: var(--site-desktop-page-gutter);
+    --site-responsive-header-height: var(--site-desktop-header-height);
+    --site-responsive-content-width: var(--site-desktop-content-width);
+    --site-responsive-navigation-width: var(--site-desktop-navigation-width);
+  }
+}

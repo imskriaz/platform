@@ -24,7 +24,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-[80] bg-[color-mix(in_srgb,var(--text-primary,#1d2327)_45%,transparent)] backdrop-blur-[1px]',
+      'fixed inset-0 z-[80] bg-[color-mix(in_srgb,var(--text-primary,#1d2327)_45%,transparent)] backdrop-blur-[1px] print:hidden',
       className,
     )}
     {...props}
@@ -60,7 +60,7 @@ export const DialogContent = React.forwardRef<
     const focusHandlers = React.useRef<ReturnType<typeof createDialogFocusHandlers> | null>(null);
     focusHandlers.current ??= createDialogFocusHandlers();
     return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={typeof document === 'undefined' ? undefined : document.fullscreenElement as HTMLElement | null}>
       <DialogOverlay />
       <DialogPrimitive.Content
         ref={ref}
@@ -86,7 +86,7 @@ export const DialogContent = React.forwardRef<
           <button
             type="button"
             aria-label={translate('Close')}
-            className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary,#646970)] transition-colors hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
+            className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary,#646970)] transition-colors hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:right-3 sm:top-3 print:hidden"
             disabled={closeDisabled}
           >
             <X aria-hidden="true" size={18} />

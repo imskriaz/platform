@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import type { Post } from '@platform/api-client';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type {
@@ -23,6 +24,12 @@ import type { LanguageManifest } from '../languages/service.ts';
 import { lockPrimaryLocaleAvailability, lockPrimaryLocaleSite, primaryLocaleIsActive } from '../languages/primary-locale.ts';
 import type { BlockCatalog, ScopedBlockCatalog } from '../blocks/types.ts';
 import { validateWidgetSources } from '../plugins/application-contributions.ts';
+import { builtInThemeRegistry, type ThemeRegistry } from '../themes/registry.ts';
+import { readThemeLayout, validateThemeLayout, validateThemePlacementAreas, writeThemeLayout } from './theme-layout.ts';
+import { currentSiteRequester } from '../auth/current-requester.ts';
+import { AuthenticationRequiredError } from '../auth/principal.ts';
+import { AdminPolicyForbiddenError } from '../admin-control/errors.ts';
+import type { RoleAuthorizationService } from '../roles/service.ts';
 
 export type TransactionRunner = <T>(
   context: TransactionContext,
@@ -33,11 +40,43 @@ export class SettingsRepository implements SettingsStore {
   private readonly runTransaction: TransactionRunner;
   private readonly languageManifests: readonly LanguageManifest[];
   private readonly blockCatalog?: ScopedBlockCatalog;
+  private readonly themeRegistry: ThemeRegistry;
+  private readonly authorization?: Pick<RoleAuthorizationService, 'allowed'>;
 
-  constructor(runTransaction: TransactionRunner = withTransaction, languageManifests: readonly LanguageManifest[] = [], blockCatalog?: ScopedBlockCatalog) {
+  constructor(runTransaction: TransactionRunner = withTransaction, languageManifests: readonly LanguageManifest[] = [], blockCatalog?: ScopedBlockCatalog, themeRegistry = builtInThemeRegistry(), authorization?: Pick<RoleAuthorizationService, 'allowed'>) {
     this.runTransaction = runTransaction;
     this.languageManifests = languageManifests;
     this.blockCatalog = blockCatalog;
+    this.themeRegistry = themeRegistry;
+    this.authorization = authorization;
+  }
+
+  private mutation<T>(tenant: SettingsTenant, scope: 'site' | 'network', operation: (client: PoolClient) => Promise<T>): Promise<T> {
+    const base = transactionContext(tenant);
+    let expiry = Infinity;
+    const assertActive = () => {
+      base.assertActive?.(); base.signal?.throwIfAborted();
+      if (Date.now() >= expiry) throw new AuthenticationRequiredError();
+    };
+    return this.runTransaction({ ...base, assertActive }, async (client) => {
+      assertActive();
+      if (!base.userId || !base.sessionTokenHash) throw new AuthenticationRequiredError();
+      // Login fences the user before cleaning sessions; mutations use that order too.
+      const { current, context } = await currentSiteRequester(client, tenant, { userId: base.userId }, () => new AdminPolicyForbiddenError());
+      const session = await client.query<{ expires_at: Date }>(`SELECT expires_at FROM user_session
+        WHERE token_hash = $1 AND user_id = $2::BIGINT AND revoked_at IS NULL AND expires_at > clock_timestamp()
+        FOR SHARE`, [base.sessionTokenHash, base.userId]);
+      expiry = session.rows[0]?.expires_at?.getTime() ?? 0;
+      assertActive();
+      const allowed = await this.authorization?.allowed(current,
+        { scopeType: scope, networkId: tenant.network_id, ...(scope === 'site' ? { siteId: tenant.site_id } : {}) },
+        'core.settings', 'manage', { ...base, ...context }, client);
+      if (!allowed) throw new AdminPolicyForbiddenError();
+      assertActive();
+      const result = await operation(client);
+      assertActive();
+      return result;
+    });
   }
 
   getNetwork(tenant: SettingsTenant): Promise<NetworkSettings> {
@@ -58,8 +97,8 @@ export class SettingsRepository implements SettingsStore {
   }
 
   updateNetwork(tenant: SettingsTenant, input: UpdateNetworkSettingsInput): Promise<NetworkSettings> {
-    return this.runTransaction(
-      transactionContext(tenant),
+    return this.mutation(
+      tenant, 'network',
       async (client) => {
         const result = await client.query<NetworkSettingsRow>(`
           UPDATE networks
@@ -78,17 +117,17 @@ export class SettingsRepository implements SettingsStore {
   getSite(tenant: SettingsTenant): Promise<StoredSiteSettings> {
     return this.runTransaction(
       transactionContext(tenant),
-      (client) => readSiteSettings(client, tenant),
+      async (client) => { await lockSiteRead(client, tenant); return readSiteSettings(client, tenant); },
     );
   }
 
   getPresentation(tenant: SettingsTenant): Promise<StoredSitePresentation> {
-    return this.runTransaction(transactionContext(tenant), (client) => readPresentation(client, tenant));
+    return this.runTransaction(transactionContext(tenant), async (client) => { await lockSiteRead(client, tenant); return readPresentation(client, tenant); });
   }
 
   updateSite(tenant: SettingsTenant, input: UpdateSiteSettingsInput): Promise<StoredSiteSettings> {
-    return this.runTransaction(
-      transactionContext(tenant),
+    return this.mutation(
+      tenant, 'site',
       async (client) => {
         // Language hierarchy -> installation/activation -> Site row. Avoid a
         // shared Site row lock followed by an exclusive lock upgrade.
@@ -171,7 +210,7 @@ export class SettingsRepository implements SettingsStore {
             await writeDesignSystem(client, tenant, input.design_system, primary.rows[0]?.is_primary === true);
           }
           if (input.behavior) await writeBehavior(client, tenant, input.behavior);
-          if (input.presentation) await writePresentation(client, tenant, input.presentation, catalog);
+          if (input.presentation) await writePresentation(client, tenant, input.presentation, catalog, this.themeRegistry);
           return readSiteSettings(client, tenant);
         };
         return input.presentation && this.blockCatalog
@@ -182,12 +221,12 @@ export class SettingsRepository implements SettingsStore {
   }
 
   getPermalinks(tenant: SettingsTenant): Promise<SitePermalinkSettings> {
-    return this.runTransaction(transactionContext(tenant), (client) => readPermalinks(client, tenant));
+    return this.runTransaction(transactionContext(tenant), async (client) => { await lockSiteRead(client, tenant); return readPermalinks(client, tenant); });
   }
 
   updatePermalinks(tenant: SettingsTenant, input: UpdateSitePermalinkSettingsInput): Promise<SitePermalinkSettings> {
     const normalized = normalizePermalinkSettings(input);
-    return this.runTransaction(transactionContext(tenant), async (client) => {
+    return this.mutation(tenant, 'site', async (client) => {
       const locked = await client.query(`
         SELECT id FROM sites
         WHERE id = $1::BIGINT AND network_id = $2::BIGINT
@@ -256,10 +295,10 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
   return { ...row, language_paths: languagePaths.rows, ...designSystem, presentation, behavior };
 }
 
-type SiteSettingsRow = Omit<SiteSettings, 'language_paths' | 'design_system' | 'design_system_overrides' | 'design_system_sources' | 'design_system_is_network_default' | 'presentation' | 'behavior'>;
+type SiteSettingsRow = Omit<SiteSettings, 'language_paths' | 'design_system' | 'design_system_defaults' | 'design_system_overrides' | 'design_system_sources' | 'design_system_is_network_default' | 'presentation' | 'behavior'>;
 
-async function readDesignSystem(client: PoolClient, tenant: SettingsTenant): Promise<{ design_system: SiteDesignSystem; design_system_overrides: SiteDesignSystemInput; design_system_sources: Record<string, 'default' | 'custom'>; design_system_is_network_default: boolean }> {
-  const sites = await client.query<{ primary_id: string }>('SELECT id::TEXT AS primary_id FROM sites WHERE network_id = $1::BIGINT AND is_primary = TRUE', [tenant.network_id]);
+async function readDesignSystem(client: PoolClient, tenant: SettingsTenant): Promise<{ design_system: SiteDesignSystem; design_system_defaults: SiteDesignSystem; design_system_overrides: SiteDesignSystemInput; design_system_sources: Record<string, 'default' | 'custom'>; design_system_is_network_default: boolean }> {
+  const sites = await client.query<{ primary_id: string; primary_icon_asset_id: string | null }>('SELECT id::TEXT AS primary_id, icon_asset_id::TEXT AS primary_icon_asset_id FROM sites WHERE network_id = $1::BIGINT AND is_primary = TRUE', [tenant.network_id]);
   const primaryId = sites.rows[0]?.primary_id;
   if (!primaryId) throw new Error('The Network primary Site was not found.');
   const rows = await client.query<{ site_id: string; setting_key: string; value_kind: string; value_text: string | null; value_integer: string | null; value_decimal: string | null }>(`
@@ -272,6 +311,13 @@ async function readDesignSystem(client: PoolClient, tenant: SettingsTenant): Pro
   const effectiveResult = await client.query<{ design_system: SiteDesignSystem }>('SELECT effective_site_design_system($1::BIGINT, $2::BIGINT) AS design_system', [tenant.network_id, tenant.site_id]);
   const effective = effectiveResult.rows[0]?.design_system;
   if (!effective) throw new Error('The Site style was not found.');
+  const primary = tenant.site_id === primaryId;
+  // A NULL scope reads the canonical factory tokens without merging configured Sites.
+  const defaultsResult = await client.query<{ design_system: SiteDesignSystem }>(
+    'SELECT effective_site_design_system($1::BIGINT, $2::BIGINT) AS design_system', primary ? [null, null] : [tenant.network_id, primaryId]);
+  const inherited = defaultsResult.rows[0]?.design_system;
+  if (!inherited) throw new Error('The Network default Site style was not found.');
+  const defaults = primary ? { ...inherited, logo_asset_id: sites.rows[0]!.primary_icon_asset_id } : inherited;
   const local = Object.fromEntries(DESIGN_SYSTEM_KEYS.map((key) => [key, null])) as SiteDesignSystemInput;
   const overrides = new Set<keyof SiteDesignSystem>();
   for (const row of rows.rows) {
@@ -291,7 +337,7 @@ async function readDesignSystem(client: PoolClient, tenant: SettingsTenant): Pro
       local[key] = effective[key] as never;
     }
   }
-  return { design_system: effective, design_system_overrides: local, design_system_sources: sourceMap(overrides), design_system_is_network_default: tenant.site_id === primaryId };
+  return { design_system: effective, design_system_defaults: defaults, design_system_overrides: local, design_system_sources: sourceMap(overrides), design_system_is_network_default: primary };
 }
 
 async function writeDesignSystem(client: PoolClient, tenant: SettingsTenant, input: SiteDesignSystemInput, primary: boolean): Promise<void> {
@@ -358,14 +404,16 @@ async function writeBehavior(client: PoolClient, tenant: SettingsTenant, input: 
 
 async function readPresentation(client: PoolClient, tenant: SettingsTenant): Promise<StoredSitePresentation> {
   const result = await client.query<{
+    tagline: string;
     homepage_mode: 'latest_posts' | 'page'; homepage_post_id: string | null;
     cover_asset_id: string | null; cover_url: string | null; posts_post_id: string | null;
     privacy_policy_post_id: string | null; posts_per_page: number; category_base: string; tag_base: string;
-    homepage_id: string | null; homepage_title: string | null; homepage_slug: string | null; homepage_body_markdown: string | null;
-    posts_id: string | null; posts_title: string | null; posts_slug: string | null; posts_body_markdown: string | null;
-    privacy_id: string | null; privacy_title: string | null; privacy_slug: string | null; privacy_body_markdown: string | null;
+    homepage_id: string | null; homepage_title: string | null; homepage_slug: string | null; homepage_body_markdown: string | null; homepage_template_key: NonNullable<Post['template_key']> | null;
+    posts_id: string | null; posts_title: string | null; posts_slug: string | null; posts_body_markdown: string | null; posts_template_key: NonNullable<Post['template_key']> | null;
+    privacy_id: string | null; privacy_title: string | null; privacy_slug: string | null; privacy_body_markdown: string | null; privacy_template_key: NonNullable<Post['template_key']> | null;
   }>(`
-    SELECT COALESCE(presentation.homepage_mode, 'latest_posts') AS homepage_mode,
+    SELECT COALESCE(tagline.value_text, '') AS tagline,
+           COALESCE(presentation.homepage_mode, 'latest_posts') AS homepage_mode,
            presentation.homepage_post_id::TEXT,
            presentation.cover_asset_id::TEXT,
            CASE WHEN cover.id IS NULL THEN NULL ELSE '/api/v1/assets/' || cover.id::TEXT || '/content' END AS cover_url,
@@ -376,11 +424,17 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
            COALESCE(tag_base.value_text, '') AS tag_base,
            homepage.id::TEXT AS homepage_id, homepage.title AS homepage_title,
            homepage.slug AS homepage_slug, homepage.body_markdown AS homepage_body_markdown,
+           homepage.template_key AS homepage_template_key,
            posts_page.id::TEXT AS posts_id, posts_page.title AS posts_title,
            posts_page.slug AS posts_slug, posts_page.body_markdown AS posts_body_markdown,
+           posts_page.template_key AS posts_template_key,
            privacy.id::TEXT AS privacy_id, privacy.title AS privacy_title,
-           privacy.slug AS privacy_slug, privacy.body_markdown AS privacy_body_markdown
+           privacy.slug AS privacy_slug, privacy.body_markdown AS privacy_body_markdown,
+           privacy.template_key AS privacy_template_key
     FROM sites AS site
+    LEFT JOIN setting AS tagline
+      ON tagline.network_id = site.network_id AND tagline.site_id = site.id
+     AND tagline.setting_key = 'tagline' AND tagline.value_kind = 'text'
     LEFT JOIN site_presentation AS presentation
       ON presentation.network_id = site.network_id AND presentation.site_id = site.id
     LEFT JOIN site_behavior_settings AS behavior
@@ -397,12 +451,15 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
     LEFT JOIN post AS homepage
       ON homepage.id = presentation.homepage_post_id AND homepage.network_id = presentation.network_id
      AND homepage.site_id = presentation.site_id AND homepage.post_type = 'page' AND homepage.status = 'published'
+     AND homepage.visibility = 'public' AND homepage.published_at <= NOW()
     LEFT JOIN post AS posts_page
       ON posts_page.id = presentation.posts_post_id AND posts_page.network_id = presentation.network_id
      AND posts_page.site_id = presentation.site_id AND posts_page.post_type = 'page' AND posts_page.status = 'published'
+     AND posts_page.visibility = 'public' AND posts_page.published_at <= NOW()
     LEFT JOIN post AS privacy
       ON privacy.id = presentation.privacy_policy_post_id AND privacy.network_id = presentation.network_id
      AND privacy.site_id = presentation.site_id AND privacy.post_type = 'page' AND privacy.status = 'published'
+     AND privacy.visibility = 'public' AND privacy.published_at <= NOW()
     WHERE site.network_id = $1::BIGINT AND site.id = $2::BIGINT
   `, [tenant.network_id, tenant.site_id]);
   const row = result.rows[0];
@@ -424,44 +481,53 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
   `, [tenant.network_id, tenant.site_id]);
   if (navigation.rows.length > 200 || widgets.rows.length > 100) throw new Error('Site presentation settings exceed the supported limit.');
   const value = {
+    tagline: row.tagline,
     homepage_mode: row.homepage_mode,
     homepage_post_id: row.homepage_post_id,
-    homepage_post: sitePage(row.homepage_id, row.homepage_title, row.homepage_slug, row.homepage_body_markdown),
+    homepage_post: sitePage(row.homepage_id, row.homepage_title, row.homepage_slug, row.homepage_body_markdown, row.homepage_template_key),
     cover_asset_id: row.cover_asset_id,
     cover_url: row.cover_url,
     posts_post_id: row.posts_post_id,
-    posts_post: sitePage(row.posts_id, row.posts_title, row.posts_slug, row.posts_body_markdown),
+    posts_post: sitePage(row.posts_id, row.posts_title, row.posts_slug, row.posts_body_markdown, row.posts_template_key),
     privacy_policy_post_id: row.privacy_policy_post_id,
-    privacy_policy_post: sitePage(row.privacy_id, row.privacy_title, row.privacy_slug, row.privacy_body_markdown),
+    privacy_policy_post: sitePage(row.privacy_id, row.privacy_title, row.privacy_slug, row.privacy_body_markdown, row.privacy_template_key),
     posts_per_page: row.posts_per_page,
     archive_bases: siteArchiveBases(row),
     navigation_items: navigation.rows,
     widgets: widgets.rows,
+    theme_layout: await readThemeLayout(client, tenant),
   };
   return { ...value, revision: presentationRevision(value) };
 }
 
-function sitePage(id: string | null, title: string | null, slug: string | null, bodyMarkdown: string | null) {
-  return id ? { id, title: title ?? '', slug: slug ?? '', body_markdown: bodyMarkdown ?? '' } : null;
+function sitePage(id: string | null, title: string | null, slug: string | null, bodyMarkdown: string | null, templateKey: NonNullable<Post['template_key']> | null): StoredSitePresentation['homepage_post'] {
+  if (!id) return null;
+  if (templateKey == null) throw new Error('The Site Page template was not returned.');
+  return { id, title: title ?? '', slug: slug ?? '', body_markdown: bodyMarkdown ?? '', template_key: templateKey };
 }
 
-async function writePresentation(client: PoolClient, tenant: SettingsTenant, input: UpdateSitePresentation, catalog?: BlockCatalog): Promise<void> {
+async function writePresentation(client: PoolClient, tenant: SettingsTenant, input: UpdateSitePresentation, catalog: BlockCatalog | undefined, themes: ThemeRegistry): Promise<void> {
   const locked = await client.query('SELECT id FROM sites WHERE network_id = $1::BIGINT AND id = $2::BIGINT FOR UPDATE', [tenant.network_id, tenant.site_id]);
   if (locked.rowCount !== 1) throw new Error('Site presentation settings were not found.');
   const current = await readPresentation(client, tenant);
   if (current.revision !== input.revision) throw new SitePresentationRevisionConflictError();
+  validateThemePlacementAreas(current, input);
+  if (input.theme_layout) await validateThemeLayout(client, tenant, input.theme_layout, current.theme_layout!, themes);
   await validateWidgetSources(client, tenant, current.widgets, input.widgets, catalog);
-  if (input.homepage_post_id) {
+  if (input.theme_layout) await writeThemeLayout(client, tenant, input.theme_layout);
+  for (const [pageID, previousID, label] of [
+    [input.homepage_post_id, current.homepage_post_id, 'homepage'],
+    [input.posts_post_id, current.posts_post_id, 'Posts Page'],
+    [input.privacy_policy_post_id, current.privacy_policy_post_id, 'Privacy Policy Page'],
+  ] as const) {
+    if (!pageID) continue;
+    // Retain an existing private/scheduled choice for recovery without projecting its content.
     const page = await client.query(`
       SELECT id FROM post
       WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
         AND post_type = 'page' AND status = 'published'
-    `, [input.homepage_post_id, tenant.network_id, tenant.site_id]);
-    if (page.rowCount !== 1) throw new InvalidSettingsError('Choose a published Page for the homepage.');
-  }
-  for (const [pageID, label] of [[input.posts_post_id, 'Posts Page'], [input.privacy_policy_post_id, 'Privacy Policy Page']] as const) {
-    if (!pageID) continue;
-    const page = await client.query(`SELECT id FROM post WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT AND post_type = 'page' AND status = 'published'`, [pageID, tenant.network_id, tenant.site_id]);
+        AND ($4::BOOLEAN OR (visibility = 'public' AND published_at <= NOW()))
+    `, [pageID, tenant.network_id, tenant.site_id, pageID === previousID]);
     if (page.rowCount !== 1) throw new InvalidSettingsError(`Choose a published Page for the ${label}.`);
   }
   if (input.cover_asset_id) {
@@ -537,10 +603,16 @@ async function readPermalinks(client: PoolClient, tenant: SettingsTenant): Promi
 
 function transactionContext(tenant: SettingsTenant): TransactionContext {
   return {
+    ...tenant.request_context,
     networkId: tenant.network_id,
     siteId: tenant.site_id,
     platformAdmin: tenant.platform_admin,
     networkAdmin: tenant.network_admin,
     siteAdmin: tenant.site_admin,
   };
+}
+
+async function lockSiteRead(client: PoolClient, tenant: SettingsTenant): Promise<void> {
+  const site = await client.query('SELECT id FROM sites WHERE network_id = $1::BIGINT AND id = $2::BIGINT FOR SHARE', [tenant.network_id, tenant.site_id]);
+  if (site.rowCount !== 1) throw new Error('Site settings were not found.');
 }

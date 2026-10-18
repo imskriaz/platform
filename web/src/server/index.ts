@@ -34,8 +34,8 @@ export async function startWeb() {
     initialize: async (signal) => {
   await validatePhysicalStorageRoots(process.env);
   signal.throwIfAborted();
-  unregisterFailure = registerRuntimeFailureHandler(() => {
-    diagnostics.record('error', 'provider_unresponsive');
+  unregisterFailure = registerRuntimeFailureHandler((failureCode) => {
+    diagnostics.record('error', 'provider_unresponsive', { failureCode });
     fatalExit();
   });
   ownsRuntime = true;

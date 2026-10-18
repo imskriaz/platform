@@ -1,6 +1,7 @@
 import type { MemberProfile } from '@platform/api-client';
 import {
   flattenFields,
+  fieldConditionValueKinds,
   type FieldDefinition,
   type FieldValue,
   type FieldValueMap,
@@ -105,6 +106,7 @@ async function projectMember(
     [...valuesByKey.entries()].map(([key, values]) => [key, values[0]]),
   );
   const visible = new Map<string, { field: FieldDefinition; value: FieldValue }>();
+  const kinds = fieldConditionValueKinds(definitions);
   for (const field of definitions) {
     const state = await fieldRuntime.resolveState(field, valueMap, audience, {
       operation: 'profile.member.view',
@@ -112,7 +114,7 @@ async function projectMember(
       schemaKey: 'default',
       tenant,
       actor: { userId: actor.userId },
-    } satisfies CoreFieldContext);
+    } satisfies CoreFieldContext, kinds);
     if (state.visible && state.access !== 'redacted' && state.value !== undefined && !field.input.password && field.field_type !== 'password' && field.field_type !== 'hidden') {
       visible.set(field.id ?? field.key, { field: state.field, value: state.value });
     }

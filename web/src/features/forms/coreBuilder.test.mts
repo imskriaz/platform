@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { FieldSchemaBuilder, CoreSchemaForm, AdminFormControl } from '@platform/ui';
+import { CoreSchemaForm, AdminFormControl } from '@platform/ui';
+import { FieldSchemaBuilder } from '@platform/ui/field-schema-builder';
 import { addPage, addField, createFieldSchemaDocument, createFieldDefinition, createFieldGroupDefinition, fieldSubmissionLimits, validateFieldSchemaDefinition } from '@platform/field';
 
 test('a package can build and render a portable JSON schema through Core without a Forms record', () => {

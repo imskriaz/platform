@@ -15,7 +15,9 @@ test('compiles immutable Core blocks and rejects invalid ownership or duplicates
   assert.ok(catalog.get('core.heading'));
   assert.deepEqual(catalog.get('core.heading')?.editor_schema?.groups[0]?.fields.map(({ key }) => key), ['text', 'level']);
   assert.ok(catalog.get('events.event-card'));
-  assert.equal(catalog.types().length, 13);
+  assert.equal(catalog.types().length, 14);
+  assert.deepEqual(catalog.get('core.pattern')?.editor_schema?.groups[0]?.fields.map(({ key }) => key), ['pattern_id']);
+  assert.ok(catalog.get('core.pattern')?.supports.includes('conditions'));
   assert.throws(() => createBlockRegistry('events').register_block({
     key: 'core.bad', owner: 'core', category: 'x', label: 'Bad', icon: 'x', supports: [], render_type: 'component',
   }), /must be owned/u);
@@ -30,8 +32,8 @@ test('validates bounded block trees, parents, cycles, and registered types', () 
   const input = {
     revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
     blocks: [
-      { client_id: 'root', block_type: 'core.container', parent_client_id: null, sort_order: 0, content: {} },
-      { client_id: 'heading', block_type: 'core.heading', parent_client_id: 'root', sort_order: 0, content: { text: 'Hello' } },
+      { metadata: {}, client_id: 'root', block_type: 'core.container', parent_client_id: null, sort_order: 0, content: {} },
+      { metadata: {}, client_id: 'heading', block_type: 'core.heading', parent_client_id: 'root', sort_order: 0, content: { text: 'Hello' } },
     ],
   } satisfies ReplaceBlocks;
   assert.deepEqual(normalizeBlockTree(input, catalog), input);

@@ -10,7 +10,7 @@ A Theme owns presentation. Core owns routes, data loading, authorization, tenanc
 | Declarative Site Theme | Marketplace ZIP | Semantic variables and selected template wrappers over the Core base Theme |
 | Admin Theme Plugin | Trusted web build | Admin shell and semantic tokens |
 
-A declarative ZIP is not equivalent to the compiled React Theme in the same source package: Marketplace archives exclude `src/`, and external CSS may only declare semantic `--site-*` variables. Header, footer, cards, forms, and other typed components remain supplied by the compiled base Theme.
+A declarative ZIP excludes `src/` and supplies validated presentation templates over trusted React slots. External CSS may only declare semantic `--site-*` variables. Core retains interactive behavior, data and submission authority; templates may rearrange the published slots.
 
 ## Package and manifest
 
@@ -51,7 +51,7 @@ templates/singular.html    templates/not-found.html
 style.css                  theme.json
 ```
 
-Templates use the shared non-executable Blade-like parser. The public renderer currently exposes the named React slot `content`:
+Templates use the shared non-executable Blade-like parser and the published `DECLARATIVE_THEME_SLOTS` contract, including `content`, `brand`, `navigation`, `areas`, `widgets` and `privacy`:
 
 ```html
 <main class="contents" data-theme-template="page">@slot('content')</main>
@@ -68,7 +68,16 @@ Use escaped variables, bounded conditionals/iteration, validated layouts/partial
 }
 ```
 
-Imports, URLs, scripts, executable CSS, arbitrary selectors, and non-`--site-*` declarations fail validation. `theme.json` is bounded JSON and is delivered as configuration. Its fields are not yet a published behavior schema, so treat it as reserved rather than inventing private settings. `parts/`, `patterns/`, and `styles/` may be archived but are not currently loaded by the public runtime; do not depend on them.
+Imports, URLs, scripts, executable CSS, arbitrary selectors, and non-`--site-*` declarations fail validation. `theme.json` uses the bounded version3 behavior schema: appearance tools, content/wide widths, block gap and font family. Unknown settings fail closed. `parts/`, `patterns/`, and `styles/` may be archived but are not loaded by the public runtime; do not depend on them.
+
+Named alternatives live beside Page templates, for example
+`templates/header.compact.html`, `templates/footer.stacked.html` and
+`templates/navigation.stacked.html`. The validated release template snapshot owns
+discovery and rendering for compiled and installed Themes alike; no separate JSON
+source map or template runtime is required. Site layout settings select existing
+keys pinned to the Theme key/version. Missing alternatives or a changed release
+use the trusted default presentation without discarding the stored selection;
+foreign, incomplete or malformed asset snapshots fail closed.
 
 ## Child Themes
 
@@ -80,7 +89,9 @@ A child lists its parent as an exact dependency:
 
 Installed external parents compose dependency-first. Parent configuration, semantic properties, and templates are merged, then the child overrides matching values. The effective result must contain all ten templates. The active asset endpoint resolves and caches the complete dependency closure as one immutable snapshot.
 
-Built-in compiled Themes do not expose Marketplace asset snapshots. A Marketplace child of a built-in key must therefore ship a complete declarative template set. Prefer an external declarative parent when partial inheritance is required.
+Built-in compiled and installed Themes expose the same validated asset snapshots.
+Exact-version child dependencies compose through that shared authority; a child
+may override only its changed templates while inheriting the required remainder.
 
 ## Compiled Site Themes
 
@@ -113,8 +124,8 @@ pnpm extension pack --family theme --root themes/acme-site
 pnpm extension inspect --family theme --archive themes/acme-site/dist/acme-site-1.0.0.zip
 ```
 
-Child Themes may omit inherited templates only when the exact parent is an
-installed Marketplace release. The archive inspector rejects executable or
+Child Themes may omit inherited templates when the exact parent is available in
+the reconciled compiled/installed registry. The archive inspector rejects executable or
 unknown files and validates the effective declarative asset contract.
 
 Generated packages include an executable template check and checkout-aware tool

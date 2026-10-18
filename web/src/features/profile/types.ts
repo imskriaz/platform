@@ -45,7 +45,7 @@ export type MemberTypeDraft = Pick<
 > & { existing: boolean; revision?: string };
 
 export interface MemberTypeAdminService {
-  list(scope: MemberTypeScope, request: ProfileListRequest): Promise<ProfilePage<MemberType>>;
+  list(scope: MemberTypeScope, request: ProfileListRequest, signal?: AbortSignal): Promise<ProfilePage<MemberType>>;
   save(scope: MemberTypeScope, draft: MemberTypeDraft): Promise<MemberType>;
   remove(scope: MemberTypeScope, key: string, revision: string): Promise<void>;
 }

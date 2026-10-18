@@ -199,6 +199,7 @@ export type FormDraftSummary = { id: string; owner_user_id: string; revision: st
 export type FormDraftPage = { items: FormDraftSummary[]; page: { limit: number; offset: number; total: number } };
 export type FormSubmissionAnswer = {
   field_key: string;
+  field_label: string;
   occurrence_path: string[];
   value_kind: FieldValueKind;
   value: unknown;

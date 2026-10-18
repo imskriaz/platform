@@ -64,8 +64,8 @@ export function NotificationCenter({
           className={cn(
             'relative grid place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset',
             admin
-              ? 'h-11 w-11 text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:ring-[var(--teal-500)] sm:h-8 sm:w-9'
-              : 'h-11 w-11 rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-9',
+              ? 'h-11 w-11 shrink-0 text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:ring-[var(--teal-500)]'
+              : 'h-11 w-11 shrink-0 rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:ring-[var(--teal-600)]',
           )}
         >
           <Bell aria-hidden="true" size={17} />
@@ -86,7 +86,7 @@ export function NotificationCenter({
         data-notification-popover
         role="dialog"
         aria-label={translate('Notifications')}
-        className="w-[calc(100vw-1rem)] max-w-[23rem] overflow-hidden p-0"
+        className="w-[calc(100vw-1rem)] max-w-[min(23rem,var(--radix-popover-content-available-width))] overflow-x-hidden p-0"
         collisionPadding={8}
       >
         <div className="flex min-h-12 items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">

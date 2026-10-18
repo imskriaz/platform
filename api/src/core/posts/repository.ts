@@ -19,6 +19,7 @@ const PUBLISHED_POST_COLUMNS = `
       AND membership.record_type = 'membership'
   ), '') AS author_slug,
   post.post_type,
+  post.template_key,
   post.site_id::TEXT AS source_site_id,
   post.locale,
   source_site.default_locale AS primary_locale,
@@ -74,6 +75,7 @@ type PublishedPostRow = {
   author_user_id: string;
   author_slug: string;
   post_type: string;
+  template_key: PublishedPostRecord['templateKey'];
   source_site_id: string;
   locale: string;
   primary_locale: string;
@@ -109,7 +111,10 @@ export class PublishedPostRepository {
     return this.runTransaction(
       { networkId: tenant.network_id, siteId: tenant.site_id },
       async (client) => {
-        const result = await client.query<PublishedPostRow>(`
+        const result = await client.query<PublishedPostRow>({
+          // Bump the bounded name whenever this SQL changes.
+          name: 'platform-published-posts-v3',
+          text: `
           WITH site_configuration AS (
             SELECT MAX(site.default_locale) AS default_locale,
               COALESCE(MAX(setting.value_text) FILTER (
@@ -138,6 +143,7 @@ export class PublishedPostRepository {
             WHERE post.post_type = ANY($3::VARCHAR[])
               AND post.status = 'published'
               AND post.visibility = 'public'
+              AND ($11::BIGINT IS NULL OR post.id = $11::BIGINT)
               AND (
                 $7 = '' OR to_tsvector(
                   'simple'::regconfig,
@@ -246,7 +252,7 @@ export class PublishedPostRepository {
           CROSS JOIN visible_count
           CROSS JOIN archive_context
           LEFT JOIN visible_posts ON TRUE
-        `, [
+        `, values: [
           tenant.network_id,
           tenant.site_id,
           publicPostTypes,
@@ -257,7 +263,8 @@ export class PublishedPostRepository {
           input.category ?? '',
           input.tag ?? '',
           input.author ?? '',
-        ]);
+          input.post_id ?? null,
+        ] });
         const first = result.rows[0];
         if (!first) throw new Error('The resolved Site is not active.');
         const total = parseDatabaseCount(first.total, {
@@ -291,6 +298,7 @@ function postRecordFromRow(row: PublishedPostRow & { id: string }): PublishedPos
     authorUserId: row.author_user_id,
     authorSlug: row.author_slug,
     postType: row.post_type,
+    templateKey: row.template_key,
     sourceSiteId: row.source_site_id,
     locale: row.locale,
     primaryLocale: row.primary_locale,

@@ -11,6 +11,7 @@ import type {
   UpdateSiteBehaviorSettings,
 } from '@platform/api-client';
 import type { SiteDesignSystem, SiteDesignSystemInput, SiteDesignSystemSources } from './design-system.ts';
+import type { TransactionContext } from '../../database/pool.ts';
 
 export type {
   NetworkSettings,
@@ -48,4 +49,6 @@ export type SettingsTenant = {
   platform_admin?: boolean;
   network_admin?: boolean;
   site_admin?: boolean;
+  /** Authenticated host-only requester and request lifetime, never HTTP body data. */
+  request_context?: TransactionContext;
 };

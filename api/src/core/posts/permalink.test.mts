@@ -55,6 +55,7 @@ function postRecord(overrides: Partial<PublishedPostRecord> = {}): PublishedPost
     authorUserId: '7',
     authorSlug: 'site-editor',
     postType: 'post',
+    templateKey: 'default',
     sourceSiteId: '11',
     locale: 'en',
     primaryLocale: 'en',

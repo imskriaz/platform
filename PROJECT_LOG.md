@@ -1,5 +1,104 @@
 # Current coordination
 
+Root owns reconciliation and acceptance of all pending files before publication.
+Current slice: diagnose exported host startup without changing deadline assertions
+or budgets, audit pending module contracts and recovery, fix confirmed defects,
+then focused/full/source and rendered gates. Independent API, shared editor and
+Forms reviewers are read-only; root owns edits and serialized runtime/DB/browser.
+Focused follow-up source checks pass 91/91. Inherited Page pattern ownership,
+Customiser receipts, condition drafts, Profile/Post Fields recovery and catalogs
+are fixed. The exported host GC child remains open: its unchanged 12s bound still
+times out on this Windows host under resource pressure; assertions are unchanged.
+Serialized follow-up gates now pass: root 121/121, workspace 1,406 passed with
+50 existing environment skips, types, lint, and production build. Full workspace
+also passed the host GC assertion at 6.8s; the isolated constrained rerun remains
+retained as failed evidence. Browser/database rendered acceptance remains open.
+Handover and this current coordination section are root-owned. Publication remains
+blocked until current verification passes; the complete builder goal stays open.
+API reviewer owns only inherited-Page cloneBlocks and its repository tests after
+contract confirmation. Forms reviewer owns ProfileFieldsWorkspace conflict reload
+and focused tests. UI reviewer owns CustomiserWorkspace recovery-read races and
+focused tests. Root owns the GC child invocation/diagnostic and reconciles all
+source before focused/full and rendered acceptance; no reviewer runs tests.
+Root also owns the inherited-pattern fixed HTTP error/export/router test,
+PostFieldSchemaEditor duplicate-guard removal, builder copy catalogs and docs17.
+UI owner also owns BlockConditionControls membership draft input/tests. All
+interrupted agent changes require reconciliation; no current test pass is claimed.
+
+Next-session priorities and recovery: [HANDOVER.md](HANDOVER.md). Root owns its
+module-isolation handover, AGENTS.md workflow bullet and docs09 priority section;
+these documentation edits stay unstaged alongside source tree 17d89c2 evidence.
+
+Root owns complete Page/Form/Theme delivery, shared field-drag status/cancellation
+hunks and their tests, ignored browser helpers, and serialized final acceptance.
+Preserve unrelated audit, membership, member-type and Theme package changes;
+use the selective manifest. History below Verified ORM remains unchanged.
+An independent touch/import review is reconciled; no agent is editing source.
+Root also owns the bounded live-socket test timeout, focused field-authoring
+entry, its three consumers/test imports, docs27, and their acceptance.
+Root claims api/package.json and Web server application/configuration imports:
+focused diagnostics/deadline entries preserve the public API root and all budgets.
+
+## Current acceptance (2026-10-18)
+
+Staged tree 10ef22349fb0e2a03892ba3efbce400ab18e6b8e passed focused checks,
+types, lint, root regression, full workspace regression and build. Web reports
+628/628; this is one workspace package, not the full workspace test count.
+The live-socket test timeout is bounded at 30s; internal event waits/assertions
+are unchanged. Earlier Windows rename/child-start timeouts remain failed evidence.
+Configured disposable notification delivery passed 1/1 without skips.
+
+Full rendered acceptance is open. Latest diagnostic
+9663a1163df1481aba1cd1ae8a872420 stopped before browser launch on worker startup
+failure; owned DB/artifact/lock cleanup passed and original restoration failed
+its envelope probe timeout. Doctor subsequently passes that envelope. Canonical
+dev remains stopped; do not confuse prior recovery with current availability.
+
+Independent review confirmed card geometry shifting when pointer-drag status
+enters normal flow and invalid nonempty CDP touchEnd points. Source now keeps
+pointer/native announcements accessible without shifting cards; keyboard moves
+retain their visible status row. Removed speculative last-target retention and
+capture-loss commit. The ignored browser helper sends empty touchEnd points,
+asserts stationary target geometry and requires native release to reorder, with
+no keyboard/native fallback. Focused shared builder/move suites pass 22/22.
+Tree c78d48a5cb2316987661500becfa7fc00d273204 verifies 1,655 source hashes
+and 44 workspace links; all focused checks, types (930.601s), lint (116.688s)
+and root regression (163.148s) pass. Workspace regression failed the GC child
+12s startup bound and first live-transport 30s bound; build was not run.
+Isolation passes live transport but reproduces GC startup failure. Diagnostic
+markers measure 24.301s module loading and 1.927s assertion execution.
+Focused API diagnostics/deadline imports pass all 29 server checks locally; GC
+passes in 5.067s with its original 12s limit and assertions. Public root exports
+remain. The later 17d89c2 exported-source gate fails GC at 12.112s (28/29);
+coordinator PID18996 is terminal and later stages were not run. Preserve the
+failure; local success and the pre-change diagnostic do not establish its cause.
+Field authoring now resolves through @platform/ui/field-schema-builder; Forms,
+Profile and Post Fields plus their test imports/mocks use that entry. Runtime
+UI no longer reexports the authoring component; Plugin SDK exports are unchanged.
+Fresh combined checks and native rendering remain. Browser helpers now require
+real reusable-template save/reload/reuse and private upload/submission/Entry/
+download/redaction receipts at every width; three script syntax checks pass,
+but those new rendered flows are unexecuted. The configured private-upload
+PostgreSQL pass below closes its database gate, not rendered acceptance.
+Fresh disposable metadata and public pattern projection each pass 1/1 without
+skips. The builder DB group passes prepared posts, Site presentation and fixture
+cleanup, but Theme availability fails a PostgreSQL connection timeout (3/4).
+Theme availability and private-upload lifecycle now pass 2/2 without skips on
+17d89c2 in current-private-theme-live.log. Host memory/CPU
+pressure and separate-workspace checks are observed; do not infer a source
+exception or terminate unrelated processes. Current evidence is summarized in
+ignored current-acceptance-checkpoint.json. Native browser acceptance is pending.
+
+Remaining: native touch fix and focused regression; final combined source and
+four-viewport/two-Theme Page/Form/Profile/Post Fields/Theme acceptance; actual
+settings/Entries, templates, realtime preview/click-to-edit, keyboard/dialog/new-tab,
+recovery/save/reload/public effects; current resource/latency checks, rendered
+image/console/request inspection, exact fixture/auth cleanup and canonical probe
+restoration. Keep the full goal active; commit/push only after coherent acceptance.
+Retain shared Core builders and the existing declarative Theme compiler; no
+additional Astro/template runtime is justified. Warm dependency reuse and
+command waits do not establish fresh-install or end-to-end authoring-speed gains.
+
 ## Verified ORM integration (2026-10-12)
 
 Drizzle 0.45.4 provides typed Terms create/update/delete through the existing
@@ -39,6 +138,30 @@ under docs33; framework/ORM additions still need replacement evidence. No SQL,
 dependency, runtime or UI behavior changed. Protected audit files/paragraph remain
 unchanged. Exact source, measurements and full gates are under ignored codex-dx-*.
 Claims released after coherent publication; separate audit/release gates retain owners.
+
+## Active full-repository audit (2026-10-07)
+
+Root owns this audit coordination paragraph, the new
+`docs/32-FULL_CODE_AUDIT_AND_REMEDIATION_PLAN.md`, its
+`docs/00-DOCUMENTATION_INDEX.md` authority row, and ignored `output/audit/`
+verification evidence. Implementation milestone owns the confirmed audit remediation hunks in
+`api/src/core/auth/rate-limit.ts` and its focused tests, Marketplace service,
+tenant resolution, database lifecycle, and server lifecycle files, plus tooling,
+Theme test discovery, and the canonical docs/log updates listed below. Root also
+owns cancellation hunks in `web/src/components/admin-v2/useAdminResource*`,
+`web/src/features/memberships/{types,services,cancellation.test,UserMembershipsWorkspace,UserMembershipPlansWorkspace,NetworkSubscriptionsWorkspace}`
+and `web/src/features/profile/{types,services,MemberTypesWorkspace}`, dependency
+hunks in `pnpm-workspace.yaml`/`pnpm-lock.yaml`, and regeneration-only stale
+`languages/bangla/platform.pot`/`platform-bn.mo` from the unchanged PO authority
+(full regression found PO/MO mismatch). No source catalog edits are claimed. Existing
+Forms, notifications, and other active workstreams remain untouched. Root
+reconciles all changes and serializes database/runtime/browser verification.
+No database resets or destructive operations are authorized. Publisher-lifecycle
+also owns new `api/src/core/auth/rate-limit-postgresql.test.mts`, dual-gated for
+an explicitly disposable target; root must verify target before live execution.
+Findings still
+separate implemented, verified, and unverified gates; no other application-source
+hunk is claimed.
 
 ## Active notifications provider package
 
@@ -677,6 +800,139 @@ probe still fails in this environment before template-specific assertions.
 
 ## Builder library planning (2026-10-12)
 
+### Consolidated active goal
+
+Root claims the consolidated-goal section in docs34 and this coordination hunk.
+Deliver all seven authorized builder phases, including the expanded Gutenberg
+UI/UX matrix in docs17, shared Forms improvements across every consumer, and
+typed Theme/template authoring. Selection evidence, failure recovery,
+translations, performance, rendered acceptance, full regression and verified
+commit/push are part of completion. Existing acceptance evidence remains scoped
+to its tested source; the expanded Page slice and final gates remain open.
+Separate audit/membership claims and protected work remain outside this goal.
+
+Root claims the remaining Core `page-builder.tsx`/`.css` and Web
+`BlockEditorPanel.tsx` integration hunks: searchable/contextual insertion,
+safe inline editing, selection/clipboard/keyboard commands, compact responsive
+panel composition and host wiring. Toolbar preferences, document persistence
+and the new Media picker are delegated separately; root serializes acceptance.
+Root also claims the shared `core/ui/src/dialog.tsx` Portal container hunk:
+native fullscreen dialogs must render inside the active fullscreen element.
+Root claims `core/api-client/src/index.ts` atomic document-update block-cache
+invalidation hunks; the document owner retains API/OpenAPI mutation contracts.
+The client claim includes optional abort signals on document/autosave mutation
+variables, and the shared Popover fullscreen Portal container beside Dialog.
+Root also owns `PageFormPicker.tsx` search/pagination hunks so Form embed selection
+can reach the full authorized inventory without copying Form definitions.
+Root claims Site-relative image/link projection in Web `installed-blocks.tsx`
+and its behavior check, canonical callers in PublicPostBlocks and
+installed-contributions, and AssetPickerDialog thumbnail URL resolution.
+Persisted URLs remain canonical; the shared controller resolver supplies the
+current Site path when rendering, including nested Site preview/public output.
+Root claims new `pageEditorHistory.ts`/`.test.mts` and its host integration:
+canonical keystrokes must autosave while one inline edit remains one undo action,
+and Escape must remove a fully cancelled edit without losing earlier history.
+The expanded source audit now covers atomic document/block publication and
+durable autosave, two revision fences and consistent read recovery, inherited
+override locking, canonical grouped typing/invalid draft admission, bounded
+clipboard/commands/selection/moves, offline/partial/uncertain receipts and
+teardown, unavailable catalog preservation, preview respondent isolation,
+optional preference storage and Site-relative rendering. No new queue/store is
+introduced; existing transactions retain storage-full rollback and server draft
+reboot recovery. API types and Bangla POT/MO are regenerated. Validator generation
+hit its unchanged15s limit twice with344MB free physical memory; launcher stop
+first preserved an unverified worker, then succeeded on bounded retry. Generation
+passed after the owned dev runtime stopped. Focused checks start now; full and
+rendered acceptance remain open, with earlier evidence scoped to earlier source.
+Root reconciles the document-saving prop hunk in ContentWorkspace and its shared
+toolbar host so atomic publication reports its actual pending state.
+Root extends the generator's component-schema list with AdminAsset and updates
+the Page media adapter to use that schema, rather than a non-generated operation
+validator. The focused fullscreen harness must settle actual async callbacks
+before activating Exit; pending controls remain disabled in production.
+
+### Active implementation
+
+The user authorized the complete docs34 execution plan. Root owns docs34/docs17/
+docs29 implementation and acceptance hunks, this section, Puck dependency hunks
+in `core/ui/package.json`, `web/package.json` and `pnpm-lock.yaml`, the Page
+integration hunks in `web/src/components/admin-v2/BlockEditorPanel.tsx` and its
+checks, new Core Page canvas/model/pattern files, owning Core exports/styles,
+the builder-only Language catalog hunks, and ignored `output/builder-*` evidence.
+Delegated adapter, form evaluation and Theme owners report exact non-overlapping
+files before edits. Existing audit/membership/profile dirty work is protected.
+Outcome: complete library selection evidence, Page visual editing and patterns,
+selected shared Form authoring across consumers, and typed Theme authoring.
+The docs34 recovery matrix and owning docs17/docs29 contracts define acceptance;
+audit the whole selected slice before tests, then focused/full and rendered gates.
+Root alone installs packages, controls runtime/database/browser, regenerates
+contracts/catalogs, reconciles, verifies and publishes. No existing DB reset.
+page_libraries owns new Core `page-builder-model{.ts,.test.mts}` and
+`page-builder-patterns{.ts,.test.mts}`. form_libraries owns the new source-only
+Form.io evaluation script and shared field-builder interaction/model/check hunks.
+theme_authoring owns typed layout-only Site settings/repository/OpenAPI and
+migration00102 hunks, the new shared Theme layout contract, declarative Theme
+resolution, Customiser/Widget controls and preview transport, and Site chrome/
+responsive-token consumers. Root owns generated contracts/exports/catalogs.
+Root additionally claims Core `page-builder{.tsx,.css}`, its dictionary and
+inspector translation hunks; Web installed-blocks and new Forms PageFormBlock,
+Core API block registry/validation and focused checks for the form reference.
+Root also owns shared block-response decoding/client/cache hunks, native Form
+preview guards and the root-Site wildcard route's tenant handoff; these close
+partial-save, preview-autosave and cross-prefix cache dependencies. Theme owner
+extends the existing Settings mutation requester/session/lifetime fence; the
+Form owner authors disposable live layout/RLS/rollback acceptance. All source
+and recovery paths must be complete before the focused/full test gate opens.
+Root owns the bounded standalone validator generator/component-schema API and
+checks, with the shared OpenAPI Site color schema used to avoid repeated compiled
+validation code. The existing 128 KiB compiled artifact bound stays unchanged.
+Root also owns the new component-schema checks, Theme leaf child-preservation
+hunks and human template labels; the Form owner authored tenant-route and preview
+SSR checks. Source/recovery audit is complete before acceptance commands: bounded
+Puck rollback/history/keyboard scope, current-requester/session lock ordering,
+foreign/partial replies, cross-Site cache handoff, preview respondent isolation,
+stale/offline/uncertain save recovery, teardown and transactional rollback. No new
+queue or reboot-durable unsaved store is introduced. Catalogs and generated
+contracts are refreshed. Verification starts with focused checks, followed by
+root/full regression and live database/browser/resource gates; no passes claimed.
+Pinned Puck installation waited156.3s (reused77/downloaded58/added64). Validator
+generation initially exceeded128KiB; suppressing unused Ajv vendor messages keeps
+the bound and keyword/path diagnostics. The first catalog generation rejected
+duplicate IDs from CRLF-sensitive comparison; parsed catalog identities fixed it.
+Root additionally claims the respondent-preview heading ID hunk and public
+renderer checks. Browser preparation found repeated embeds shared a heading ID;
+the shared SchemaForm already supplies unique control IDs. Public invalid Plugin
+subtrees retain their fail-closed behavior; previews preserve recoverable children.
+Root claims `ProfileFieldsWorkspace.tsx` inherited-view composition and its focused
+check: Network-owned fields must remain in their owning editable view and publish
+through the owned schema; the inherited projection must retain valid references.
+This claim includes projection/merge helpers and checks in `profileFieldOverrides`
+and the shared builder's optional field-reference input.
+Root owns Page canvas inspector composition: use canonical selection and shared
+block commands outside Puck's form wrapper, avoiding nested SchemaForm elements.
+Root owns both compiled Themes' block column/heading viewport hunks and
+`web/src/themes/blockViewportParity.test.mts`: the typed640/1024 viewport contract
+must drive explicit preview sizes and public content, including640–767 columns.
+Root owns the Puck rejection cutover, candidate inspection script/dependency
+removal and corresponding docs34/docs17 acceptance hunks. The Page owner replaces
+only the transient canvas/model with canonical Core commands; existing host
+patterns, history, inspector, responsive controls and save fences remain owners.
+Form owner claims the Core `block-editor-model.ts` move sibling-order hunk and
+its focused test: accepted moves must use canonical sparse order when reply
+arrays arrive unsorted. No command or persistence authority is replaced.
+Root claims the public-post repository query call and its focused check: measured
+planning dominates the failed resource gate. Evaluate one bounded named query
+without changing SQL, tenant context, RLS or planner settings; prove same-connection
+tenant isolation and cold/warm performance before retaining it.
+The claim includes `api/src/core/posts/prepared-posts-postgresql.test.mts`:
+one rolled-back owner fixture and one physical runtime-role connection must
+exercise generic prepared plans while alternating tenants and excluding private data.
+The Page scope now includes end-to-end Gutenberg UI/UX parity under docs17's
+matrix. Root owns the host integration, owning documentation/catalogs and final
+acceptance; bounded Core canvas/command and Web workspace owners claim their
+exact files before editing. Existing Form/Theme/performance gates remain open.
+Finish the expanded normal and failure slice before resuming test commands.
+
 Root owns `docs/34-BUILDER_LIBRARY_EVALUATION_PLAN.md`, the title cross-links in
 docs17/docs29 and this paragraph only. Research recommends a Puck Page proof of
 fit and a restricted Form.io authoring comparison against the shared builder;
@@ -686,3 +942,89 @@ accessibility, recovery and full adoption gates are recorded in the plan.
 Planning only: no packages installed, runtime/browser prototypes or regression
 suites run. Documentation links and diff hygiene pass. Existing dirty
 implementation/audit/ORM claims remain unchanged; implementation gates stay open.
+Agent /root/gutenberg_commands claims only core/ui/src/page-builder-commands.ts, core/ui/src/page-builder-commands.test.mts, and the matching export line in core/ui/src/index.ts for canonical Gutenberg-style structure commands. The slice reuses block-editor-model/page-builder-model validation, preserves stable block IDs and unknown content, and adds no runtime, dependency, UI, API, database, browser, or install changes; root reconciles the exported API with canvas integration.
+
+Agent /root/gutenberg_tree claims exact Core Gutenberg parity UI hunks in core/ui/src/page-builder.tsx and core/ui/src/page-builder.css: List View/Outline, breadcrumbs, contextual toolbar/inserter, and bounded multi-selection. No other files, runtime, dependency, browser or test changes.
+
+Agent /root/gutenberg_shell claims the source-only Gutenberg workspace shell slice: new
+`web/src/components/admin-v2/PageEditorToolbar.tsx`, the toolbar integration hunks
+in `web/src/components/admin-v2/BlockEditorPanel.tsx`, and its source regression
+`web/src/components/admin-v2/PageEditorToolbar.test.mts`. The toolbar reuses
+canonical editor history/save/preview state, supplies real settings/list/outline
+controls, and bounds menu/fullscreen/focus behavior; no API, database, dependency,
+runtime, browser, generated-catalog, or unrelated workspace files are in this claim.
+Agent /root/gutenberg_shell additionally claims the bounded `PageBuilder` panel-control
+hunk in `core/ui/src/page-builder.tsx`: an optional controlled active-panel input
+used only by the host toolbar to make Settings switch the canonical inspector on
+narrow screens, while preserving existing internal panel behavior when omitted.
+
+## Active Gutenberg editor preferences (2026-10-12)
+
+Agent editor_preferences owns only web/src/components/admin-v2/PageEditorToolbar.tsx and PageEditorToolbar.test.mts. Scope: validated recoverable editor preference storage, controlled top-toolbar and spotlight modes, scoped fullscreen capability and failure handling, accessible menu/dialog focus and keyboard behavior, and shortcut help. Root owns host/Core integration, catalogs and all runtime/browser/database verification. No test commands run before the complete expanded implementation audit.
+
+
+## Active Page media selection (2026-10-12)
+
+Agent /root/page_media claims only new `web/src/components/admin-v2/PageMediaPicker.tsx`,
+`PageMediaPickerModel.ts` and `PageMediaPickerModel.test.mts`. The bounded adapter
+reuses AssetPickerDialog for upload/library/recovery and the generated AdminAsset
+response contract plus shared Theme URL policy for selection. Core BlockInspector
+retains URL/alternative-text/decorative settings. Root integrates selection into
+canonical commands, owns catalogs, and serializes runtime/browser/verification.
+No upload provider, storage, API, dependency or existing component is changed.
+
+Agent /root/page_persistence claims ContentWorkspace.tsx and its focused source check; API admin-content {types,service,repository,mutation-validation,mutation/repository tests}, blocks {types,service,repository,validation,service tests}, public-runtime adminPosts wiring, admin-routes update/autosave body hunks, and OpenAPI UpdatePost.blocks only. Extend existing snapshot contract additively with canonical ReplaceBlocks; no new store or migration. Atomic document/block update and durable autosave retain requester, catalog, row locks, revision fences and published output boundaries. Root owns generated clients, BlockEditorPanel, toolbar, translations and all execution gates.
+Page media source audit is complete: one image selection projects only canonical
+content, rejects malformed/deleted/non-image responses, and fences stale, disabled,
+duplicate and unmounted selection callbacks. Invalid choices close to a visible
+recoverable notice; picker-owned upload/library errors retain their retry flows.
+No unsaved media queue or second storage is added; offline, quota, timeout and
+upload cancellation stay in the existing asset workflow. Source-only model checks
+are authored but unrun; root integration, translations, regression and browser
+save/reload/public-image acceptance remain open.
+Editor preference source is implemented with one versioned 256-character local preference record, validated cross-tab recovery, controlled top-toolbar/spotlight callbacks, owning-editor fullscreen capability and caught entry/exit failures, unconsumed Escape scope, 44px menu targets, arrow/Home/End navigation and native Tab dismissal. Five behavioral tests are authored; no test commands have run. Host/Core integration, fullscreen portal ownership, translations and rendered/full regression remain root acceptance gates.
+
+
+page_persistence additionally claims new contentPersistence{.ts,.test.mts} and AdminEditor.tsx optional canvas layout hunk only. These reuse the canonical document/tree comparison and shared editor composition; existing Post/other panel layout is unchanged.
+
+Agent /root/gutenberg_tree reclaims only core/ui/src/page-builder.tsx/css compact parity hunks: progressive block action menu, contextual/top toolbar distinction, responsive List View side panel and bounded collapse/outline state, canonical keyboard/multi-selection Placement dialog and recovery/focus audit. Root retains host, catalogs, runtime/browser/tests and all other files.
+
+## Active Gutenberg Bangla copy (2026-10-13)
+
+Agent /root/editor_preferences claims only builder-specific new msgids in languages/bangla/platform-bn.po. Inventory uses the owning source extractor and parsed PO identities across Core page-builder, PageEditorToolbar, PageMediaPicker, ContentWorkspace/contentPersistence and BlockEditorPanel; existing unrelated translations remain untouched. Root owns POT/MO generation and all verification commands. Active Core/document sources are rescanned before handback.
+
+
+page_persistence additionally claims ContentPublishPanel.tsx optional showActions input/render guards only: managed Page toolbar owns save/preview/publish, existing publication settings and trash/delete remain usable; default Post actions retained.
+Bangla copy claim also includes the three existing empty related document messages: Translate {title}; Saving creates this {locale} translation. Leaving without saving creates nothing.; An autosave is available from {date}. Fill these exact existing identities without changing any unrelated catalog entries.
+
+Bangla copy claim extends to the existing empty identities used by the Page workflow: This block is unavailable. Its content is preserved.; Move up; Move down; Autosave loaded. Review your changes, then save.; This translation is missing. The primary-language content is read-only.; Add translation; Format; Revisions; Revision loaded. Review your changes, then save.; Reset translation; Review drafts; Start another draft; Review autosave; Start another draft?; A previous save may already exist. Review your drafts before starting another.; This translation and its blocks will be deleted. The primary-language fallback will be restored.; Template; Default template; Standard; No revisions yet.; Unknown author; Load; Discard your unsaved changes?; The draft could not be created. Try again.; Some blocks are unavailable. Their content is preserved. Restore the extension or remove those blocks before saving. Existing nonempty and unrelated entries are preserved.
+
+
+Page persistence source complete for root reconciliation (2026-10-13): additive UpdatePost.blocks reuses canonical ReplaceBlocks in existing autosave/revision JSON, without migration or parallel draft storage. Shared catalog preparation locks before Post effects, both revision fences reject before writes, metadata/block replacement share one rollback transaction, old Page blocks are captured in revisions, inherited override and standalone blocks share the origin fence. Managed Page toolbar uses atomic document actions; canvas/Page settings, durable debounced block autosave, scoped cancellation, no reconnect publication, joint receipt comparison and explicit discard/reload are wired. Meaningful atomic, stale/catalog, rollback/storage/cancellation, replay, autosave and semantic comparison checks are source-only; root owns execution, translations and rendered acceptance. No new queue exists; browser-storage-full uses no block draft storage, and existing session/request expiry remains the transaction owner. Existing metadata-only revisions cannot recover unavailable historical blocks.
+Bangla builder copy inventory currently parses 1,923 unique catalog identities: 103 new builder entries and 28 related empty Page-workflow translations filled. Rescan of eight owning sources finds 271 extracted identities with no missing entries, empty translations or placeholder mismatches. Core copy remains under active source ownership; root must repeat source coverage after its final handback, then generate POT/MO and run full language/rendered gates. No test or generation commands run by this owner.
+
+
+Agent /root/gutenberg_acceptance claims only new ignored output/playwright/builder-gutenberg-flow.mjs browser acceptance source. It uses root-owned disposable fixture IDs, authenticated context and evidence callbacks; no execution, runtime, database, fixture creation, existing helper or application-source changes. Root owns serial rendered verification and any uncovered lifecycle gates.
+
+Final copy rescan additionally claims the two PageEditorToolbar shortcut-help rows for implemented Ctrl/Command+S saving and Enter/F2 inline editing. Only these presentation rows and their Bangla literal are edited; host/Core keyboard behavior remains root-owned.
+
+Final copy handback after Core/document source release: ten owning sources expose 285 identities; parsed Bangla PO contains 1,924 unique identities, with no in-scope missing messages, empty translations or placeholder mismatches. This owner's completed slice adds 104 builder identities, fills 28 related empty Page identities and documents the implemented save/inline-edit shortcuts. Root owns generation and all acceptance tests; no test or catalog-generation commands were run by this owner. Claims released.
+
+Agent /root/gutenberg_acceptance claims only new core/ui/src/page-builder-statistics.ts and page-builder-statistics.test.mts. Bounded canonical Core document statistics use active catalog keys, locale segmentation, visible Markdown text and one typed reading-rate policy; unknown/unavailable Plugin values remain unread. Root owns canvas/export/catalog integration and all execution gates. No tests, builds, browser, runtime or database commands are delegated.
+
+
+## Resource/condition picker UI claim (2026-10-14)
+
+Root owns reconciliation of resource/condition controls, server-owned draft preview,
+the pattern inheritance projection and migration00109, their focused/live checks,
+builder catalog updates, and combined acceptance evidence. Existing applied
+migrations remain immutable. Current root regression passes121/121; workspace
+acceptance is open after missing translations for29 new messages. All four
+viewport save/reload/public gates remain open for the combined source.
+Root also owns only the admitted-request deadline timer/cleanup hunks in
+`web/src/server/application.ts` and their shutdown/forced-GC checks. The full
+Web gate exposed an isolated-vs-combined timeout stall; preserve pending-work
+admission through settlement while making the owning deadline GC-independent.
+Agent `/root/batch_ui_finish` claims only new `web/src/components/admin-v2/BlockResourcePicker.tsx`, `web/src/components/admin-v2/BlockResourcePicker.test.mts`, `web/src/components/admin-v2/BlockConditionControls.tsx`, and `web/src/components/admin-v2/BlockConditionControls.test.mts`. These components consume existing typed Form/Post/Pattern/field contracts and PageBuilderInsertion, stage edits behind baseline/owner guards, and emit one canonical callback; no host, Core, API, contract, migration, or browser files are edited in this claim.
+
+Core Form matching now supplies schema value kinds, keeping normalized integer and decimal answers aligned with authored equality, range and membership rules. Condition drafts retain identity through unrelated inspector clones and reset on real content or revision changes. Development readiness primes the public-post route across the bounded pool; fresh cold and warm p95 now pass the 750ms gate.

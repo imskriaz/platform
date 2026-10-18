@@ -3,12 +3,15 @@
 import * as React from 'react';
 import { FieldTranslationContext, formatFieldMessage, useFieldTranslation } from './field-translation';
 import {
+  fieldConditionValueKinds,
+  flattenFields,
   defaultValueForField,
   type FieldDefinition,
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
   type FieldValue,
   type FieldValueMap,
+  type FieldConditionValueKinds,
 } from '@platform/field';
 import {
   adminFormAdapter,
@@ -44,6 +47,8 @@ import {
   removeOccurrenceValues,
   type FormOccurrenceState,
 } from './form-occurrences';
+import { projectFormInputBindings, type FormInputBinding } from './form-input-bindings';
+export { projectFormInputBindings, type FormInputBinding } from './form-input-bindings';
 
 type SiteFormThemeContextValue = {
   adapter: FormThemeAdapter;
@@ -78,6 +83,7 @@ export function SiteFormThemeProvider({
 export type SchemaFormProps = {
   translate?: (message: string) => string;
   schema: FieldSchemaDefinition;
+  inputBindings?: readonly FormInputBinding[];
   values: FieldValueMap;
   actions?: React.ReactNode;
   audience?: FormAudience;
@@ -151,10 +157,18 @@ function SchemaFormWithAdapter({
   pending = false,
   placement = 'page',
   schema,
+  inputBindings = [],
   translate,
   values,
 }: SchemaFormProps & { adapter: FormThemeAdapter; inheritedControls: FormControlRegistry }) {
   const parentTranslate = useFieldTranslation();
+  const bindingSignature = JSON.stringify(inputBindings);
+  const bindingProjection = React.useMemo(() => projectFormInputBindings(schema, inputBindings), [schema, bindingSignature]);
+  const conditionKinds = React.useMemo(() => fieldConditionValueKinds(flattenFields(schema.groups)), [schema]);
+  const boundAdapter = React.useMemo<FormThemeAdapter>(() => ({ ...adapter, Field: function BoundField(properties) {
+    const clientId = bindingProjection.byField.get(properties.field.key);
+    return clientId ? <div className="contents" data-form-input-block={clientId}><adapter.Field {...properties} /></div> : <adapter.Field {...properties} />;
+  } }), [adapter, bindingProjection]);
   const instanceId = sanitizeId(React.useId());
   const [currentPageKey, setCurrentPageKey] = React.useState('');
   const [occurrences, setOccurrences] = React.useState<FormOccurrenceState>(() => (
@@ -165,9 +179,9 @@ function SchemaFormWithAdapter({
     [controls, inheritedControls],
   );
   const effectiveValues = materializeDefaultValues(schema.groups, occurrences, values);
-  const unsupported = containsUnsupportedOccurrence(schema.groups, occurrences, effectiveValues, mode, audience, registry);
-  const visibleGroups = ordered(schema.groups).filter((group) => (
-    groupHasVisibleOccurrence(group, [group.key], [], occurrences, effectiveValues, mode, audience)
+  const unsupported = containsUnsupportedOccurrence(schema.groups, occurrences, effectiveValues, mode, audience, registry, conditionKinds);
+  const visibleGroups = ordered(bindingProjection.groups).filter((group) => (
+    groupHasVisibleOccurrence(group, [group.key], [], occurrences, effectiveValues, mode, audience, conditionKinds)
   ));
   const pages = mode === 'edit' && visibleGroups.length > 1 && visibleGroups.every((group) => group.step)
     ? visibleGroups
@@ -195,7 +209,7 @@ function SchemaFormWithAdapter({
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled || pending || unsupported) return;
+    if (disabled || pending || unsupported || !bindingProjection.valid) return;
     if (pages.length > 0 && currentPageIndex < pages.length - 1) {
       if (validateVisiblePage(instanceId, pages[currentPageIndex]!)) {
         changePage(pages[currentPageIndex + 1]!);
@@ -246,9 +260,11 @@ function SchemaFormWithAdapter({
   return (
     <FieldTranslationContext.Provider value={translate ?? parentTranslate}>
     <adapter.Root mode={mode} pending={pending} placement={placement} onSubmit={submit}>
+      {!bindingProjection.valid && <p role="alert">{(translate ?? parentTranslate)('Some placed Form fields are unavailable. Update the Input blocks before submitting.')}</p>}
       {renderedGroups.map((group) => (
         <FormGroup
-          adapter={adapter}
+          adapter={boundAdapter}
+          kinds={conditionKinds}
           audience={audience}
           controls={registry}
           depth={0}
@@ -324,7 +340,7 @@ function FormPageNavigation({
       <adapter.Actions>
         {currentPageIndex > 0 && (
           <button
-            className="min-h-10 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,#fff)] px-4 py-2 text-sm font-medium text-[var(--form-value,#0f172a)] disabled:opacity-60"
+            className="min-h-11 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-4 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={() => changePage(currentPageIndex - 1)}
@@ -332,7 +348,7 @@ function FormPageNavigation({
         )}
         {finalPage ? submitActions : (
           <button
-            className="min-h-10 rounded-md bg-[var(--form-focus,#0d9488)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="min-h-11 rounded-md bg-[var(--form-focus,#0d9488)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={nextPage}
@@ -347,6 +363,7 @@ function FormGroup({
   adapter,
   audience,
   controls,
+  kinds,
   depth,
   disabled,
   errors,
@@ -366,6 +383,7 @@ function FormGroup({
   adapter: FormThemeAdapter;
   audience: FormAudience;
   controls: FormControlRegistry;
+  kinds: FieldConditionValueKinds;
   depth: number;
   disabled: boolean;
   errors: FormFieldErrors;
@@ -401,7 +419,7 @@ function FormGroup({
           {canAdd && (
             <button
               id={repeatAddButtonId(instanceId, scopeKey)}
-              className="min-h-10 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,#fff)] px-3 py-2 text-sm font-medium text-[var(--form-value,#0f172a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+              className="min-h-11 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-3 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
               type="button"
               onClick={() => onAddOccurrence(scopeKey, group.repeat!.maximum_items)}
             >
@@ -415,7 +433,7 @@ function FormGroup({
           </p>
         ) : occurrenceIds.map((occurrenceId, index) => (
           <div
-            className="grid gap-3 rounded-lg border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,#fff)] p-3"
+            className="grid gap-3 rounded-lg border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,var(--surface,#fff))] p-3"
             data-repeat-occurrence={occurrenceId}
             key={occurrenceId}
           >
@@ -426,7 +444,7 @@ function FormGroup({
               {canRemove && (
                 <button
                   aria-label={formatFieldMessage(translate('Remove {label} {number}'), { label: group.label, number: index + 1 })}
-                  className="min-h-10 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+                  className="min-h-11 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
                   type="button"
                   onClick={() => onRemoveOccurrence(
                     scopeKey,
@@ -444,6 +462,7 @@ function FormGroup({
               adapter={adapter}
               audience={audience}
               controls={controls}
+              kinds={kinds}
               depth={depth}
               disabled={disabled}
               errors={errors}
@@ -465,12 +484,13 @@ function FormGroup({
       </section>
     );
   }
-  if (!groupHasVisibleField(group, valuesForOccurrence(values, occurrencePath), mode, audience)) return null;
+  if (!groupHasVisibleField(group, valuesForOccurrence(values, occurrencePath), mode, audience, kinds)) return null;
   return (
     <FormGroupInstance
       adapter={adapter}
       audience={audience}
       controls={controls}
+      kinds={kinds}
       depth={depth}
       disabled={disabled}
       errors={errors}
@@ -494,6 +514,7 @@ function FormGroupInstance({
   adapter,
   audience,
   controls,
+  kinds,
   depth,
   disabled,
   errors,
@@ -526,6 +547,7 @@ function FormGroupInstance({
               adapter={adapter}
               audience={audience}
               controls={controls}
+              kinds={kinds}
               disabled={disabled}
               errors={errors}
               field={field}
@@ -550,6 +572,7 @@ function FormGroupInstance({
             adapter={adapter}
             audience={audience}
             controls={controls}
+            kinds={kinds}
             disabled={disabled}
             error={errors[valueKey] ?? errors[field.key]}
             field={field}
@@ -569,6 +592,7 @@ function FormGroupInstance({
           adapter={adapter}
           audience={audience}
           controls={controls}
+          kinds={kinds}
           depth={depth + 1}
           disabled={disabled}
           errors={errors}
@@ -599,6 +623,7 @@ function RepeatField({
   adapter,
   audience,
   controls,
+  kinds,
   disabled,
   errors,
   field,
@@ -617,6 +642,7 @@ function RepeatField({
   adapter: FormThemeAdapter;
   audience: FormAudience;
   controls: FormControlRegistry;
+  kinds: FieldConditionValueKinds;
   disabled: boolean;
   errors: FormFieldErrors;
   field: FieldDefinition;
@@ -652,7 +678,7 @@ function RepeatField({
         {canAdd && (
           <button
             id={repeatAddButtonId(instanceId, scopeKey)}
-            className="min-h-10 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,#fff)] px-3 py-2 text-sm font-medium text-[var(--form-value,#0f172a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+            className="min-h-11 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-3 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
             type="button"
             onClick={() => onAddOccurrence(scopeKey, repeat.maximum_items)}
           >
@@ -673,6 +699,7 @@ function RepeatField({
               adapter={adapter}
               audience={audience}
               controls={controls}
+              kinds={kinds}
               disabled={disabled}
               error={errors[valueKey] ?? errors[field.key]}
               field={{ ...field, general: { ...field.general, label: `${field.general.label} ${index + 1}` }, repeat: undefined }}
@@ -688,7 +715,7 @@ function RepeatField({
               <div className="col-span-12 flex justify-end">
                 <button
                   aria-label={formatFieldMessage(translate('Remove {label} {number}'), { label: field.general.label, number: index + 1 })}
-                  className="min-h-10 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+                  className="min-h-11 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
                   type="button"
                   onClick={() => onRemoveOccurrence(
                     scopeKey,
@@ -757,6 +784,7 @@ function RenderedFormControl({
   adapter,
   audience,
   controls,
+  kinds,
   disabled,
   error,
   field,
@@ -771,6 +799,7 @@ function RenderedFormControl({
   adapter: FormThemeAdapter;
   audience: FormAudience;
   controls: FormControlRegistry;
+  kinds?: FieldConditionValueKinds;
   disabled: boolean;
   error: FormFieldErrors[string];
   field: FieldDefinition;
@@ -783,7 +812,7 @@ function RenderedFormControl({
   onFilesChange?: (files: FileList | null) => void;
 }) {
   const translate = useFieldTranslation();
-  const resolved = resolveFormField(field, values, mode, audience);
+  const resolved = resolveFormField(field, values, mode, audience, kinds);
   if (resolved.hidden) return null;
   const Renderer = controls[resolved.general.render_type];
   const controlId = `${instanceId}-field-${field.key}`;
@@ -864,6 +893,7 @@ function containsUnsupportedOccurrence(
   mode: FormMode,
   audience: FormAudience,
   controls: FormControlRegistry,
+  kinds: FieldConditionValueKinds,
 ): boolean {
   return groups.some((group) => containsUnsupportedInGroup(
     group,
@@ -874,6 +904,7 @@ function containsUnsupportedOccurrence(
     mode,
     audience,
     controls,
+    kinds,
   ));
 }
 
@@ -886,6 +917,7 @@ function containsUnsupportedInGroup(
   mode: FormMode,
   audience: FormAudience,
   controls: FormControlRegistry,
+  kinds: FieldConditionValueKinds,
 ): boolean {
   if (group.repeat) {
     return (occurrences[groupOccurrenceScope(structurePath, parentOccurrencePath)] ?? []).some((occurrenceId) => (
@@ -898,6 +930,7 @@ function containsUnsupportedInGroup(
         mode,
         audience,
         controls,
+        kinds,
       )
     ));
   }
@@ -910,6 +943,7 @@ function containsUnsupportedInGroup(
     mode,
     audience,
     controls,
+    kinds,
   );
 }
 
@@ -922,6 +956,7 @@ function containsUnsupportedInGroupContents(
   mode: FormMode,
   audience: FormAudience,
   controls: FormControlRegistry,
+  kinds: FieldConditionValueKinds,
 ): boolean {
   const fieldsUnsupported = group.fields.some((field) => {
     const paths = field.repeat
@@ -929,7 +964,7 @@ function containsUnsupportedInGroupContents(
         .map((occurrenceId) => [...occurrencePath, occurrenceId])
       : [occurrencePath];
     return paths.some((fieldOccurrencePath) => {
-      const resolved = resolveFormField(field, valuesForOccurrence(values, fieldOccurrencePath), mode, audience);
+      const resolved = resolveFormField(field, valuesForOccurrence(values, fieldOccurrencePath), mode, audience, kinds);
       return !resolved.hidden && controls[resolved.general.render_type] === undefined;
     });
   });
@@ -942,6 +977,7 @@ function containsUnsupportedInGroupContents(
     mode,
     audience,
     controls,
+    kinds,
   ));
 }
 
@@ -953,14 +989,15 @@ function groupHasVisibleOccurrence(
   values: FieldValueMap,
   mode: FormMode,
   audience: FormAudience,
+  kinds: FieldConditionValueKinds,
 ): boolean {
   if (group.repeat) return true;
   const localValues = valuesForOccurrence(values, parentOccurrencePath);
   const visibleField = group.fields.some((field) => {
-    if (!field.repeat) return !resolveFormField(field, localValues, mode, audience).hidden;
+    if (!field.repeat) return !resolveFormField(field, localValues, mode, audience, kinds).hidden;
     const ids = occurrences[fieldOccurrenceScope([...structurePath, field.key], parentOccurrencePath)] ?? [];
     return ids.length === 0 || ids.some((occurrenceId) => (
-      !resolveFormField(field, valuesForOccurrence(values, [...parentOccurrencePath, occurrenceId]), mode, audience).hidden
+      !resolveFormField(field, valuesForOccurrence(values, [...parentOccurrencePath, occurrenceId]), mode, audience, kinds).hidden
     ));
   });
   return visibleField || group.groups.some((nested) => groupHasVisibleOccurrence(
@@ -971,6 +1008,7 @@ function groupHasVisibleOccurrence(
     values,
     mode,
     audience,
+    kinds,
   ));
 }
 
@@ -979,9 +1017,10 @@ function groupHasVisibleField(
   values: FieldValueMap,
   mode: FormMode,
   audience: FormAudience,
+  kinds: FieldConditionValueKinds,
 ): boolean {
-  return group.fields.some((field) => !resolveFormField(field, values, mode, audience).hidden)
-    || group.groups.some((nested) => groupHasVisibleField(nested, values, mode, audience));
+  return group.fields.some((field) => !resolveFormField(field, values, mode, audience, kinds).hidden)
+    || group.groups.some((nested) => groupHasVisibleField(nested, values, mode, audience, kinds));
 }
 
 function ordered<T extends { sort_order: number }>(values: readonly T[]): T[] {

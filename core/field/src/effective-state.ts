@@ -1,4 +1,4 @@
-import { resolveConditionImpacts } from './conditions.ts';
+import { fieldConditionValueKinds, resolveConditionImpacts, type FieldConditionValueKinds } from './conditions.ts';
 import type {
   EffectiveFieldAccess,
   EffectiveFieldState,
@@ -22,11 +22,12 @@ export function resolveEffectiveFieldState(
   definition: FieldDefinition,
   values: FieldValueMap,
   audience: FieldAudienceContext = { roles: [], member_types: [], user_memberships: [] },
+  kinds?: FieldConditionValueKinds,
 ): EffectiveFieldState {
   const field = structuredClone(definition);
   let visible = true;
   let value = values[field.key];
-  for (const impact of resolveConditionImpacts(field.conditions, values)) {
+  for (const impact of resolveConditionImpacts(field.conditions, values, kinds)) {
     if (impact.setting === 'display.visible') visible = impact.value;
     else if (impact.setting === 'display.value') value = impact.value;
     else applySetting(field, impact);
@@ -51,7 +52,8 @@ export function resolveEffectiveFields(
   values: FieldValueMap,
   audience: FieldAudienceContext = { roles: [], member_types: [], user_memberships: [] },
 ): EffectiveFieldState[] {
-  return definitions.map((field) => resolveEffectiveFieldState(field, values, audience));
+  const kinds = fieldConditionValueKinds(definitions);
+  return definitions.map((field) => resolveEffectiveFieldState(field, values, audience, kinds));
 }
 
 /**

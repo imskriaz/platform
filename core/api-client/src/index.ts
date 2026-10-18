@@ -1,3 +1,6 @@
+import { validateBlockTreeResponse } from './block-tree.ts';
+import { validatePostResponse } from './contract-validation.ts';
+export { validateBlockTreeResponse, validateBlockContent } from './block-tree.ts';
 export { createPostCommandKey, postCreationCommandPolicy } from './post-creation-command.ts';
 export { createPluginOperationCommandKey, isPluginOperationCommandKey, pluginOperationCommandExpiry, pluginOperationCommandPolicy } from './plugin-operation-command.ts';
 import {
@@ -64,6 +67,20 @@ export type UpdatePostFieldSchemaInput = Schemas['UpdatePostFieldSchemaInput'];
 export type PostFieldValues = Schemas['PostFieldValues'];
 export type UpdatePostFieldValuesInput = Schemas['UpdatePostFieldValuesInput'];
 export type Block = Schemas['Block'];
+export type BlockMetadata = Schemas['BlockMetadata'];
+export type BlockStyle = Schemas['BlockStyle'];
+export type BlockStyleValues = Schemas['BlockStyleValues'];
+export type BlockPreview = Schemas['BlockPreview'];
+export type BlockPattern = Schemas['BlockPattern'];
+export type BlockPatternSummary = Schemas['BlockPatternSummary'];
+export type BlockPatternPage = Schemas['BlockPatternPage'];
+export type CreateBlockPatternInput = Schemas['CreateBlockPatternInput'];
+export type UpdateBlockPatternInput = Schemas['UpdateBlockPatternInput'];
+export type BlockAuthoringNote = Schemas['BlockAuthoringNote'];
+export type BlockAuthoringNotePage = Schemas['BlockAuthoringNotePage'];
+export type CreateBlockNoteInput = Schemas['CreateBlockNoteInput'];
+export type UpdateBlockNoteInput = Schemas['UpdateBlockNoteInput'];
+export type BlockAuthoringRevisionInput = Schemas['BlockAuthoringRevisionInput'];
 export type BlockContent = Schemas['BlockContent'];
 export type BlockCondition = Schemas['BlockCondition'];
 export type BlockConditionRule = Schemas['BlockConditionRule'];
@@ -377,6 +394,10 @@ export const queryKeys = {
   blockTypes: ['api', 'blocks', 'types'] as const,
   publicPostBlocks: (postId: string) => ['api', 'posts', postId, 'blocks'] as const,
   adminPostBlocks: (postId: string) => ['api', 'admin', 'posts', postId, 'blocks'] as const,
+  adminBlockPatterns: (postId: string, locale: string, limit = 20, offset = 0) => ['api', 'admin', 'posts', postId, 'block-patterns', locale, limit, offset] as const,
+  adminBlockPattern: (postId: string, patternId: string) => ['api', 'admin', 'posts', postId, 'block-patterns', patternId] as const,
+  adminBlockNotes: (postId: string, clientId = '', limit = 50, offset = 0) => ['api', 'admin', 'posts', postId, 'block-notes', clientId, limit, offset] as const,
+  adminBlockPreview: (postId: string) => ['api', 'admin', 'posts', postId, 'blocks', 'preview'] as const,
   adminPostFeaturedMedia: (postId: string) => ['api', 'admin', 'posts', postId, 'featured-media'] as const,
   adminPostAutosave: (postId: string) => ['api', 'admin', 'posts', postId, 'autosave'] as const,
   adminPostRevisions: (postId: string, limit = 20, offset = 0) => ['api', 'admin', 'posts', postId, 'revisions', limit, offset] as const,
@@ -843,16 +864,17 @@ export function usePosts(
   const parameters = new URLSearchParams();
   parameters.set('limit', String(query.limit ?? 30));
   parameters.set('offset', String(query.offset ?? 0));
-  for (const name of ['locale', 'search', 'category', 'tag', 'author'] as const) {
+  for (const name of ['locale', 'post_id', 'search', 'category', 'tag', 'author'] as const) {
     const value = query[name];
     if (value) parameters.set(name, value);
   }
   const queryString = parameters.toString();
   return useQuery({
     queryKey: [...queryKeys.posts, queryString],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       browserApi.request<PublishedPostPage>(
         `/api/v1/posts?${queryString}`,
+        { signal },
       ),
     ...options,
   });
@@ -1157,8 +1179,11 @@ export function useCreatePost(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input) =>
-      browserApi.request<Post>('/api/v1/admin/posts', { method: 'POST', body: JSON.stringify(input) }),
+    mutationFn: async (input) => {
+      const created = await browserApi.request<Post>('/api/v1/admin/posts', { method: 'POST', body: JSON.stringify(input) });
+      await validatePostResponse(created);
+      return created;
+    },
     ...options,
     onSuccess: (...arguments_) => {
       queryClient.setQueryData(queryKeys.adminPost(arguments_[0].id), arguments_[0]);
@@ -1278,7 +1303,12 @@ export function useAdminPostFields(
 ) {
   return useQuery({
     queryKey: queryKeys.adminPostFields(postId),
-    queryFn: () => browserApi.request<PostFieldValues>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/fields`),
+    queryFn: async ({ signal }) => {
+      const data = await browserApi.request<PostFieldValues>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/fields`, { signal });
+      const validators: typeof import('./post-field-values.ts') = await import('./post-field-values.ts');
+      signal.throwIfAborted(); validators.validatePostFieldValuesResponse(data);
+      return data;
+    },
     enabled: Boolean(postId),
     ...options,
   });
@@ -1289,10 +1319,12 @@ export function useUpdateAdminPostFields(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ postId, input }) => browserApi.request<PostFieldValues>(
-      `/api/v1/admin/posts/${encodeURIComponent(postId)}/fields`,
-      { method: 'PUT', body: JSON.stringify(input) },
-    ),
+    mutationFn: async ({ postId, input }) => {
+      const data = await browserApi.request<PostFieldValues>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/fields`, { method: 'PUT', body: JSON.stringify(input) });
+      const validators: typeof import('./post-field-values.ts') = await import('./post-field-values.ts');
+      validators.validatePostFieldValuesResponse(data);
+      return data;
+    },
     ...options,
     onSuccess: (data, variables, ...arguments_) => {
       queryClient.setQueryData(queryKeys.adminPostFields(variables.postId), data);
@@ -1307,7 +1339,11 @@ export function useAdminPost(
 ) {
   return useQuery({
     queryKey: queryKeys.adminPost(postId),
-    queryFn: ({ signal }) => browserApi.request<Post>(`/api/v1/admin/posts/${encodeURIComponent(postId)}`, { signal }),
+    queryFn: async ({ signal }) => {
+      const post = await browserApi.request<Post>(`/api/v1/admin/posts/${encodeURIComponent(postId)}`, { signal });
+      await validatePostResponse(post, postId, signal);
+      return post;
+    },
     enabled: Boolean(postId),
     ...options,
   });
@@ -1375,28 +1411,89 @@ export function useAdminPostBlocks(
 ) {
   return useQuery({
     queryKey: queryKeys.adminPostBlocks(postId),
-    queryFn: () => browserApi.request<BlockTree>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/blocks`),
+    queryFn: async ({ signal }) => {
+      const result = await browserApi.request<BlockTree>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/blocks`, { signal });
+      validateBlockTreeResponse(result, postId);
+      return result;
+    },
     enabled: Boolean(postId),
     ...options,
   });
 }
 
 export function useReplaceAdminPostBlocks(
-  options?: UseMutationOptions<BlockTree, ApiError, { postId: string; input: ReplaceBlocks }>,
+  options?: UseMutationOptions<BlockTree, ApiError, { postId: string; input: ReplaceBlocks; signal?: AbortSignal }>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ postId, input }) => browserApi.request<BlockTree>(
-      `/api/v1/admin/posts/${encodeURIComponent(postId)}/blocks`,
-      { method: 'PUT', body: JSON.stringify(input) },
-    ),
+    mutationFn: async ({ postId, input, signal }) => {
+      const result = await browserApi.request<BlockTree>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/blocks`, { method: 'PUT', body: JSON.stringify(input), signal });
+      validateBlockTreeResponse(result, postId);
+      return result;
+    },
     ...options,
     onSuccess: (data, variables, ...arguments_) => {
+      if (variables.signal?.aborted) return;
       queryClient.setQueryData(queryKeys.adminPostBlocks(variables.postId), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.publicPostBlocks(variables.postId) });
       options?.onSuccess?.(data, variables, ...arguments_);
     },
   });
+}
+
+export function useAdminBlockPatterns(postId: string, query: { locale: string; limit?: number; offset?: number }, options?: Omit<UseQueryOptions<BlockPatternPage, ApiError>, 'queryKey' | 'queryFn'>) {
+  const limit = query.limit ?? 20, offset = query.offset ?? 0;
+  const params = new URLSearchParams({ locale: query.locale, limit: String(limit), offset: String(offset) });
+  return useQuery({ queryKey: queryKeys.adminBlockPatterns(postId, query.locale, limit, offset), queryFn: ({ signal }) => browserApi.request<BlockPatternPage>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-patterns?${params}`, { signal }), enabled: Boolean(postId && query.locale), ...options });
+}
+
+export function useAdminBlockPattern(postId: string, patternId: string, options?: Omit<UseQueryOptions<BlockPattern, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery({ queryKey: queryKeys.adminBlockPattern(postId, patternId), queryFn: ({ signal }) => browserApi.request<BlockPattern>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-patterns/${encodeURIComponent(patternId)}`, { signal }), enabled: Boolean(postId && patternId), ...options });
+}
+
+export function useCreateAdminBlockPattern(options?: UseMutationOptions<BlockPattern, ApiError, { postId: string; input: CreateBlockPatternInput }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, input }) => browserApi.request<BlockPattern>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-patterns`, { method: 'POST', body: JSON.stringify(input) }), ...options, onSuccess: (data, variables, ...rest) => { queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'posts', variables.postId, 'block-patterns'] }); options?.onSuccess?.(data, variables, ...rest); } });
+}
+
+export function useUpdateAdminBlockPattern(options?: UseMutationOptions<BlockPattern, ApiError, { postId: string; patternId: string; input: UpdateBlockPatternInput }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, patternId, input }) => browserApi.request<BlockPattern>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-patterns/${encodeURIComponent(patternId)}`, { method: 'PUT', body: JSON.stringify(input) }), ...options, onSuccess: (data, variables, ...rest) => { queryClient.setQueryData(queryKeys.adminBlockPattern(variables.postId, variables.patternId), data); queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'posts', variables.postId, 'block-patterns'] }); options?.onSuccess?.(data, variables, ...rest); } });
+}
+
+export function usePublishAdminBlockPattern(options?: UseMutationOptions<BlockPattern, ApiError, { postId: string; patternId: string; input: BlockAuthoringRevisionInput }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, patternId, input }) => browserApi.request<BlockPattern>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-patterns/${encodeURIComponent(patternId)}/publish`, { method: 'POST', body: JSON.stringify(input) }), ...options, onSuccess: (data, variables, ...rest) => { queryClient.setQueryData(queryKeys.adminBlockPattern(variables.postId, variables.patternId), data); queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'posts', variables.postId, 'block-patterns'] }); options?.onSuccess?.(data, variables, ...rest); } });
+}
+
+export function useDeleteAdminBlockPattern(options?: UseMutationOptions<void, ApiError, { postId: string; patternId: string; revision: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, patternId, revision }) => browserApi.request<void>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-patterns/${encodeURIComponent(patternId)}?revision=${encodeURIComponent(revision)}`, { method: 'DELETE' }), ...options, onSuccess: (data, variables, ...rest) => { queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'posts', variables.postId, 'block-patterns'] }); options?.onSuccess?.(data, variables, ...rest); } });
+}
+
+export function useAdminBlockNotes(postId: string, query: { client_id?: string; limit?: number; offset?: number } = {}, options?: Omit<UseQueryOptions<BlockAuthoringNotePage, ApiError>, 'queryKey' | 'queryFn'>) {
+  const limit = query.limit ?? 50, offset = query.offset ?? 0, clientId = query.client_id ?? '';
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) }); if (clientId) params.set('client_id', clientId);
+  return useQuery({ queryKey: queryKeys.adminBlockNotes(postId, clientId, limit, offset), queryFn: ({ signal }) => browserApi.request<BlockAuthoringNotePage>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-notes?${params}`, { signal }), enabled: Boolean(postId), ...options });
+}
+
+export function useCreateAdminBlockNote(options?: UseMutationOptions<BlockAuthoringNote, ApiError, { postId: string; input: CreateBlockNoteInput }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, input }) => browserApi.request<BlockAuthoringNote>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-notes`, { method: 'POST', body: JSON.stringify(input) }), ...options, onSuccess: (data, variables, ...rest) => { queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'posts', variables.postId, 'block-notes'] }); options?.onSuccess?.(data, variables, ...rest); } });
+}
+
+export function useUpdateAdminBlockNote(options?: UseMutationOptions<BlockAuthoringNote, ApiError, { postId: string; noteId: string; input: UpdateBlockNoteInput }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, noteId, input }) => browserApi.request<BlockAuthoringNote>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-notes/${encodeURIComponent(noteId)}`, { method: 'PUT', body: JSON.stringify(input) }), ...options, onSuccess: (data, variables, ...rest) => { queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'posts', variables.postId, 'block-notes'] }); options?.onSuccess?.(data, variables, ...rest); } });
+}
+
+export function useDeleteAdminBlockNote(options?: UseMutationOptions<void, ApiError, { postId: string; noteId: string; revision: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, noteId, revision }) => browserApi.request<void>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/block-notes/${encodeURIComponent(noteId)}?revision=${encodeURIComponent(revision)}`, { method: 'DELETE' }), ...options, onSuccess: (data, variables, ...rest) => { queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'posts', variables.postId, 'block-notes'] }); options?.onSuccess?.(data, variables, ...rest); } });
+}
+
+export function usePreviewAdminPostBlocks(options?: UseMutationOptions<BlockPreview, ApiError, { postId: string; input: ReplaceBlocks; signal?: AbortSignal }>) {
+  return useMutation({ mutationFn: ({ postId, input, signal }) => browserApi.request<BlockPreview>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/blocks/preview`, { method: 'POST', body: JSON.stringify(input), signal }), ...options });
 }
 
 export function useAdminPostFeaturedMedia(
@@ -1450,21 +1547,32 @@ export function useDeleteAdminPostFeaturedMedia(
 }
 
 export function useUpdateAdminPost(
-  options?: UseMutationOptions<Post, ApiError, { postId: string; input: UpdatePostInput }>,
+  options?: UseMutationOptions<Post, ApiError, { postId: string; input: UpdatePostInput; signal?: AbortSignal }>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ postId, input }) => browserApi.request<Post>(
-      `/api/v1/admin/posts/${encodeURIComponent(postId)}`,
-      { method: 'PUT', body: JSON.stringify(input) },
-    ),
+    mutationFn: async ({ postId, input, signal }) => {
+      const original = queryClient.getQueryData<Post>(queryKeys.adminPost(postId));
+      const site = queryClient.getQueryData<ApiInfo>(queryKeys.info);
+      const saved = await browserApi.request<Post>(`/api/v1/admin/posts/${encodeURIComponent(postId)}`, { method: 'PUT', body: JSON.stringify(input), signal });
+      // Inherited edits may create a Site-local override with a different ID.
+      const overridden = original?.inherited === true && site !== undefined
+        && saved?.network_id === site.network_id && saved?.site_id === site.site_id
+        && saved?.origin_post_id === (original.origin_post_id ?? postId) && saved?.inherited !== true;
+      await validatePostResponse(saved, overridden ? undefined : postId, signal);
+      return saved;
+    },
     ...options,
-    onSuccess: (data, ...arguments_) => {
+    onSuccess: (data, variables, ...arguments_) => {
       queryClient.setQueryData(queryKeys.adminPost(data.id), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
       queryClient.invalidateQueries({ queryKey: queryKeys.adminPostRevisions(data.id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.posts });
-      options?.onSuccess?.(data, ...arguments_);
+      if (variables.input.blocks) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.adminPostBlocks(data.id) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.publicPostBlocks(data.id) });
+      }
+      options?.onSuccess?.(data, variables, ...arguments_);
     },
   });
 }
@@ -1473,9 +1581,9 @@ export function useAdminPostAutosave(postId: string, options?: Omit<UseQueryOpti
   return useQuery({ queryKey: queryKeys.adminPostAutosave(postId), queryFn: () => browserApi.request<components['schemas']['PostAutosave'] | null>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/autosave`), enabled: Boolean(postId), ...options });
 }
 
-export function useReplaceAdminPostAutosave(options?: UseMutationOptions<components['schemas']['PostAutosave'], ApiError, { postId: string; input: components['schemas']['ReplacePostAutosave'] }>) {
+export function useReplaceAdminPostAutosave(options?: UseMutationOptions<components['schemas']['PostAutosave'], ApiError, { postId: string; input: components['schemas']['ReplacePostAutosave']; signal?: AbortSignal }>) {
   const queryClient = useQueryClient();
-  return useMutation({ mutationFn: ({ postId, input }) => browserApi.request<components['schemas']['PostAutosave']>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/autosave`, { method: 'PUT', body: JSON.stringify(input) }), ...options, onSuccess: (data, variables, ...args) => { queryClient.setQueryData(queryKeys.adminPostAutosave(variables.postId), data); options?.onSuccess?.(data, variables, ...args); } });
+  return useMutation({ mutationFn: ({ postId, input, signal }) => browserApi.request<components['schemas']['PostAutosave']>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/autosave`, { method: 'PUT', body: JSON.stringify(input), signal }), ...options, onSuccess: (data, variables, ...args) => { queryClient.setQueryData(queryKeys.adminPostAutosave(variables.postId), data); options?.onSuccess?.(data, variables, ...args); } });
 }
 
 export function useDeleteAdminPostAutosave(options?: UseMutationOptions<void, ApiError, { postId: string }>) {
@@ -1703,8 +1811,8 @@ export function useUpdateAdminPluginState(
     ...options,
     onSuccess: (data, variables, ...arguments_) => {
       queryClient.setQueryData(queryKeys.adminPlugin(variables.pluginKey, scopeToQuery(data.selected_scope)), data);
-      queryClient.invalidateQueries({ queryKey: queryKeys.adminPlugins });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+      // Plugin capabilities and filters affect public and Admin reads alike.
+      queryClient.invalidateQueries({ queryKey: ['api'] });
       options?.onSuccess?.(data, variables, ...arguments_);
     },
   });
@@ -1751,6 +1859,8 @@ export function useUpdateAdminThemeState(
       queryClient.setQueryData(queryKeys.adminTheme(variables.themeKey, scopeToQuery(data.selected_scope)), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminThemes });
       queryClient.invalidateQueries({ queryKey: queryKeys.info });
+      queryClient.invalidateQueries({ queryKey: queryKeys.activeThemeAssets });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sitePresentation });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       options?.onSuccess?.(data, variables, ...arguments_);
     },
@@ -2931,6 +3041,9 @@ export function useInstallThemeMarketplaceRelease() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.themeMarketplace });
       queryClient.invalidateQueries({ queryKey: queryKeys.adminThemes });
+      queryClient.invalidateQueries({ queryKey: queryKeys.info });
+      queryClient.invalidateQueries({ queryKey: queryKeys.activeThemeAssets });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sitePresentation });
     },
   });
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { postCreationCommandPolicy, createPostCommandKey } from '@platform/api-client/post-creation-command';
-import { beginPostCreation, pendingPostCreation, completePostCreation, samePostCreation, discardPostCreation } from './postCreationRecovery.ts';
+import { beginPostCreation, pendingPostCreation, completePostCreation, samePostCreation, discardPostCreation, PostCreationRecoveryError } from './postCreationRecovery.ts';
 
 function storage() {
   const entries = new Map<string, string>();
@@ -35,7 +35,7 @@ test('corrupt, oversized, expired and storage-full commands fail before network 
   for (const text of ['{', 'null', '[]', JSON.stringify({ ...draft, command_key: crypto.randomUUID() }),
     JSON.stringify({ ...draft, command_key: createPostCommandKey(Date.now() - postCreationCommandPolicy.lifetimeMs) }),
     ...[{ parent_post_id: undefined }, { parent_post_id: '0' }, { translation_post_id: {} },
-      { category_term_ids: ['9223372036854775808'] }, { excerpt: 5 }, { template_key: {} },
+      { category_term_ids: ['9223372036854775808'] }, { locale: '' }, { locale: 'en_US' }, { locale: 'EN' }, { locale: 'en-usa' }, { locale: 3 }, { excerpt: 5 }, { template_key: {} },
       { post_format: null }, { extra: true }].map((corruption) => JSON.stringify({ ...draft, command_key: createPostCommandKey(), ...corruption })),
     'x'.repeat(postCreationCommandPolicy.maximumBrowserCommandBytes + 1)]) {
     store.setItem(key, text);
@@ -49,6 +49,19 @@ test('corrupt, oversized, expired and storage-full commands fail before network 
   assert.throws(() => beginPostCreation('scope', draft, full), { name: 'QuotaExceededError' });
   const ignoredWrites = { ...storage(), setItem: () => undefined };
   assert.throws(() => beginPostCreation('scope', draft, ignoredWrites), /storage is unavailable/u);
+});
+
+test('invalid stored locales fail closed as explicit creation recovery', () => {
+  const store = storage();
+  const key = 'platform.postCreation.scope';
+  for (const locale of ['', ' ', 'en_US', 'EN', 'en-usa', 3]) {
+    const text = JSON.stringify({ ...draft, locale, command_key: createPostCommandKey() });
+    store.setItem(key, text);
+    assert.throws(() => pendingPostCreation('scope', store), PostCreationRecoveryError);
+    assert.equal(store.getItem(key), text);
+    discardPostCreation('scope', store);
+    assert.equal(store.getItem(key), null);
+  }
 });
 
 test('failed recovery cleanup retains the committed command for exact retry', () => {

@@ -1,6 +1,6 @@
 # Block Editor Project
 
-Ready-library research and proposed adoption gates are in the
+Ready-library selection evidence and adoption gates are in the
 [builder library evaluation](34-BUILDER_LIBRARY_EVALUATION_PLAN.md). This document
 continues to own the block and Theme authoring contracts.
 
@@ -24,6 +24,17 @@ The API already exposes the stable seams that the editor will use:
 - `GET /posts/{postId}/blocks` reads only a published public tree.
 
 A block has a stable client identity, a namespaced `block_type`, a nullable parent identity, a deterministic sibling order, and bounded JSON content. Core validates parent references, cycles, registered ownership, content limits, and conditional visibility before persistence. The current limits are 500 blocks per tree and 32 KiB for bounded post text fields.
+Every block also carries required Core-owned `metadata`, separate from Plugin
+content. The shared `block-metadata` parser owns bounded names, independent
+movement/removal locks and complete mobile/tablet/desktop visibility overrides;
+`{}` uses the catalog name, unlocked structure and visible devices. Migration00104
+adds this property to ordered revision/autosave snapshots without changing
+historical tokens or content. Missing/malformed metadata subsequently fails
+admission; code/clipboard documents use the same six-field contract.
+Locks constrain authoring operations, including ancestors of protected descendants,
+while explicit unlock and deliberate history/revision recovery remain available.
+Hide suppresses descendant renderers in preview/public/widgets and retains
+recoverable editor placeholders. These source changes await combined acceptance.
 
 ## Editor model
 
@@ -34,9 +45,97 @@ The editor is a controlled application state machine:
 3. Apply local commands (insert, move, duplicate, remove, transform, edit, undo, redo) immutably.
 4. Validate the draft against the catalog before save; never trust client-provided ownership or capabilities.
 5. Save with the server revision. A stale revision opens a conflict view with reload, compare, and discard actions; it never silently overwrites another author.
-6. Preview the exact draft through the active Theme renderer without publishing it.
+6. Preview the exact revisioned draft through the owning API projection and active Theme renderer without publishing it. The API expands published synchronized patterns and evaluates private field conditions; only the render tree and bounded decisions reach the browser.
 
-The canvas is responsive and keyboard complete. The left inserter is catalog-driven, the center canvas is the only primary editing surface, and the right inspector shows the selected block’s schema-defined controls. On narrow screens these become an inserter drawer, canvas, and inspector sheet.
+The lazy shared canvas operates directly on the canonical tree. The left
+inserter is catalog-driven, the center canvas owns pointer composition, and the
+right inspector uses the selected block's shared schema controls. Narrow screens
+switch between those panels. Keyboard insertion, tree navigation and canonical
+reparent commands complement pointer/touch movement; bounded host history owns
+undo/redo. Starter patterns copy existing registered blocks, and Form embeds
+reference Forms resources without respondent mutations in preview. One host
+history owns all edits. Puck was evaluated and rejected: its additional transient
+tree, synchronization and bundle cost did not demonstrate lower authoring work.
+Rendered acceptance is tracked in doc34.
+
+Synchronized pattern references remain Site-owned. An inherited Page may render
+its source's published patterns, but a local override cannot retain those foreign
+references. Reject that save before writes with an actionable notice; an explicit
+replacement with local patterns or independent blocks saves atomically without
+first cloning the prohibited references. Never silently detach a synchronized use.
+
+Numeric conditions use Core's exact decimal comparison and bounded integer/
+decimal normalization. Migration00111 projects numeric answers as text through
+the private owning API; rule operands are normalized to the field's value kind.
+Shared Form inputs and condition/default authoring preserve values that a
+JavaScript number would round. Incomplete numeric typing remains local and
+blocks save/autosave until valid, without replacing the last valid condition.
+Missing, malformed or unavailable sources hide only their affected subtrees.
+
+### Gutenberg UI and UX parity
+
+The Page editor must reproduce the complete authoring workflow described in
+[WordPress's editor guide](https://wordpress.org/documentation/article/wordpress-block-editor/),
+[block interactions](https://wordpress.org/documentation/article/work-with-blocks/),
+[List view](https://wordpress.org/documentation/article/list-view/) and
+[keyboard guide](https://wordpress.org/documentation/article/keyboard-shortcuts-block-editor/).
+Parity is judged by working interactions and persisted results, not screenshots
+alone. Platform's compiled catalog, canonical tree, safe Theme renderer, typed
+Site settings and existing Page publication contracts remain the authorities.
+
+| Workflow | Required behavior and acceptance |
+| --- | --- |
+| Workspace | Compact editor header, back to Pages, document title, undo/redo, save state, preview/publish, collapsible overview/inserter and Page/Block settings; usable fullscreen, distraction-free and top-toolbar modes with recoverable preferences. Published Pages have one Update action and View Page opening the saved canonical URL in a new tab; distraction-free hides authoring chrome and restores prior presentation on exit. |
+| Insertion | Search and categories, Blocks/Patterns/Media discovery, contextual before/after/inside insertion, keyboard slash insertion and empty-canvas appender; one accepted insertion with selected-block focus. |
+| Canvas | Active outline and contextual toolbar, direct editing for supported text/heading/button blocks, media selection and safe URL/alt controls; authored values stay canonical and Theme preview/public output agrees. Every registered insert control has its effect, including typed Query/Post card resource reads and Input through the existing Forms field/submission authority. |
+| Structure | Collapsible List view with contextual actions, heading outline and document character/word/paragraph/reading-time statistics, breadcrumbs/parent selection, mouse/touch and keyboard ordering/reparenting, multi-selection, duplicate/remove, group/ungroup and transforms; atomic bounded commands and one history entry per action. Lock, hide and rename use typed canonical metadata; authored reusable patterns need durable revisioned fragments and explicit copied/synchronized semantics. |
+| Inspector | Selected block settings separated from Page settings, catalog-derived capability controls with working alignment, spacing, responsive and condition effects, nested and disabled Plugin recovery, clear empty/loading/error states and focus restoration. Rich text supplies formatting and the same safe rendered output across both Themes. |
+| Commands | Scoped shortcuts, command search, keyboard help, contextual actions, Escape deselection and safe Cut; bounded canonical clipboard import/export with a separate Copy all content action and editable validated JSON code view. Preserve native text undo and never execute HTML/scripts from pasted data; malformed code cannot replace the current draft. |
+| Persistence | Draft creation, explicit save/update/publication, unsaved navigation protection, durable existing autosave/revision recovery, optimistic conflicts, uncertain receipt reconciliation, no silent retry or publishing on reconnect. |
+| Presentation | Theme-driven canvas and preview at desktop/tablet/mobile, full-width composition with compact sidebars and contextual controls; no permanent handles/drop labels on every block. |
+| Extensions | Compiled Plugin blocks retain authored content through disable/restore; Theme changes update output without replacing content; preview never mounts respondent mutation effects. |
+| Acceptance | Complete source/recovery audit, focused and full regression, contracts/types/lint/build/resources and four-viewport rendered evidence including menus/dialogs/new tabs, keyboard/touch, overflow, console, actual save/reload/publish. |
+
+WordPress-specific HTML serialization, PHP, remote block directories and arbitrary
+CSS/HTML execution map to Platform's existing safe contracts. Their absence must
+not be replaced with inert controls. Every advertised option must have its effect
+and recovery; unsupported capabilities remain explicit gaps until implemented.
+The inherited docs34 scope stays open during this parity delivery.
+The current [List guide](https://wordpress.org/documentation/article/list-view/)
+also includes private authoring notes and style copy/paste; these remain required
+contextual actions. [Device visibility](https://make.wordpress.org/core/2026/03/15/block-visibility-in-wordpress-7-0/)
+must cover mobile/tablet/desktop as well as hiding the whole block. These controls
+need durable owning contracts and working effects before acceptance.
+
+The List/metadata implementation reuses canonical commands/history. Core metadata
+owns bounded names, visibility and independent movement/removal locks outside
+opaque Plugin content, persisted through blocks, inherited overrides, autosaves/
+revisions, clipboard/code and publication. Locks constrain every movement/removal
+entry point and protected descendants; explicit unlock remains available.
+Neighbor insertion does not treat normalized sibling order as moving a locked
+block. Hidden subtrees remain recoverable in the editor and suppress public,
+preview and widget effects in both Themes. Malformed/stale metadata and disabled
+Plugins retain their owning validation/recovery contracts.
+
+The combined metadata/List, notes, style clipboard, patterns, semantic styles,
+rich text/resources, Page publication/new-tab, statistics/code/Cut and Escape/
+distraction-free source passes the full gates recorded in doc34. Published Pages
+have one Update action and a View Page link using saved status/canonical URL.
+Complete four-viewport/two-Theme rendered acceptance remains open; partial browser
+receipts do not establish the full matrix.
+
+Retired text-capability recovery compares unchanged stored title/body/excerpt
+through current and transaction-owned Post values on update/autosave. Unsupported
+changes stay rejected; stale stored-value conflicts retain revision recovery.
+New unsupported fields remain empty on creation. Current source gates and scoped
+live/browser evidence are recorded in doc34; combined acceptance remains open.
+
+The Page workspace has one document toolbar. Its title opens the existing Page
+settings and focuses the canonical metadata field; title/permalink and secondary
+document actions live there. New Pages expose the same title control before
+canonical draft creation. Post editors keep their owning header. Displayed
+permalinks come from the saved API path, including plain/localized/subdirectory
+Sites; changing a slug remains staged until the document save succeeds.
 
 ## Block type contract
 
@@ -68,11 +167,55 @@ Themes remain presentation authorities. A Theme supplies:
 
 The renderer receives an immutable block, its validated children, and a bounded render context (`mode`, `viewport`, path, Site, optional post and field values). Rendering is fail-closed: an unavailable renderer produces no unsafe HTML, and URLs/media are checked by Core UI helpers. The active Site Theme is selected only at Site scope; the default fallback is `twentytwentyfive`.
 
+Compiled block columns and headings honor the typed viewport in every rendering
+mode, including explicit editor previews. The shared browser observer uses mobile
+below640px, tablet640–1023px and desktop from1024px. Both compiled Themes use
+one mobile column and two tablet/desktop columns; this reconciles the former
+768px-only column switch so public and Customiser output agree at640–767px.
+
 Template files use the `platform:*` block namespace. They are declarative assets and are never evaluated as server code. React Theme components may provide richer UI, but authorization, data fetching, and mutation remain in Core/application code.
+
+Published Posts and selected homepage/privacy Pages project the canonical
+`template_key`. Built-in and installed Themes expose release-pinned assets through
+the same Theme asset service. The built-in Page adapter selects only validated,
+compiled HTML templates around trusted React content; missing custom names use
+the safe Theme fallback. Draft preview uses the same selected Page template and
+keeps respondent effects disabled. No Astro or additional template driver is used.
+
+Published Posts project `comments_enabled` from the effective Site post-type
+capability, so public discussion mounts only where comments are supported. Public
+block reads retain unavailable nodes as structural placeholders with validated
+Core visibility, redact their Plugin values and preserve valid known children.
+Condition groups use the inverse of the first action as their default: Show
+requires a match, Hide stays visible until a match. Later matching groups override
+earlier decisions. Missing or repeated sources suppress the affected subtree.
+Invalid saved values/conditions still suppress the unsafe subtree. Stored editor
+trees/revisions remain unchanged. Mutable presentation/block HTTP reads revalidate
+immediately; block validators cover the projected representation so activation
+changes cannot return304 for stale output at an unchanged stored revision.
+Successful Plugin lifecycle mutations invalidate capability-dependent API reads
+without waiting for live delivery. Remote extension events refresh public content
+and Admin editor options; failed mutations retain cached state and local drafts.
 
 ### Visual Theme Builder boundary
 
-The planned Elementor-like builder is a visual authoring view over the same Theme and block contracts. It may select rendered elements, rearrange registered template parts or block nodes, set typed responsive presentation values, and preview the resulting draft. Its durable output is a validated, versioned Theme asset or typed Site Design System setting; it does not store an alternative DOM, arbitrary inline CSS, executable markup, or a private block format.
+The Customiser authors release-pinned header/footer/navigation template choices,
+registered widget/rail placements and typed mobile/tablet/desktop layout values.
+Compiled declarative template source remains immutable and Theme-owned. Layout
+choices use the Site settings revision and transaction (`site_theme_layout_*`,
+migration00102), with at most three part choices and three responsive rows.
+Overrides cover page gutter, header height, content width and navigation width;
+the shared typed bounds match OpenAPI and database constraints. A stale or retired
+release remains visible until explicitly reset. Live preview stays in memory and
+cannot submit Forms or publish settings. This adds no alternative DOM, arbitrary
+inline CSS, executable markup or private block format.
+
+Platform and Network Theme rows offer multiple available Themes; only Site
+activation is exclusive. Migration00103 aligns the index, lifecycle writer and
+public resolver with that boundary. Availability does not select a public Theme;
+an explicit parent disable blocks a saved Site choice, and the compiled default
+remains the fallback. Reverting00103 requires at most one enabled availability
+choice at each scope and refuses incompatible state without deleting it.
 
 Content and presentation remain separate. Editing a heading, image, post body, or other user-owned value opens the canonical Page/Post/block control and preserves that resource's authorization, revision, localization, tenancy, and publication rules. Editing spacing, color roles, layout, template composition, or a reusable part changes the presentation contract. Preview state stays draft-only until the normal validated publish action succeeds.
 
@@ -126,7 +269,7 @@ A Block Plugin is a normal Plugin whose compiled registration contributes one or
 
 This keeps the public experience familiar—browse a directory of blocks and add the capability you need—without weakening the three extension authorities or creating a second way to install executable code.
 
-Registrations are compiled before requests, bounded, frozen, and owned by the registering key. A disabled or unavailable Plugin removes its blocks from the catalog and from stored-tree validation. Existing content is preserved and rendered as an unavailable-block placeholder until the Plugin is restored.
+Registrations are compiled before requests, bounded, frozen, and owned by the registering key. A disabled or unavailable Plugin removes its blocks from the catalog and from stored-tree validation. Existing content is preserved and rendered as an unavailable-block placeholder until the Plugin is restored. Editor preview and public rendering retain registered children through the shared recovery renderer without reading the unavailable parent's fields; existing block visibility conditions still apply.
 
 ## Security and performance requirements
 

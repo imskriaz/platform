@@ -12,6 +12,8 @@ import {
   SiteFormThemeProvider,
   ThemeRegion,
   ThemeWidgetArea,
+  ErrorState,
+  LoadingState,
   composeSiteNavigation,
   effectiveSiteExtensionRegistry,
   type ThemeNavigationItem,
@@ -24,7 +26,7 @@ import { useMemo } from 'react';
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { siteExtensionRegistry } from "@/extensions/registry";
-import { useSiteTheme } from "@/themes/useSiteTheme";
+import { useSiteThemeState } from "@/themes/useSiteTheme";
 import { coreSiteNavigation } from "@/core/site-navigation";
 import { useLocation } from "react-router";
 import {
@@ -36,17 +38,33 @@ import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
 import { configuredNavigation, configuredWidgetRegistry, postsPageNavigation } from '@/lib/sitePresentation';
 import { installedContributionRegistry } from '@/extensions/installed-contributions';
 import { CORE_WIDGET_DEFINITIONS } from '@platform/extensions';
+import { useCustomiserPreview } from '@/lib/useCustomiserPreview';
+import { customiserAssetURL } from '@/lib/customiserPresentation';
+import { useCustomiserDocumentMetadata, useCustomiserPresentation } from '@/lib/useCustomiserPresentation';
+import { themeResponsiveStyle } from '@/lib/siteDesignSystem';
+import '@/lib/theme-layout.css';
 
 export function useSitePresentation() {
-  const info = useApiInfo();
-  const presentation = usePublicSitePresentation();
+  const storedInfo = useApiInfo();
+  const storedPresentation = usePublicSitePresentation();
+  const receivedPreview = useCustomiserPreview(storedInfo.data?.site_id);
+  const preview = receivedPreview && storedInfo.data?.design_system && Object.keys(storedInfo.data.design_system).every((key) => Object.hasOwn(receivedPreview.design_system, key)) ? receivedPreview : null;
+  const siteURL = storedInfo.data?.route_url ?? storedInfo.data?.url;
+  const info = { ...storedInfo, data: storedInfo.data && preview ? { ...storedInfo.data, site_name: preview.site_name,
+    site_icon_url: customiserAssetURL(siteURL!, preview.icon_asset_id), design_system: preview.design_system } : storedInfo.data };
+  const livePresentation = useCustomiserPresentation(storedPresentation.data, preview, siteURL);
+  const presentation = { ...storedPresentation, data: livePresentation.data, isLoading: storedPresentation.isLoading || livePresentation.loading,
+    error: livePresentation.error ?? storedPresentation.error, refetch: async () => {
+      const [saved] = await Promise.all([storedPresentation.refetch(), livePresentation.retry()]); return saved;
+    } };
   const blockTypes = useBlockTypes({ retry: false });
   const session = useAuthSession();
   const { locale, translate: __ } = usePublicLocalization();
   const accessibleNetworks = useAccessibleNetworks({
     enabled: session.data?.authenticated === true,
   });
-  const theme = useSiteTheme();
+  const themeState = useSiteThemeState();
+  const theme = themeState.theme;
   const pathname = useLocation().pathname;
   const siteHref = useSiteHref();
   const surface: ThemeSurface = session.data?.authenticated
@@ -59,8 +77,9 @@ export function useSitePresentation() {
           : info.data.site_icon_url ?? undefined,
         networkName: info.data.network_name,
         siteName: info.data.site_name,
+        tagline: presentation.data?.tagline,
       }
-    : undefined, [info.data]);
+    : undefined, [info.data, presentation.data?.tagline]);
   const sites = useMemo<readonly ThemeSiteOption[]>(
     () => accessibleNetworks.data?.items.flatMap((network) =>
       network.sites.map((candidate) => ({
@@ -118,8 +137,13 @@ export function useSitePresentation() {
         ...(blockTypes.data?.items ?? []).flatMap((type) => type.presentation?.widgets.map(({ sidebar_id }) => sidebar_id) ?? [])]),
     [extensionRegistry, presentation.data?.widgets, theme.widgetAreas, blockTypes.data?.items],
   );
-  const layoutAreas = useMemo<ThemeAreaNodes>(() => site
-    ? Object.freeze(Object.fromEntries(theme.widgetAreas.map((area) => [
+  const layoutAreas = useMemo<ThemeAreaNodes>(() => {
+    if (!site) return Object.freeze({});
+    const hasAreaHooks = widgetRegistry.regions('dynamic_sidebar_before').length > 0
+      || widgetRegistry.regions('dynamic_sidebar_after').length > 0;
+    return Object.freeze(Object.fromEntries(theme.widgetAreas
+      .filter((area) => hasAreaHooks || widgetRegistry.widgets(area.id).length > 0)
+      .map((area) => [
         area.id,
         <div key={area.id} data-widget-area={area.id}>
           <ThemeWidgetArea
@@ -128,10 +152,10 @@ export function useSitePresentation() {
             sidebarId={area.id}
           />
         </div>,
-      ])))
-    : Object.freeze({}), [pathname, site, siteHref, surface, theme.widgetAreas, widgetRegistry]);
+      ])));
+  }, [pathname, site, siteHref, surface, theme.widgetAreas, widgetRegistry]);
 
-  return { info, presentation, session, site, sites, surface, navigation, theme, extensionRegistry, widgetRegistry, layoutAreas, locale, siteHref, __ };
+  return { info, presentation, preview, session, site, sites, surface, navigation, theme, themeState, extensionRegistry, widgetRegistry, layoutAreas, locale, siteHref, __ };
 }
 
 export function SiteHeader({
@@ -153,7 +177,7 @@ export function SiteHeader({
   onLogout: () => void;
   areas?: ThemeAreaNodes;
 }) {
-  const theme = useSiteTheme();
+  const { theme } = useSiteThemeState();
   const activePath = useLocation().pathname;
   const { translate } = usePublicLocalization();
   const siteHref = useSiteHref();
@@ -184,12 +208,15 @@ export function SitePageChrome({
   const logout = useLogout();
   const pathname = useLocation().pathname;
   const siteHref = useSiteHref();
-  const { info, presentation, session, site, sites, surface, navigation, theme, extensionRegistry, layoutAreas, __ } =
+  const { info, presentation, preview, session, site, sites, surface, navigation, theme, themeState, extensionRegistry, layoutAreas, __ } =
     useSitePresentation();
+  useCustomiserDocumentMetadata(preview, info.data?.route_url ?? info.data?.url, pathname);
   const user = session.data?.authenticated ? session.data.user : undefined;
   const context = site
     ? { path: pathname, siteHref, site, surface }
     : undefined;
+  const pageSetting = presentation.data?.posts_post && pathname === siteHref(`/${presentation.data.posts_post.slug}`) ? 'posts'
+    : presentation.data?.privacy_policy_post && pathname === siteHref(`/${presentation.data.privacy_policy_post.slug}`) ? 'privacy' : undefined;
 
   if (info.isLoading || session.isLoading) {
     return (
@@ -203,8 +230,13 @@ export function SitePageChrome({
     );
   }
 
+  if (themeState.loading) return <LoadingState message={__('Loading Site…')} />;
+  if (!themeState.available) return <ErrorState title={__('Site unavailable')} onRetry={themeState.retry} />;
+  if (preview && presentation.isLoading) return <LoadingState message={__('Loading Site…')} />;
+  if (preview && presentation.error) return <ErrorState title={__('Site unavailable')} onRetry={presentation.refetch} />;
+
   return (
-    <div className="flex min-h-screen flex-col" style={siteDesignSystemStyle(info.data?.design_system)}>
+    <div className="flex min-h-screen flex-col" data-site-responsive-layout style={{ ...siteDesignSystemStyle(info.data?.design_system), ...themeResponsiveStyle(presentation.data?.theme_layout, info.data?.theme_key, theme.assetVersion) }}>
     <theme.Root surface={surface}>
       <SiteFormThemeProvider adapter={theme.formAdapter} translate={__}>
         {context && (
@@ -249,7 +281,7 @@ export function SitePageChrome({
             region="content.before"
           />
         )}
-        {children}
+        {pageSetting ? <div className="contents" data-site-page-setting={pageSetting}>{children}</div> : children}
         {context && (
           <ThemeRegion
             context={context}
@@ -276,7 +308,7 @@ export function SitePageChrome({
           <theme.Footer
             site={site}
             surface={surface}
-            privacyLink={presentation.data?.privacy_policy_post ? <Link href={`/${presentation.data.privacy_policy_post.slug}`}>{__('Privacy Policy')}</Link> : undefined}
+            privacyLink={presentation.data?.privacy_policy_post ? <span data-site-page-setting="privacy"><Link href={`/${presentation.data.privacy_policy_post.slug}`}>{__('Privacy Policy')}</Link></span> : undefined}
             widgets={layoutAreas['public.footer']}
             areas={layoutAreas}
           />

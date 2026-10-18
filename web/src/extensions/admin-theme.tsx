@@ -24,6 +24,8 @@ import {
   rememberAdminTheme,
   selectedAdminThemeKey,
 } from './admin-theme-selection.ts';
+import type { SiteDesignSystem } from '@platform/api-client';
+import { siteDesignSystemStyle } from '../lib/siteDesignSystem.ts';
 
 export {
   ADMIN_THEME_CHANGED_EVENT,
@@ -181,21 +183,23 @@ const AdminThemeContext = createContext<AdminThemeContextValue | null>(null);
 
 export type AdminThemeProviderProps = Readonly<{
   registry: AdminThemeRegistry;
+  designSystem?: SiteDesignSystem;
   themeKey?: string | null;
   onSelectTheme?: (themeKey: string) => boolean;
   children: ReactNode;
 }>;
 
 /** Provide one resolved Admin Theme to the shell and all admin screens. */
-export function AdminThemeProvider({ registry, themeKey, onSelectTheme, children }: AdminThemeProviderProps) {
+export function AdminThemeProvider({ registry, designSystem, themeKey, onSelectTheme, children }: AdminThemeProviderProps) {
   const resolution = resolveAdminTheme(registry, themeKey);
   useEffect(() => {
-    // Portals mount outside the shell, so share its resolved tokens at their
+    // Portals mount outside the shell, so share its Site and Admin Theme tokens at their
     // document ancestor and restore the public appearance when leaving admin.
     const style = document.documentElement.style;
-    const previous = Object.entries(adminThemeStyle(resolution.theme.tokens)).map(([property, value]) => ({
+    const previous = Object.entries({ ...siteDesignSystemStyle(designSystem), ...adminThemeStyle(resolution.theme.tokens) })
+      .filter(([property]) => property.startsWith('--')).map(([property, value]) => ({
       property,
-      value,
+      value: String(value),
       previousValue: style.getPropertyValue(property),
       priority: style.getPropertyPriority(property),
     }));
@@ -206,7 +210,7 @@ export function AdminThemeProvider({ registry, themeKey, onSelectTheme, children
         else style.removeProperty(property);
       }
     };
-  }, [resolution.theme.tokens]);
+  }, [designSystem, resolution.theme.tokens]);
   const selectTheme = useCallback((key: string) => onSelectTheme?.(key) ?? false, [onSelectTheme]);
   const value = useMemo<AdminThemeContextValue>(() => ({
     registry,

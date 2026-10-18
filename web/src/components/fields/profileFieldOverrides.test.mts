@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FieldSchemaDefinition } from '@platform/field';
 import { createField, createGroup } from '@platform/field';
-import { profileFieldOverrides } from './profileFieldOverrides.ts';
+import { inheritedProfileDraft, mergeInheritedProfileDraft, profileFieldOverrides } from './profileFieldOverrides.ts';
 
 function schema(): FieldSchemaDefinition {
   const group = createGroup('identity', 'Identity');
@@ -26,4 +26,22 @@ test('stores only mutable Network differences and removes reset values', () => {
     description: 'Public identity details',
   });
   assert.deepEqual(profileFieldOverrides(platform, platform), { fields: {}, groups: {} });
+});
+
+test('inherited editing preserves owned definitions and references without exposing their controls', () => {
+  const inherited = schema();
+  const owned = { ...createGroup('network_details', 'Network details'), fields: [createField('network_role', 'Network role')] };
+  const effective = { ...inherited, groups: [...inherited.groups, owned] };
+  const projected = inheritedProfileDraft(effective, inherited);
+  assert.deepEqual(projected.groups.map((group) => group.key), ['identity']);
+  const edited = structuredClone(projected);
+  edited.groups[0]!.fields[0]!.general.label = 'Current role';
+  edited.groups[0]!.fields[0]!.suggestions = { enabled: false, mode: 'auto_fill', source: { type: 'custom', entries: [] }, mappings: [{ source_field: 'role', target_field_key: 'network_role' }] };
+  const merged = mergeInheritedProfileDraft(effective, inherited, edited);
+  assert.strictEqual(merged.groups[1], owned);
+  assert.equal(merged.groups[0]!.fields[0]!.general.label, 'Current role');
+  assert.deepEqual(merged.groups[0]!.fields[0]!.suggestions?.mappings, edited.groups[0]!.fields[0]!.suggestions?.mappings);
+  assert.deepEqual(Object.keys(profileFieldOverrides(inherited, merged).fields), ['job_title']);
+  assert.deepEqual(mergeInheritedProfileDraft(effective, inherited, { ...edited, groups: [] }), effective);
+  assert.deepEqual(mergeInheritedProfileDraft(effective, inherited, { ...edited, groups: [{ ...owned, label: 'Unowned edit' }] }), effective);
 });

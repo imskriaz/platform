@@ -11,7 +11,6 @@ import type { ApplicationBootstrap } from './lib/applicationBootstrap';
 import { normalizeSiteBasePath } from './lib/sitePath';
 import { pageRoutePath } from './lib/pageRoutes';
 import { loadApplicationRoute, type ApiDispatcher } from './lib/routeData';
-import { compiledSiteThemeKeys } from './themes/registry';
 
 const pages = import.meta.glob<{ default: ComponentType }>('./app/**/page.tsx');
 
@@ -21,7 +20,7 @@ export function createApplicationRoutes(bootstrap: ApplicationBootstrap, client:
     return {
       id: path || 'home',
       ...(path ? { path } : { index: true }),
-      loader: ({ request }) => loadApplicationRoute(request, path, bootstrap, client, dispatch, compiledSiteThemeKeys()),
+      loader: ({ request }) => loadApplicationRoute(request, path, bootstrap, client, dispatch),
       lazy: async () => {
         const { default: Page } = await load();
         return { Component: path === 'admin' || path.startsWith('admin/')

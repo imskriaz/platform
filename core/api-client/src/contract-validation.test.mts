@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adminTermFieldLimits, ContractValidationError, contractOperationForRequest, isContractOperation, readOperationPath, readOperationQuery, validateOperationRequest, validateOperationResponse } from './contract-validation.ts';
+import { adminTermFieldLimits, ContractValidationError, contractOperationForRequest, isContractOperation, readOperationPath, readOperationQuery, validateContractSchema, validateOperationRequest, validateOperationResponse } from './contract-validation.ts';
+import { parseBlockMetadata } from '@platform/extensions/block-metadata';
 
 const term = { id: '1', network_id: '2', inherited: false, translation_group_id: '1', parent_term_id: null,
   taxonomy: 'category', locale: 'en', name: 'Example', slug: 'example', description: '', sort_order: 0,
   status: 'active', post_count: 0, created_at: '2026-10-11T00:00:00Z', updated_at: '2026-10-11T00:00:00Z', revision: 'a'.repeat(43) };
 const invalid = (kind: string) => (error: unknown) => error instanceof ContractValidationError && error.kind === kind;
+
+test('compiled metadata schema and Core parser agree on Unicode names, complete booleans and strict keys', () => {
+  for (const value of [{}, { name: 'বাংলা 🙂' }, { name: '🙂'.repeat(80) }, { lock: { move: false, remove: true } },
+    { visibility: { mobile: false, tablet: true, desktop: true } }]) {
+    validateContractSchema('BlockMetadata', value); assert.deepEqual(parseBlockMetadata(value), value);
+  }
+  for (const value of [undefined, null, [], { name: '' }, { name: ' padded' }, { name: 'padded\u00a0' }, { name: '\u0001' },
+    { name: '\u007f' }, { name: '\ud800' }, { name: '\udfff' }, { name: 'a\nb' }, { name: '🙂'.repeat(81) }, { private: true }, { lock: { move: false } },
+    { lock: { move: false, remove: true, other: true } }, { visibility: { mobile: true, tablet: true } },
+    { visibility: { mobile: true, tablet: false, desktop: 0 } }]) {
+    assert.throws(() => validateContractSchema('BlockMetadata', value)); assert.throws(() => parseBlockMetadata(value));
+  }
+});
 
 test('Terms authoring bounds accept whole Unicode code points and reject one extra before dispatch', () => {
   assert.equal(Object.isFrozen(adminTermFieldLimits), true);

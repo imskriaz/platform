@@ -1,29 +1,53 @@
+import { compareNumericValues, normalizedDecimal, normalizedInteger } from './numeric.ts';
 import type {
   ConditionGroup,
   ConditionOperator,
   ConditionRule,
   FieldCondition,
   FieldConditionImpact,
+  FieldDefinition,
   FieldValue,
+  FieldValueKind,
   FieldValueMap,
   FieldSettingPath,
 } from './types.ts';
 
+export type FieldConditionValueKinds = ReadonlyMap<string, FieldValueKind>;
+
+export function fieldConditionValueKinds(fields: readonly Pick<FieldDefinition, 'key' | 'value_kind'>[]): FieldConditionValueKinds {
+  return new Map(fields.map((field) => [field.key, field.value_kind]));
+}
+
 export function matchesCondition(
   condition: FieldCondition,
   values: FieldValueMap,
+  kinds?: FieldConditionValueKinds,
 ): boolean {
-  return matchesConditionGroup(condition.match, condition.rules, values);
+  return matchesConditionGroup(condition.match, condition.rules, values, kinds);
 }
 
 export function matchesConditionGroup(
   match: ConditionGroup['match'],
   rules: readonly ConditionRule[],
   values: FieldValueMap,
+  kinds?: FieldConditionValueKinds,
 ): boolean {
   if (rules.length === 0) return false;
-  const results = rules.map((rule) => matchesRule(rule, Object.hasOwn(values, rule.field_key) ? values[rule.field_key] : undefined));
+  const results = rules.map((rule) => matchesRule(rule, Object.hasOwn(values, rule.field_key) ? values[rule.field_key] : undefined, kinds?.get(rule.field_key)));
   return match === 'all' ? results.every(Boolean) : results.some(Boolean);
+}
+
+/** The first action sets the inverse default; later matching groups override it. */
+export function resolveConditionalVisibility(
+  conditions: readonly (ConditionGroup & { visible: boolean })[],
+  values: FieldValueMap,
+  kinds?: FieldConditionValueKinds,
+): boolean {
+  let visible = conditions.length === 0 || !conditions[0]!.visible;
+  for (const condition of conditions) {
+    if (matchesConditionGroup(condition.match, condition.rules, values, kinds)) visible = condition.visible;
+  }
+  return visible;
 }
 
 /** Match comparison values entered as text against typed field answers. */
@@ -34,9 +58,11 @@ export function matchesTextConditionGroup(
 ): boolean {
   return matchesConditionGroup(match, rules.map((rule) => {
     const actual = Object.hasOwn(values, rule.field_key) ? values[rule.field_key] : undefined;
-    const scalar = Array.isArray(actual) ? actual.find((value) => value !== null) : actual;
+    const scalar = Array.isArray(actual)
+      ? actual.find((value) => typeof value === 'number') ?? actual.find((value) => value !== null)
+      : actual;
     const expected = rule.value;
-    const value = typeof expected === 'string' && typeof scalar === 'number' && expected.trim() && Number.isFinite(Number(expected)) ? Number(expected)
+    const value = typeof expected === 'string' && typeof scalar === 'number' && compareNumericValues(expected, Number(expected)) === 0 ? Number(expected)
       : typeof scalar === 'boolean' && (expected === 'true' || expected === 'false') ? expected === 'true'
       : expected;
     return { ...rule, value };
@@ -46,10 +72,11 @@ export function matchesTextConditionGroup(
 export function resolveConditionImpacts(
   conditions: readonly FieldCondition[],
   values: FieldValueMap,
+  kinds?: FieldConditionValueKinds,
 ): FieldConditionImpact[] {
   const resolved = new Map<FieldConditionImpact['setting'], FieldConditionImpact>();
   for (const condition of conditions) {
-    if (!matchesCondition(condition, values)) continue;
+    if (!matchesCondition(condition, values, kinds)) continue;
     for (const impact of condition.impacts) resolved.set(impact.setting, impact);
   }
   return [...resolved.values()];
@@ -60,14 +87,19 @@ export function resolveConditionalSetting<T extends FieldValue>(
   fallback: T,
   conditions: readonly FieldCondition[],
   values: FieldValueMap,
+  kinds?: FieldConditionValueKinds,
 ): FieldValue {
-  const impact = resolveConditionImpacts(conditions, values)
+  const impact = resolveConditionImpacts(conditions, values, kinds)
     .find((candidate) => candidate.setting === setting);
   return impact?.value ?? fallback;
 }
 
-export function matchesRule(rule: ConditionRule, actual: FieldValue | undefined): boolean {
-  const expected = rule.value;
+export function matchesRule(rule: ConditionRule, actual: FieldValue | undefined, kind?: FieldValueKind): boolean {
+  let expected = rule.value;
+  if ((kind === 'integer' || kind === 'decimal') && rule.operator !== 'is_empty' && rule.operator !== 'is_not_empty') {
+    try { actual = numericOperand(actual, kind); expected = numericOperand(expected, kind); }
+    catch { return false; }
+  }
   switch (rule.operator) {
     case 'is_empty': return isEmpty(actual);
     case 'is_not_empty': return !isEmpty(actual);
@@ -84,6 +116,16 @@ export function matchesRule(rule: ConditionRule, actual: FieldValue | undefined)
     case 'in': return Array.isArray(expected) && expected.some((value) => equals(actual, value));
     case 'not_in': return Array.isArray(expected) && expected.every((value) => !equals(actual, value));
   }
+}
+
+function numericOperand(value: FieldValue | undefined, kind: 'integer' | 'decimal'): FieldValue | undefined {
+  const normalize = kind === 'integer' ? normalizedInteger : normalizedDecimal;
+  const scalar = (item: Exclude<FieldValue, readonly unknown[]> | undefined) => {
+    if (item === undefined || item === null || item === '') return item;
+    if (typeof item === 'number' && Math.abs(item) > Number.MAX_SAFE_INTEGER) throw new TypeError('Unsafe numeric condition value.');
+    return normalize(item);
+  };
+  return Array.isArray(value) ? value.map((item) => scalar(item)!) : scalar(value);
 }
 
 function isEmpty(value: FieldValue | undefined): boolean {
@@ -115,8 +157,6 @@ function compare(
   expected: FieldValue | undefined,
   comparator: (left: number, right: number) => boolean,
 ): boolean {
-  if (Array.isArray(actual) || Array.isArray(expected)) return false;
-  const left = typeof actual === 'number' ? actual : Number(actual);
-  const right = typeof expected === 'number' ? expected : Number(expected);
-  return Number.isFinite(left) && Number.isFinite(right) && comparator(left, right);
+  const order = compareNumericValues(actual, expected);
+  return order !== undefined && comparator(order, 0);
 }

@@ -6,6 +6,7 @@ import { DECLARATIVE_THEME_CLASSES } from './declarative-theme.ts';
 export const PLUGIN_BLOCK_LIMITS = Object.freeze({ definitions: 16, templates: 8, templateBytes: 64 * 1024, messages: 128 });
 export const PLUGIN_BLOCK_SUPPORTS = Object.freeze(['align', 'spacing', 'responsive', 'conditions'] as const);
 export const BLOCK_CLIENT_ID_PATTERN = /^[a-zA-Z0-9_-]{1,100}$/u;
+export const BLOCK_TREE_LIMITS = Object.freeze({ blocks: 500, depth: 32, contentBytes: 100_000 });
 export type PluginBlockWidget = Readonly<{ key: string; label: string; sidebarId: string }>;
 export type PluginBlock = Readonly<{
   key: string; label: string; category: string; icon: string; supports: readonly string[];
@@ -40,7 +41,7 @@ export function parsePluginBlocks(value: unknown, owner: string): PluginBlocks {
       const widget = record(value, ['key', 'label', 'sidebarId']);
       if (typeof widget.key !== 'string' || !widget.key.startsWith(`${owner}.`) || widget.key.slice(owner.length + 1).length > 64
         || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(widget.key.slice(owner.length + 1))
-        || typeof widget.sidebarId !== 'string' || !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u.test(widget.sidebarId) || widget.sidebarId.length > 100) invalid();
+        || typeof widget.sidebarId !== 'string' || !/^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+$/u.test(widget.sidebarId) || widget.sidebarId.length > 100) invalid();
       const name = label(widget.label); messages.add(name);
       return Object.freeze({ key: widget.key, label: name, sidebarId: widget.sidebarId });
     });

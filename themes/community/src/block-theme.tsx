@@ -1,9 +1,11 @@
+import * as React from 'react';
 import type { ReactNode } from 'react';
 import {
   createBlockTheme,
   type Block,
   type BlockRendererProps,
 } from '@platform/ui/block-theme';
+import { SafeMarkdown } from '@platform/ui/safe-markdown';
 import { isSafeThemeUrl } from '@platform/ui/theme-url';
 
 // Keep the block renderer key aligned with the compiled Site theme manifest.
@@ -30,43 +32,43 @@ function Section({ children }: BlockRendererProps) {
   return <section className="py-[var(--site-section-gap)]">{children}</section>;
 }
 
-function Columns({ children }: BlockRendererProps) {
-  return <div className="grid gap-[var(--site-component-gap)] md:grid-cols-2">{children}</div>;
+function Columns({ children, context }: BlockRendererProps) {
+  return <div className={`grid gap-[var(--site-component-gap)] ${context.viewport === 'mobile' ? 'grid-cols-1' : 'grid-cols-2'}`}>{children}</div>;
 }
 
-function Heading({ block, children }: BlockRendererProps) {
+function Heading({ block, children, context }: BlockRendererProps) {
   const level = headingLevel(block);
   const content = textContent(block, 'text') || textContent(block, 'heading') || 'Heading';
-  const props = { className: 'text-2xl font-bold tracking-tight text-[var(--site-text)] sm:text-3xl' };
-  if (level === 1) return <h1 {...props}>{content}{children}</h1>;
-  if (level === 3) return <h3 {...props}>{content}{children}</h3>;
-  if (level === 4) return <h4 {...props}>{content}{children}</h4>;
-  if (level === 5) return <h5 {...props}>{content}{children}</h5>;
-  if (level === 6) return <h6 {...props}>{content}{children}</h6>;
-  return <h2 {...props}>{content}{children}</h2>;
+  const props = { className: `font-bold tracking-tight text-[var(--site-text)] ${context.viewport === 'mobile' ? 'text-2xl' : 'text-3xl'}` };
+  if (level === 1) return <><h1 {...props}>{content}</h1>{children}</>;
+  if (level === 3) return <><h3 {...props}>{content}</h3>{children}</>;
+  if (level === 4) return <><h4 {...props}>{content}</h4>{children}</>;
+  if (level === 5) return <><h5 {...props}>{content}</h5>{children}</>;
+  if (level === 6) return <><h6 {...props}>{content}</h6>{children}</>;
+  return <><h2 {...props}>{content}</h2>{children}</>;
 }
 
 function Text({ block, children }: BlockRendererProps) {
-  return <p className="whitespace-pre-wrap text-base leading-7 text-[var(--site-muted-text)]">{textContent(block, 'text')}{children}</p>;
+  return <><p className="whitespace-pre-wrap text-base leading-7 text-[var(--site-muted-text)]">{textContent(block, 'text')}</p>{children}</>;
 }
 
-function RichText({ block, children }: BlockRendererProps) {
-  return <div className="whitespace-pre-wrap text-base leading-7 text-[var(--site-muted-text)]">{textContent(block, 'markdown') || textContent(block, 'text')}{children}</div>;
+function RichText({ block, children, context }: BlockRendererProps) {
+  return <div className="whitespace-pre-wrap text-base leading-7 text-[var(--site-muted-text)]"><SafeMarkdown source={textContent(block, 'markdown') || textContent(block, 'text')} siteHref={context.siteHref} />{children}</div>;
 }
 
-function Image({ block }: BlockRendererProps) {
+function Image({ block, children }: BlockRendererProps) {
   const src = textContent(block, 'src') || textContent(block, 'url');
   const decorative = block.content.decorative === true;
   const alt = textContent(block, 'alt').trim();
-  if (!isSafeThemeUrl(src) || (!decorative && !alt)) return null;
-  return <img className="h-auto w-full rounded-xl" src={src} alt={decorative ? '' : alt} loading="lazy" />;
+  if (!isSafeThemeUrl(src) || (!decorative && !alt)) return <>{children}</>;
+  return <><img className="h-auto w-full rounded-xl" src={src} alt={decorative ? '' : alt} loading="lazy" />{children}</>;
 }
 
 function Button({ block, children }: BlockRendererProps) {
   const href = textContent(block, 'href');
   const label = textContent(block, 'text') || textContent(block, 'label') || 'Learn more';
-  if (!isSafeThemeUrl(href)) return null;
-  return <a className="inline-flex min-h-[var(--site-control-height)] items-center rounded-[var(--site-control-radius)] bg-[var(--site-primary)] px-[var(--site-button-padding)] py-2 text-sm font-semibold text-[var(--site-on-primary)] hover:bg-[var(--site-link)]" href={href}>{label}{children}</a>;
+  if (!isSafeThemeUrl(href)) return <>{children}</>;
+  return <><a className="inline-flex min-h-[var(--site-control-height)] items-center rounded-[var(--site-control-radius)] bg-[var(--site-primary)] px-[var(--site-button-padding)] py-2 text-sm font-semibold text-[var(--site-on-primary)] hover:bg-[var(--site-link)]" href={href}>{label}</a>{children}</>;
 }
 
 function Passthrough({ children }: BlockRendererProps) {

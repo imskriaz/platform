@@ -19,6 +19,7 @@ export type ThemeLinkProps = {
   children: ReactNode;
   className?: string;
   "aria-current"?: "page";
+  "data-site-navigation"?: string;
   onClick?: () => void;
 };
 
@@ -27,6 +28,7 @@ export type ThemeLink = ComponentType<ThemeLinkProps>;
 export type ThemeSite = Readonly<{
   networkName: string;
   siteName: string;
+  tagline?: string;
   iconUrl?: string;
 }>;
 
@@ -99,6 +101,9 @@ export type SiteThemeDefinition = Readonly<{
   formAdapter: FormThemeAdapter;
   menuLocations: readonly ThemeLocationDefinition[];
   widgetAreas: readonly ThemeLocationDefinition[];
+  /** Validated immutable Theme variants; Site settings select keys, never source. */
+  templateParts?: readonly Readonly<{ slot: 'header' | 'footer' | 'navigation'; templateKey: string }>[];
+  assetVersion?: string;
   Root: ComponentType<{ children: ReactNode; surface: ThemeSurface }>;
   Header: ComponentType<{
     site: ThemeSite;
@@ -106,6 +111,7 @@ export type SiteThemeDefinition = Readonly<{
     surface: ThemeSurface;
     activePath: string;
     navigation: readonly ThemeNavigationItem[];
+    renderNavigation?: (items: readonly ThemeNavigationItem[]) => ReactNode;
     userDisplayName?: string;
     notification?: ReactNode;
     search?: ReactNode;
@@ -140,7 +146,8 @@ export type SiteThemeDefinition = Readonly<{
     description?: string;
     action?: ReactNode;
     children: ReactNode;
-    template?: DeclarativeThemeTemplateName;
+    /** A named entry in the validated compiled Theme registry. Missing names use its safe fallback. */
+    template?: string;
   }>;
   Collection: ComponentType<{ children: ReactNode }>;
   Card: ComponentType<{
@@ -171,6 +178,8 @@ export type SiteThemeOverrides = Readonly<{
   formAdapter?: SiteThemeDefinition['formAdapter'];
   menuLocations?: readonly ThemeLocationDefinition[];
   widgetAreas?: readonly ThemeLocationDefinition[];
+  templateParts?: SiteThemeDefinition['templateParts'];
+  assetVersion?: string;
   Root?: SiteThemeDefinition['Root'];
   Header?: SiteThemeDefinition['Header'];
   Footer?: SiteThemeDefinition['Footer'];
@@ -206,6 +215,8 @@ export function composeSiteTheme(
     slotApiVersion,
     ...(child.blockTheme ? { blockTheme: child.blockTheme } : {}),
     ...(child.formAdapter ? { formAdapter: child.formAdapter } : {}),
+    ...(child.templateParts ? { templateParts: child.templateParts } : {}),
+    ...(child.assetVersion ? { assetVersion: child.assetVersion } : {}),
     menuLocations: mergeLocations(parent.menuLocations, child.menuLocations),
     widgetAreas: mergeLocations(parent.widgetAreas, child.widgetAreas),
     ...(child.Root ? { Root: child.Root } : {}),

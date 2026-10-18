@@ -6,6 +6,8 @@ import test from 'node:test';
 import type { BlockTree, BlockTypeDefinition, PostTypeDefinition, ReplaceBlocks } from '@platform/api-client';
 import { DefaultBlockService } from './service.ts';
 import { BlockForbiddenError } from './errors.ts';
+import { InvalidBlockInputError } from './errors.ts';
+import { normalizeBlockTree } from './validation.ts';
 import type { BlockRepository } from './types.ts';
 import type { RoleAuthorization } from '../admin-content/types.ts';
 
@@ -26,6 +28,15 @@ const blockType = {
 } as BlockTypeDefinition;
 const tree: BlockTree = { post_id: '12', revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', blocks: [] };
 
+test('nested document block inputs reject malformed nodes at the same canonical trust boundary', () => {
+  const catalog = { types: () => [blockType], get: (key: string) => key === blockType.key ? blockType : undefined };
+  for (const input of [null, [], {}, { revision: tree.revision, blocks: [null] }, { revision: tree.revision, blocks: ['html'] }, { revision: tree.revision, blocks: [], script: 'alert(1)' }, { revision: tree.revision, blocks: [{ client_id: 'id', block_type: 'core.heading', sort_order: 0, content: {}, metadata: {}, parent_client_id: 1 }] }]) {
+    assert.throws(() => normalizeBlockTree(input as never, catalog), InvalidBlockInputError);
+  }
+  const block = { client_id: 'first', block_type: blockType.key, parent_client_id: null, sort_order: 0, content: {}, metadata: {} };
+  assert.throws(() => normalizeBlockTree({ revision: tree.revision, blocks: [block, { ...block, client_id: 'second' }] }, catalog), InvalidBlockInputError);
+});
+
 class Roles implements RoleAuthorization {
   private readonly result: boolean;
   constructor(result = true) { this.result = result; }
@@ -44,8 +55,23 @@ class Repository implements BlockRepository {
 test('authorizes block reads and replaces validated trees through one Core service', async () => {
   const service = new DefaultBlockService(new Repository(), { types: () => [blockType], get: (key) => key === blockType.key ? blockType : undefined }, { types: () => [postType] }, new Roles(), undefined, undefined, undefined, transaction);
   assert.deepEqual(await service.get(tenant, { userId: '42' }, '12'), tree);
-  const input = { revision: tree.revision, blocks: [{ client_id: 'heading', block_type: blockType.key, parent_client_id: null, sort_order: 0, content: { text: 'Hello' } }] } satisfies ReplaceBlocks;
+  const input = { revision: tree.revision, blocks: [{ client_id: 'heading', block_type: blockType.key, parent_client_id: null, sort_order: 0, content: { text: 'Hello' }, metadata: {} }] } satisfies ReplaceBlocks;
   assert.equal((await service.replace(tenant, { userId: '42' }, '12', input)).blocks[0]?.block_type, blockType.key);
+});
+
+test('metadata is required, bounded and canonical independently of block content', () => {
+  const catalog = { types: () => [blockType], get: () => blockType };
+  const block = { client_id: 'metadata', block_type: blockType.key, parent_client_id: null, sort_order: 0, content: { text: 'Preserved' }, metadata: {} };
+  for (const metadata of [undefined, null, [], { name: '' }, { name: ' padded' }, { name: 'x'.repeat(81) }, { name: 'bad\u007f' },
+    { lock: { move: true } }, { lock: { move: true, remove: 'false' } }, { visibility: { mobile: false, tablet: true } },
+    { visibility: { mobile: false, tablet: true, desktop: true, extra: false } }, { notes: 'Private' }]) {
+    assert.throws(() => normalizeBlockTree({ revision: tree.revision, blocks: [{ ...block, metadata }] } as never, catalog), /metadata is invalid/u);
+  }
+  const metadata = { name: '😀'.repeat(80), lock: { move: true, remove: false }, visibility: { mobile: false, tablet: true, desktop: true } };
+  const normalized = normalizeBlockTree({ revision: tree.revision, blocks: [{ ...block, metadata }] }, catalog);
+  assert.deepEqual(normalized.blocks[0]?.metadata, metadata);
+  assert.notEqual(normalized.blocks[0]?.metadata, metadata);
+  assert.deepEqual(normalized.blocks[0]?.content, block.content);
 });
 
 test('fails closed when block access is denied', async () => {

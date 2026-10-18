@@ -56,7 +56,7 @@ export async function replaceLifecycleState(
   storage: LifecycleStorage,
 ): Promise<void> {
   const { scope, key, desiredState } = change;
-  if (storage.exclusiveEnabled && desiredState === 'enabled') {
+  if (storage.exclusiveEnabled && scope.scopeType === 'site' && desiredState === 'enabled') {
     await client.query(
       `UPDATE ${storage.table} SET status='disabled'
        WHERE network_id IS NOT DISTINCT FROM $1::BIGINT

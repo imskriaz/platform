@@ -15,6 +15,16 @@ const mutableKeys = [
   'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'visibility',
 ] as const;
 
+export function inheritedProfileDraft(effective: FieldSchemaDefinition, inherited: FieldSchemaDefinition): FieldSchemaDefinition {
+  const keys = new Set(inherited.groups.map((group) => group.key));
+  return { ...effective, groups: effective.groups.filter((group) => keys.has(group.key)) };
+}
+
+export function mergeInheritedProfileDraft(effective: FieldSchemaDefinition, inherited: FieldSchemaDefinition, edited: FieldSchemaDefinition): FieldSchemaDefinition {
+  const updates = new Map(inheritedProfileDraft(edited, inherited).groups.map((group) => [group.key, group]));
+  return { ...effective, groups: effective.groups.map((group) => updates.get(group.key) ?? group) };
+}
+
 export function profileFieldOverrides(
   platform: FieldSchemaDefinition,
   effectiveDraft: FieldSchemaDefinition,

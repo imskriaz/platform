@@ -2,7 +2,7 @@ import Fastify, { LogController, type FastifyReply, type FastifyRequest } from '
 import compress from '@fastify/compress';
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
-import { createDiagnosticLogger, createNodeDiagnosticSink, type DiagnosticSink, type DiagnosticRecord } from '@platform/api';
+import { createDiagnosticLogger, createNodeDiagnosticSink, type DiagnosticSink, type DiagnosticRecord } from '@platform/api/diagnostics';
 import { trustedProxyMatcher, webConfiguration, type WebConfiguration } from './configuration.ts';
 import { resolveWebContext, unavailable, type ApiDispatch, type WebBootstrap } from './request-context.ts';
 import { htmlDocument } from './document.ts';
@@ -55,6 +55,7 @@ export async function createApplication(dependencies: ApplicationDependencies) {
   app.removeAllContentTypeParsers();
   app.addContentTypeParser('*', { parseAs: 'buffer' }, (_request, body, done) => done(null, body));
   const controllers = new Map<FastifyRequest, AbortController>();
+  const deadlines = new Map<FastifyRequest, NodeJS.Timeout>();
   const reservations = new Map<FastifyRequest, number>();
   const pendingWork = new Map<FastifyRequest, number>();
   const operations = new Set<Promise<unknown>>();
@@ -63,6 +64,7 @@ export async function createApplication(dependencies: ApplicationDependencies) {
   let bufferedBodyBytes = 0;
   function release(request: FastifyRequest) {
     if ((pendingWork.get(request) ?? 0) > 0) return;
+    clearTimeout(deadlines.get(request)); deadlines.delete(request);
     if (controllers.delete(request)) active -= 1;
     bufferedBodyBytes -= reservations.get(request) ?? 0;
     reservations.delete(request);
@@ -108,6 +110,9 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     reservations.set(request, reservation);
     const controller = new AbortController();
     controllers.set(request, controller);
+    // Keep the deadline owner alive across nested Fetch signal composition.
+    const deadline = setTimeout(() => controller.abort(), configuration.requestTimeoutMs);
+    deadline.unref(); deadlines.set(request, deadline);
     request.raw.once('aborted', () => controller.abort());
     // Development middleware can finish the raw response without onResponse.
     reply.raw.once('finish', () => {
@@ -139,7 +144,7 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     } });
   });
 
-  function fetchRequest(request: FastifyRequest): Request {
+  function fetchRequest(request: FastifyRequest, options: { pathname?: string; sitePath?: string } = {}): Request {
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
       if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
@@ -150,21 +155,21 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     headers.set('x-forwarded-proto', request.protocol);
     headers.set('x-forwarded-for', request.ip);
     headers.delete('x-real-ip');
+    if (options.sitePath) headers.set('x-platform-site-path', options.sitePath);
     const host = request.headers.host;
     if (!host || /[\s/\\]/u.test(host)) throw new Error('Invalid Host.');
     const body = request.body as Buffer | undefined;
-    return new Request(`${request.protocol}://${host}${request.raw.url}`, {
+    return new Request(`${request.protocol}://${host}${options.pathname ?? request.raw.url}`, {
       method: request.method === 'HEAD' ? 'GET' : request.method, headers,
       ...(['GET', 'HEAD'].includes(request.method) || !body ? {} : { body: new Uint8Array(body) }),
-      signal: AbortSignal.any([controllers.get(request)!.signal, AbortSignal.timeout(configuration.requestTimeoutMs)]),
+      signal: controllers.get(request)!.signal,
     });
   }
 
   app.get('/health', async () => ({ status: 'ok', service: 'platform-api' }));
   app.get('/ready', async (request, reply) => {
     let ready = false;
-    try { ready = await bounded(request, AbortSignal.any([controllers.get(request)!.signal,
-      AbortSignal.timeout(configuration.requestTimeoutMs)]), dependencies.ready()); } catch { /* fail closed */ }
+    try { ready = await bounded(request, controllers.get(request)!.signal, dependencies.ready()); } catch { /* fail closed */ }
     if (!ready) diagnostics.record('warn', 'readiness_failed', { requestId: request.id, status: 503 });
     return reply.code(ready ? 200 : 503).header('Cache-Control', 'no-store').send({ status: ready ? 'ready' : 'not_ready' });
   });
@@ -175,6 +180,17 @@ export async function createApplication(dependencies: ApplicationDependencies) {
     },
   });
   app.setNotFoundHandler(async (request, reply) => {
+    // Site-scoped API URLs are browser-visible aliases for the rooted API
+    // contract. Dispatch them before the SSR method guard, preserving the exact
+    // path prefix for tenant resolution and RLS.
+    const scopedURL = new URL(request.url, 'http://localhost');
+    const marker = '/api/v1/';
+    const markerIndex = scopedURL.pathname.indexOf(marker);
+    const sitePath = markerIndex > 0 ? scopedURL.pathname.slice(0, markerIndex) : '';
+    if (sitePath && sitePath !== '//' && !sitePath.includes('..')) {
+      const fetch = fetchRequest(request, { pathname: scopedURL.pathname.slice(markerIndex) + scopedURL.search, sitePath });
+      return sendResponse(reply, await bounded(request, fetch.signal, dispatch(fetch)), request.method === 'HEAD');
+    }
     if (!['GET', 'HEAD'].includes(request.method)) return reply.code(405).header('Allow', 'GET, HEAD').send();
     if (new URL(request.url, 'http://localhost').pathname.startsWith('/assets/')) {
       return reply.code(404).header('Cache-Control', 'no-store').header('X-Content-Type-Options', 'nosniff').send();
@@ -205,6 +221,8 @@ export async function createApplication(dependencies: ApplicationDependencies) {
   app.addHook('onClose', async () => {
     for (const controller of controllers.values()) controller.abort();
     await Promise.allSettled([...operations]);
+    for (const deadline of deadlines.values()) clearTimeout(deadline);
+    deadlines.clear();
     controllers.clear(); reservations.clear(); pendingWork.clear(); responsesFinished.clear(); active = 0; bufferedBodyBytes = 0;
   });
   return app;

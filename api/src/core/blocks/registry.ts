@@ -50,12 +50,12 @@ export function registerCoreBlocks(scope: BlockRegistrationScope): void {
     ['container', 'Layout', 'Container'], ['section', 'Layout', 'Section'], ['columns', 'Layout', 'Columns'],
     ['heading', 'Content', 'Heading'], ['text', 'Content', 'Text'], ['rich-text', 'Content', 'Rich text'],
     ['image', 'Content', 'Image'], ['button', 'Content', 'Button'], ['query', 'Dynamic', 'Query'],
-    ['post-card', 'Dynamic', 'Post card'], ['form', 'Field', 'Form'], ['input', 'Field', 'Input'],
+    ['post-card', 'Dynamic', 'Post card'], ['form', 'Field', 'Form'], ['input', 'Field', 'Input'], ['pattern', 'Reusable', 'Synced pattern'],
   ] as const;
   for (const [key, category, label] of blocks) {
     scope.register_block({
       key: `core.${key}`, owner: 'core', category, label, icon: key,
-      supports: ['align', 'spacing', 'responsive', 'conditions'], schema: {}, render_type: 'component',
+      supports: ['align', 'spacing', 'responsive', 'conditions', 'style'], schema: {}, render_type: 'component',
       ...(coreEditorSchemas[key] ? { editor_schema: coreEditorSchemas[key] } : {}),
     });
   }
@@ -90,6 +90,17 @@ const coreEditorSchemas: Readonly<Record<string, BlockEditorSchema>> = Object.fr
     createFieldDefinition({ key: 'text', label: 'Button label', field_type: 'text' }),
     createFieldDefinition({ key: 'href', label: 'Button link', field_type: 'url' }),
   ]),
+  form: editorSchema([
+    createFieldDefinition({ key: 'form_id', label: 'Form ID', field_type: 'text' }),
+  ]),
+  query: editorSchema([
+    createFieldDefinition({ key: 'limit', label: 'Result limit', field_type: 'number', value_kind: 'integer' }),
+    createFieldDefinition({ key: 'offset', label: 'Result offset', field_type: 'number', value_kind: 'integer' }),
+    ...(['locale', 'search', 'category', 'tag', 'author'] as const).map((key) => createFieldDefinition({ key, label: key === 'locale' ? 'Post language' : key === 'search' ? 'Post search' : key === 'category' ? 'Category slug' : key === 'tag' ? 'Tag slug' : 'Author slug', field_type: 'text' })),
+  ]),
+  'post-card': editorSchema([createFieldDefinition({ key: 'post_id', label: 'Post ID', field_type: 'text' })]),
+  input: editorSchema([createFieldDefinition({ key: 'field_key', label: 'Form field key', field_type: 'text' })]),
+  pattern: editorSchema([createFieldDefinition({ key: 'pattern_id', label: 'Pattern ID', field_type: 'text' })]),
 });
 
 function editorSchema(fields: readonly ReturnType<typeof createFieldDefinition>[]): BlockEditorSchema {

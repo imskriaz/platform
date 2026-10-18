@@ -36,6 +36,10 @@
 - Use shared semantic UI, the typed Site Design System, declarative templates and
   catalog/translation authorities. Fix shared causes; preserve accessible responsive
   states and stable URLs. Follow [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
+- Keep all UI layouts compact: group related controls, remove unnecessary rows and
+  repeated labels, and tighten unused spacing before adding more chrome. Review
+  row count, alignment and whitespace until the composition is clear and balanced;
+  preserve readable hierarchy, 44px touch targets, keyboard access and responsive wrapping.
 - During UI development, run `node tools/platform.mjs dev` as the single source
   of truth. It uses Vite's live module reload, so do not start a production
   bundle or keep hand-built `web/dist` and `.web-production-*` copies beside it.
@@ -57,6 +61,11 @@
   establish visual or functional acceptance. Follow the owning [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
 - Define the bounded outcome, owners, dependencies, exclusions and acceptance matrix
   before implementation. Finish the whole slice before starting tests.
+- Prioritize module isolation: deliver one owning module end to end through its
+  public contracts. List affected consumers before changing shared Core behavior;
+  verify them together and keep unrelated modules outside the change. Follow
+  [module delivery](docs/09-ROADMAP.md#priority-1-module-isolation) and keep the
+  next module, dependencies and open gates current in [HANDOVER.md](HANDOVER.md).
 - Prefer larger end-to-end batches that complete UI, UX, layout, flows, persistence,
   recovery and testing together. Delegate independent work with exact ownership;
   root reconciles once before combined acceptance. Audit contracts and edge cases
@@ -64,6 +73,8 @@
   and prevent avoidable rework. Speed comes from reuse, parallel work and batching,
   never reduced scope or weaker checks. Use smaller slices when required to isolate
   a regression or protect data; do not call a batch complete with known gaps.
+- Freeze relevant source files during rendered acceptance; finish and reconcile
+  agent edits first so live module reload cannot invalidate browser evidence.
 - Audit normal, offline, stale, missing, partial, reconnect, retry, duplicate/concurrent,
   queue/storage-full, reboot, timeout, cancellation and dependency-failure paths.
   Include recovery, cleanup, authorization, tenancy, malformed input and expiry;

@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./diagnostics": "./src/core/observability/logging.ts",
+    "./request-configuration": "./src/core/platform/request-configuration.ts",
     "./database": "./src/database/pool.ts",
     "./database/orm": "./src/database/orm.ts",
     "./tenancy": "./src/core/tenancy/resolver.ts",

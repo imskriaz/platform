@@ -17,10 +17,10 @@ export async function openPostgreSQLTestDatabase() {
   const owner = new Client({ ...options, connectionString: ownerURL.toString() });
   const runtime = new Client({ ...options, connectionString: runtimeURL.toString() });
   let created = false;
-  const close = async () => {
+  const close = async ({ drop = true } = {}) => {
     const connections = await Promise.allSettled([runtime.end(), owner.end()]);
     try {
-      if (created) {
+      if (created && drop) {
         if (!/^platform_acceptance_[a-f0-9]{32}$/u.test(name)) throw new Error('Invalid disposable database name');
         // Socket shutdown can precede PostgreSQL backend exit. Drain only this
         // disposable database; the owner must not terminate another login.

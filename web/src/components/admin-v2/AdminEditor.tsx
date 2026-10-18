@@ -29,11 +29,13 @@ export function AdminEditor({
   ariaLabel,
   heading,
   onLayoutChange,
+  layout = 'panels',
 }: {
   panels: AdminEditorPanelSpec[];
   ariaLabel: string;
   heading?: React.ReactNode;
   onLayoutChange?: (placement: PanelPlacement[]) => void;
+  layout?: 'panels' | 'canvas';
 }) {
   const __ = useAdminTranslations();
   const panelByID = useMemo(() => new Map(panels.map((panel) => [panel.id, panel])), [panels]);
@@ -263,10 +265,10 @@ export function AdminEditor({
   return (
     <div className="min-w-0" aria-label={ariaLabel}>
       {heading && <div className="min-w-0">{heading}</div>}
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_var(--site-navigation-width)]">
+      {layout === 'canvas' ? <div className="min-w-0">{panels.map((panel) => <div key={panel.id}>{panel.content}</div>)}</div> : <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_var(--site-navigation-width)]">
         {renderRegion('content')}
         {renderRegion('sidebar')}
-      </div>
+      </div>}
     </div>
   );
 }

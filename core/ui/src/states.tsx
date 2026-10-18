@@ -33,7 +33,7 @@ export function EmptyState({ title, description, action, className }: EmptyState
       <h3 className="text-base font-semibold text-[var(--text-primary,#1d2327)]">{title}</h3>
       {description && <p className="mt-1 max-w-md text-sm text-[var(--text-secondary,#646970)]">{description}</p>}
       {action && (
-        <Button onClick={action.onClick} className="mt-6" size="sm">
+        <Button type="button" onClick={action.onClick} className="mt-6" size="sm">
           {action.label}
         </Button>
       )}
@@ -65,7 +65,7 @@ export function ErrorState({
       <h3 className="text-base font-semibold text-[var(--danger,#b32d2e)]">{title}</h3>
       <p className="mt-1 max-w-md text-sm text-[var(--danger,#b32d2e)]">{errorMessage}</p>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry} className="mt-5 border-[var(--danger-border,#f0b8b8)] text-[var(--danger,#b32d2e)] hover:bg-[var(--danger-surface,#fcf0f1)]">
+        <Button type="button" variant="outline" size="sm" onClick={onRetry} className="mt-5 min-h-11 border-[var(--danger-border,#f0b8b8)] text-[var(--danger,#b32d2e)] hover:bg-[var(--danger-surface,#fcf0f1)]">
           <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" /> Try again
         </Button>
       )}

@@ -77,12 +77,12 @@ export function MemberTypesWorkspace({ scope, access, service }: MemberTypesWork
   const [mutationError, setMutationError] = useState<Error | null>(null);
   const [notice, setNotice] = useState('');
   const list = useAdminResource(
-    () => access.canView ? service.list(scope, {
+    (signal) => access.canView ? service.list(scope, {
       search,
       status: filter === 'all' ? undefined : filter,
       offset,
       limit: PROFILE_PAGE_SIZE,
-    }) : Promise.resolve({ items: [], total: 0 }),
+    }, signal) : Promise.resolve({ items: [], total: 0 }),
     [service, scope, access.canView, search, filter, offset],
   );
 

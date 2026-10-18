@@ -1,5 +1,31 @@
 # Remaining work
 
+## Priority 1: module isolation
+
+Develop and accept one owning module at a time. Keep the complete builder goal
+open while using this delivery order; an accepted module does not accept the
+other modules. Current work and recovery are tracked in [HANDOVER.md](../HANDOVER.md).
+
+1. Name the module, complete user journey, exact file ownership, public contracts,
+   dependencies and acceptance gates before editing. Use the existing
+   [Core/Plugin/Theme boundaries](27-CORE_AND_SHARED_PACKAGES.md).
+2. Keep business behavior inside its owning module. Consume public package entries
+   and registered contributions; shared primitives must not import sibling
+   business modules or eagerly load unrelated authoring/extension registries.
+   Reuse existing packages rather than creating a package or service per screen.
+3. Treat a shared contract change as an explicit dependency slice. List every
+   producer and consumer, update them together, and run their contract and journey
+   checks. Preserve tenant isolation, independent extension lifecycles and the
+   public WordPress-style APIs; never add a second authority to hide coupling.
+4. Finish the module's UI, UX, layout, persistence and recovery before tests.
+   Run focused module/consumer checks, then the required root/full workspace and
+   release gates. Independent modules may run in parallel with separate ownership;
+   shared fixtures and final acceptance stay serialized.
+5. Record implemented, verified and remaining work separately, with exact source
+   and evidence. Close a coherent verified milestone before starting the next
+   module. Shared changes still require dependent regression checks; isolation
+   does not establish that other modules cannot regress.
+
 ## Node architecture decision
 
 Planned target: Node.js/TypeScript, one Fastify listener, React/Vite with React

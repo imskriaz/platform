@@ -25,6 +25,17 @@ test('shared Accordion owns the disclosure affordance and keyboard target', () =
   assert.match(accordion, /group-open:rotate-180/);
 });
 
+test('shared Popover and block options scroll within the available collision boundary', async () => {
+  const popover = await readFile(new URL('./popover.tsx', import.meta.url), 'utf8');
+  const builder = await readFile(new URL('./page-builder.css', import.meta.url), 'utf8');
+  assert.match(popover, /collisionPadding = 8/u);
+  assert.match(popover, /collisionPadding=\{collisionPadding\}/u);
+  assert.match(popover, /max-h-\[var\(--radix-popover-content-available-height,/u);
+  assert.match(popover, /max-w-\[var\(--radix-popover-content-available-width,/u);
+  assert.match(popover, /overflow-y-auto overscroll-contain/u);
+  assert.match(builder, /\.platform-page-builder-options \{[^}]*max-height: min\(36rem, var\(--radix-popover-content-available-height,[^}]*overflow-y: auto; overscroll-behavior: contain/u);
+});
+
 test('filled Button and Badge variants keep strong surfaces separate from readable text accents', async () => {
   const primitives = await readFile(new URL('./primitives.tsx', import.meta.url), 'utf8');
   assert.match(primitives, /bg-\[var\(--accent-strong,[^)]+\)\] text-\[var\(--on-accent/u);

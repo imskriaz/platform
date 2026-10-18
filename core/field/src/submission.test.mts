@@ -258,6 +258,29 @@ test('normalizes supported scalar, option, checkbox, and timestamp values in sch
   ]);
 });
 
+test('submission retains exact BIGINT and decimal text for answers and defaults', () => {
+  const integer = field('count', { field_type: 'number', value_kind: 'integer' });
+  const decimal = field('amount', { field_type: 'number', value_kind: 'decimal' });
+  const schemaDefinition = schema([integer, decimal]);
+  const count = '9007199254740993';
+  const amount = '1000000000000.000000000001';
+  assert.deepEqual(processFieldSubmission(schemaDefinition, [
+    answer('count', count),
+    answer('amount', amount),
+  ]), [
+    { field_key: 'count', occurrence_path: [], value_kind: 'integer', value: count },
+    { field_key: 'amount', occurrence_path: [], value_kind: 'decimal', value: amount },
+  ]);
+  const withDefaults = schema([
+    field('count', { field_type: 'number', value_kind: 'integer', default: { type: 'custom', value: count } }),
+    field('amount', { field_type: 'number', value_kind: 'decimal', default: { type: 'custom', value: amount } }),
+  ]);
+  assert.deepEqual(processFieldSubmission(withDefaults, []), [
+    { field_key: 'count', occurrence_path: [], value_kind: 'integer', value: count },
+    { field_key: 'amount', occurrence_path: [], value_kind: 'decimal', value: amount },
+  ]);
+});
+
 test('returns publish issues without changing the throwing runtime contract', () => {
   const unsupported = schema([field('upload', {
     field_type: 'file',

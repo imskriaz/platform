@@ -39,6 +39,7 @@ import {
   normalizeAssetPickerSearch,
 } from './AssetPickerModel';
 import { useAdminTranslations } from './adminLocalization';
+import { useSiteHref } from '@/components/SitePathProvider';
 
 type PickerMeta = Record<string, never>;
 type PickerBody = Record<string, unknown>;
@@ -152,11 +153,11 @@ export function AssetPickerDialog({
           </TabsContent>
         </Tabs>
 
-        <DialogFooter className="items-center gap-3 sm:justify-between">
-          <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]" aria-live="polite">
+        <DialogFooter className="min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 truncate text-xs text-[var(--text-secondary)] sm:flex-1" title={chosen?.file_name} aria-live="polite">
             {chosen ? `${__('Selected')}: ${chosen.file_name}` : `${__('Select or upload one')} ${__(kind === 'media' ? 'image or video' : kind)}.`}
           </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <div className="flex min-w-0 flex-wrap justify-end gap-2 sm:shrink-0">
             <Button type="button" variant="outline" disabled={pending} onClick={close}>{__('Cancel')}</Button>
             <Button
               type="button"
@@ -312,11 +313,6 @@ function AssetUpload({
             singleFileFullScreen
             theme="light"
           />
-          {!file && kind === 'image' && (
-            <p className="mt-3 text-center text-xs leading-5 text-[var(--text-secondary)]">
-              {__('For a sharp Site Icon, use a square image at least 512 × 512 pixels.')}
-            </p>
-          )}
         </div>
       </div>
       {file && (
@@ -363,6 +359,7 @@ function AssetImageLibrary({
   onSelect: (asset: AdminAsset) => void;
 }) {
   const __ = useAdminTranslations();
+  const siteHref = useSiteHref();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
@@ -438,7 +435,7 @@ function AssetImageLibrary({
                 >
                   {asset.kind === 'video'
                     ? <span className="grid size-full place-items-center bg-[var(--admin-theme-surface-navigation)] text-[var(--admin-theme-text-inverse)]"><Video className="size-9" aria-hidden="true" /></span>
-                    : <img src={asset.content_url} alt={asset.alt_text || ''} sizes="(max-width: 640px) 45vw, 140px" className="absolute inset-0 size-full object-cover" />}
+                    : <img src={siteHref(asset.content_url)} alt={asset.alt_text || ''} sizes="(max-width: 640px) 45vw, 140px" className="absolute inset-0 size-full object-cover" />}
                   <span className="absolute inset-x-0 bottom-0 truncate bg-[color-mix(in_srgb,var(--admin-theme-surface-topbar)_75%,transparent)] px-2 py-1 text-left text-[11px] text-[var(--admin-theme-text-inverse)]">{asset.file_name}</span>
                   {active && <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--accent-strong)] text-[var(--on-accent)]"><Check size={15} aria-hidden="true" /></span>}
                 </button>

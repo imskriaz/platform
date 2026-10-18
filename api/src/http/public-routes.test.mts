@@ -1,6 +1,7 @@
 import { FormReceiptUnavailableError, FormSubmissionNotFoundError } from '../plugins/forms/errors.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { PublicBlockTree } from '@platform/api-client';
 import { publicPresentationRevision, routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { revisionEtag } from '../core/http/cache.ts';
 import { MemberProfileProjectionError, ProfileInactiveError } from '../plugins/profile/index.ts';
@@ -55,7 +56,7 @@ function services(authenticated = true): PublicRouteServices {
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
     languages: { list: async () => [] },
     languageCatalogs: { get: async (_tenant, locale, text_domain = DEFAULT_LANGUAGE_TEXT_DOMAIN) => ({ locale, text_domain, plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} }) },
-    settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' }, navigation_items: [], widgets: [], active_plugin_keys: [], revision: 'A'.repeat(43) }) },
+    settings: { getPresentation: async () => ({ tagline: '', homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' }, navigation_items: [], widgets: [], active_plugin_keys: [], revision: 'A'.repeat(43) }) },
     notifications: {
       list: async () => ({
         items: [],
@@ -317,22 +318,42 @@ test('uses canonical revisions for public conditional presentation and block rea
     ['getSitePresentation', '/presentation', {}],
     ['getPublicPostBlocks', '/posts/12/blocks', { postId: '12' }],
   ] as const) {
-    const revision = 'A'.repeat(43);
-    const responseRevision = operation === 'getSitePresentation'
-      ? publicPresentationRevision({ revision, active_plugin_keys: [] })
-      : revision;
+    const initial = await routePublicOperation(operation, new Request(`http://site.localhost${path}`), tenant, services(), pathParameters);
+    const etag = initial.headers.get('etag')!;
+    assert.equal(initial.status, 200);
     const response = await routePublicOperation(
       operation,
-      new Request(`http://site.localhost${path}`, { headers: { 'If-None-Match': revisionEtag(responseRevision) } }),
+      new Request(`http://site.localhost${path}`, { headers: { 'If-None-Match': etag } }),
       tenant,
       services(),
       pathParameters,
     );
     assert.equal(response.status, 304, operation);
-    assert.equal(response.headers.get('etag'), revisionEtag(responseRevision));
-    assert.equal(response.headers.get('cache-control'), 'public, max-age=60, must-revalidate, stale-while-revalidate=300');
+    assert.equal(response.headers.get('etag'), etag);
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
     assert.equal(response.headers.get('vary'), 'Accept-Encoding');
   }
+});
+
+test('public block validators change with projected availability even when the stored revision is unchanged', async () => {
+  const runtime = services();
+  const block = { metadata: {}, client_id: 'callout', block_type: 'text-analysis.callout', parent_client_id: null, sort_order: 0, content: { text: 'Saved content' } };
+  let tree: PublicBlockTree = { post_id: '12', content_mode: 'blocks', blocks: [block], revision: 'A'.repeat(43) };
+  runtime.blocks.getPublic = async () => tree;
+  const request = (etag?: string) => new Request('http://site.localhost/posts/12/blocks', { headers: etag ? { 'If-None-Match': etag } : {} });
+  const enabled = await routePublicOperation('getPublicPostBlocks', request(), tenant, runtime, { postId: '12' });
+  const enabledEtag = enabled.headers.get('etag')!;
+  tree = { ...tree, blocks: [{ ...block, content: {} }] };
+  const disabled = await routePublicOperation('getPublicPostBlocks', request(enabledEtag), tenant, runtime, { postId: '12' });
+  assert.equal(disabled.status, 200);
+  assert.notEqual(disabled.headers.get('etag'), enabledEtag);
+  assert.deepEqual(await disabled.json(), tree);
+  assert.equal((await routePublicOperation('getPublicPostBlocks', request(disabled.headers.get('etag')!), tenant, runtime, { postId: '12' })).status, 304);
+  tree = { ...tree, blocks: [block] };
+  const restored = await routePublicOperation('getPublicPostBlocks', request(disabled.headers.get('etag')!), tenant, runtime, { postId: '12' });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.headers.get('etag'), enabledEtag);
+  assert.deepEqual(await restored.json(), tree);
 });
 
 test('public presentation validators change with effective Plugin activation', () => {
@@ -345,6 +366,9 @@ test('public presentation validators change with effective Plugin activation', (
     publicPresentationRevision({ revision, active_plugin_keys: ['profile', 'forms'] }),
     publicPresentationRevision({ revision, active_plugin_keys: ['forms', 'profile'] }),
   );
+  const base = { revision, active_plugin_keys: ['forms'], homepage_post: { id: '7', title: 'Home', body_markdown: 'safe', template_key: 'singular' } };
+  assert.notEqual(publicPresentationRevision(base), publicPresentationRevision({ ...base, homepage_post: { ...base.homepage_post, title: 'Private after selection' } }));
+  assert.notEqual(publicPresentationRevision(base), publicPresentationRevision({ ...base, homepage_post: null }));
 });
 
 test('keeps revision validation private and immediately stale on private Sites', async () => {

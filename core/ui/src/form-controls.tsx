@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { fieldSubmissionLimits, type FieldDefinition, type FieldValue } from '@platform/field';
+import { compareNumericValues, fieldSubmissionLimits, type FieldDefinition, type FieldValue } from '@platform/field';
 import { useFieldTranslation } from './field-translation';
 import type { FormThemeAdapter } from './form-adapters';
 import type { ResolvedFormField } from './form-runtime';
@@ -155,18 +155,20 @@ function CheckboxControl(properties: FormControlRendererProps) {
   const { adapter, controlId, describedBy, disabled, invalid, labelledBy, name, options, resolved, onChange } = properties;
   if (options.length === 0) {
     return (
-      <input
-        aria-describedby={describedBy}
-        aria-invalid={invalid || undefined}
-        aria-labelledby={labelledBy}
-        checked={resolved.value === true}
-        disabled={disabled || resolved.readOnly}
-        id={controlId}
-        name={name}
-        required={resolved.required}
-        type="checkbox"
-        onChange={(event) => onChange(event.currentTarget.checked)}
-      />
+      <label className={adapter.choiceClassName}>
+        <input
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
+          aria-labelledby={labelledBy}
+          checked={resolved.value === true}
+          disabled={disabled || resolved.readOnly}
+          id={controlId}
+          name={name}
+          required={resolved.required}
+          type="checkbox"
+          onChange={(event) => onChange(event.currentTarget.checked)}
+        />
+      </label>
     );
   }
   const selected = Array.isArray(resolved.value) ? resolved.value.map(String) : [];
@@ -335,5 +337,6 @@ function readInputValue(input: HTMLInputElement, field: FieldDefinition): FieldV
   if (field.field_type !== 'number') return input.value;
   if (input.value === '') return null;
   const value = input.valueAsNumber;
-  return Number.isFinite(value) ? value : null;
+  const lossless = Number.isFinite(value) && (field.value_kind !== 'integer' || Number.isSafeInteger(value)) && compareNumericValues(input.value, value) === 0;
+  return lossless ? value : input.value;
 }
