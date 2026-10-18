@@ -1,103 +1,63 @@
 # Current coordination
 
-Root owns reconciliation and acceptance of all pending files before publication.
-Current slice: diagnose exported host startup without changing deadline assertions
-or budgets, audit pending module contracts and recovery, fix confirmed defects,
-then focused/full/source and rendered gates. Independent API, shared editor and
-Forms reviewers are read-only; root owns edits and serialized runtime/DB/browser.
-Focused follow-up source checks pass 91/91. Inherited Page pattern ownership,
-Customiser receipts, condition drafts, Profile/Post Fields recovery and catalogs
-are fixed. The exported host GC child remains open: its unchanged 12s bound still
-times out on this Windows host under resource pressure; assertions are unchanged.
-Serialized follow-up gates now pass: root 121/121, workspace 1,406 passed with
-50 existing environment skips, types, lint, and production build. Full workspace
-also passed the host GC assertion at 6.8s; the isolated constrained rerun remains
-retained as failed evidence. Browser/database rendered acceptance remains open.
-This coordination section is root-owned. Publication remains
-blocked until current verification passes; the complete builder goal stays open.
-API reviewer owns only inherited-Page cloneBlocks and its repository tests after
-contract confirmation. Forms reviewer owns ProfileFieldsWorkspace conflict reload
-and focused tests. UI reviewer owns CustomiserWorkspace recovery-read races and
-focused tests. Root owns the GC child invocation/diagnostic and reconciles all
-source before focused/full and rendered acceptance; no reviewer runs tests.
-Root also owns the inherited-pattern fixed HTTP error/export/router test,
-PostFieldSchemaEditor duplicate-guard removal, builder copy catalogs and docs17.
-UI owner also owns BlockConditionControls membership draft input/tests. All
-interrupted agent changes require reconciliation; no current test pass is claimed.
+Root owns complete Page/Form/Theme builder reconciliation, this section, and
+serialized database/runtime/browser acceptance. No agent is editing source.
+Preserve unrelated work and history below Verified ORM. The user requested removal
+of `HANDOVER.md`; use this log and do not recreate that file.
 
-Next-session priorities and recovery are recorded in this log. Root owns its
-module-isolation coordination, AGENTS.md workflow bullet and docs09 priority
-section; current evidence remains under ignored output artifacts.
-
-Root owns complete Page/Form/Theme delivery, shared field-drag status/cancellation
-hunks and their tests, ignored browser helpers, and serialized final acceptance.
-Preserve unrelated audit, membership, member-type and Theme package changes;
-use the selective manifest. History below Verified ORM remains unchanged.
-An independent touch/import review is reconciled; no agent is editing source.
-Root also owns the bounded live-socket test timeout, focused field-authoring
-entry, its three consumers/test imports, docs27, and their acceptance.
-Root claims api/package.json and Web server application/configuration imports:
-focused diagnostics/deadline entries preserve the public API root and all budgets.
+Outcome: durable Forms, Profile/Post Fields, Page and Theme authoring with safe
+recovery through existing Core, Site settings, compiled Theme and Plugin contracts.
+Docs17,29,34 own the full acceptance matrices. No replacement builder/template
+runtime or new data authority is needed. The full goal remains open.
 
 ## Current acceptance (2026-10-18)
 
-Staged tree 10ef22349fb0e2a03892ba3efbce400ab18e6b8e passed focused checks,
-types, lint, root regression, full workspace regression and build. Web reports
-628/628; this is one workspace package, not the full workspace test count.
-The live-socket test timeout is bounded at 30s; internal event waits/assertions
-are unchanged. Earlier Windows rename/child-start timeouts remain failed evidence.
-Configured disposable notification delivery passed 1/1 without skips.
+Published source fixes inherited pattern ownership, Customiser receipt fencing,
+condition drafts, Profile/Post Fields recovery, drag geometry and authoring entry
+boundaries. The new inherited-pattern PostgreSQL regression covers pre-write
+rejection, explicit empty/independent/local/same-tree replacements, safe replay,
+history/source preservation and Site isolation. Its focused group passes 29/29.
 
-Full rendered acceptance is open. Latest diagnostic
-9663a1163df1481aba1cd1ae8a872420 stopped before browser launch on worker startup
-failure; owned DB/artifact/lock cleanup passed and original restoration failed
-its envelope probe timeout. Doctor subsequently passes that envelope. Canonical
-dev remains stopped; do not confuse prior recovery with current availability.
+Export dca9037cdb2bc5755d046ea584ae000a83c99431 passes all 14 stages: focused,
+types/lint, root 121/121, workspace 2678 passes/53 environment skips, and build.
+API contributes 1406 passes/51 skips; Web 652/652. Applicable configured live checks
+pass 9/9 without skips, including inherited patterns, uploads and notification
+queue/delivery (in-memory driver; no external sends). Migration smoke and generated
+validation drift pass; OpenAPI 242/242 and catalog coverage 1753 Core/Web plus 52
+Plugin messages pass. Production audit reports zero known vulnerabilities.
 
-Independent review confirmed card geometry shifting when pointer-drag status
-enters normal flow and invalid nonempty CDP touchEnd points. Source now keeps
-pointer/native announcements accessible without shifting cards; keyboard moves
-retain their visible status row. Removed speculative last-target retention and
-capture-loss commit. The ignored browser helper sends empty touchEnd points,
-asserts stationary target geometry and requires native release to reorder, with
-no keyboard/native fallback. Focused shared builder/move suites pass 22/22.
-Tree c78d48a5cb2316987661500becfa7fc00d273204 verifies 1,655 source hashes
-and 44 workspace links; all focused checks, types (930.601s), lint (116.688s)
-and root regression (163.148s) pass. Workspace regression failed the GC child
-12s startup bound and first live-transport 30s bound; build was not run.
-Isolation passes live transport but reproduces GC startup failure. Diagnostic
-markers measure 24.301s module loading and 1.927s assertion execution.
-Focused API diagnostics/deadline imports pass all 29 server checks locally; GC
-passes in 5.067s with its original 12s limit and assertions. Public root exports
-remain. The later 17d89c2 exported-source gate fails GC at 12.112s (28/29);
-coordinator PID18996 is terminal and later stages were not run. Preserve the
-failure; local success and the pre-change diagnostic do not establish its cause.
-Field authoring now resolves through @platform/ui/field-schema-builder; Forms,
-Profile and Post Fields plus their test imports/mocks use that entry. Runtime
-UI no longer reexports the authoring component; Plugin SDK exports are unchanged.
-Fresh combined checks and native rendering remain. Browser helpers now require
-real reusable-template save/reload/reuse and private upload/submission/Entry/
-download/redaction receipts at every width; three script syntax checks pass,
-but those new rendered flows are unexecuted. The configured private-upload
-PostgreSQL pass below closes its database gate, not rendered acceptance.
-Fresh disposable metadata and public pattern projection each pass 1/1 without
-skips. The builder DB group passes prepared posts, Site presentation and fixture
-cleanup, but Theme availability fails a PostgreSQL connection timeout (3/4).
-Theme availability and private-upload lifecycle now pass 2/2 without skips on
-17d89c2 in current-private-theme-live.log. Host memory/CPU
-pressure and separate-workspace checks are observed; do not infer a source
-exception or terminate unrelated processes. Current evidence is summarized in
-ignored current-acceptance-checkpoint.json. Native browser acceptance is pending.
+The export verifies 1659 source blobs and 44 internal workspace links. Pinned warm
+dependencies were reused; pnpm reconciled extraneous packages in 34.6s. No fresh
+installation or end-to-end authoring-speed gain is claimed. GC passes with its
+unchanged 12s child/15s test budgets. Prior startup failures remain retained.
+Only coordination-log edits may reuse that source receipt; production/test bytes
+must remain identical and frozen for rendered acceptance.
 
-Remaining: native touch fix and focused regression; final combined source and
-four-viewport/two-Theme Page/Form/Profile/Post Fields/Theme acceptance; actual
-settings/Entries, templates, realtime preview/click-to-edit, keyboard/dialog/new-tab,
-recovery/save/reload/public effects; current resource/latency checks, rendered
-image/console/request inspection, exact fixture/auth cleanup and canonical probe
-restoration. Keep the full goal active; commit/push only after coherent acceptance.
-Retain shared Core builders and the existing declarative Theme compiler; no
-additional Astro/template runtime is justified. Warm dependency reuse and
-command waits do not establish fresh-install or end-to-end authoring-speed gains.
+Browser run 602d44cc7c64418ba8263acfdcaf9ce6 stopped after 34 views at 390px. Form
+native touch/keyboard, resize, cancel, save/reload and reusable template save passed;
+Create form was clicked before the SSR list's client handlers attached. The helper
+now waits for navigation hydration within its existing bound; full rerun is pending.
+Owned DB/artifact/lock/auth cleanup and canonical dev restoration/probes passed.
+Two reviewed 390px Page screenshots have compact bounded controls and no overflow.
+No complete rendered pass is claimed.
+
+Latency remains open: public-posts p95 was 2184.5ms against the unchanged 750ms
+budget (100 requests, concurrency 8); health/ready/info pass. Diagnose before changing
+code or retrying. All12 query plans pass a warmed rerun (maximum 25.514ms); retain
+the cold Profile failure and 41.236/0.848ms diagnostic. The old retained fixture is
+now absent from its configured DB, exact asset namespace and auth path; current
+verification deleted nothing. Evidence stays under ignored output artifacts.
+
+Preferred linked domain families are myn/new hosts on atebd.com, alumnicommons.com
+and tecnaa.org. Stored active mappings confirm ATEBD/TECNAA; central configuration
+still uses https://new.platform.com. Verify owning addresses before use.
+
+Remaining: finish all four viewports/two Themes across Page/Form/Profile/Post
+Fields/Theme flows, templates/Entries/uploads, preview/public effects, dialogs/new
+tabs, native keyboard/touch and recovery. Inspect final images/console/requests;
+close latency and process/navigation resources without weaker budgets. Verify
+owned/auth cleanup and canonical ready/info/login, update docs and push the final
+verified milestone. Earlier publication and partial browser passes do not close it.
 
 ## Verified ORM integration (2026-10-12)
 
