@@ -13,7 +13,7 @@ Serialized follow-up gates now pass: root 121/121, workspace 1,406 passed with
 50 existing environment skips, types, lint, and production build. Full workspace
 also passed the host GC assertion at 6.8s; the isolated constrained rerun remains
 retained as failed evidence. Browser/database rendered acceptance remains open.
-Handover and this current coordination section are root-owned. Publication remains
+This coordination section is root-owned. Publication remains
 blocked until current verification passes; the complete builder goal stays open.
 API reviewer owns only inherited-Page cloneBlocks and its repository tests after
 contract confirmation. Forms reviewer owns ProfileFieldsWorkspace conflict reload
@@ -26,8 +26,8 @@ UI owner also owns BlockConditionControls membership draft input/tests. All
 interrupted agent changes require reconciliation; no current test pass is claimed.
 
 Next-session priorities and recovery are recorded in this log. Root owns its
-module-isolation handover, AGENTS.md workflow bullet and docs09 priority section;
-these documentation edits stay unstaged alongside source tree 17d89c2 evidence.
+module-isolation coordination, AGENTS.md workflow bullet and docs09 priority
+section; current evidence remains under ignored output artifacts.
 
 Root owns complete Page/Form/Theme delivery, shared field-drag status/cancellation
 hunks and their tests, ignored browser helpers, and serialized final acceptance.
