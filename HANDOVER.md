@@ -25,8 +25,9 @@ ownership validation and direct local replacement), Customiser recovery receipt
 races, text/boolean membership draft delimiters, Profile/Post Fields stale and
 offline reload recovery, and generated catalog coverage. Focused source checks
 pass 91/91 after these changes. The host GC child still exceeds its unchanged
-12-second spawn bound under current Windows resource pressure; its assertions
-remain unchanged and the failure is retained as open evidence.
+12-second spawn bound in the earlier isolated run; the same assertion passes in
+the serialized full workspace run at 6.8s. The isolated receipt remains retained
+as environment evidence; no deadline or assertion was weakened.
 
 The active goal remains complete professional Page/Form/Theme builders, Gutenberg
 parity, compact accessible layouts, realtime Customiser with settings left and
@@ -43,12 +44,15 @@ No module or the whole goal is accepted merely because focused checks pass.
 
 ## Source and current execution
 
-- Frozen staged tree: `17d89c2c2cfc8dfd2d86be4f8eea3e48d3af1cd9`.
-  Selective composition: 358 paths; 12 unrelated protected paths remain excluded.
-  Handover/workflow documentation edits are unstaged and do not change this tree.
-- Source coordinator PID `18996`, exec session `52023`, is terminal: the receipt
-  is failed and its process is absent. The exported-source server gate passes
-  28/29; the GC child's 12s limit fails at 12.112s. Later stages were not run.
+- Published tree: `772032c7ec80c99974a05b1ee97962d03f1668ad` in commit
+  `07013a3cebb5b54e0a554023f5a2cd7a087a7497`. The coherent pending composition
+  is pushed to `origin/feat/node-react-cutover`; protected unrelated work remains
+  excluded from that commit.
+- Earlier source coordinator PID `18996` is terminal: its receipt is failed and
+  its process is absent. That exported-source receipt passes 28/29; its GC child
+  failed the 12s bound at 12.112s. A serialized current workspace run passes the
+  same GC assertions in 6.8s; a fresh exported-source coordinator still needs to
+  be run if isolated export evidence is required.
   Diagnose this exported-source failure before resuming the pipeline; do not
   treat the earlier canonical-worktree pass as a combined source pass.
 - Source receipt: `output/builder-verification/staged-source-result.json`.
