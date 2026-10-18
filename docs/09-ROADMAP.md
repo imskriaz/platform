@@ -4,7 +4,7 @@
 
 Develop and accept one owning module at a time. Keep the complete builder goal
 open while using this delivery order; an accepted module does not accept the
-other modules. Current work and recovery are tracked in [HANDOVER.md](../HANDOVER.md).
+other modules. Current work and recovery are tracked in `PROJECT_LOG.md`.
 
 1. Name the module, complete user journey, exact file ownership, public contracts,
    dependencies and acceptance gates before editing. Use the existing

@@ -25,7 +25,7 @@ PostFieldSchemaEditor duplicate-guard removal, builder copy catalogs and docs17.
 UI owner also owns BlockConditionControls membership draft input/tests. All
 interrupted agent changes require reconciliation; no current test pass is claimed.
 
-Next-session priorities and recovery: [HANDOVER.md](HANDOVER.md). Root owns its
+Next-session priorities and recovery are recorded in this log. Root owns its
 module-isolation handover, AGENTS.md workflow bullet and docs09 priority section;
 these documentation edits stay unstaged alongside source tree 17d89c2 evidence.
 

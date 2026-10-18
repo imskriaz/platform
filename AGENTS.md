@@ -65,7 +65,7 @@
   public contracts. List affected consumers before changing shared Core behavior;
   verify them together and keep unrelated modules outside the change. Follow
   [module delivery](docs/09-ROADMAP.md#priority-1-module-isolation) and keep the
-  next module, dependencies and open gates current in [HANDOVER.md](HANDOVER.md).
+  next module, dependencies and open gates current in `PROJECT_LOG.md`.
 - Prefer larger end-to-end batches that complete UI, UX, layout, flows, persistence,
   recovery and testing together. Delegate independent work with exact ownership;
   root reconciles once before combined acceptance. Audit contracts and edge cases
