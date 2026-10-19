@@ -35,6 +35,7 @@ import {
   type AssetPickerTab,
   assetPickerErrorMessage,
   assetPickerPage,
+  assetPickerPreview,
   assetPickerQuery,
   normalizeAssetPickerSearch,
 } from './AssetPickerModel';
@@ -246,7 +247,12 @@ function AssetUpload({
   }, [cropAspectRatio, cropOutputHeight, cropOutputWidth, hasCrop, instanceID, kind, __]);
 
   useEffect(() => {
+    // Own one synchronous preview so Dashboard teardown cannot leave a thumbnail task behind.
+    const preview = assetPickerPreview();
     const refreshFile = () => {
+      const selected = uppy.getFiles()[0];
+      const url = preview(selected && !selected.isRemote ? selected.data : undefined);
+      if (selected) uppy.setFileState(selected.id, { preview: url });
       setFile(uppy.getFiles()[0]);
       setUploadedID(undefined);
       onUploaded(undefined);
@@ -267,6 +273,7 @@ function AssetUpload({
       uppy.off('file-editor:start', startEditing);
       uppy.off('file-editor:complete', finishEditing);
       uppy.off('file-editor:cancel', finishEditing);
+      preview();
       uppy.destroy();
     };
   }, [onUploaded, uppy]);
@@ -307,6 +314,7 @@ function AssetUpload({
             height={file ? 420 : 320}
             disabled={disabled}
             disableStatusBar
+            disableThumbnailGenerator
             hideUploadButton
             proudlyDisplayPoweredByUppy={false}
             note={kind === 'media' ? 'JPEG, PNG, WebP, MP4, or WebM · maximum 32 MB' : kind === 'video' ? 'MP4 or WebM · maximum 32 MB' : 'JPEG, PNG, or WebP · maximum 10 MB'}

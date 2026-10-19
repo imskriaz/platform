@@ -8,10 +8,34 @@ import {
   assetPickerErrorMessage,
   assetPickerQuery,
   assetPickerPage,
+  assetPickerPreview,
   normalizeAssetPickerSearch,
   selectedAssetPickerItem,
   validateAssetPickerFile,
 } from './AssetPickerModel.ts';
+
+test('local image previews reuse unchanged data and release URLs on edit, removal and repeated cleanup', (t) => {
+  const created: Blob[] = [], revoked: string[] = [];
+  t.mock.method(URL, 'createObjectURL', (data: Blob) => { created.push(data); return `blob:preview-${created.length}`; });
+  t.mock.method(URL, 'revokeObjectURL', (url: string) => revoked.push(url));
+  const preview = assetPickerPreview();
+  const original = new Blob(['original'], { type: 'image/png' });
+  const cropped = new Blob(['cropped'], { type: 'image/png' });
+  assert.equal(preview(), undefined);
+  assert.equal(preview(original), 'blob:preview-1');
+  assert.equal(preview(original), 'blob:preview-1');
+  assert.equal(created.length, 1);
+  assert.equal(preview(cropped), 'blob:preview-2');
+  assert.deepEqual(revoked, ['blob:preview-1']);
+  assert.equal(preview(), undefined);
+  assert.equal(preview(), undefined);
+  assert.deepEqual(revoked, ['blob:preview-1', 'blob:preview-2']);
+  assert.equal(preview(new Blob(['video'], { type: 'video/mp4' })), undefined);
+  assert.equal(created.length, 2);
+  assert.equal(preview(original), 'blob:preview-3');
+  preview();
+  assert.deepEqual(revoked, ['blob:preview-1', 'blob:preview-2', 'blob:preview-3']);
+});
 
 test('keeps the shared picker tabs in the familiar upload then library order', () => {
   assert.deepEqual(ASSET_PICKER_TABS, [

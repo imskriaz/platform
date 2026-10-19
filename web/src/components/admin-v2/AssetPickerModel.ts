@@ -1,6 +1,17 @@
 export type AssetPickerTab = 'upload' | 'library';
 export type AssetPickerKind = 'image' | 'video' | 'media';
 
+export function assetPickerPreview() {
+  let current: { data: Blob; url: string } | undefined;
+  return (data?: Blob) => {
+    if (data === current?.data) return current?.url;
+    if (current) URL.revokeObjectURL(current.url);
+    current = undefined;
+    if (data?.type.startsWith('image/')) current = { data, url: URL.createObjectURL(data) };
+    return current?.url;
+  };
+}
+
 export type AssetPickerRestrictions = Readonly<{
   acceptedExtensions: readonly string[];
   acceptedMimeTypes: readonly string[];

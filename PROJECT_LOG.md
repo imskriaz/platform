@@ -6,11 +6,20 @@ worker marker, OpenAPI reader, Form deletion, shared authoring targets, Theme ca
 Community header/Brand and Page toolbar. Preserve unrelated work and the history
 below Verified ORM. HANDOVER.md stays removed at the user's request.
 
+Root additionally claims AssetPickerDialog.tsx, AssetPickerModel.ts and their
+tests for thumbnail teardown recovery. Consumers: Page/rich content media,
+featured media, Site icon/settings and Customiser logo. Keep image editing,
+validation, uploads and previews; bound owned URLs to the selected local image
+and revoke them on edit/removal/tab switch/close. Remote/video inputs allocate
+no image URL. Rejected files never reach preview allocation. No data/API change.
+Acceptance: deferred-thumbnail removal regression, preview URL lifetime, real
+picker upload/edit/cancel/reopen, source/full checks and strict browser matrix.
+
 Outcome: durable Forms, Profile/Post Fields, Page and Theme authoring through the
 existing Core, Site settings, compiled Theme and Plugin contracts. Docs17,29,34
 own scope; final combined acceptance remains open until its gates and push pass.
 
-## Current acceptance (2026-10-19)
+## Current acceptance (2026-10-20)
 
 Implemented: safe Windows worker-marker replacement without an unlink gap;
 bigint OpenAPI file identity checks; bounded, cancellable reusable-template
@@ -19,37 +28,46 @@ inactive/retired Plugin scheduling without starving later Sites; Page toolbar
 wrapping that prevents Undo intercepting Save; parent-bounded token-derived
 Community Brand width and wrapping. No speculative save retries/history fallback.
 
-Exact export27b6c9fe4ae046d09e81c2042373db9c3135b818 passes all14 source stages:
-root121/121,workspace2688 passes/54 environment skips,Web657/657,types/lint/build,
-1661 verified blobs and44 internal links. The isolated export reused pinned warm
-dependencies; command waits are retained in staged-source-result.json. No fresh
-install or authoring-speed gain is claimed.
+Exact export35c9d91bf4f9eeccaff2f9b20030b26f094ebcf9 passes all15 source stages:
+root121/121,workspace2692 passes/54 environment skips,Web661/661,types/lint/build,
+1662 verified blobs and44 internal links. Corrected fixture types/lint, focused
+picker and full workspace checks rerun; unchanged focused/root/build inputs reuse
+the passed2f0a672 result. Both trees and failed fixture checks are retained. Pinned
+warm dependencies and command waits are disclosed in staged-source-result.json;
+no fresh install or authoring-speed gain is claimed.
 
 Configured builder live checks pass30/30, including inherited activation,
 retirement/storage rollback, private uploads and in-memory notification delivery.
-live-reuse-proof.json proves API/tests/migrations/contracts byte-identical to the
+live-reuse-proof-preview.json proves API/tests/migrations/contracts byte-identical to the
 passed batch. Migration113, generated drift, OpenAPI242/242, catalog1753 Core/Web
 and52 Plugin pass. Current production dependency audit reports zero advisories
 across452 dependencies. No external sends or linked-content mutations.
 
-Focused582323209f6242ab98abd13c914c3c41 passes100 rendered1024 Theme views,
-including both Themes, cleanup and canonical restoration. Full72d4bac00aa04e3d9ba107548aa7055c
-reaches318 views before root deliberately stops its owned browser: an intentional
-autosave cancellation lacks a link to the later verified save/null-autosave read,
-so its strict request gate cannot pass. Cleanup and canonical restoration pass.
-Ignored acceptance helpers are adding exact supersession/download/revocation
-receipts; this is not a full browser pass. Prior failures remain under output.
+Focused1024 acceptance passes100 Theme views with both Themes and cleanup.
+Full dd6407 fails at652 views on Uppy queue/HMR buffer errors; f7e89d fails at588
+on a timed-out post read; balanced f278ee fails at888 on listener refusal in the
+1440 matrix. Fixture cleanup passes for all three; canonical restoration passes
+after f7e89d/f278ee. Rotated logs identify plugin_worker_unresponsive fail-stop
+escalation for f278ee; its precise trigger remains unproven. Its earlier gates
+cannot establish strict acceptance: its recorder excluded Uppy/HMR errors.
+Both exemptions are removed. Exact autosave/download/revocation evidence has
+475 self-checks. Root fixes the confirmed picker teardown race with one synchronous
+local image preview URL, released on edit/removal/close; no thumbnail task survives
+Dashboard unmount. Original image resolution replaces reduced thumbnail canvas
+within existing file caps. Focused picker checks pass15/15, including3 real-Uppy
+lifecycle checks. Final strict browser gates remain open. Failed receipts remain
+in output; the next fixture retains warning/error logs without request-log flood.
 
 Production client chunk sizes are recorded for the exact passed build, separately
 from cached development-module/heap samples. Warm canonical public-posts p95
-595.1ms passes the unchanged750ms budget at100 requests/concurrency8; all four
-scenarios return200. All12 warmed query plans pass(max25.514ms). Cold posts2184.5ms
-and cold query failures remain retained. Disposable browser runs use the existing
+411.4ms passes the unchanged750ms budget at100 requests/concurrency8; all four
+scenarios return200. All12 warmed query plans pass(max25.514ms). Fresh cold posts
+1758.6ms and earlier cold/query failures remain retained. Disposable browser runs use the existing
 balanced1536MB development profile and headed Chrome with GPU disabled; canonical
-constrained configuration is restored. Earlier browser/server exits have no proven
-cause. Short process samples do not establish long-run resource maxima.
+constrained configuration is restored after acceptance. Short process samples
+do not establish long-run resource maxima.
 
-Remaining: reconcile and self-check exact request receipts; complete the strict
+Remaining: complete the strict
 390/1920/1440/1024 and two-Theme matrix with all Page/Form/Profile/Post Fields,
 templates, private uploads/Entries, keyboard/touch, dialogs/new tabs and recovery.
 Inspect final images/console/requests/resources; refresh scoped cold/warm public
