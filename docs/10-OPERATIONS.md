@@ -81,6 +81,11 @@ Queue Retry/Replay controls cannot regenerate managed connection attempts.
 Raw replay of Plugin-authority Tasks is also rejected; use their owning feature
 so requester, release, generation and original deadline remain authoritative.
 
+Notification-worker heartbeat and shutdown markers publish through bounded atomic
+rename retries. Replacement never removes the accepted destination first; failed
+publication preserves that marker until its normal expiry and cleans only its
+owned temporary file. Missing, stale, malformed or foreign markers fail closed.
+
 Notification-worker signals start the existing ten-second stop deadline immediately,
 including during pending startup or loop work; repeated signals cannot extend it.
 Startup checks cancellation between dependencies. Operator drain retains the current

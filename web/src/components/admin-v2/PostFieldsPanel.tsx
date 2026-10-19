@@ -106,17 +106,17 @@ export function PostFieldsPanel({ postId, postType, disabled = false }: { postId
   }
 
   const error = notice?.owner === owner ? notice.error : undefined;
-  if (!ownDraft && retainedDirty) return <div className="space-y-3 p-3"><p role="status">{__('Return to the previous Post to keep editing, or discard its changes to load these fields.')}</p><Button type="button" variant="outline" disabled={disabled || Boolean(pending)} onClick={reload}>{__('Discard changes and load fields')}</Button></div>;
+  if (!ownDraft && retainedDirty) return <div className="space-y-3 p-3"><p role="status">{__('Return to the previous Post to keep editing, or discard its changes to load these fields.')}</p><Button type="button" variant="outline" className="min-h-11" disabled={disabled || Boolean(pending)} onClick={reload}>{__('Discard changes and load fields')}</Button></div>;
   if (!ownDraft) return <div className="p-3">{query.error || !query.isLoading && !received ? <ErrorState title={__('Post Fields unavailable')} onRetry={reload} /> : <LoadingState message={__('Loading Post Fields…')} />}</div>;
   const unavailable = Boolean(query.error || !received);
   return <div className="space-y-3 p-3" aria-busy={Boolean(pending)}>
     {error && <p role="alert" className="text-[13px] text-[var(--destructive)]">{error}</p>}
     {(stale || unavailable) && <p role="status" className="text-[13px] text-[var(--text-secondary)]">{unavailable ? __('Post Fields are unavailable. Your changes are kept here.') : __('These values or their fields changed. Reload and try again.')}</p>}
     {notice?.owner === owner && notice.saved && !dirty && !stale && !unavailable && <p role="status" className="text-[13px] text-[var(--success)]">{__('Post Fields saved.')}</p>}
-    {(stale || unavailable || error || recovery) && <Button type="button" size="sm" variant="outline" disabled={disabled || Boolean(pending)} onClick={reload}>{pending === 'reload' ? __('Reloading…') : __('Reload fields')}</Button>}
+    {(stale || unavailable || error || recovery) && <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={disabled || Boolean(pending)} onClick={reload}>{pending === 'reload' ? __('Reloading…') : __('Reload fields')}</Button>}
     {ownDraft.base.schema.groups.length === 0 ? <p className="text-[13px] text-[var(--text-secondary)]">{__('No fields are assigned to this Post Type.')}</p> : <AdminSchemaForm
       key={owner} translate={__} schema={ownDraft.base.schema} values={ownDraft.values} disabled={blocked}
-      actions={<Button type="submit" size="sm" variant="outline" disabled={blocked || Boolean(pending) || !dirty}>{pending === 'save' ? __('Saving…') : __('Save Fields')}</Button>}
+      actions={<Button type="submit" size="sm" variant="outline" className="min-h-11" disabled={blocked || Boolean(pending) || !dirty}>{pending === 'save' ? __('Saving…') : __('Save Fields')}</Button>}
       onValuesChange={(values) => {
         if (!live() || current.current.disabled || blocked || latest.current?.owner !== owner) return;
         const next = { ...latest.current, values }; latest.current = next; setDraft(next);

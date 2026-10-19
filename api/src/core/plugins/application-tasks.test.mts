@@ -193,3 +193,49 @@ test('partial scheduler progress resets at activation change rather than skippin
   assert.equal(db.jobs().filter(({site,payload})=>site==='3'&&payload.generation==='10').length,15);
   assert.equal(db.cursors().get('text-analysis:1:3')?.generation,'10');
 });
+
+test('mid-Site retirement rolls back accepted work, visits later Sites and recovers from task zero after reboot', async () => {
+  const task = manifest.runtime!.tasks[0]!;
+  const many = parsePluginManifest({ ...manifest, runtime: { ...manifest.runtime!, tasks: [task, { ...task, key: 'text-analysis.second' }] } });
+  const { db, service, catalog, invoked } = fixture(many);
+  db.options.siteIds = ['2', '3'];
+  db.options.retireEnqueueAt = 2;
+  assert.equal(await service.scheduleDue(60_000), 2);
+  assert.deepEqual(db.jobs().map(job => job.site), ['3', '3'], 'The first Site must retain none of its accepted work.');
+  const skipped = db.cursors().get('text-analysis:1:2');
+  assert.deepEqual([skipped?.index, skipped?.version, skipped?.generation], [0, null, null]);
+  assert.equal(db.enqueueAttempts(), 4);
+  db.options.retireEnqueueAt = 0;
+  db.options.disabledSiteIds = [];
+  const rebooted = new PluginApplicationTaskService(() => catalog, {}, db.runTransaction);
+  assert.equal(await rebooted.scheduleDue(60_000), 2);
+  assert.deepEqual(db.jobs().filter(job => job.site === '2').map(job => job.payload.taskKey), [task.key, 'text-analysis.second']);
+  assert.equal(db.jobs().length, 4, 'The later Site must remain deduplicated in the same schedule bucket.');
+  assert.equal(invoked(), 0);
+});
+
+test('catalog retirement before Site commit rolls back effects and leaves no stale skip cursor', async () => {
+  const task = manifest.runtime!.tasks[0]!;
+  const many = parsePluginManifest({ ...manifest, runtime: { ...manifest.runtime!, tasks: [task, { ...task, key: 'text-analysis.second' }] } });
+  const { db, catalog, invoked } = fixture(many);
+  db.options.siteIds = ['2', '3'];
+  let current = catalog;
+  const visited: string[] = [];
+  const transaction: PluginTransactionRunner = (context, operation) => db.runTransaction(context, async client => {
+    if (context.siteId) visited.push(context.siteId);
+    const result = await operation(client);
+    if (context.siteId === '2') current = new CompiledPluginRegistry([]);
+    return result;
+  });
+  const service = new PluginApplicationTaskService(() => current, {}, transaction);
+  assert.equal(await service.scheduleDue(60_000), 0);
+  assert.equal(db.enqueueAttempts(), 2, 'Retirement must be detected after real staged effects.');
+  assert.equal(db.jobs().length, 0);
+  assert.equal(db.cursors().size, 0);
+  assert.deepEqual(visited, ['2'], 'A retired owner must stop before visiting later Sites.');
+  assert.equal(await service.scheduleDue(60_001), 0);
+  const rebooted = new PluginApplicationTaskService(() => catalog, {}, db.runTransaction);
+  assert.equal(await rebooted.scheduleDue(60_000), 4);
+  assert.equal(db.jobs().length, 4);
+  assert.equal(invoked(), 0);
+});

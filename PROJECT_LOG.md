@@ -1,63 +1,65 @@
 # Current coordination
 
-Root owns complete Page/Form/Theme builder reconciliation, this section, and
-serialized database/runtime/browser acceptance. No agent is editing source.
-Preserve unrelated work and history below Verified ORM. The user requested removal
-of `HANDOVER.md`; use this log and do not recreate that file.
+Root owns the Page/Form/Theme implementation milestone, serialized acceptance,
+this log and docs34. Current source ownership covers the staged scheduler/fixtures,
+worker marker, OpenAPI reader, Form deletion, shared authoring targets, Theme cards,
+Community header/Brand and Page toolbar. Preserve unrelated work and the history
+below Verified ORM. HANDOVER.md stays removed at the user's request.
 
-Outcome: durable Forms, Profile/Post Fields, Page and Theme authoring with safe
-recovery through existing Core, Site settings, compiled Theme and Plugin contracts.
-Docs17,29,34 own the full acceptance matrices. No replacement builder/template
-runtime or new data authority is needed. The full goal remains open.
+Outcome: durable Forms, Profile/Post Fields, Page and Theme authoring through the
+existing Core, Site settings, compiled Theme and Plugin contracts. Docs17,29,34
+own scope; final combined acceptance remains open until its gates and push pass.
 
-## Current acceptance (2026-10-18)
+## Current acceptance (2026-10-19)
 
-Published source fixes inherited pattern ownership, Customiser receipt fencing,
-condition drafts, Profile/Post Fields recovery, drag geometry and authoring entry
-boundaries. The new inherited-pattern PostgreSQL regression covers pre-write
-rejection, explicit empty/independent/local/same-tree replacements, safe replay,
-history/source preservation and Site isolation. Its focused group passes 29/29.
+Implemented: safe Windows worker-marker replacement without an unlink gap;
+bigint OpenAPI file identity checks; bounded, cancellable reusable-template
+deletion; shared44px authoring controls and readable Theme card names; atomic
+inactive/retired Plugin scheduling without starving later Sites; Page toolbar
+wrapping that prevents Undo intercepting Save; parent-bounded token-derived
+Community Brand width and wrapping. No speculative save retries/history fallback.
 
-Export dca9037cdb2bc5755d046ea584ae000a83c99431 passes all 14 stages: focused,
-types/lint, root 121/121, workspace 2678 passes/53 environment skips, and build.
-API contributes 1406 passes/51 skips; Web 652/652. Applicable configured live checks
-pass 9/9 without skips, including inherited patterns, uploads and notification
-queue/delivery (in-memory driver; no external sends). Migration smoke and generated
-validation drift pass; OpenAPI 242/242 and catalog coverage 1753 Core/Web plus 52
-Plugin messages pass. Production audit reports zero known vulnerabilities.
+Exact export27b6c9fe4ae046d09e81c2042373db9c3135b818 passes all14 source stages:
+root121/121,workspace2688 passes/54 environment skips,Web657/657,types/lint/build,
+1661 verified blobs and44 internal links. The isolated export reused pinned warm
+dependencies; command waits are retained in staged-source-result.json. No fresh
+install or authoring-speed gain is claimed.
 
-The export verifies 1659 source blobs and 44 internal workspace links. Pinned warm
-dependencies were reused; pnpm reconciled extraneous packages in 34.6s. No fresh
-installation or end-to-end authoring-speed gain is claimed. GC passes with its
-unchanged 12s child/15s test budgets. Prior startup failures remain retained.
-Only coordination-log edits may reuse that source receipt; production/test bytes
-must remain identical and frozen for rendered acceptance.
+Configured builder live checks pass30/30, including inherited activation,
+retirement/storage rollback, private uploads and in-memory notification delivery.
+live-reuse-proof.json proves API/tests/migrations/contracts byte-identical to the
+passed batch. Migration113, generated drift, OpenAPI242/242, catalog1753 Core/Web
+and52 Plugin pass. Current production dependency audit reports zero advisories
+across452 dependencies. No external sends or linked-content mutations.
 
-Browser run 602d44cc7c64418ba8263acfdcaf9ce6 stopped after 34 views at 390px. Form
-native touch/keyboard, resize, cancel, save/reload and reusable template save passed;
-Create form was clicked before the SSR list's client handlers attached. The helper
-now waits for navigation hydration within its existing bound; full rerun is pending.
-Owned DB/artifact/lock/auth cleanup and canonical dev restoration/probes passed.
-Two reviewed 390px Page screenshots have compact bounded controls and no overflow.
-No complete rendered pass is claimed.
+Focused582323209f6242ab98abd13c914c3c41 passes100 rendered1024 Theme views,
+including both Themes, cleanup and canonical restoration. Full72d4bac00aa04e3d9ba107548aa7055c
+reaches318 views before root deliberately stops its owned browser: an intentional
+autosave cancellation lacks a link to the later verified save/null-autosave read,
+so its strict request gate cannot pass. Cleanup and canonical restoration pass.
+Ignored acceptance helpers are adding exact supersession/download/revocation
+receipts; this is not a full browser pass. Prior failures remain under output.
 
-Latency remains open: public-posts p95 was 2184.5ms against the unchanged 750ms
-budget (100 requests, concurrency 8); health/ready/info pass. Diagnose before changing
-code or retrying. All12 query plans pass a warmed rerun (maximum 25.514ms); retain
-the cold Profile failure and 41.236/0.848ms diagnostic. The old retained fixture is
-now absent from its configured DB, exact asset namespace and auth path; current
-verification deleted nothing. Evidence stays under ignored output artifacts.
+Production client chunk sizes are recorded for the exact passed build, separately
+from cached development-module/heap samples. Warm canonical public-posts p95
+595.1ms passes the unchanged750ms budget at100 requests/concurrency8; all four
+scenarios return200. All12 warmed query plans pass(max25.514ms). Cold posts2184.5ms
+and cold query failures remain retained. Disposable browser runs use the existing
+balanced1536MB development profile and headed Chrome with GPU disabled; canonical
+constrained configuration is restored. Earlier browser/server exits have no proven
+cause. Short process samples do not establish long-run resource maxima.
 
-Preferred linked domain families are myn/new hosts on atebd.com, alumnicommons.com
-and tecnaa.org. Stored active mappings confirm ATEBD/TECNAA; central configuration
-still uses https://new.platform.com. Verify owning addresses before use.
+Remaining: reconcile and self-check exact request receipts; complete the strict
+390/1920/1440/1024 and two-Theme matrix with all Page/Form/Profile/Post Fields,
+templates, private uploads/Entries, keyboard/touch, dialogs/new tabs and recovery.
+Inspect final images/console/requests/resources; refresh scoped cold/warm public
+navigation and owned RSS, verify auth/fixture cleanup and ready/info/login, update
+acceptance evidence and push the completed result. The source implementation can
+be published as a milestone with these open gates explicitly retained.
 
-Remaining: finish all four viewports/two Themes across Page/Form/Profile/Post
-Fields/Theme flows, templates/Entries/uploads, preview/public effects, dialogs/new
-tabs, native keyboard/touch and recovery. Inspect final images/console/requests;
-close latency and process/navigation resources without weaker budgets. Verify
-owned/auth cleanup and canonical ready/info/login, update docs and push the final
-verified milestone. Earlier publication and partial browser passes do not close it.
+Preferred linked domains: myn/new.atebd.com,alumnicommons.com,tecnaa.org. Verify
+owning mappings before use; disposable local fixtures protect linked content.
+
 
 ## Verified ORM integration (2026-10-12)
 

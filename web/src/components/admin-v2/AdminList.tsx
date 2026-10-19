@@ -621,7 +621,7 @@ export function AdminListFilters({
   const __ = useAdminTranslations();
   return (
     <nav
-      className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
+      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] [&>button]:min-h-11 [&>button]:min-w-11"
       aria-label={__(label)}
     >
       {children}

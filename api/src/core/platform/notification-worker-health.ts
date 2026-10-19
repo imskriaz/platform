@@ -46,8 +46,8 @@ export function writeNotificationWorkerHeartbeat(
     heartbeatAt: now,
   };
   const temporaryPath = `${readyPath}.${pid}.tmp`;
-  writeFileSync(temporaryPath, `${JSON.stringify(marker)}\n`, { encoding: 'utf8', mode: 0o600 });
   try {
+    writeFileSync(temporaryPath, `${JSON.stringify(marker)}\n`, { encoding: 'utf8', mode: 0o600 });
     replaceFile(temporaryPath, readyPath);
   } finally {
     try {
@@ -116,8 +116,8 @@ export function requestNotificationWorkerShutdown(
     throw new NotificationWorkerUnavailableError('No healthy background worker can accept a shutdown request.');
   }
   const temporaryPath = `${shutdownPath}.${process.pid}.tmp`;
-  writeFileSync(temporaryPath, `${identity}\n`, { encoding: 'utf8', mode: 0o600 });
   try {
+    writeFileSync(temporaryPath, `${identity}\n`, { encoding: 'utf8', mode: 0o600 });
     replaceFile(temporaryPath, shutdownPath);
   } finally {
     try {
@@ -139,15 +139,9 @@ function replaceFile(temporaryPath: string, targetPath: string): void {
         && error instanceof Error
         && 'code' in error
         && ['EACCES', 'EBUSY', 'EPERM'].includes(String(error.code));
-      if (!retryable) throw error;
-      try {
-        if (existsSync(targetPath)) unlinkSync(targetPath);
-        renameSync(temporaryPath, targetPath);
-        return;
-      } catch (replacementError) {
-        if (attempt === 2) throw replacementError;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
-      }
+      if (!retryable || attempt === 2) throw error;
+      // Keep the previous marker readable until the replacement succeeds.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
     }
   }
 }

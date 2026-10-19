@@ -112,7 +112,7 @@ test('schema source reads bound allocation, reject torn/replaced files and close
       let changed = false;
       const filesystem = { lstat, open: async (...args) => {
         const handle = await open(...args);
-        return { stat: () => handle.stat(), read: async (...readArgs) => {
+        return { stat: (...statArgs) => handle.stat(...statArgs), read: async (...readArgs) => {
           const result = await handle.read(...readArgs);
           if (!changed) {
             changed = true;
@@ -126,6 +126,28 @@ test('schema source reads bound allocation, reject torn/replaced files and close
       assert.equal(closed, true);
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('schema change checks retain file IDs and timestamps beyond Number precision', async () => {
+  for (const property of ['ino', 'mtimeNs', 'ctimeNs']) {
+    const value = property === 'ino' ? 2n ** 53n : 2n ** 60n;
+    assert.equal(Number(value), Number(value + 1n));
+    const before = { dev: 1n, ino: 1n, size: 1n, mtimeNs: 1n, ctimeNs: 1n,
+      [property]: value, isFile: () => true, isSymbolicLink: () => false };
+    let changed = false, closed = false;
+    const stat = async options => {
+      assert.equal(options.bigint, true);
+      return changed ? { ...before, [property]: value + 1n } : before;
+    };
+    await assert.rejects(() => readValidationSource('source.yaml', MAX_SCHEMA_SOURCE_BYTES, {
+      lstat: (_filename, options) => stat(options),
+      open: async () => ({ stat, read: async (buffer, offset) => {
+        if (changed) return { bytesRead: 0 };
+        buffer[offset] = 120; changed = true; return { bytesRead: 1 };
+      }, close: async () => { closed = true; } }),
+    }), /changed/u);
+    assert.equal(closed, true);
+  }
 });
 
 test('closed composed detail schemas retain canonical base field references and reject accidental extension leaks', () => {

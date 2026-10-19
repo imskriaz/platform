@@ -68,10 +68,10 @@ export function ContentPublishPanel({
           {__('Archived')}
         </PublishFact>
         <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] p-3">
-          <button type="button" className="text-sm text-[var(--danger)] underline disabled:opacity-50" disabled={pending} onClick={onDelete}>
+          <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 whitespace-normal px-0 text-[var(--danger)] underline" disabled={pending} onClick={onDelete}>
             {__('Delete permanently')}
-          </button>
-          {showActions && <Button type="button" size="sm" className="rounded-none" disabled={pending} onClick={() => onSave('draft')}>
+          </Button>
+          {showActions && <Button type="button" size="sm" className="min-h-11 min-w-11 rounded-none" disabled={pending} onClick={() => onSave('draft')}>
             {__('Restore')}
           </Button>}
         </div>
@@ -83,16 +83,16 @@ export function ContentPublishPanel({
     <div>
       {showActions && <div className="flex min-h-14 items-center justify-end gap-2 border-b border-[var(--border)] px-3 py-2">
         {!published && (
-          <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={pending} onClick={() => onSave('draft')}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11 rounded-none" disabled={pending} onClick={() => onSave('draft')}>
             {__('Save Draft')}
           </Button>
         )}
         {previewURL ? (
-          <Button asChild size="sm" variant="outline" className="rounded-none">
+          <Button asChild size="sm" variant="outline" className="min-h-11 min-w-11 rounded-none">
             <a href={previewURL} target="_blank" rel="noopener noreferrer">{__(published ? 'Preview Changes' : 'Preview')}</a>
           </Button>
         ) : (
-          <Button type="button" size="sm" variant="outline" className="rounded-none" disabled title={__('Preview is available after publishing')}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11 rounded-none" disabled title={__('Preview is available after publishing')}>
             {__('Preview')}
           </Button>
         )}
@@ -101,11 +101,11 @@ export function ContentPublishPanel({
       <div className="space-y-2.5 px-3 py-3 text-[13px]">
         <PublishFact icon={<KeyRound aria-hidden="true" />} label={__('Status')}>
           {editingStatus ? (
-            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 flex-1">
               <label className="sr-only" htmlFor="content-publish-status">{__('Status')}</label>
               <select
                 id="content-publish-status"
-                className="h-8 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]"
+                className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]"
                 value={status}
                 disabled={pending}
                 onChange={(event) => onStatusChange(event.target.value as ContentStatus)}
@@ -113,38 +113,38 @@ export function ContentPublishPanel({
                 <option value="draft">{__('Draft')}</option>
                 <option value="published">{__('Published')}</option>
               </select>
-              <button type="button" className="text-[var(--link)] underline" onClick={() => setEditingStatus(false)}>{__('OK')}</button>
+              <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline" onClick={() => setEditingStatus(false)}>{__('OK')}</Button>
             </span>
           ) : (
             <>
-              <span className="font-semibold">{__(statusLabel(status))}</span>{' '}
-              <button type="button" className="text-[var(--link)] underline" aria-expanded={editingStatus} onClick={() => setEditingStatus(true)}>{__('Edit')}</button>
+              <span className="min-w-0 flex-1 break-words font-semibold">{__(statusLabel(status))}</span>{' '}
+              <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline" aria-expanded={editingStatus} onClick={() => setEditingStatus(true)}>{__('Edit')}</Button>
             </>
           )}
         </PublishFact>
         <PublishFact icon={<Eye aria-hidden="true" />} label={__('Visibility')}>
           {editingVisibility ? (
-            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 flex-1">
               <label className="sr-only" htmlFor="content-visibility">{__('Visibility')}</label>
-              <select id="content-visibility" className="h-8 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={visibility} disabled={pending} onChange={(event) => onVisibilityChange(event.target.value as 'public' | 'private')}>
+              <select id="content-visibility" className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={visibility} disabled={pending} onChange={(event) => onVisibilityChange(event.target.value as 'public' | 'private')}>
                 <option value="public">{__('Public')}</option>
                 <option value="private">{__('Private')}</option>
               </select>
-              <button type="button" className="text-[var(--link)] underline" onClick={() => setEditingVisibility(false)}>{__('OK')}</button>
+              <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline" onClick={() => setEditingVisibility(false)}>{__('OK')}</Button>
             </span>
           ) : (
-            <><span className="font-semibold">{__(visibility === 'private' ? 'Private' : 'Public')}</span>{' '}<button type="button" className="text-[var(--link)] underline" onClick={() => setEditingVisibility(true)}>{__('Edit')}</button></>
+            <><span className="min-w-0 flex-1 break-words font-semibold">{__(visibility === 'private' ? 'Private' : 'Public')}</span>{' '}<Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline" onClick={() => setEditingVisibility(true)}>{__('Edit')}</Button></>
           )}
         </PublishFact>
         <PublishFact icon={<CalendarDays aria-hidden="true" />} label={__(publishedAt ? (isFuture(publishedAt, now) ? 'Schedule for' : 'Published on') : 'Publish')}>
           {editingDate ? (
-            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 flex-1">
               <label className="sr-only" htmlFor="content-published-at">{__('Publication date')}</label>
-              <input id="content-published-at" type="datetime-local" className="h-8 min-w-0 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-1 text-[12px]" value={toLocalDateTime(publishedAt)} onChange={(event) => onPublishedAtChange(event.target.value ? new Date(event.target.value).toISOString() : null)} />
-              <button type="button" className="text-[var(--link)] underline" onClick={() => setEditingDate(false)}>{__('OK')}</button>
+              <input id="content-published-at" type="datetime-local" className="min-h-11 min-w-0 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-1 text-[12px]" value={toLocalDateTime(publishedAt)} onChange={(event) => onPublishedAtChange(event.target.value ? new Date(event.target.value).toISOString() : null)} />
+              <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline" onClick={() => setEditingDate(false)}>{__('OK')}</Button>
             </span>
           ) : (
-            <><span className="font-semibold">{publishedAt ? formatPublishDate(publishedAt) : __('Immediately')}</span>{' '}<button type="button" className="text-[var(--link)] underline" onClick={() => setEditingDate(true)}>{__('Edit')}</button></>
+            <><span className="min-w-0 flex-1 break-words font-semibold">{publishedAt ? formatPublishDate(publishedAt) : __('Immediately')}</span>{' '}<Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline" onClick={() => setEditingDate(true)}>{__('Edit')}</Button></>
           )}
         </PublishFact>
       </div>
@@ -153,11 +153,11 @@ export function ContentPublishPanel({
 
       <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] p-3">
         {savedStatus ? (
-          <button type="button" className="text-sm text-[var(--danger)] underline disabled:opacity-50" disabled={pending} onClick={onTrash}>
+          <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 whitespace-normal px-0 text-[var(--danger)] underline" disabled={pending} onClick={onTrash}>
             {__('Move to Trash')}
-          </button>
+          </Button>
         ) : <span />}
-        {showActions && <Button type="button" size="sm" className="rounded-none" disabled={pending} onClick={() => onSave(primaryStatus)}>
+        {showActions && <Button type="button" size="sm" className="min-h-11 min-w-11 rounded-none" disabled={pending} onClick={() => onSave(primaryStatus)}>
           {__(primaryLabel)}
         </Button>}
       </div>
@@ -170,7 +170,7 @@ function PublishFact({ icon, label, children }: { icon: React.ReactNode; label: 
     <div className="grid min-h-8 grid-cols-[16px_auto_minmax(0,1fr)] items-center gap-x-1.5">
       <span className="[&>svg]:size-4 [&>svg]:stroke-[1.8]">{icon}</span>
       <span>{label}:</span>
-      <span className="min-w-0">{children}</span>
+      <span className="flex min-w-0 items-center gap-1.5">{children}</span>
     </div>
   );
 }

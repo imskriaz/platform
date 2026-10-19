@@ -74,7 +74,7 @@ export function BlockConditionControls({
     edit([...conditions, { match: 'all', visible: false, rules: [newRule(field)] }]);
   };
 
-  if (malformed) return <div role="alert" className="grid gap-2"><p>{__('Display conditions are invalid. Remove them or correct the document code.')}</p><Button type="button" variant="outline" disabled={disabled} onClick={() => edit([])}>{__('Remove invalid conditions')}</Button></div>;
+  if (malformed) return <div role="alert" className="grid gap-2"><p>{__('Display conditions are invalid. Remove them or correct the document code.')}</p><Button type="button" variant="outline" className="min-h-11" disabled={disabled} onClick={() => edit([])}>{__('Remove invalid conditions')}</Button></div>;
 
   return (
     <fieldset disabled={disabled} className="mt-4 space-y-3 border-t border-[var(--border)] pt-3">
@@ -99,7 +99,7 @@ export function BlockConditionControls({
       {fieldsQuery.isLoading && <p className="text-xs text-[var(--text-secondary)]">{__('Loading post fields…')}</p>}
       {fieldsQuery.error && <p className="text-xs text-[var(--danger)]">{__('Post fields are unavailable. Existing conditions are preserved.')}</p>}
       {!fieldsQuery.isLoading && fields.length === 0 && <p className="text-xs text-[var(--text-secondary)]">{__('Publish a post field before adding a condition.')}</p>}
-      <Button type="button" size="sm" variant="outline" disabled={disabled || !fields.length || conditions.length >= 20} onClick={addGroup}>
+      <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={disabled || !fields.length || conditions.length >= 20} onClick={addGroup}>
         {__('Add condition group')}
       </Button>
     </fieldset>
@@ -126,23 +126,23 @@ function ConditionGroup({ condition, ruleKeys, fields, disabled, translate: __, 
       <div className="flex flex-wrap items-end justify-between gap-2">
         <label className="grid gap-1 text-xs font-semibold">
           {__('Match')}
-          <NativeSelect disabled={disabled} value={condition.match} onChange={(event) => onChange({ ...condition, match: event.target.value as 'all' | 'any' })}>
+          <NativeSelect className="min-h-11" disabled={disabled} value={condition.match} onChange={(event) => onChange({ ...condition, match: event.target.value as 'all' | 'any' })}>
             <option value="all">{__('All rules')}</option>
             <option value="any">{__('Any rule')}</option>
           </NativeSelect>
         </label>
-        <label className="flex items-center gap-2 text-xs font-semibold">
+        <label className="flex min-h-11 items-center gap-2 text-xs font-semibold">
           <input type="checkbox" disabled={disabled} checked={!condition.visible} onChange={(event) => onChange({ ...condition, visible: !event.target.checked })} />
           {__('Hide when matched')}
         </label>
-        <Button type="button" size="sm" variant="ghost" className="text-[var(--danger)]" disabled={disabled} onClick={onRemove}>{__('Remove group')}</Button>
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 text-[var(--danger)]" disabled={disabled} onClick={onRemove}>{__('Remove group')}</Button>
       </div>
       <div className="space-y-2">
         {condition.rules.map((rule, index) => (
           <ConditionRuleEditor key={ruleKeys[index]} rule={rule} fields={fields} disabled={disabled} translate={__} onValidityChange={valid => onValidityChange(ruleKeys[index]!, valid)} onChange={(next) => onChange({ ...condition, rules: condition.rules.map((item, itemIndex) => itemIndex === index ? next : item) })} onRemove={() => onChange({ ...condition, rules: condition.rules.filter((_, itemIndex) => itemIndex !== index) })} />
         ))}
       </div>
-      <Button type="button" size="sm" variant="outline" disabled={disabled || !fields.length || condition.rules.length >= 20} onClick={addRule}>{__('Add rule')}</Button>
+      <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={disabled || !fields.length || condition.rules.length >= 20} onClick={addRule}>{__('Add rule')}</Button>
     </div>
   );
 }
@@ -173,10 +173,10 @@ function ConditionRuleEditor({ rule, fields, disabled, translate: __, onChange, 
   return (
     <div className="grid min-w-0 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
       <label className="grid min-w-0 gap-1 text-xs font-semibold">{__('Field')}
-        <NativeSelect disabled={disabled || !fields.length} value={rule.field_key} onChange={(event) => changeField(event.target.value)}>{!field && <option value={rule.field_key}>{rule.field_key}</option>}{fields.map((item) => <option key={item.key} value={item.key}>{item.general.label || item.key}</option>)}</NativeSelect>
+        <NativeSelect className="min-h-11" disabled={disabled || !fields.length} value={rule.field_key} onChange={(event) => changeField(event.target.value)}>{!field && <option value={rule.field_key}>{rule.field_key}</option>}{fields.map((item) => <option key={item.key} value={item.key}>{item.general.label || item.key}</option>)}</NativeSelect>
       </label>
       <label className="grid min-w-0 gap-1 text-xs font-semibold">{__('Comparison')}
-        <NativeSelect disabled={disabled} value={operators.includes(operator) ? operator : 'equals'} onChange={(event) => {
+        <NativeSelect className="min-h-11" disabled={disabled} value={operators.includes(operator) ? operator : 'equals'} onChange={(event) => {
           const nextOperator = event.target.value as BlockConditionRule['operator'];
           if (!operators.includes(nextOperator)) return;
           const { value, ...base } = rule;
@@ -187,7 +187,7 @@ function ConditionRuleEditor({ rule, fields, disabled, translate: __, onChange, 
         }}>{operators.map((item) => <option key={item} value={item}>{labels[item]}</option>)}</NativeSelect>
       </label>
       {expectsValue ? <label className="grid min-w-0 gap-1 text-xs font-semibold">{__('Value')}<ConditionValueInput key={`${rule.field_key}:${operator}`} field={field} value={rule.value as FieldValue | undefined} operator={operator} disabled={disabled} onValidityChange={onValidityChange} onChange={(value) => onChange({ ...rule, value })} /></label> : <span className="hidden md:block" />}
-      <Button type="button" size="sm" variant="ghost" className="h-9 text-[var(--danger)]" disabled={disabled} onClick={onRemove}>{__('Remove')}</Button>
+      <Button type="button" size="sm" variant="ghost" className="min-h-11 text-[var(--danger)]" disabled={disabled} onClick={onRemove}>{__('Remove')}</Button>
     </div>
   );
 }
@@ -197,9 +197,9 @@ function ConditionValueInput({ field, value, operator, disabled, onChange, onVal
   if (field?.value_kind === 'integer' || field?.value_kind === 'decimal') return <ConditionDraftInput kind={field.value_kind} value={value} multiple={operator === 'in' || operator === 'not_in'} disabled={disabled} onChange={onChange} onValidityChange={onValidityChange} />;
   if (operator === 'in' || operator === 'not_in') return <ConditionDraftInput kind={field?.value_kind === 'boolean' ? 'boolean' : 'text'} value={value} multiple disabled={disabled} onChange={onChange} onValidityChange={onValidityChange} />;
   const entries = field?.options?.entries ?? [];
-  if (entries.length) return <NativeSelect disabled={disabled} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)}><option value="">—</option>{entries.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}</NativeSelect>;
-  if (field?.value_kind === 'boolean') return <NativeSelect disabled={disabled} value={String(value ?? false)} onChange={(event) => onChange(event.target.value === 'true')}><option value="true">{__('True')}</option><option value="false">{__('False')}</option></NativeSelect>;
-  return <Input maxLength={4000} className="h-9 min-w-0 bg-[var(--surface)] font-normal" disabled={disabled} value={Array.isArray(value) ? value.join(', ') : String(value ?? '')} onChange={(event) => onChange(event.target.value)} />;
+  if (entries.length) return <NativeSelect className="min-h-11" disabled={disabled} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)}><option value="">—</option>{entries.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}</NativeSelect>;
+  if (field?.value_kind === 'boolean') return <NativeSelect className="min-h-11" disabled={disabled} value={String(value ?? false)} onChange={(event) => onChange(event.target.value === 'true')}><option value="true">{__('True')}</option><option value="false">{__('False')}</option></NativeSelect>;
+  return <Input maxLength={4000} className="min-h-11 min-w-0 bg-[var(--surface)] font-normal" disabled={disabled} value={Array.isArray(value) ? value.join(', ') : String(value ?? '')} onChange={(event) => onChange(event.target.value)} />;
 }
 
 function newRule(field?: FieldDefinition): BlockConditionRule {
@@ -251,7 +251,7 @@ function ConditionDraftInput({ kind, value, multiple, disabled, onChange, onVali
   const report = useRef(onValidityChange); report.current = onValidityChange;
   useEffect(() => { report.current(active.valid); }, [active.valid]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; report.current(true); }; }, []);
-  return <><Input aria-label={__('Value')} maxLength={maximumLength} className="h-9 min-w-0 bg-[var(--surface)] font-normal" type="text" inputMode={multiple ? 'text' : 'decimal'} disabled={disabled} aria-invalid={!active.valid || undefined} value={active.text} onChange={event => {
+  return <><Input aria-label={__('Value')} maxLength={maximumLength} className="min-h-11 min-w-0 bg-[var(--surface)] font-normal" type="text" inputMode={multiple ? 'text' : 'decimal'} disabled={disabled} aria-invalid={!active.valid || undefined} value={active.text} onChange={event => {
     if (!alive.current || current.current.disabled || current.current.kind !== kind || current.current.multiple !== multiple || current.current.value !== value) return;
     const text = event.target.value;
     let accepted: FieldValue;

@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { validatePluginValues, type LanguageManifest } from '@platform/extensions';
 import type { AdminRequestContext } from '../admin-control/types.ts';
 import type { BackgroundTask, TaskHandlerDefinition } from '../tasks/types.ts';
@@ -125,10 +126,20 @@ export class PluginApplicationTaskService {
     for (let ownerIndex = 0; ownerIndex < Math.min(registrations.length, this.configuration.ownersPerPulse); ownerIndex += 1) {
       signal?.throwIfAborted();
       const registration = registrations[this.#ownerCursor % registrations.length]!;
-      const assertScheduledCurrent=()=>{
+      const scheduledCurrent = () => {
+        const current = this.catalog().runtimeRegistrations().find(({ manifest }) => manifest.key === registration.manifest.key);
+        return Boolean(current && current.process === registration.process && isDeepStrictEqual(current.manifest, registration.manifest));
+      };
+      const assertScheduledCurrent = () => {
         signal?.throwIfAborted();
-        const current=this.catalog().runtimeRegistrations().find(({manifest})=>manifest.key===registration.manifest.key);
-        if(!current || current.process!==registration.process || !isDeepStrictEqual(current.manifest,registration.manifest)) throw new PluginTaskRetiredError();
+        if (!scheduledCurrent()) throw new PluginTaskRetiredError();
+      };
+      const brokerFor = (client: PoolClient) => {
+        const localRunner: PluginTransactionRunner = async (_context, operation) => {
+          await client.query("SELECT set_config('app.task_producer','true',true),set_config('app.is_site_admin','true',true)");
+          const value = await operation(client); signal?.throwIfAborted(); return value;
+        };
+        return new PluginApplicationBroker(new PostgreSQLPluginActivationRepository(catalog.manifests(), localRunner), localRunner, this.environment);
       };
       const sites = await this.runTransaction({ platformAdmin: true, taskWorker: true, signal }, async (client) => (await client.query<{ id: string; network_id: string }>(`
         SELECT site.id::TEXT, site.network_id::TEXT FROM sites site JOIN networks network ON network.id = site.network_id
@@ -142,11 +153,7 @@ export class PluginApplicationTaskService {
         const definitions = registration.manifest.runtime!.tasks;
         const outcome = await this.runTransaction({ taskWorker: true, networkId: site.network_id, siteId: site.id, signal, assertActive:assertScheduledCurrent }, async (client) => {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`plugin-schedule:${registration.manifest.key}:${site.network_id}:${site.id}`]);
-        const localRunner: PluginTransactionRunner = async (_context, operation) => {
-          await client.query("SELECT set_config('app.task_producer','true',true),set_config('app.is_site_admin','true',true)");
-          const value = await operation(client); signal?.throwIfAborted(); return value;
-        };
-        const broker = new PluginApplicationBroker(new PostgreSQLPluginActivationRepository(catalog.manifests(), localRunner), localRunner, this.environment);
+        const broker = brokerFor(client);
         const generation=await broker.fence(client,registration.manifest,taskContext(site.network_id,site.id,false,undefined,true));
         const cursorRows = (await client.query<{ task_index: number;plugin_version:string|null;plugin_generation:string|null }>('SELECT task_index,plugin_version,plugin_generation::TEXT FROM plugin_task_schedule_cursors WHERE owner_key=$1 AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE', [registration.manifest.key, site.network_id, site.id])).rows;
         const saved=cursorRows[0];
@@ -164,18 +171,41 @@ export class PluginApplicationTaskService {
             return { accepted, nextIndex: definitionIndex };
           }
           attempted += 1;
-          try {
-            const result = await broker.call(registration.manifest, taskContext(site.network_id, site.id, false, undefined, true), 'plugin.tasks.enqueue', {
-              key: definition.key, payload: definition.schedule.payload, deduplicationKey: `schedule:${definition.key}:${Math.floor(now / definition.schedule.intervalMs)}`,
-            }, signal) as { accepted: boolean };
-            if (result.accepted) accepted += 1;
-          } catch (error) { if (!(error instanceof PluginTaskRetiredError)) throw error; }
+          const result = await broker.call(registration.manifest, taskContext(site.network_id, site.id, false, undefined, true), 'plugin.tasks.enqueue', {
+            key: definition.key, payload: definition.schedule.payload, deduplicationKey: `schedule:${definition.key}:${Math.floor(now / definition.schedule.intervalMs)}`,
+          }, signal) as { accepted: boolean };
+          if (result.accepted) accepted += 1;
           await persist(definitionIndex + 1);
         }
         await persist(0);
         signal?.throwIfAborted();
         return { accepted, nextIndex: 0 };
+        }).catch(async (error: unknown) => {
+          signal?.throwIfAborted();
+          if (!(error instanceof PluginTaskRetiredError)) throw error;
+          if (!scheduledCurrent()) return { accepted: 0, nextIndex: 0, retiredOwner: true };
+          // Retirement rolls back all Site effects; a zero visit keeps inactive Sites from starving later pages.
+          await this.runTransaction({ taskWorker: true, networkId: site.network_id, siteId: site.id, signal }, async (client) => {
+            await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`plugin-schedule:${registration.manifest.key}:${site.network_id}:${site.id}`]);
+            if (!scheduledCurrent()) return;
+            try {
+              await brokerFor(client).fence(client, registration.manifest, taskContext(site.network_id, site.id, false, undefined, true));
+              return;
+            } catch (retirement) {
+              signal?.throwIfAborted();
+              if (!(retirement instanceof PluginTaskRetiredError)) throw retirement;
+              if (!scheduledCurrent()) return;
+            }
+            await client.query(`WITH current_site AS (
+              SELECT network_id,id FROM sites WHERE network_id=$2::BIGINT AND id=$3::BIGINT FOR KEY SHARE
+            ) INSERT INTO plugin_task_schedule_cursors(owner_key,network_id,site_id,task_index,plugin_version,plugin_generation)
+              SELECT $1,network_id,id,0,NULL,NULL FROM current_site
+              ON CONFLICT(owner_key,network_id,site_id) DO UPDATE SET task_index=0,plugin_version=NULL,plugin_generation=NULL,updated_at=NOW()` ,
+            [registration.manifest.key, site.network_id, site.id]);
+          });
+          return { accepted: 0, nextIndex: 0, ...(!scheduledCurrent() ? { retiredOwner: true } : {}) };
         });
+        if ('retiredOwner' in outcome) break;
         enqueued += outcome.accepted;
         if (outcome.nextIndex > 0) {
           return enqueued;

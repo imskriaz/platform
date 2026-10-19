@@ -195,7 +195,7 @@ function MemberHeader({
   return (
     <header className="site-navigation sticky top-0 z-40 border-b border-[var(--site-border)] bg-[var(--site-surface)] text-[var(--site-text)] shadow-sm">
       <div className="bg-[var(--site-surface)]">
-        <div className="mx-auto flex min-h-[var(--site-header-height)] w-full max-w-[var(--site-wide-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
+        <div className="mx-auto flex flex-wrap min-h-[var(--site-header-height)] w-full max-w-[var(--site-wide-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
           <Brand Link={Link} site={site} tone="member" compact />
           <SiteSwitcher site={site} sites={sites} />
           <div className="hidden min-w-[var(--site-navigation-width)] max-w-[var(--site-search-width)] flex-1 md:flex">
@@ -338,7 +338,7 @@ function Brand({
   return (
     <Link
       href="/"
-      className={`flex min-w-0 items-center gap-2.5 ${compact ? "max-w-[calc(var(--site-navigation-width)*0.8)] flex-[1_1_auto]" : "max-w-[var(--site-navigation-width)]"}`}
+      className={`flex min-w-0 items-center gap-2.5 ${compact ? "max-w-[min(100%,calc(var(--site-navigation-width)*0.8))] flex-[1_0_calc(var(--site-navigation-width)*0.8)]" : "max-w-[var(--site-navigation-width)]"}`}
     >
       <span data-site-brand="logo"
         className={`grid shrink-0 place-items-center overflow-hidden rounded-[var(--site-control-radius)] font-black ${compact ? "size-9 text-[11px]" : "size-10 text-xs"} bg-[var(--site-primary)] text-[var(--site-on-primary)]`}
@@ -349,7 +349,7 @@ function Brand({
           initials(site.siteName)
         )}
       </span>
-      <span data-site-brand="details" className={`min-w-0 ${compact ? "block" : "block"}`}>
+      <span data-site-brand="details" className="block min-w-0 flex-1">
         <strong className="block truncate text-sm leading-4">
           {site.siteName}
         </strong>

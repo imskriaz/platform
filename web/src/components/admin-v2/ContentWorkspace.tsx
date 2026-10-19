@@ -1208,17 +1208,17 @@ function PublishLanguage({
       <div className="grid min-h-11 grid-cols-[16px_auto_minmax(0,1fr)] items-center gap-x-1.5 px-3">
         <Languages className="size-4 stroke-[1.8]" aria-hidden="true" />
         <span>{__('Language')}:</span>
-        <span className="min-w-0">
-          <span className="font-semibold">{__(languageName)}</span>{' '}
-          <button
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 flex-1 break-words font-semibold">{__(languageName)}</span>{' '}
+          <Button
             type="button"
-            className="text-[var(--link)] underline"
+            size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline"
             aria-expanded={editing}
             aria-controls="publish-language-settings"
             onClick={() => setEditing((current) => !current)}
           >
             {__(editing ? 'OK' : 'Edit')}
-          </button>
+          </Button>
         </span>
       </div>
 
@@ -1228,7 +1228,7 @@ function PublishLanguage({
             {__('Language')}
             <select
               id="post-language"
-              className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
+              className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
               value={draft.locale}
             onChange={(event) => onChange('locale', event.target.value)}
             >
@@ -1241,7 +1241,7 @@ function PublishLanguage({
             {__('Link to another language')}
             <select
               id="post-translation"
-              className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
+              className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
               value={draft.translation_post_id ?? ''}
               onChange={(event) => onChange('translation_post_id', event.target.value || null)}
             >
@@ -1274,7 +1274,7 @@ function DistributionSitesPanel({
       <legend className="sr-only">{__('Share to Sites in')} {options.network_name}</legend>
       <div className="max-h-40 space-y-1 overflow-y-auto border border-[var(--border)] bg-[var(--surface)] p-2">
         {options.distribution_sites.map((site) => (
-          <label key={site.id} className="flex min-h-8 items-center gap-2">
+          <label key={site.id} className="flex min-h-11 items-center gap-2">
             <input
               type="checkbox"
               checked={draft.distribution_site_ids.includes(site.id)}
@@ -1319,13 +1319,13 @@ function ContentParentPanel({
   const rows = arrangeContentHierarchy(candidates, true);
   return (
     <div className="p-3 text-[13px]">
-      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option>{!['default', 'page'].includes(templateKey) && <option value={templateKey}>{templateKey}</option>}</select></label>}
+      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option>{!['default', 'page'].includes(templateKey) && <option value={templateKey}>{templateKey}</option>}</select></label>}
       {showFormat && <ContentFormatPanel value={postFormat} onChange={onFormatChange} />}
       <label className="grid gap-1 font-semibold" htmlFor="content-parent">
         {__('Parent')}
         <select
           id="content-parent"
-          className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
+          className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
           value={parentPostId ?? ''}
           onChange={(event) => onChange(event.target.value || null)}
         >
@@ -1344,7 +1344,7 @@ function ContentParentPanel({
         {__('Order')}
         <Input
           id="content-menu-order"
-          className="h-9 rounded-none px-2 font-normal"
+          className="min-h-11 rounded-none px-2 font-normal"
           type="number"
           min={0}
           max={1_000_000}
@@ -1359,14 +1359,14 @@ function ContentParentPanel({
 
 function ContentFormatPanel({ value, onChange }: { value: Post['post_format']; onChange: (value: Post['post_format']) => void }) {
   const __ = useAdminTranslations();
-  return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="h-9 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
+  return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
 }
 
 function ContentRevisionsPanel({ revisions, loading, disabled, onLoad }: { revisions: PostRevision[]; loading: boolean; disabled: boolean; onLoad: (snapshot: UpdatePostInput) => void }) {
   const __ = useAdminTranslations();
   if (loading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading')}…</p>;
   if (revisions.length === 0) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('No revisions yet.')}</p>;
-  return <ul className="divide-y divide-[var(--border)] text-[13px]">{revisions.map((revision) => <li key={revision.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><span className="block font-semibold">{formatMediumDateTime(revision.created_at)}</span><span className="text-xs text-[var(--text-secondary)]">{revision.author_display_name || __('Unknown author')}</span></span><button type="button" disabled={disabled} className="min-h-11 shrink-0 text-[var(--link)] hover:underline disabled:opacity-50" onClick={() => onLoad(revision.snapshot)}>{__('Load')}</button></li>)}</ul>;
+  return <ul className="divide-y divide-[var(--border)] text-[13px]">{revisions.map((revision) => <li key={revision.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><span className="block font-semibold">{formatMediumDateTime(revision.created_at)}</span><span className="text-xs text-[var(--text-secondary)]">{revision.author_display_name || __('Unknown author')}</span></span><Button type="button" size="sm" variant="link" disabled={disabled} className="min-h-11 min-w-11 shrink-0 px-1" onClick={() => onLoad(revision.snapshot)}>{__('Load')}</Button></li>)}</ul>;
 }
 
 function ContentPermalinkEditor({

@@ -89,8 +89,8 @@ export async function saveFormTemplate(input: SaveFormTemplateInput): Promise<Fo
   return result;
 }
 
-export async function deleteFormTemplate(key: string): Promise<{ deleted: true }> {
-  const result = await request<{ deleted: true }>(`/api/v1/admin/forms/templates/${encodeURIComponent(key)}`, { method: 'DELETE' });
+export async function deleteFormTemplate(key: string, signal?: AbortSignal): Promise<{ deleted: true }> {
+  const result = await request<{ deleted: true }>(`/api/v1/admin/forms/templates/${encodeURIComponent(key)}`, { method: 'DELETE', signal });
   if (!result || result.deleted !== true) throw new FormApiError(0, 'invalid_response');
   return result;
 }

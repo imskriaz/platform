@@ -10,7 +10,7 @@ import { createForm, deleteFormTemplate, FormApiError, getAdminFormCreation, lis
 import { formQueryKeys } from './hooks';
 import { formCreationFragment, pendingFormCreation, pendingFormTemplate } from './creationRecovery';
 
-type CreationError = '' | 'storage' | 'clear' | 'forbidden' | 'conflict' | 'capacity' | 'unconfirmed' | 'uncertain';
+type CreationError = '' | 'storage' | 'clear' | 'forbidden' | 'conflict' | 'capacity' | 'unconfirmed' | 'uncertain' | 'template';
 
 export function FormCreationDialog({ open, onOpenChange, onCreated }: {
   open: boolean; onOpenChange: (open: boolean) => void; onCreated: (formId: string) => void | Promise<void>;
@@ -23,14 +23,13 @@ export function FormCreationDialog({ open, onOpenChange, onCreated }: {
   const templates = useQuery({ queryKey: ['forms', 'admin', 'templates'], queryFn: ({ signal }) => listFormTemplates(signal), enabled: open, retry: false });
   const [commandKey, setCommandKey] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const [pending, setPending] = useState<'create' | 'lookup' | null>(null);
-  const [deletingTemplate, setDeletingTemplate] = useState(false);
+  const [pending, setPending] = useState<'create' | 'lookup' | 'delete' | null>(null);
   const [error, setError] = useState<CreationError>('');
   const intent = useRef<{ name: string; templateKey: string } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const mounted = useRef(false);
-  const callbacks = useRef({ onOpenChange, onCreated });
-  callbacks.current = { onOpenChange, onCreated };
+  const callbacks = useRef({ onOpenChange, onCreated, open });
+  callbacks.current = { onOpenChange, onCreated, open };
   const restoreLookup = useRef<(key: string) => Promise<void>>(async () => {});
 
   const preserve = (key: string | null, template = templateKey) => {
@@ -85,6 +84,9 @@ export function FormCreationDialog({ open, onOpenChange, onCreated }: {
   };
   restoreLookup.current = (key) => run('lookup', key);
   useEffect(() => {
+    if (!open) { abort.current?.abort(); abort.current = null; setPending(null); }
+  }, [open]);
+  useEffect(() => {
     mounted.current = true;
     const restore = () => {
       abort.current?.abort();
@@ -113,18 +115,38 @@ export function FormCreationDialog({ open, onOpenChange, onCreated }: {
     };
   }, [location.key]);
   const close = () => {
-    if (pending) return;
+    if (abort.current) return;
     onOpenChange(false);
     if (!commandKey && !invalid) { setName(''); setTemplateKey(''); setError(''); }
   };
   const recovering = !!commandKey || invalid;
   const selectedCustomTemplate = templates.data?.items.find((item) => item.key === templateKey && item.custom === true);
   const removeTemplate = async () => {
-    if (!selectedCustomTemplate || deletingTemplate || !window.confirm(__('Delete this reusable template?'))) return;
-    setDeletingTemplate(true);
-    try { await deleteFormTemplate(selectedCustomTemplate.key); setTemplateKey(''); await queryClient.invalidateQueries({ queryKey: ['forms', 'admin', 'templates'] }); }
-    catch { setError('uncertain'); }
-    finally { setDeletingTemplate(false); }
+    if (!mounted.current || !callbacks.current.open || abort.current || recovering || !selectedCustomTemplate) return;
+    if (navigator.onLine === false) { setError('template'); return; }
+    if (!window.confirm(__('Delete this reusable template?'))) return;
+    const controller = new AbortController();
+    const address = window.location.href;
+    abort.current = controller;
+    setPending('delete');
+    setError('');
+    const deadline = window.setTimeout(() => controller.abort(), formCreationCommandPolicy.requestTimeoutMs);
+    try {
+      await deleteFormTemplate(selectedCustomTemplate.key, controller.signal);
+      if (!mounted.current || !callbacks.current.open || abort.current !== controller || window.location.href !== address) return;
+      if (controller.signal.aborted) { setError('template'); return; }
+      setTemplateKey('');
+      void queryClient.invalidateQueries({ queryKey: ['forms', 'admin', 'templates'] });
+    } catch {
+      if (mounted.current && callbacks.current.open && abort.current === controller && window.location.href === address) setError('template');
+    } finally {
+      window.clearTimeout(deadline);
+      controller.abort();
+      if (abort.current === controller) {
+        abort.current = null;
+        if (mounted.current) setPending(null);
+      }
+    }
   };
   return <Dialog open={open} onOpenChange={(next) => next ? onOpenChange(true) : close()}>
     <DialogContent closeDisabled={!!pending}>
@@ -136,20 +158,21 @@ export function FormCreationDialog({ open, onOpenChange, onCreated }: {
         {error && <p className="mb-4 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{creationErrorMessage(error, __)}</p>}
         <form onSubmit={(event) => { event.preventDefault(); void run('create', commandKey); }}>
           <label htmlFor="create-form-name" className="block text-[13px] font-semibold text-[var(--text-primary)]">{__(recovering ? 'Original name' : 'Name')} <span aria-hidden="true">*</span></label>
-          <Input id="create-form-name" autoFocus required maxLength={200} value={name} readOnly={intent.current !== null} disabled={!!pending || invalid} className="mt-1 h-11 rounded-[2px] sm:h-10" onChange={(event) => setName(event.target.value)} />
+          <Input id="create-form-name" autoFocus required maxLength={200} value={name} readOnly={intent.current !== null} disabled={!!pending || invalid} className="mt-1 min-h-11 rounded-[2px]" onChange={(event) => setName(event.target.value)} />
           <label htmlFor="create-form-template" className="mt-3 block text-[13px] font-semibold text-[var(--text-primary)]">{__('Template')}</label>
-          <select id="create-form-template" className="mt-1 min-h-11 w-full min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[14px] sm:min-h-10" value={templateKey} disabled={!!pending || recovering || templates.isFetching} onChange={event => setTemplateKey(event.target.value)} aria-describedby="create-form-template-description">
+          <select id="create-form-template" className="mt-1 min-h-11 w-full min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[14px]" value={templateKey} disabled={!!pending || recovering || templates.isFetching} onChange={event => setTemplateKey(event.target.value)} aria-describedby="create-form-template-description">
             <option value="">{__('Blank form')}</option>
             {templates.data?.items.map(item => <option key={item.key} value={item.key}>{__(item.label)}</option>)}
             {templateKey && !templates.data?.items.some(item => item.key === templateKey) && <option value={templateKey}>{templateKey}</option>}
           </select>
           <p id="create-form-template-description" className="mt-1 text-[13px] text-[var(--text-secondary)]">{templates.isFetching ? __('Loading templates…') : templateKey ? __(templates.data?.items.find(item => item.key === templateKey)?.description ?? 'This template is unavailable. You can still check an accepted creation request.') : __('Add your own fields to an empty form.')}</p>
-          {selectedCustomTemplate && <button type="button" className="mt-2 text-[13px] font-medium text-[var(--danger)] underline" disabled={!!pending || deletingTemplate} onClick={() => void removeTemplate()}>{__(deletingTemplate ? 'Deleting template…' : 'Delete saved template')}</button>}
-          {templates.isError && <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]" role="alert"><span>{__('Templates could not be loaded. You can create a blank form or retry.')}</span><Button type="button" variant="outline" size="sm" onClick={() => void templates.refetch()} disabled={!!pending || templates.isFetching}>{__('Retry')}</Button></div>}
-          <DialogFooter className="sm:flex-wrap">
+          {!recovering && selectedCustomTemplate && <Button type="button" variant="destructive" size="sm" className="mt-2 min-h-11" disabled={!!pending} onClick={() => void removeTemplate()}>{__(pending === 'delete' ? 'Deleting template…' : 'Delete saved template')}</Button>}
+          {templates.isError && <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]" role="alert"><span>{__('Templates could not be loaded. You can create a blank form or retry.')}</span><Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void templates.refetch()} disabled={!!pending || templates.isFetching}>{__('Retry')}</Button></div>}
+          <DialogFooter className="sm:flex-wrap [&>button]:min-h-11">
             {pending ? <Button type="button" variant="outline" onClick={() => abort.current?.abort()}>{__('Cancel request')}</Button>
               : <Button type="button" variant="outline" onClick={close}>{__('Close')}</Button>}
             {recovering && <Button type="button" variant="outline" disabled={!!pending} onClick={() => {
+              if (abort.current) return;
               try { preserve(null); intent.current = null; setName(''); setTemplateKey(''); setError(''); onOpenChange(false); }
               catch { setError('clear'); }
             }}>{__('Dismiss request')}</Button>}
@@ -170,6 +193,7 @@ function creationErrorMessage(error: CreationError, __: ReturnType<typeof useAdm
     case 'conflict': return __('This creation request expired or its original name or template does not match. Check the forms list.');
     case 'capacity': return __('Too many recent forms. Retry this request later.');
     case 'unconfirmed': return __('Creation is not confirmed. Retry with the original name to recover the same request.');
+    case 'template': return __('The request could not be completed.');
     default: return __('The form may already exist. Check again or retry with the original name.');
   }
 }

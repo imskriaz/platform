@@ -94,23 +94,15 @@ and its owning test are reconciled builder preview prerequisites.
 
 Current completion gates, in execution order:
 
-1. Tree 10ef22349fb0e2a03892ba3efbce400ab18e6b8e passed focused checks,
-   types/lint, root/full-workspace regression and build. Web's 628/628 is one
-   package within the workspace. A new shared drag-status fix needs fresh gates.
-2. Complete native touch and four-viewport/two-Theme Page/Form/Profile/Post Fields
-   and Theme acceptance, including settings/Entries, templates, realtime assets,
-   preview click-to-edit, dialogs/new tabs, keyboard/recovery and durable effects.
-   Independent review proved pointer-status layout shift and invalid CDP touchEnd
-   input caused the repeated Profile move failure. The source/helper now fix those
-   causes; fallback-assisted runs do not establish native touch acceptance.
-3. Configured disposable notification queue/delivery passed 1/1 without skips.
-   Current browser runner cleanup/restoration remains serialized under root;
-   inspect its terminal ownership receipt and all three canonical probes. Earlier
-   startup, filesystem, child-timeout and native-touch failures remain retained.
-4. Inspect final images, console/requests, exact owned/auth cleanup, current
-   latency/query-plan, resource/security and contract/OpenAPI evidence. Vite warm
-   resource timings alone do not establish cold-load or process-resource gates.
-   Commit/push only the verified coherent milestone; keep the full goal active.
+1. Reconcile shared host recovery and run focused, root/full workspace, types,
+   lint, build and applicable contract/database/security checks on final sources.
+2. Complete four-viewport/two-Theme Page/Form/Profile/Post Fields and Theme
+   acceptance, including reusable templates, private uploads/Entries, realtime
+   preview, dialogs/new tabs, native touch/keyboard and durable public effects.
+3. Close the unchanged latency, query-plan and resource gates; inspect images,
+   console and requests, verify exact fixture/auth cleanup and canonical probes.
+4. Record current evidence in [PROJECT_LOG.md](../PROJECT_LOG.md), then push the
+   verified coherent milestone. Earlier partial passes do not close the goal.
 
 ## Outcome and recommendation
 
@@ -330,36 +322,22 @@ added: queue/provider admission remains Forms-owned, failed storage transactions
 roll back, and unsaved in-memory changes have no reboot guarantee. Authored checks
 include disposable PostgreSQL RLS, expiry, concurrency and rollback cases.
 
-Current evidence, with scope limits:
+Current acceptance and recovery are recorded once in
+[PROJECT_LOG.md](../PROJECT_LOG.md). Production/test revisions, command waits,
+dependency/cache reuse, failed attempts, scoped passes and open gates must remain
+explicit. Do not use historical view counts or fallback-assisted movement to
+prove native touch or the full rendered matrix. Public Theme assets do not prove
+private Form uploads; each visible control needs its owning durable effect.
 
-The shared source includes explicit Form conflict discard consent followed by a
-fresh owning read. Failed/offline/stale replies and intervening edits retain the
-draft; accepted data updates the existing query cache. Shared transport rejects
-foreign Form identities. Owning checks cover concurrent saves, failed reload and
-retry; the last full source receipt is scoped below. Current combined source and
-rendered acceptance remain open.
+Keep migration 112 immutable; forward migration 113 owns its policy correction.
+The public-posts p95 budget remains 750ms at 100 requests/concurrency8. Preserve
+forced RLS, request/worker deadlines and truthful failure reporting. Runtime
+samples must distinguish cold/warm navigation, process RSS, browser heap, lazy
+chunks and total transfer; short samples are not long-run resource maxima.
 
-| Gate | Verified receipt and remaining work |
-| --- | --- |
-| Full staged source pass | Tree 10ef22349fb0e2a03892ba3efbce400ab18e6b8e passed focused checks, types, lint, root, full workspace regression and build. Web's 628/628 is one package's count. Later deltas require their own acceptance. |
-| Current source batch | Tree c78d48a5cb2316987661500becfa7fc00d273204 verifies 1,655 source hashes and 44 links; focused checks, types (930.601s), lint (116.688s) and root (163.148s) pass. Workspace fails the GC child 12s and first live transport 30s bounds; build was not run. Focused API helper imports pass 29/29 locally, with GC at 5.067s and unchanged limits/assertions. The later 17d89c2 exported-source server gate fails GC at 12.112s (28/29); later stages were not run. Final combined source and native rendered acceptance remain open. |
-| Reproducible dependencies | The staged export used an offline frozen install with lifecycle scripts disabled, reusing 629 packages from the warm pinned store in 5m55.5s. It has no canonical `node_modules` junctions. This is an export-install command wait; no fresh download speed is claimed. |
-| Database and contracts | Earlier `forms-labels-live-result.json` records one live PostgreSQL Form-label test passing without skips (35.207s); contracts 242/242 and generated OpenAPI drift pass within their receipt scope. Earlier selected-Page/privacy/layout and projection/RLS/Down/Up receipts retain their documented scope. Applied migration 112 is immutable; forward migration 113 owns its policy correction. Each browser run requires its own owned cleanup/restoration receipt; prior recovery does not establish the running fixture's restoration. |
-| Security | The earlier production dependency audit reports 0 advisories across 698 dependencies; the staged export retains the pinned frozen dependency contract. |
-| Latest rendered diagnostic | Run 9663a1163df1481aba1cd1ae8a872420 stopped before browser launch on worker startup failure. Owned cleanup passed; original dev restoration failed its database-envelope probe timeout. A later doctor check passes that envelope. Canonical dev remains stopped. Earlier partial views and keyboard fallback cannot prove native touch or the complete matrix. |
-| Current rendered acceptance | No active browser run. Complete four-width/two-Theme acceptance, final console/request audit, exact owned cleanup and that run's canonical dev restoration remain required after the source correction batch and checks. |
-| Form control-to-effect coverage | The full browser matrix now requires real reusable-template save/reload/UI reuse and private picker upload/reload/submission/Entries/download/anonymous denial/redaction receipts at each width. The three helpers pass syntax checks; rendered execution remains open. Configured disposable Theme availability and private-attachment lifecycle pass 2/2 without skips on 17d89c2 in current-private-theme-live.log. Public Theme asset uploads cannot prove private Form uploads. |
-| Earlier rendered diagnostic | `compact-help-modal-locator-result.json`, run `bc60de27d6954acc89188a160fc90c53`, reached 26 mobile views confirming whole-word settings tabs and compact field rows, then failed a background Help locator hidden by its modal. The locator was corrected; owned cleanup/restoration passed. This bounded evidence does not establish acceptance of later controls or the complete four-width/two-Theme matrix. |
-| Authoring measurement | The successful matched Hero pair above proves shared pattern reuse with action counts, command waits and warm reuse disclosed. It does not prove a library benefit or coding-speed gain. |
-| Latency and query plans | Previous idle/repeat public-posts p95 is 622.4/218.3ms, with 100 requests/scenario and concurrency 8, against the unchanged 750ms gate. Startup primes the public-post route across the bounded pool before readiness. `query-plans-current.log` passes 12 full forced-RLS query plans. Earlier fresh-launch cold/warm p95 was 587.4/253.4ms; retain these as separate runs within their source/runtime scope. |
-| Navigation and resources | Four dev navigation samples pass their owning checks (19.713s command wait): cold login 7262.7ms/17.63MB, warm login 365.1ms/0.372MB, then public navigation 927.6/653.4ms with cache reuse. These are dev/Vite observations, not production navigation claims. Earlier 12-second RSS sampling observed Web peak 216.4MB and worker 32.2MB; this is not a long-run maximum. |
-| Earlier lazy client assets | Page client 62kB (17.05kB gzip), commands 255.81kB (68.23kB gzip), CSS 12.2kB (2.2kB gzip); Customiser 48.58kB (13.47kB gzip). These are individual chunks from the retained earlier build, not current staged asset measurements, marginal library cost or total navigation transfer. |
-
-Retained failures distinguish actual layout/recovery defects from harness
-identity, locator and request-receipt failures. Earlier scoped passes and partial
-view counts do not accept later source. Finish the reconciled source checks and full rendered
-matrix, inspect the result, reconcile
-console/requests, confirm owned fixture/auth cleanup and that run's dev restoration
-probes, then commit/push the selective verified milestone before this goal closes.
-The compact-layout rule in AGENTS.md and the UI guide preserves hierarchy,
-wrapping and 44px touch access.
+Retain the library comparison and matched Hero evidence above with their scope
+limits. New template reuse and private attachment journeys require real UI
+creation/selection/upload, reload, independent identities, submission/Entries,
+private downloads, anonymous denial and redaction at every required width.
+Finish rendered acceptance, inspect final results and verify owned cleanup and
+ready/info/login restoration before closing the complete builder goal.

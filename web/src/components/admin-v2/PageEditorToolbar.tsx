@@ -262,7 +262,7 @@ export function PageEditorToolbar({
     <>
       {distractionFree && <div className="flex justify-end border-b border-[var(--border)] bg-[var(--surface)] px-2 py-1.5"><Button ref={exitDistraction} type="button" variant="ghost" className="min-h-11 min-w-11" onClick={() => onDistractionFreeChange(false)}>{__('Leave distraction-free mode')}</Button></div>}
       <div ref={toolbar} style={distractionFree ? { display: 'none' } : undefined} className="flex min-h-12 flex-wrap items-center gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 shadow-sm" data-page-editor-toolbar>
-        <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:flex-1" data-page-editor-document-actions>
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-1 sm:w-auto sm:flex-[1_0_20rem]" data-page-editor-document-actions>
           <Button asChild type="button" size="sm" variant="ghost" className={actionClass} aria-label={__('Back to Pages')}>
             <Link href={backHref}><ArrowLeft className="size-4" aria-hidden="true" /><span className="sr-only sm:not-sr-only sm:ml-1">{__('Pages')}</span></Link>
           </Button>

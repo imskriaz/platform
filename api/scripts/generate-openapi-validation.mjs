@@ -30,21 +30,22 @@ export const MAX_SCHEMA_EXPANSION_BYTES = 8 * 1024 * 1024;
 
 export async function readValidationSource(filename, maximumBytes = MAX_SCHEMA_SOURCE_BYTES, filesystem = { lstat, open }) {
   if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1 || maximumBytes > MAX_SCHEMA_SOURCE_BYTES) throw new Error('Validation file byte limit is invalid.');
-  const before = await filesystem.lstat(filename);
-  if (!before.isFile() || before.isSymbolicLink() || before.size > maximumBytes) throw new Error('Validation input must be a regular file within its byte limit.');
+  const before = await filesystem.lstat(filename, { bigint: true });
+  if (!before.isFile() || before.isSymbolicLink() || before.size > BigInt(maximumBytes)) throw new Error('Validation input must be a regular file within its byte limit.');
   const sameFile = (stat) => stat.isFile() && stat.dev === before.dev && stat.ino === before.ino
-    && stat.size === before.size && stat.mtimeMs === before.mtimeMs && stat.ctimeMs === before.ctimeMs;
+    && stat.size === before.size && stat.mtimeNs === before.mtimeNs && stat.ctimeNs === before.ctimeNs;
   const handle = await filesystem.open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
-    if (!sameFile(await handle.stat())) throw new Error('OpenAPI source changed before reading.');
-    const content = Buffer.alloc(before.size + 1);
+    if (!sameFile(await handle.stat({ bigint: true }))) throw new Error('OpenAPI source changed before reading.');
+    const size = Number(before.size);
+    const content = Buffer.alloc(size + 1);
     let bytes = 0;
     while (bytes < content.length) {
       const { bytesRead } = await handle.read(content, bytes, content.length - bytes, bytes);
       if (!bytesRead) break;
       bytes += bytesRead;
     }
-    if (bytes !== before.size || !sameFile(await handle.stat()) || !sameFile(await filesystem.lstat(filename))) throw new Error('OpenAPI source changed while reading.');
+    if (bytes !== size || !sameFile(await handle.stat({ bigint: true })) || !sameFile(await filesystem.lstat(filename, { bigint: true }))) throw new Error('OpenAPI source changed while reading.');
     return new TextDecoder('utf-8', { fatal: true }).decode(content.subarray(0, bytes));
   } finally { await handle.close(); }
 }

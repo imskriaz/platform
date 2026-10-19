@@ -15,7 +15,7 @@ test('partial-entry summaries reject incomplete and duplicate replies', async ()
     }
   } finally { globalThis.fetch = original; }
 });
-import { createForm, duplicateForm, FormApiError, getAdminForm, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm, saveFormTemplate, updateForm } from './api';
+import { createForm, deleteFormTemplate, duplicateForm, FormApiError, getAdminForm, getAdminFormCreation, getFormDraft, getFormReceipt, submitForm, listFormTemplates, getPublicForm, saveFormTemplate, updateForm } from './api';
 
 test('admin reads and save receipts reject complete foreign identities and partial definitions', async () => {
   const original = globalThis.fetch;
@@ -74,6 +74,42 @@ test('template transport accepts owner templates and preserves the validated sch
   try {
     assert.deepEqual(await saveFormTemplate({ name: 'Saved', description: 'Reusable', schema: { context_key: 'form', schema_key: 'saved', revision: 'A'.repeat(43), groups: [] } }), response);
   } finally { globalThis.fetch = original; }
+});
+
+test('template deletion forwards cancellation and rejects unconfirmed replies without replaying', async () => {
+  const original = globalThis.fetch;
+  const controller = new AbortController();
+  let response: unknown = { deleted: true };
+  let calls = 0;
+  let started!: () => void;
+  const dispatched = new Promise<void>(resolve => { started = resolve; });
+  let signal: AbortSignal | null | undefined;
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    assert.equal(String(url), '/api/v1/admin/forms/templates/user-550e8400-e29b-41d4-a716-446655440000');
+    assert.equal(init?.method, 'DELETE');
+    signal = init?.signal;
+    assert.ok(signal);
+    if (response === 'pending') {
+      started();
+      return new Promise<Response>((_resolve, reject) => signal!.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true }));
+    }
+    return Response.json(response);
+  };
+  try {
+    assert.deepEqual(await deleteFormTemplate('user-550e8400-e29b-41d4-a716-446655440000', controller.signal), { deleted: true });
+    for (const invalid of [null, {}, { deleted: false }]) {
+      response = invalid;
+      await assert.rejects(deleteFormTemplate('user-550e8400-e29b-41d4-a716-446655440000', controller.signal), error => error instanceof FormApiError && error.code === 'invalid_response');
+    }
+    assert.equal(calls, 4);
+    response = 'pending';
+    const pending = deleteFormTemplate('user-550e8400-e29b-41d4-a716-446655440000', controller.signal);
+    await dispatched;
+    controller.abort();
+    await assert.rejects(pending, error => error instanceof FormApiError && error.code === 'request_cancelled');
+    assert.equal(signal?.aborted, true); assert.equal(calls, 5);
+  } finally { controller.abort(); globalThis.fetch = original; }
 });
 
 test('draft recovery transport requires current revision and bounded omission metadata', async () => {
