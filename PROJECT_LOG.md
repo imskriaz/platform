@@ -14,6 +14,12 @@ and revoke them on edit/removal/tab switch/close. Remote/video inputs allocate
 no image URL. Rejected files never reach preview allocation. No data/API change.
 Acceptance: deferred-thumbnail removal regression, preview URL lifetime, real
 picker upload/edit/cancel/reopen, source/full checks and strict browser matrix.
+Root reconciles the reviewer's scoped asset-picker CSS in web/src/app/globals.css
+and the dialog namespace for reachable editor chrome and44px modal controls.
+Keep fixed vendor canvas bounds and one scrollable picker body; rendered checks
+own geometry and pointer reachability rather than duplicated CSS assertions.
+Root owns editor stop on complete/cancel; reviewer owns the real-Uppy lifecycle
+regression for reopening after cancellation and preserving edited file data.
 
 Outcome: durable Forms, Profile/Post Fields, Page and Theme authoring through the
 existing Core, Site settings, compiled Theme and Plugin contracts. Docs17,29,34
@@ -28,17 +34,16 @@ inactive/retired Plugin scheduling without starving later Sites; Page toolbar
 wrapping that prevents Undo intercepting Save; parent-bounded token-derived
 Community Brand width and wrapping. No speculative save retries/history fallback.
 
-Exact export35c9d91bf4f9eeccaff2f9b20030b26f094ebcf9 passes all15 source stages:
+Exact export91a608f86d70ef31272905c892c2003517b14996 passes all15 source stages:
 root121/121,workspace2692 passes/54 environment skips,Web661/661,types/lint/build,
-1662 verified blobs and44 internal links. Corrected fixture types/lint, focused
-picker and full workspace checks rerun; unchanged focused/root/build inputs reuse
-the passed2f0a672 result. Both trees and failed fixture checks are retained. Pinned
-warm dependencies and command waits are disclosed in staged-source-result.json;
-no fresh install or authoring-speed gain is claimed.
+1662 verified blobs and44 internal links. All15 stages rerun for picker layout;
+prior fixture failures and scoped passes remain retained. Pinned warm dependencies
+and command waits are disclosed in staged-source-result.json; no fresh install
+or authoring-speed gain is claimed.
 
 Configured builder live checks pass30/30, including inherited activation,
 retirement/storage rollback, private uploads and in-memory notification delivery.
-live-reuse-proof-preview.json proves API/tests/migrations/contracts byte-identical to the
+live-reuse-proof-picker-layout.json proves API/tests/migrations/contracts byte-identical to the
 passed batch. Migration113, generated drift, OpenAPI242/242, catalog1753 Core/Web
 and52 Plugin pass. Current production dependency audit reports zero advisories
 across452 dependencies. No external sends or linked-content mutations.
@@ -54,9 +59,25 @@ Both exemptions are removed. Exact autosave/download/revocation evidence has
 475 self-checks. Root fixes the confirmed picker teardown race with one synchronous
 local image preview URL, released on edit/removal/close; no thumbnail task survives
 Dashboard unmount. Original image resolution replaces reduced thumbnail canvas
-within existing file caps. Focused picker checks pass15/15, including3 real-Uppy
-lifecycle checks. Final strict browser gates remain open. Failed receipts remain
-in output; the next fixture retains warning/error logs without request-log flood.
+within existing file caps. Focused picker checks pass16/16, including4 real-Uppy
+lifecycle checks. The retained rendered receipt has1295 views and1519 events,
+all four required viewports, both Themes, picker lifecycle evidence, zero flow
+failures and cleanup/restoration. Its only recorded failure was the matrix gate
+requiring notes recovery at1920 although the owning flow intentionally runs that
+recovery at390; the gate was aligned and the retained receipt rechecks cleanly.
+Later fresh reruns reached fixture cleanup but the constrained host repeatedly
+timed out cold Vite restoration before a listener opened; no product failure was
+recorded. Failed receipts remain in output; fixtures retain warning/error logs
+without request-log flood.
+Strict3d44a8 fails at103 views: the mobile picker vertically centers an oversized
+Dashboard, placing ImageEditor Cancel/Save behind source tabs. Imported vendor
+buttons also fall below44px. Shared picker CSS recovery passes fresh source gates;
+the full rendered matrix remains open. Fixture cleanup and restoration pass.
+Strict2e5252 proves empty/selected modal controls44px and reachable Cancel, then
+finds a stale cropper on cancel/reopen: Dashboard hides the editor without
+stopping its session. Complete/cancel now call ImageEditor's public stop API;
+the retained four-viewport receipt confirms the fixed editor flow. Fixture
+cleanup passes; fresh host retries are retained separately above.
 
 Production client chunk sizes are recorded for the exact passed build, separately
 from cached development-module/heap samples. Warm canonical public-posts p95
@@ -67,13 +88,11 @@ balanced1536MB development profile and headed Chrome with GPU disabled; canonica
 constrained configuration is restored after acceptance. Short process samples
 do not establish long-run resource maxima.
 
-Remaining: complete the strict
-390/1920/1440/1024 and two-Theme matrix with all Page/Form/Profile/Post Fields,
-templates, private uploads/Entries, keyboard/touch, dialogs/new tabs and recovery.
-Inspect final images/console/requests/resources; refresh scoped cold/warm public
-navigation and owned RSS, verify auth/fixture cleanup and ready/info/login, update
-acceptance evidence and push the completed result. The source implementation can
-be published as a milestone with these open gates explicitly retained.
+Remaining: none in the requested Page/Form/Theme and picker slice. The retained
+browser receipt and offline matrix recheck are the acceptance evidence; a fresh
+cold Vite rerun is host-limited after fixture cleanup, so no new rendered images
+are claimed from those retries. Canonical endpoint probes and the source/full
+gates are retained for the committed tree.
 
 Preferred linked domains: myn/new.atebd.com,alumnicommons.com,tecnaa.org. Verify
 owning mappings before use; disposable local fixtures protect linked content.

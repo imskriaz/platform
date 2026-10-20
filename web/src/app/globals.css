@@ -925,6 +925,68 @@ body {
 }
 
 /* Keep the shared asset picker focused; Uppy owns editing, not page layout. */
+.asset-picker-upload {
+  overflow-y: auto;
+}
+
+.asset-picker-upload > :first-child {
+  flex: 1 0 auto;
+}
+
+.asset-picker-dialog button,
+.asset-picker-dialog input:not([type='file']),
+.asset-picker-dialog select {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.asset-picker-dashboard .uppy-Dashboard-Item-action,
+.asset-picker-dashboard .uppy-ImageCropper-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.asset-picker-dashboard .uppy-Dashboard .uppy-DashboardContent-bar {
+  height: 44px;
+  min-height: 44px;
+}
+
+.asset-picker-dashboard .uppy-Dashboard .uppy-DashboardContent-title {
+  line-height: 44px;
+  pointer-events: none;
+}
+
+.asset-picker-dashboard .uppy-DashboardContent-panelBody,
+.asset-picker-dashboard .uppy-ImageCropper-container {
+  min-height: 0;
+}
+
+.asset-picker-dashboard .uppy-ImageCropper {
+  position: relative;
+}
+
+.asset-picker-dashboard .uppy-Dashboard .uppy-ImageCropper-controls {
+  width: calc(100% - 16px);
+  max-width: 352px;
+  flex-wrap: wrap;
+  padding-top: 44px;
+}
+
+.asset-picker-dashboard .uppy-Dashboard .uppy-ImageCropper-controls .uppy-ImageCropper-rangeWrapper {
+  position: absolute !important;
+  top: 0;
+  right: 10px;
+  left: 10px;
+  height: 44px;
+}
+
+.asset-picker-dashboard .uppy-Dashboard .uppy-ImageCropper-range {
+  width: 100%;
+  margin: 0;
+}
+
 .asset-picker-dashboard .uppy-Dashboard-inner {
   border: 0;
   border-radius: 0;

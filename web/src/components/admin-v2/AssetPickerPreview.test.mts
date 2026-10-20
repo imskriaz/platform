@@ -90,7 +90,7 @@ function add(uppy: Uppy, name = 'portrait.png', type = 'image/png', data = new B
   return uppy.addFile({ name, type, data });
 }
 
-test('actual picker and ImageEditor replace cropped previews and release each URL on removal', (t) => {
+test('actual editor save closes its cropper and editor URL while retaining the cropped preview', (t) => {
   const urls = previewURLs(t), f = mount(t);
   assert.deepEqual(f.pending, [false]);
   const id = add(f.uppy);
@@ -100,23 +100,56 @@ test('actual picker and ImageEditor replace cropped previews and release each UR
   const editor = f.uppy.getPlugin('ImageEditor');
   assert.ok(editor);
   editor.start(f.uppy.getFile(id));
+  let destroyed = 0;
   const cropped = new Blob(['cropped'], { type: 'image/png' });
   editor.cropper = {
     getCroppedCanvas: () => ({ width: 20, height: 20, toBlob: (callback: (blob: Blob) => void) => callback(cropped) }),
-    destroy() {},
+    destroy() { destroyed++; },
   } as unknown as NonNullable<typeof editor.cropper>;
   editor.save();
   const saved = f.uppy.getFile(id);
   assert.notEqual(saved.data, urls.created[0]?.data);
   assert.equal(saved.preview, urls.created.at(-1)?.url);
   assert.equal(urls.created.length, 3, 'Original preview, editor URL and cropped preview only');
-  assert.deepEqual(urls.revoked, [urls.created[0]!.url]);
-  editor.stop();
+  assert.equal(destroyed, 1, 'Completion must destroy the live cropper without a manual stop');
+  assert.equal(editor.cropper, null);
+  assert.equal(editor.getObjectUrl(), null);
+  assert.deepEqual([...urls.revoked].sort(), urls.created.slice(0, 2).map(item => item.url).sort());
   f.uppy.emit('file-editor:cancel', saved);
   f.render();
   assert.equal(urls.created.length, 3, 'Cancel and rerender reuse the current preview');
   assert.ok(f.uploaded.every(value => value === undefined));
   f.uppy.removeFile(id);
+  f.unmount(); f.unmount();
+  urls.assertReleased();
+  assert.deepEqual(f.errors, []);
+});
+
+test('cancel destroys the old cropper, preserves selection and permits clean reopen and repeated cancel', (t) => {
+  const urls = previewURLs(t), f = mount(t);
+  const id = add(f.uppy);
+  const original = f.uppy.getFile(id);
+  const editor = f.uppy.getPlugin('ImageEditor');
+  assert.ok(editor);
+  let destroyed = 0;
+  for (let cycle = 0; cycle < 2; cycle++) {
+    editor.start(f.uppy.getFile(id));
+    assert.equal(editor.cropper, null, 'Reopen must allow initCropper to attach to the new editor DOM');
+    editor.cropper = { destroy() { destroyed++; } } as unknown as NonNullable<typeof editor.cropper>;
+    f.uppy.emit('file-editor:cancel', f.uppy.getFile(id));
+    f.render();
+    assert.equal(editor.cropper, null);
+    assert.equal(editor.getObjectUrl(), null);
+    assert.equal(destroyed, cycle + 1);
+    assert.equal(f.uppy.getFile(id).data, original.data);
+    assert.equal(f.uppy.getFile(id).preview, original.preview);
+    assert.equal(urls.created.length, cycle + 2, 'Cancel does not allocate another selected-image preview');
+    const revoked = [...urls.revoked];
+    f.uppy.emit('file-editor:cancel', f.uppy.getFile(id));
+    assert.deepEqual(urls.revoked, revoked, 'Repeated cancel cannot revoke an already-released URL');
+    assert.equal(destroyed, cycle + 1);
+  }
+  assert.ok(!urls.revoked.includes(original.preview!));
   f.unmount(); f.unmount();
   urls.assertReleased();
   assert.deepEqual(f.errors, []);
@@ -151,7 +184,12 @@ test('repeated upload-tab and dialog teardown releases active preview and ImageE
     const editor = f.uppy.getPlugin('ImageEditor');
     assert.ok(editor);
     editor.start(f.uppy.getFile(id));
+    let destroyed = 0;
+    editor.cropper = { destroy() { destroyed++; } } as unknown as NonNullable<typeof editor.cropper>;
     f.unmount(); f.unmount();
+    assert.equal(destroyed, 1);
+    assert.equal(editor.cropper, null);
+    assert.equal(editor.getObjectUrl(), null);
     assert.deepEqual(f.uppy.getFiles(), []);
     urls.assertReleased();
     assert.deepEqual(f.errors, []);

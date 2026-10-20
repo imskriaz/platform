@@ -109,7 +109,7 @@ export function AssetPickerDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent
-        className="h-[calc(100dvh-1rem)] max-h-[760px] w-[calc(100%-1rem)] max-w-[1480px] rounded-md sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
+        className="asset-picker-dialog h-[calc(100dvh-1rem)] max-h-[760px] w-[calc(100%-1rem)] max-w-[1480px] rounded-md sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
         closeDisabled={pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -259,6 +259,7 @@ function AssetUpload({
     };
     const startEditing = () => setEditing(true);
     const finishEditing = () => {
+      uppy.getPlugin('ImageEditor')?.stop();
       setEditing(false);
       refreshFile();
     };
