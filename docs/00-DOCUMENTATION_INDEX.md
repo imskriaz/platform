@@ -29,6 +29,7 @@ After the root coordination files, use this index to open only the authority nee
 | Complete builder delivery and library selection | [`34-BUILDER_LIBRARY_EVALUATION_PLAN.md`](34-BUILDER_LIBRARY_EVALUATION_PLAN.md) | Consolidated seven-phase Page/Form/Theme goal, library decisions, recovery and final acceptance gates |
 | Extension audit evidence | [`22-EXTENSION_COMPLIANCE_AUDIT.md`](22-EXTENSION_COMPLIANCE_AUDIT.md) | Current compliance findings and remediation |
 | Community ownership | [`23-COMMUNITY_PLATFORM.md`](23-COMMUNITY_PLATFORM.md) | Plugin ownership boundaries for community features |
+| Core, Forms and community parity delivery | [`35-COMMUNITY_PARITY_DELIVERY_PLAN.md`](35-COMMUNITY_PARITY_DELIVERY_PLAN.md) | BuddyBoss feature coverage, baseline, phased owners/dependencies and acceptance; Forums excluded for this delivery |
 
 The remaining numbered documents are focused audits or client plans. They may link back here, but must not introduce a second authority for a contract owned above. When two documents disagree, update the owning authority and record the reconciliation in `PROJECT_LOG.md`.
 

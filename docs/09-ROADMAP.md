@@ -163,6 +163,13 @@ tests pass.
 
 Remaining product work:
 
+The [Core, Forms and community delivery plan](35-COMMUNITY_PARITY_DELIVERY_PLAN.md)
+orders the requested BuddyBoss community feature scope, including Profiles,
+Groups and Social Activity, with source-backed coverage and complete acceptance
+gates. Forums are explicitly excluded from that scoped delivery; the broader
+community inventory below retains them for independent future work. Publishing
+the plan does not accept an implementation or close existing release gates.
+
 - Verify schema/RLS/constraints/query plans, OpenAPI parity, clean install/restore,
   provider delivery, scaling, and pending authenticated browser flows.
 - Deliver the community Plugins in the dependency order defined by

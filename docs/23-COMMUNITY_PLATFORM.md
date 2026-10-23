@@ -4,6 +4,11 @@ This document is the product and ownership authority for member/community work.
 The implementation is a clean current-state system: no PHP runtime, WordPress
 database compatibility, old route aliases, dual contracts, or mobile-only API.
 
+The [Core, Forms and community delivery plan](35-COMMUNITY_PARITY_DELIVERY_PLAN.md)
+provides the requested source-backed BuddyBoss coverage and phased acceptance.
+Forums are excluded from that delivery by user direction; this document retains
+the broader product inventory and ownership. It remains the product authority.
+
 ## Ownership
 
 | Authority | Owns | Does not own |

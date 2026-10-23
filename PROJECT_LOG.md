@@ -1,5 +1,17 @@
 # Verified results and observations
 
+## Core, Forms and community delivery plan — 2026-10-23
+
+[The parity delivery plan](docs/35-COMMUNITY_PARITY_DELIVERY_PLAN.md) maps official
+BuddyBoss community sources and inspected repository foundations to phases 0–12,
+with ownership, dependencies, recovery and acceptance gates. Forms and Groups are
+included; Forums are excluded by user direction. Existing Forms/Profile status
+ambiguities require evidence reconciliation, not assumed acceptance. Planning
+only; no runtime feature or release gate is accepted by this result.
+Documentation checks: 44 local links, phases 0–12 and scope/exclusion assertions
+passed. Runtime regression/browser checks are not applicable to this docs-only
+change; existing implementation acceptance remains independent.
+
 ## Task logging — 2026-10-23
 
 `AGENTS.md` now requires task intake in `pending_log.md` in every session/chat,
