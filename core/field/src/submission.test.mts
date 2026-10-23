@@ -75,6 +75,63 @@ function answer(fieldKey: string, value: unknown, occurrencePath: string[] = [])
   return { field_key: fieldKey, occurrence_path: occurrencePath, value };
 }
 
+test('retained disabled sources and conditions do not block or alter submissions', () => {
+  const name = field('name', {
+    default: { type: 'query', enabled: false, provider_key: 'core.users', query: { resource: 'users', label_field: 'name', value_field: 'id' } },
+    conditions: [{ key: 'replace', enabled: false, match: 'all', rules: [{ field_key: 'trigger', operator: 'equals', value: 'yes' }], impacts: [{ setting: 'display.value', value: 'Replaced' }, { setting: 'input.required', value: true }] }],
+    suggestions: { enabled: false, mode: 'auto_fill', source: { type: 'entries', entries: [] }, mappings: [{ source_field: 'name', target_field_key: 'trigger', enabled: false }] },
+  });
+  const definition = validateFieldSchemaDefinition(schema([name, field('trigger')]));
+  assert.deepEqual(fieldSubmissionSchemaIssues(definition), []);
+  assert.deepEqual(processFieldSubmission(definition, []), []);
+  const result = processFieldSubmission(definition, [answer('name', 'Authored'), answer('trigger', 'yes')], { default_records: { name: [{ id: 'Ignored' }] } });
+  assert.equal(result.find((item) => item.field_key === 'name')?.value, 'Authored');
+  assert.equal(fieldSubmissionSchemaIssues(schema([{ ...name, default: { ...name.default!, enabled: true } }, field('trigger')]))[0]?.code, 'unsupported_field');
+  name.suggestions!.enabled = true;
+  assert.equal(fieldSubmissionSchemaIssues(schema([name, field('trigger')]))[0]?.code, 'unsupported_field');
+  name.suggestions!.source.enabled = false;
+  assert.deepEqual(fieldSubmissionSchemaIssues(schema([name, field('trigger')])), []);
+});
+
+test('disabled file defaults and value impacts remain inert with the file capability', () => {
+  const upload = createFieldDefinition({ key: 'attachment', label: 'Attachment', field_type: 'file',
+    default: { type: 'custom', value: ['019a20d3-1000-7000-8000-000000000002'], enabled: false },
+    conditions: [{ key: 'replace', enabled: false, match: 'all', rules: [{ field_key: 'trigger', operator: 'is_empty' }], impacts: [{ setting: 'display.value', value: [] }] }],
+  });
+  const definition = validateFieldSchemaDefinition(schema([upload, field('trigger')]));
+  const options = { capabilities: { files: true as const } };
+  const command = '019a20d3-1000-7000-8000-000000000001';
+  assert.deepEqual(fieldSubmissionSchemaIssues(definition, options), []);
+  assert.deepEqual(processFieldSubmission(definition, [], options), []);
+  assert.deepEqual(processFieldSubmission(definition, [answer('attachment', [command])], options)[0]?.value, [command]);
+});
+
+test('disabled conditions ignore unsupported repeat references until re-enabled', () => {
+  const source = field('source', { repeat: { minimum_items: 0, initial_items: 1, maximum_items: 3 } });
+  const target = field('target', { conditions: [{ key: 'require', enabled: false, match: 'all', rules: [{ field_key: 'source', operator: 'is_not_empty' }], impacts: [{ setting: 'input.required', value: true }] }] });
+  const definition = validateFieldSchemaDefinition(schema([source, target]));
+  assert.deepEqual(fieldSubmissionSchemaIssues(definition), []);
+  assert.deepEqual(processFieldSubmission(definition, []), []);
+  target.conditions[0]!.enabled = true;
+  assert.equal(fieldSubmissionSchemaIssues(schema([source, target]))[0]?.code, 'unsupported_field');
+  target.conditions_enabled = false;
+  assert.deepEqual(fieldSubmissionSchemaIssues(schema([source, target])), []);
+  assert.deepEqual(processFieldSubmission(schema([source, target]), []), []);
+});
+
+test('a paused condition master switch prevents value and file impacts until resumed', () => {
+  const target = field('target', { conditions_enabled: false, conditions: [
+    { key: 'replace', match: 'all', rules: [{ field_key: 'trigger', operator: 'is_empty' }], impacts: [{ setting: 'display.value', value: 'Replaced' }] },
+  ] });
+  const definition = validateFieldSchemaDefinition(schema([target, field('trigger')]));
+  assert.deepEqual(processFieldSubmission(definition, []), []);
+  assert.equal(processFieldSubmission(definition, [answer('target', 'Original')])[0]?.value, 'Original');
+  const upload = createFieldDefinition({ key: 'attachment', label: 'Attachment', field_type: 'file', conditions_enabled: false, conditions: target.conditions });
+  assert.deepEqual(fieldSubmissionSchemaIssues(schema([upload, field('trigger')]), { capabilities: { files: true } }), []);
+  upload.conditions_enabled = true;
+  assert.equal(fieldSubmissionSchemaIssues(schema([upload, field('trigger')]), { capabilities: { files: true } })[0]?.code, 'unsupported_field');
+});
+
 test('private file commands require a consumer capability and canonical single-file values', () => {
   const upload = createFieldDefinition({ key: 'attachment', label: 'Attachment', field_type: 'file' });
   const definition = schema([upload]);

@@ -5,6 +5,19 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { compareNumericValues, fieldSubmissionLimits } from '@platform/field';
 
+test('runtime options ignore disabled and inactive retained entries', async () => {
+  const source = await readFile(new URL('./form-controls.tsx', import.meta.url), 'utf8');
+  const file = ts.createSourceFile('controls.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const helper = file.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'fieldOptions');
+  assert.ok(helper);
+  const code = ts.transpileModule(helper.getText(file).replace('export ', ''), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const options = new Function(`${code}; return fieldOptions;`)();
+  const entries = [{ value: 'one', label: 'One' }];
+  assert.deepEqual(options({ options: { type: 'entries', entries } }), entries);
+  assert.deepEqual(options({ options: { type: 'entries', enabled: false, entries } }), []);
+  assert.deepEqual(options({ options: { type: 'delegate', entries } }), []);
+});
+
 test('shared numeric controls preserve precise answers while retaining lossless number and empty behavior', async () => {
   const source = await readFile(new URL('./form-controls.tsx', import.meta.url), 'utf8');
   const code = ts.transpileModule(`${source}\nexport { readInputValue };`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;

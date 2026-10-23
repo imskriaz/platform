@@ -1,12 +1,14 @@
 # Platform documentation index
 
-This index is the short entry point for humans and coding agents. Read this file first, then open only the authority needed for the change. A detailed document owns one subject; this index does not duplicate its rules.
+After the root coordination files, use this index to open only the authority needed for the change. A detailed document owns one subject; this index does not duplicate its rules.
 
 ## Authorities
 
 | Need | Authority | Use it for |
 | --- | --- | --- |
 | Repository workflow and safety | [`AGENTS.md`](../AGENTS.md) | Editing, verification, ownership, and delivery rules |
+| Pending tasks and ownership | [`pending_log.md`](../pending_log.md) | First record for every assigned task; unfinished scope, next actions and open gates |
+| Completed results and observations | [`PROJECT_LOG.md`](../PROJECT_LOG.md) | Compact verified results and useful observations; no pending-task duplication |
 | Detailed engineering rules | [`28-ENGINEERING_RULES.md`](28-ENGINEERING_RULES.md) | Full architecture, data, UI, recovery, and delivery requirements referenced by AGENTS.md |
 | Current delivery status | [`09-ROADMAP.md`](09-ROADMAP.md) | Ordered work, acceptance gates, and known gaps |
 | Runtime, deployment, recovery | [`10-OPERATIONS.md`](10-OPERATIONS.md) | Node process, resources, migrations, and operations |
@@ -32,4 +34,4 @@ The remaining numbered documents are focused audits or client plans. They may li
 
 ## Agent reading rule
 
-Start with `AGENTS.md` and this index. For a normal feature, read `09-ROADMAP.md`, `27-CORE_AND_SHARED_PACKAGES.md`, and the one feature authority. Read `25` and `26` only for architecture or migration work. Do not load every document by default.
+Start with `AGENTS.md`, `pending_log.md`, compact `PROJECT_LOG.md`, and this index. Record the assigned task in pending before starting; reuse its entry across sessions/chats. For a normal feature, read `09-ROADMAP.md`, `27-CORE_AND_SHARED_PACKAGES.md`, and the one feature authority. Read `25` and `26` only for architecture or migration work. Do not load every document by default.

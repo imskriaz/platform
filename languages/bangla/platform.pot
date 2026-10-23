@@ -179,6 +179,9 @@ msgstr ""
 msgid "Add another field before creating a condition."
 msgstr ""
 
+msgid "Add another option"
+msgstr ""
+
 msgid "Add any alternate addresses for this Site, including the full address and path prefix."
 msgstr ""
 
@@ -273,6 +276,9 @@ msgid "Add {label}"
 msgstr ""
 
 msgid "Adding…"
+msgstr ""
+
+msgid "Additional query filters"
 msgstr ""
 
 msgid "Address"
@@ -399,6 +405,9 @@ msgid "Apply changes"
 msgstr ""
 
 msgid "Apply field settings when all or any rules match."
+msgstr ""
+
+msgid "Apply field settings when all or any rules match. Disabled conditions are kept."
 msgstr ""
 
 msgid "Apply heading or button edit"
@@ -773,10 +782,16 @@ msgstr ""
 msgid "Check or retry file"
 msgstr ""
 
+msgid "Check required sources, saved source settings, values, and missing or circular field references."
+msgstr ""
+
 msgid "Check saved settings"
 msgstr ""
 
 msgid "Check saved version"
+msgstr ""
+
+msgid "Check the field settings. Complete required sources, use valid values, and remove missing or circular field references."
 msgstr ""
 
 msgid "Check the highlighted values and choose an active image from this Site."
@@ -1095,6 +1110,9 @@ msgid "Component"
 msgstr ""
 
 msgid "Components"
+msgstr ""
+
+msgid "Condition {number}"
 msgstr ""
 
 msgid "Conditional actions"
@@ -1424,6 +1442,9 @@ msgstr ""
 msgid "Delegate field"
 msgstr ""
 
+msgid "Delegate options"
+msgstr ""
+
 msgid "Delete"
 msgstr ""
 
@@ -1530,6 +1551,9 @@ msgid "Device visibility"
 msgstr ""
 
 msgid "Directory"
+msgstr ""
+
+msgid "Disabled mappings are kept and do not fill values."
 msgstr ""
 
 msgid "Discard and reload saved settings"
@@ -1790,6 +1814,9 @@ msgstr ""
 msgid "Enable auto-updates"
 msgstr ""
 
+msgid "Enable conditions"
+msgstr ""
+
 msgid "Enable honeypot spam protection"
 msgstr ""
 
@@ -1949,6 +1976,9 @@ msgstr ""
 msgid "Field library"
 msgstr ""
 
+msgid "Field mappings"
+msgstr ""
+
 msgid "Field settings"
 msgstr ""
 
@@ -1956,6 +1986,9 @@ msgid "Field size"
 msgstr ""
 
 msgid "Field type"
+msgstr ""
+
+msgid "Field value"
 msgstr ""
 
 msgid "Fields"
@@ -2792,6 +2825,9 @@ msgstr ""
 msgid "Manual redaction"
 msgstr ""
 
+msgid "Mapping {number}"
+msgstr ""
+
 msgid "Mark all read"
 msgstr ""
 
@@ -2817,6 +2853,9 @@ msgid "Match all rules"
 msgstr ""
 
 msgid "Match any rule"
+msgstr ""
+
+msgid "Match by"
 msgstr ""
 
 msgid "Match field"
@@ -2913,6 +2952,9 @@ msgid "Mobile administration"
 msgstr ""
 
 msgid "Mobile preview"
+msgstr ""
+
+msgid "Moderation is unavailable for this form."
 msgstr ""
 
 msgid "Month"
@@ -3424,10 +3466,19 @@ msgstr ""
 msgid "Opinion scale"
 msgstr ""
 
+msgid "Option label"
+msgstr ""
+
 msgid "Option one"
 msgstr ""
 
 msgid "Option two"
+msgstr ""
+
+msgid "Option value"
+msgstr ""
+
+msgid "Option {number}"
 msgstr ""
 
 msgid "Optional search"
@@ -3572,6 +3623,9 @@ msgid "Password entry"
 msgstr ""
 
 msgid "Password input"
+msgstr ""
+
+msgid "Password storage is unavailable for this form."
 msgstr ""
 
 msgid "Paste blocks"
@@ -3719,6 +3773,9 @@ msgid "Plugins and activation state for {scope}"
 msgstr ""
 
 msgid "Plugins unavailable"
+msgstr ""
+
+msgid "Populate"
 msgstr ""
 
 msgid "Position"
@@ -3967,6 +4024,12 @@ msgstr ""
 msgid "Query"
 msgstr ""
 
+msgid "Query order"
+msgstr ""
+
+msgid "Query source"
+msgstr ""
+
 msgid "Queue"
 msgstr ""
 
@@ -4147,7 +4210,16 @@ msgstr ""
 msgid "Remove link"
 msgstr ""
 
+msgid "Remove mapping"
+msgstr ""
+
 msgid "Remove notification"
+msgstr ""
+
+msgid "Remove option"
+msgstr ""
+
+msgid "Remove query filter"
 msgstr ""
 
 msgid "Remove rule"
@@ -4504,6 +4576,9 @@ msgstr ""
 msgid "Saved responses appear here while members continue a form."
 msgstr ""
 
+msgid "Saved source settings"
+msgstr ""
+
 msgid "Saved title"
 msgstr ""
 
@@ -4640,6 +4715,9 @@ msgid "Select all items on this page"
 msgstr ""
 
 msgid "Select an available block to edit its settings."
+msgstr ""
+
+msgid "Select an available field"
 msgstr ""
 
 msgid "Select an element"
@@ -5066,6 +5144,12 @@ msgid "Suggestions"
 msgstr ""
 
 msgid "Suggestions do not apply to this field type."
+msgstr ""
+
+msgid "Suggestions require a host with a suggestion provider. Keep configuration disabled until one is available."
+msgstr ""
+
+msgid "Supply the choices users can select. Disabled settings are kept."
 msgstr ""
 
 msgid "Suspended"
@@ -5569,6 +5653,9 @@ msgstr ""
 msgid "This setting changed. Reload before saving."
 msgstr ""
 
+msgid "This source requires host support before the form can be published. Keep it disabled while configuring."
+msgstr ""
+
 msgid "This table has no rows."
 msgstr ""
 
@@ -5879,6 +5966,9 @@ msgid "Use the shared dashboard workspace for coordinated administration."
 msgstr ""
 
 msgid "Use tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
+msgstr ""
+
+msgid "Used when the field has no value. Disabled settings are kept."
 msgstr ""
 
 msgid "User"

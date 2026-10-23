@@ -309,7 +309,7 @@ export const coreFormControlRegistry: FormControlRegistry = Object.freeze({
 });
 
 export function fieldOptions(field: FieldDefinition): readonly FormOption[] {
-  return field.options?.entries ?? [];
+  return field.options?.enabled === false || !['custom', 'entries'].includes(field.options?.type ?? '') ? [] : field.options?.entries ?? [];
 }
 
 function inputType(field: FieldDefinition, resolved: ResolvedFormField): React.HTMLInputTypeAttribute {

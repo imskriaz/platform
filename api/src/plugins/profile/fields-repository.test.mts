@@ -25,6 +25,7 @@ const settings = {
     remove_field: false,
   },
   conditions: [],
+  conditions_enabled: false,
   visibility: [],
 };
 
@@ -36,6 +37,7 @@ const field: FieldDefinition = {
   general: { label: 'Alias', ...settings.general },
   input: { required: false, ...settings.input },
   conditions: [],
+  conditions_enabled: false,
   visibility: [],
   repeat: { minimum_items: 1, initial_items: 2, maximum_items: 5 },
 };
@@ -98,6 +100,7 @@ test('round-trips typed repeat definitions without duplicating them in field met
 
   assert.deepEqual(stored.groups[0]?.groups[0]?.repeat, group.groups[0]?.repeat);
   assert.deepEqual(stored.groups[0]?.fields[0]?.repeat, field.repeat);
+  assert.equal(stored.groups[0]?.fields[0]?.conditions_enabled, false);
   const groupWrite = writes.filter((write) => write.sql.includes('INSERT INTO field_groups'))[2];
   assert.ok(groupWrite?.sql.includes('repeat_minimum_items'));
   assert.deepEqual(groupWrite?.values.slice(9, 12), [0, 1, 3]);

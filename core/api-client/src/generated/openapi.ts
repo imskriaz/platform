@@ -4023,6 +4023,8 @@ export interface components {
         ProfileFieldSource: {
             /** @enum {string} */
             type: "custom" | "entries" | "query" | "database" | "delegate";
+            /** @default true */
+            enabled?: boolean;
             provider_key?: components["schemas"]["ProfileFieldKey"];
             entries?: components["schemas"]["ProfileFieldSourceEntry"][];
             query?: components["schemas"]["ProfileFieldQuery"];
@@ -4031,6 +4033,8 @@ export interface components {
         ProfileFieldDefaultSource: {
             /** @enum {string} */
             type: "custom" | "entries" | "query" | "database" | "delegate";
+            /** @default true */
+            enabled?: boolean;
             provider_key?: components["schemas"]["ProfileFieldKey"];
             entries?: components["schemas"]["ProfileFieldSourceEntry"][];
             query?: components["schemas"]["ProfileFieldQuery"];
@@ -4094,6 +4098,8 @@ export interface components {
             remove_field?: boolean;
         };
         ProfileFieldSuggestionMapping: {
+            /** @default true */
+            enabled?: boolean;
             source_field: components["schemas"]["ProfileFieldKey"];
             target_field_key: components["schemas"]["ProfileFieldKey"];
         };
@@ -4201,6 +4207,8 @@ export interface components {
         };
         ProfileFieldCondition: {
             key: components["schemas"]["ProfileFieldKey"];
+            /** @default true */
+            enabled?: boolean;
             /** @enum {string} */
             match: "all" | "any";
             rules: components["schemas"]["ProfileFieldConditionRule"][];
@@ -4227,6 +4235,8 @@ export interface components {
             options?: components["schemas"]["ProfileFieldSource"];
             default?: components["schemas"]["ProfileFieldDefaultSource"];
             suggestions?: components["schemas"]["ProfileFieldSuggestionSettings"];
+            /** @default true */
+            conditions_enabled?: boolean;
             conditions: components["schemas"]["ProfileFieldCondition"][];
             visibility: components["schemas"]["ProfileFieldVisibilityRule"][];
         };
@@ -4260,6 +4270,8 @@ export interface components {
         ProfileFieldOverride: {
             general?: components["schemas"]["ProfileFieldGeneralSettingsOverride"];
             input?: components["schemas"]["ProfileFieldInputSettingsOverride"];
+            /** @default true */
+            conditions_enabled?: boolean;
             options?: components["schemas"]["ProfileFieldSource"] | null;
             default?: components["schemas"]["ProfileFieldDefaultSource"] | null;
             suggestions?: components["schemas"]["ProfileFieldSuggestionSettings"] | null;

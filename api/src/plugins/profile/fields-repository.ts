@@ -824,6 +824,7 @@ function settingsFor(field: FieldDefinition): PlatformFieldSettings {
     general,
     input,
     conditions: field.conditions,
+    ...(field.conditions_enabled === undefined ? {} : { conditions_enabled: field.conditions_enabled }),
     visibility: field.visibility,
     ...(field.options === undefined ? {} : { options: field.options }),
     ...(field.default === undefined ? {} : { default: field.default }),

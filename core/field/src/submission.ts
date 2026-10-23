@@ -300,8 +300,9 @@ function readAnswers(value: unknown): Array<FieldSubmissionAnswer | undefined> {
 function supportedDefinition(field: FieldDefinition, options: FieldSubmissionOptions): boolean {
   if (field.input.password) return false;
   if (field.input.moderation) return false;
+  if (field.suggestions?.enabled && field.suggestions.source.enabled !== false) return false;
   if (dynamicSource(field.options) || dynamicSource(field.default)) return false;
-  if (!validMonthDefault(field)) return false;
+  if (field.default?.enabled !== false && !validMonthDefault(field)) return false;
 
   switch (field.field_type) {
     case 'text':
@@ -329,8 +330,8 @@ function supportedDefinition(field: FieldDefinition, options: FieldSubmissionOpt
       return options.capabilities?.files === true
         && field.value_kind === 'json'
         && field.options === undefined
-        && field.default === undefined
-        && !field.conditions.some((condition) => condition.impacts.some((impact) => impact.setting === 'display.value'));
+        && (field.default === undefined || field.default.enabled === false)
+        && (field.conditions_enabled === false || !field.conditions.some((condition) => condition.enabled !== false && condition.impacts.some((impact) => impact.setting === 'display.value')));
     case 'hidden':
     case 'password':
       return false;
@@ -340,11 +341,12 @@ function supportedDefinition(field: FieldDefinition, options: FieldSubmissionOpt
 function dynamicSource(source: FieldSource | null | undefined): boolean {
   return source !== undefined
     && source !== null
+    && source.enabled !== false
     && !['custom', 'entries'].includes(source.type);
 }
 
 function staticOptions(source: FieldSource | undefined): ReadonlySet<string> | undefined {
-  if (!source || !['custom', 'entries'].includes(source.type) || !source.entries) return undefined;
+  if (!source || source.enabled === false || !['custom', 'entries'].includes(source.type) || !source.entries) return undefined;
   return new Set(source.entries.map((entry) => entry.value));
 }
 
@@ -518,7 +520,7 @@ function applyConditionalRules(
     for (const path of paths) {
       const identity = answerIdentity(field.key, path);
       const values = valuesForOccurrence(fields, submissionField, path, normalizedByIdentity);
-      const valueImpact = resolveConditionImpacts(field.conditions, values, kinds)
+      const valueImpact = resolveConditionImpacts(field.conditions_enabled === false ? [] : field.conditions, values, kinds)
         .some((impact) => impact.setting === 'display.value');
       const state = resolveEffectiveFieldState(field, values, audience, kinds);
       const effectiveValue = state.value;
@@ -759,7 +761,7 @@ function conditionReferencesSupported(
   target: SubmissionField,
   fieldsByKey: ReadonlyMap<string, SubmissionField>,
 ): boolean {
-  return target.field.conditions.every((condition) => condition.rules.every((rule) => {
+  return target.field.conditions_enabled === false || target.field.conditions.every((condition) => condition.enabled === false || condition.rules.every((rule) => {
     const source = fieldsByKey.get(rule.field_key);
     if (!source) return false;
     if (source.field.repeat && source !== target) return false;

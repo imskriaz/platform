@@ -15,7 +15,8 @@ export function normalizedMonth(value: unknown): string {
 
 export function validMonthDefault(field: FieldDefinition): boolean {
   if (field.field_type !== 'month' || !field.default) return true;
-  const value = field.default.value !== undefined ? field.default.value : field.default.entries?.[0]?.value;
+  if (field.default.type !== 'custom' && field.default.type !== 'entries') return true;
+  const value = field.default.type === 'custom' && field.default.value !== undefined ? field.default.value : field.default.entries?.[0]?.value;
   if (value === undefined || value === null || value === '') return true;
   try { normalizedMonth(value); return true; }
   catch { return false; }

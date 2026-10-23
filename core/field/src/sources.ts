@@ -42,6 +42,7 @@ export async function resolveFieldSourceRecords(
   registry: FieldSourceProviderRegistry,
   options: { search?: string; signal?: AbortSignal } = {},
 ): Promise<readonly FieldSourceRecord[]> {
+  if (source.enabled === false) return [];
   if (source.type === 'custom' || source.type === 'entries') {
     return (source.entries ?? []).map((entry) => Object.freeze({ ...entry }));
   }
@@ -65,14 +66,13 @@ export function defaultValueForField(
   records: readonly FieldSourceRecord[] = [],
 ): FieldValue | undefined {
   const source = field.default;
-  if (!source) return undefined;
-  if (source.value !== undefined) return structuredClone(source.value);
-  if (source.type === 'delegate' && source.delegate_field_key) {
-    const value = values[source.delegate_field_key];
+  if (!source || source.enabled === false) return undefined;
+  if (source.type === 'custom' && source.value !== undefined) return structuredClone(source.value);
+  if (source.type === 'delegate') {
+    const value = source.delegate_field_key === undefined ? undefined : values[source.delegate_field_key];
     return value === undefined ? undefined : structuredClone(value);
   }
-  const entry = source.entries?.[0];
-  if (entry) return entry.value;
+  if (source.type === 'custom' || source.type === 'entries') return source.entries?.[0]?.value;
   const valueField = source.query?.value_field;
   return valueField === undefined ? undefined : records[0]?.[valueField];
 }
@@ -83,9 +83,10 @@ export function autoFillValuesForField(
   allowedTargetKeys: ReadonlySet<string>,
 ): Readonly<Record<string, FieldScalarValue>> {
   const suggestion = field.suggestions;
-  if (!suggestion?.enabled || suggestion.mode !== 'auto_fill') return {};
+  if (!suggestion?.enabled || suggestion.source.enabled === false || suggestion.mode !== 'auto_fill') return {};
   const values: Record<string, FieldScalarValue> = {};
   for (const mapping of suggestion.mappings) {
+    if (mapping.enabled === false) continue;
     if (!allowedTargetKeys.has(mapping.target_field_key)) {
       throw new InvalidFieldSourceError('The auto-fill target is unavailable.');
     }

@@ -6416,3 +6416,93 @@ msgstr "ফিল্ডের অসংরক্ষিত পরিবর্ত�
 
 msgid "Discard your unsaved Network field overrides?"
 msgstr "নেটওয়ার্কের ফিল্ডে করা অসংরক্ষিত পরিবর্তনগুলো বাতিল করবেন?"
+
+msgid "Add another option"
+msgstr "আরেকটি বিকল্প যোগ করুন"
+
+msgid "Additional query filters"
+msgstr "অতিরিক্ত কোয়েরি ফিল্টার"
+
+msgid "Apply field settings when all or any rules match. Disabled conditions are kept."
+msgstr "সব বা যেকোনো নিয়ম মিললে ফিল্ডের সেটিংস প্রয়োগ করুন। নিষ্ক্রিয় শর্তগুলো সংরক্ষিত থাকে।"
+
+msgid "Check the field settings. Complete required sources, use valid values, and remove missing or circular field references."
+msgstr "ফিল্ডের সেটিংস পরীক্ষা করুন। প্রয়োজনীয় উৎস সম্পূর্ণ করুন, বৈধ মান ব্যবহার করুন এবং অনুপস্থিত বা চক্রাকার ফিল্ডের রেফারেন্স সরান।"
+
+msgid "Condition {number}"
+msgstr "শর্ত {number}"
+
+msgid "Delegate options"
+msgstr "অন্য ফিল্ডের বিকল্প ব্যবহার"
+
+msgid "Disabled mappings are kept and do not fill values."
+msgstr "নিষ্ক্রিয় ম্যাপিংগুলো সংরক্ষিত থাকে এবং কোনো মান পূরণ করে না।"
+
+msgid "Enable conditions"
+msgstr "শর্ত চালু করুন"
+
+msgid "Field mappings"
+msgstr "ফিল্ড ম্যাপিং"
+
+msgid "Field value"
+msgstr "ফিল্ডের মান"
+
+msgid "Mapping {number}"
+msgstr "ম্যাপিং {number}"
+
+msgid "Match by"
+msgstr "মেলানোর ভিত্তি"
+
+msgid "Moderation is unavailable for this form."
+msgstr "এই ফর্মের জন্য মডারেশন উপলব্ধ নেই।"
+
+msgid "Option label"
+msgstr "বিকল্পের লেবেল"
+
+msgid "Option value"
+msgstr "বিকল্পের মান"
+
+msgid "Option {number}"
+msgstr "বিকল্প {number}"
+
+msgid "Password storage is unavailable for this form."
+msgstr "এই ফর্মে পাসওয়ার্ড সংরক্ষণ উপলব্ধ নেই।"
+
+msgid "Populate"
+msgstr "মান পূরণ"
+
+msgid "Query order"
+msgstr "কোয়েরির ক্রম"
+
+msgid "Query source"
+msgstr "কোয়েরির উৎস"
+
+msgid "Remove mapping"
+msgstr "ম্যাপিং সরান"
+
+msgid "Remove option"
+msgstr "বিকল্প সরান"
+
+msgid "Remove query filter"
+msgstr "কোয়েরি ফিল্টার সরান"
+
+msgid "Select an available field"
+msgstr "উপলব্ধ একটি ফিল্ড নির্বাচন করুন"
+
+msgid "Suggestions require a host with a suggestion provider. Keep configuration disabled until one is available."
+msgstr "সাজেশনের জন্য হোস্টে একটি সাজেশন প্রদানকারী প্রয়োজন। সেটি উপলব্ধ না হওয়া পর্যন্ত কনফিগারেশন নিষ্ক্রিয় রাখুন।"
+
+msgid "Supply the choices users can select. Disabled settings are kept."
+msgstr "ব্যবহারকারীদের নির্বাচনের জন্য বিকল্প দিন। নিষ্ক্রিয় সেটিংস সংরক্ষিত থাকে।"
+
+msgid "This source requires host support before the form can be published. Keep it disabled while configuring."
+msgstr "এই উৎসসহ ফর্ম প্রকাশের জন্য হোস্টের সমর্থন প্রয়োজন। কনফিগার করার সময় এটি নিষ্ক্রিয় রাখুন।"
+
+msgid "Used when the field has no value. Disabled settings are kept."
+msgstr "ফিল্ডে কোনো মান না থাকলে ব্যবহার করা হয়। নিষ্ক্রিয় সেটিংস সংরক্ষিত থাকে।"
+
+msgid "Saved source settings"
+msgstr "সংরক্ষিত উৎস সেটিংস"
+
+msgid "Check required sources, saved source settings, values, and missing or circular field references."
+msgstr "প্রয়োজনীয় উৎস, সংরক্ষিত উৎস সেটিংস, মান এবং অনুপস্থিত বা চক্রাকার ফিল্ড রেফারেন্স পরীক্ষা করুন।"

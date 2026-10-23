@@ -356,6 +356,7 @@ function applyFieldOverride(field: FieldDefinition, override: FieldDefinitionOve
   applyOptional(result, override, 'default');
   applyOptional(result, override, 'suggestions');
   if (override.conditions !== undefined) result.conditions = structuredClone(override.conditions);
+  if (override.conditions_enabled !== undefined) result.conditions_enabled = override.conditions_enabled;
   if (override.visibility !== undefined) result.visibility = structuredClone(override.visibility);
   return result;
 }

@@ -62,6 +62,7 @@ export class FieldRuntime {
     context: CoreFieldContext,
     kinds?: FieldConditionValueKinds,
   ): Promise<readonly FieldConditionImpact[]> {
+    if (field.conditions_enabled === false) return [];
     const result = resolveConditionImpacts(field.conditions, values, kinds);
     return this.hooks
       ? this.hooks.applyFilters('core.field.conditions.evaluate', result, field, values, context)
@@ -74,6 +75,7 @@ export class FieldRuntime {
     context: CoreFieldContext,
     options: { search?: string; signal?: AbortSignal } = {},
   ): Promise<readonly FieldSourceRecord[]> {
+    if (source.enabled === false) return [];
     const result = await resolveFieldSourceRecords(source, providers, options);
     return this.hooks
       ? this.hooks.applyFilters('core.field.source.records', result, source, context)
@@ -99,6 +101,7 @@ export class FieldRuntime {
     records: readonly FieldSourceRecord[],
     context: CoreFieldContext,
   ) {
+    if (field.default?.enabled === false) return undefined;
     const result = defaultValueForField(field, values, records);
     return this.hooks
       ? this.hooks.applyFilters('core.field.default.resolve', result, field, values, records, context)
@@ -111,10 +114,14 @@ export class FieldRuntime {
     allowedTargetKeys: ReadonlySet<string>,
     context: CoreFieldContext,
   ) {
+    if (!field.suggestions?.enabled || field.suggestions.source.enabled === false) return {};
     const result = autoFillValuesForField(field, record, allowedTargetKeys);
-    return this.hooks
-      ? this.hooks.applyFilters('core.field.autofill.resolve', result, field, record, context)
+    const filtered = this.hooks
+      ? await this.hooks.applyFilters('core.field.autofill.resolve', result, field, record, context)
       : result;
+    const disabledTargets = new Set(field.suggestions.mappings.filter((mapping) => mapping.enabled === false).map((mapping) => mapping.target_field_key));
+    for (const mapping of field.suggestions.mappings) if (mapping.enabled !== false) disabledTargets.delete(mapping.target_field_key);
+    return Object.fromEntries(Object.entries(filtered).filter(([key]) => !disabledTargets.has(key)));
   }
 
   async processSubmission(

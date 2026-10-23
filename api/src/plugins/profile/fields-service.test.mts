@@ -71,6 +71,23 @@ test('returns Platform, effective, and sparse Network override views', async () 
   assert.match(result.revision, /^[A-Za-z0-9_-]{43}$/u);
 });
 
+test('Network overrides preserve the condition master switch independently of rule switches', async () => {
+  const configured = structuredClone(platform);
+  configured.groups[0]!.fields[0]!.conditions = [
+    { key: 'width', enabled: false, match: 'all', rules: [{ field_key: 'name', operator: 'is_not_empty' }], impacts: [{ setting: 'general.width', value: 6 }] },
+  ];
+  const overrides = { fields: { '11': { conditions_enabled: false } }, groups: {} };
+  const profileFields = service(overrides, configured);
+  const paused = await profileFields.getNetwork(tenant, actor);
+  assert.equal(paused.effective.groups[0]!.fields[0]!.conditions_enabled, false);
+  assert.equal(paused.effective.groups[0]!.fields[0]!.conditions[0]!.enabled, false);
+  const resumed = await profileFields.updateNetwork(tenant, actor, {
+    revision: paused.revision, overrides: { fields: { '11': { conditions_enabled: true } }, groups: {} },
+  });
+  assert.equal(resumed.effective.groups[0]!.fields[0]!.conditions_enabled, true);
+  assert.equal(resumed.effective.groups[0]!.fields[0]!.conditions[0]!.enabled, false);
+});
+
 test('rejects stale Platform revisions before replacing definitions', async () => {
   const profileFields = service();
   await assert.rejects(() => profileFields.updatePlatform(tenant, actor, {

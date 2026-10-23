@@ -5001,7 +5001,7 @@ components:
       additionalProperties: false
       required: [value, label]
       properties:
-        value: {type: string, maxLength: 500}
+        value: {type: string, minLength: 1, maxLength: 500}
         label: {type: string, maxLength: 500}
     ProfileFieldQueryFilter:
       type: object
@@ -5038,6 +5038,7 @@ components:
       required: [type]
       properties:
         type: {type: string, enum: [custom, entries, query, database, delegate]}
+        enabled: {type: boolean, default: true}
         provider_key: {$ref: '#/components/schemas/ProfileFieldKey'}
         entries:
           type: array
@@ -5051,6 +5052,7 @@ components:
       required: [type]
       properties:
         type: {type: string, enum: [custom, entries, query, database, delegate]}
+        enabled: {type: boolean, default: true}
         provider_key: {$ref: '#/components/schemas/ProfileFieldKey'}
         entries:
           type: array
@@ -5123,6 +5125,7 @@ components:
       additionalProperties: false
       required: [source_field, target_field_key]
       properties:
+        enabled: {type: boolean, default: true}
         source_field: {$ref: '#/components/schemas/ProfileFieldKey'}
         target_field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
     ProfileFieldSuggestionSettings:
@@ -5222,6 +5225,7 @@ components:
       required: [key, match, rules, impacts]
       properties:
         key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        enabled: {type: boolean, default: true}
         match: {type: string, enum: [all, any]}
         rules:
           type: array
@@ -5264,6 +5268,7 @@ components:
         options: {$ref: '#/components/schemas/ProfileFieldSource'}
         default: {$ref: '#/components/schemas/ProfileFieldDefaultSource'}
         suggestions: {$ref: '#/components/schemas/ProfileFieldSuggestionSettings'}
+        conditions_enabled: {type: boolean, default: true}
         conditions:
           type: array
           maxItems: 20
@@ -5328,6 +5333,7 @@ components:
       properties:
         general: {$ref: '#/components/schemas/ProfileFieldGeneralSettingsOverride'}
         input: {$ref: '#/components/schemas/ProfileFieldInputSettingsOverride'}
+        conditions_enabled: {type: boolean, default: true}
         options:
           oneOf: [{$ref: '#/components/schemas/ProfileFieldSource'}, {type: 'null'}]
         default:

@@ -3,7 +3,7 @@ import { flattenFields, flattenGroups } from '@platform/field';
 
 export type MutableProfileFieldOverride = Partial<Pick<
   FieldDefinition,
-  'general' | 'input' | 'options' | 'default' | 'suggestions' | 'conditions' | 'visibility'
+  'general' | 'input' | 'options' | 'default' | 'suggestions' | 'conditions' | 'conditions_enabled' | 'visibility'
 >>;
 
 export type ProfileFieldOverridesDraft = {
@@ -12,7 +12,7 @@ export type ProfileFieldOverridesDraft = {
 };
 
 const mutableKeys = [
-  'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'visibility',
+  'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'conditions_enabled', 'visibility',
 ] as const;
 
 export function inheritedProfileDraft(effective: FieldSchemaDefinition, inherited: FieldSchemaDefinition): FieldSchemaDefinition {

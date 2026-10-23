@@ -4,7 +4,8 @@
 
 Develop and accept one owning module at a time. Keep the complete builder goal
 open while using this delivery order; an accepted module does not accept the
-other modules. Current work and recovery are tracked in `PROJECT_LOG.md`.
+other modules. Current tasks, ownership and recovery are tracked in `pending_log.md`;
+compact completed results and observations belong in `PROJECT_LOG.md`.
 
 1. Name the module, complete user journey, exact file ownership, public contracts,
    dependencies and acceptance gates before editing. Use the existing
@@ -94,7 +95,8 @@ publishing this plan does not establish production-release acceptance.
 ## Complete-feature acceptance workflow
 
 This is the delivery workflow authority paired with `AGENTS.md`. For every module
-or feature, write a short acceptance record before implementation:
+or feature, first record the assigned task and its short acceptance record in
+`pending_log.md`, including when continuing it from another session or chat:
 
 | Record | Required content |
 |---|---|
@@ -103,7 +105,7 @@ or feature, write a short acceptance record before implementation:
 | State/recovery matrix | Normal, offline, stale, missing, partial, reconnect, retry, duplicate/concurrent, queue-full, storage-full, reboot, timeout, and dependency-failure cases; specify observable result, data safety, recovery, cleanup, and a reason for each not-applicable case. Include malformed input, denied access, tenancy isolation, expiry, and cancellation. |
 | Implementation audit | Finish the entire agreed slice and its applicable state handling before starting test commands. No placeholders, abandoned paths, unowned cleanup, or silently deferred in-scope dependencies. |
 | Evidence | Focused checks first, then root plus full workspace regression, required lint/types/build/drift, database/RLS/query-plan, security/resource/recovery, and rendered Playwright gates. State tested revision/environment and distinguish passed, failed, skipped, and not run. Repair failures and rerun affected gates; tests verify the audited design rather than repeatedly discover foreseeable missing behavior. |
-| Closure | No known in-scope gaps or required skipped checks; documentation and coordination updated; coherent change committed and pushed. A blocked gate leaves the feature open with an owner and exact recovery action. |
+| Closure | No known in-scope gaps or required skipped checks; remove the completed pending entry, record only compact results/observations in `PROJECT_LOG.md`, and commit/push the coherent change. Other unfinished tasks remain only in `pending_log.md`, with an owner and exact recovery action. |
 
 For rendered journeys use the repository's four viewport sizes and role/state,
 keyboard, overflow, console, and request checks. For non-rendered changes record

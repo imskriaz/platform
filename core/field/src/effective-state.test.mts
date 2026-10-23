@@ -29,6 +29,21 @@ test('resolves conditional settings and value deterministically', () => {
   assert.equal(state.value, 'Platform');
 });
 
+test('the condition master switch preserves and resumes individual rule switches', () => {
+  const field = createFieldDefinition({ key: 'company', label: 'Company', conditions_enabled: false, conditions: [
+    { key: 'required', match: 'all', rules: [{ field_key: 'status', operator: 'equals', value: 'employed' }], impacts: [{ setting: 'input.required', value: true }] },
+    { key: 'width', enabled: false, match: 'all', rules: [{ field_key: 'status', operator: 'equals', value: 'employed' }], impacts: [{ setting: 'general.width', value: 6 }] },
+  ] });
+  const paused = resolveEffectiveFieldState(field, { status: 'employed', company: 'Original' });
+  assert.equal(paused.field.input.required, false);
+  assert.equal(paused.field.general.width, 12);
+  assert.deepEqual(paused.field.conditions, field.conditions);
+  const resumed = resolveEffectiveFieldState({ ...field, conditions_enabled: true }, { status: 'employed' });
+  assert.equal(resumed.field.input.required, true);
+  assert.equal(resumed.field.general.width, 12);
+  assert.equal(field.conditions_enabled, false);
+});
+
 test('effective form state uses declared numeric kinds for exact condition effects', () => {
   const amount = createFieldDefinition({ key: 'amount', label: 'Amount', field_type: 'number', value_kind: 'decimal' });
   const dependent = createFieldDefinition({

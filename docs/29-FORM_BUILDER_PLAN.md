@@ -157,6 +157,47 @@ Current behavior and remaining gaps:
 
 ## Unified settings surface
 
+### Shared field inspector
+
+General owns identity, type, presentation and description; Display owns width,
+placeholder, size, label placement and audience access. Input owns validation and
+access controls. Populate independently configures defaults and selectable options;
+Suggestions configures interactive matching and optional field mappings. Conditions
+owns ordered actions and all/any rules. All consumers use the Core inspector.
+
+Use compact aligned rows inside bordered groups. Show dependent controls only
+after their group is enabled. Persist disabled source/default/mapping/condition
+configuration with optional typed `enabled` flags; omission means enabled. The
+field's independent `conditions_enabled` master switch preserves each condition's
+individual state. Disabled settings neither execute nor dispatch provider hooks.
+Keep disabled configuration fully validated, including references/cycles and bounds.
+
+Choice options have separate labels/values, ordered row editing and removal.
+Sources share the same editor; delegate targets use existing field identities,
+exclude self and expose missing references for repair. Switching source type keeps
+inactive configuration without applying its values; collapsed saved source settings
+keep inactive queries and entries reachable for repair. Apply validates the latest
+schema, preserves unrelated edits, rejects removed targets and retains an invalid
+draft for correction. Cancel discards the inspector draft.
+
+Query/database/delegate runtime integration and interactive Suggestions are not
+provided by the current submission hosts. Keep their configuration explicit and
+publication fail closed until the owning host implements them. Password storage,
+moderation and a distinct Don't Save policy require separate owning capabilities;
+redaction must never be relabelled Don't Save. This slice adds no providers, raw
+database access, moderation workflow or storage policy.
+
+Acceptance covers Forms, global/Network Profile and Post Fields, including
+save/reload/import/export, inherited overrides, master/individual switches,
+source switching, missing/self/circular references, list caps, duplicate keys,
+invalid Apply, cancellation, stale definitions and host revision/conflict recovery.
+Existing saves retain their offline/retry/timeout/partial/storage-full behavior;
+no queue, extra transport, or background reconnect write is introduced. No new
+query shape or migration is required: owning repositories persist versioned field
+settings JSON. Run focused checks only after implementation, then full regression,
+types/lint, generated contracts/catalogs, isolated build and four-width rendered
+checks of every tab and expanded group. Current results belong in PROJECT_LOG.
+
 Settings and Entries are full screens with the shared builder header and
 URL-addressable sections. The shared header owns layout, searchable form
 switching and settings navigation. Entries links to actual schema pages using

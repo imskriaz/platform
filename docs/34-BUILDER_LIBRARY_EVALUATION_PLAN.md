@@ -322,8 +322,9 @@ added: queue/provider admission remains Forms-owned, failed storage transactions
 roll back, and unsaved in-memory changes have no reboot guarantee. Authored checks
 include disposable PostgreSQL RLS, expiry, concurrency and rollback cases.
 
-Current acceptance and recovery are recorded once in
-[PROJECT_LOG.md](../PROJECT_LOG.md). Production/test revisions, command waits,
+Pending acceptance and recovery are recorded once in
+[pending_log.md](../pending_log.md); compact completed results and observations
+belong in [PROJECT_LOG.md](../PROJECT_LOG.md). Production/test revisions, command waits,
 dependency/cache reuse, failed attempts, scoped passes and open gates must remain
 explicit. Do not use historical view counts or fallback-assisted movement to
 prove native touch or the full rendered matrix. Public Theme assets do not prove

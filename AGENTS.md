@@ -2,12 +2,21 @@
 
 ## Start here
 
-- Read [PROJECT_LOG.md](PROJECT_LOG.md) for current ownership, then the
+- Read [pending_log.md](pending_log.md) for tasks and ownership, then
+  [PROJECT_LOG.md](PROJECT_LOG.md) for compact verified results and observations, and the
   [documentation index](docs/00-DOCUMENTATION_INDEX.md). Open only documents relevant
   to the task. Detailed engineering requirements live in
   [docs/28-ENGINEERING_RULES.md](docs/28-ENGINEERING_RULES.md).
 - Claim exact files/hunks before editing. Preserve unrelated dirty work and protected
   data; serialize shared database, device, artifact and browser operations.
+- Before starting every user-assigned task in any session or chat, record or update
+  it in `pending_log.md`. Reuse its existing entry; keep the outcome, owner/files,
+  next action and open gates brief. This is the sole pending-task record; do not
+  duplicate pending work in `PROJECT_LOG.md`.
+- On completion, remove the task from `pending_log.md` and add only a compact
+  completed result or useful observation to `PROJECT_LOG.md`. Clean both before
+  closing the task; retain other unfinished tasks. With none left, pending contains
+  only its heading and `None.`. Keep detailed history in Git or its owning guide.
 - Keep instructions and documentation short: current decisions, constraints, gaps
   and recovery actions. Keep completed history in Git; retain concise evidence
   points needed to assess current acceptance. Do not copy prompt transcripts or raw logs.
@@ -65,7 +74,7 @@
   public contracts. List affected consumers before changing shared Core behavior;
   verify them together and keep unrelated modules outside the change. Follow
   [module delivery](docs/09-ROADMAP.md#priority-1-module-isolation) and keep the
-  next module, dependencies and open gates current in `PROJECT_LOG.md`.
+  next module, dependencies and open gates current in `pending_log.md`.
 - Prefer larger end-to-end batches that complete UI, UX, layout, flows, persistence,
   recovery and testing together. Delegate independent work with exact ownership;
   root reconciles once before combined acceptance. Audit contracts and edge cases
@@ -88,5 +97,6 @@
   `output/playwright/`; remove auth afterward. Details: [engineering rules](docs/28-ENGINEERING_RULES.md#ui-and-design).
 - Use free/open-source reproducible required tooling. Delegate bounded independent
   work when useful and available; root owns reconciliation and final acceptance.
-- Record concise current results and open gates, then commit/push verified coherent
+- Record concise completed results in `PROJECT_LOG.md`, remove completed pending
+  entries, and keep open gates only in `pending_log.md`; then commit/push verified coherent
   milestones without unrelated files. Follow [acceptance workflow](docs/09-ROADMAP.md#complete-feature-acceptance-workflow).

@@ -84,6 +84,7 @@ export type FieldConditionImpact = {
 
 export type FieldCondition = ConditionGroup & {
   key: string;
+  enabled?: boolean;
   impacts: FieldConditionImpact[];
 };
 
@@ -91,6 +92,7 @@ export type FieldSourceKind = 'custom' | 'entries' | 'query' | 'database' | 'del
 
 export type FieldSource = {
   type: FieldSourceKind;
+  enabled?: boolean;
   provider_key?: string;
   entries?: Array<{ value: string; label: string }>;
   query?: {
@@ -133,7 +135,7 @@ export type FieldSuggestionSettings = {
   enabled: boolean;
   mode: 'suggest' | 'auto_fill';
   source: FieldSource;
-  mappings: Array<{ source_field: string; target_field_key: string }>;
+  mappings: Array<{ source_field: string; target_field_key: string; enabled?: boolean }>;
 };
 
 export type FieldVisibilityRule = {
@@ -161,6 +163,7 @@ export type FieldDefinition = {
   default?: FieldSource & { value?: FieldValue };
   suggestions?: FieldSuggestionSettings;
   conditions: FieldCondition[];
+  conditions_enabled?: boolean;
   visibility: FieldVisibilityRule[];
   repeat?: FieldRepeatDefinition;
 };
@@ -196,6 +199,7 @@ export type FieldDefinitionOverride = {
   default?: (FieldSource & { value?: FieldValue }) | null;
   suggestions?: FieldSuggestionSettings | null;
   conditions?: FieldCondition[];
+  conditions_enabled?: boolean;
   visibility?: FieldVisibilityRule[];
 };
 

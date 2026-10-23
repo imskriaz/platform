@@ -3,6 +3,10 @@
 Durable user direction that materially changes future UI or UX work belongs in this ruleset and the repository rules as part of the same complete change. Keep one-off audit details and literal prompt transcripts in the task record rather than turning them into permanent design policy.
 
 - Use semantic tokens and shared primitives, layered primitive → composed UI → feature view.
+- Group related settings in compact aligned sections. Enable switches reveal only
+  their dependent controls; disabling a configured feature retains its validated
+  settings and stops its effect. Keep master switches independent of individual
+  rule/mapping selections. Show missing dependencies with a repair action.
 - Fill the available content canvas at each breakpoint with consistent responsive padding from the shared layout primitive. Do not waste space with arbitrary centered width caps on lists, tables, dashboards, editors, or workspaces; reserve line-length constraints for named readability cases such as prose and focused forms, and adapt the composition before it overflows or crowds at narrower widths.
 - The typed Site Design System is the single geometry authority for every Theme surface. The configured wide canvas must align the header, navigation rows, main/member columns, preview, and footer; the configured navigation width drives rails, brand, menus, and structural columns; derived semantic widths drive forms and overlays. Fixed pixel/rem structural widths in Themes or screens are defects and must be corrected in the shared contract or primitive.
 - Treat the project's own design system as the single presentation authority. Feature UI must not contain raw colors, fonts, font sizes, spacing, radii, shadows, or customer-specific visual exceptions. Map typed Site Design System values into semantic tokens once, then consume only those tokens and shared primitives.

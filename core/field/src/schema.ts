@@ -46,6 +46,7 @@ export type CreateFieldDefinitionInput = {
   default?: FieldDefinition['default'];
   suggestions?: FieldDefinition['suggestions'];
   conditions?: FieldDefinition['conditions'];
+  conditions_enabled?: boolean;
   visibility?: FieldDefinition['visibility'];
   repeat?: FieldDefinition['repeat'];
 };
@@ -93,6 +94,7 @@ export function createFieldDefinition(input: CreateFieldDefinitionInput): FieldD
       ...input.input,
     },
     conditions: input.conditions ? structuredClone(input.conditions) : [],
+    ...(input.conditions_enabled === undefined ? {} : { conditions_enabled: input.conditions_enabled }),
     visibility: input.visibility ? structuredClone(input.visibility) : [],
     ...(input.options === undefined ? {} : { options: structuredClone(input.options) }),
     ...(input.default === undefined ? {} : { default: structuredClone(input.default) }),

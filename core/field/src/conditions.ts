@@ -23,7 +23,7 @@ export function matchesCondition(
   values: FieldValueMap,
   kinds?: FieldConditionValueKinds,
 ): boolean {
-  return matchesConditionGroup(condition.match, condition.rules, values, kinds);
+  return condition.enabled !== false && matchesConditionGroup(condition.match, condition.rules, values, kinds);
 }
 
 export function matchesConditionGroup(

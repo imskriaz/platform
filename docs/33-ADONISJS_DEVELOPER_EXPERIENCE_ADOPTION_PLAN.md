@@ -37,7 +37,7 @@ statuses or replace the [engineering rules](28-ENGINEERING_RULES.md),
 
 Root owns integration, acceptance and publication. Implementation owners below
 are package responsibilities, not active file claims. Before each milestone,
-claim exact hunks and reconcile active work in `PROJECT_LOG.md`. Independent
+record the task, claim exact hunks and reconcile active work in `pending_log.md`. Independent
 source/tooling work may be delegated; database, runtime, artifact and browser
 operations remain serialized. The user authorized all implementation milestones
 on 2026-10-11; completion still requires the acceptance gates below.

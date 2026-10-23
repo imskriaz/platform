@@ -27,7 +27,7 @@ export function resolveEffectiveFieldState(
   const field = structuredClone(definition);
   let visible = true;
   let value = values[field.key];
-  for (const impact of resolveConditionImpacts(field.conditions, values, kinds)) {
+  for (const impact of resolveConditionImpacts(field.conditions_enabled === false ? [] : field.conditions, values, kinds)) {
     if (impact.setting === 'display.visible') visible = impact.value;
     else if (impact.setting === 'display.value') value = impact.value;
     else applySetting(field, impact);

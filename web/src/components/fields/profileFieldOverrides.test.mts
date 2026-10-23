@@ -28,6 +28,17 @@ test('stores only mutable Network differences and removes reset values', () => {
   assert.deepEqual(profileFieldOverrides(platform, platform), { fields: {}, groups: {} });
 });
 
+test('Network conditions master override retains rule configuration and resets independently', () => {
+  const platform = schema();
+  const effective = structuredClone(platform);
+  effective.groups[0]!.fields[0]!.conditions_enabled = false;
+  assert.deepEqual(profileFieldOverrides(platform, effective).fields.job_title, { conditions_enabled: false });
+  effective.groups[0]!.fields[0]!.conditions_enabled = true;
+  assert.deepEqual(profileFieldOverrides(platform, effective).fields.job_title, { conditions_enabled: true });
+  delete effective.groups[0]!.fields[0]!.conditions_enabled;
+  assert.deepEqual(profileFieldOverrides(platform, effective), { fields: {}, groups: {} });
+});
+
 test('inherited editing preserves owned definitions and references without exposing their controls', () => {
   const inherited = schema();
   const owned = { ...createGroup('network_details', 'Network details'), fields: [createField('network_role', 'Network role')] };

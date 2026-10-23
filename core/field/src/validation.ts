@@ -134,7 +134,7 @@ function validateGroup(
 
 function validateField(value: unknown, fieldKeys: Set<string>): FieldDefinition {
   const field = object(value, 'field');
-  exactKeys(field, ['id', 'key', 'field_type', 'value_kind', 'sort_order', 'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'visibility', 'repeat'], 'field');
+  exactKeys(field, ['id', 'key', 'field_type', 'value_kind', 'sort_order', 'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'conditions_enabled', 'visibility', 'repeat'], 'field');
   const fieldType = oneOf(field.field_type, fieldTypes, 'field.field_type');
   const valueKind = oneOf(field.value_kind, fieldValueKinds, 'field.value_kind');
   const general = validateGeneral(field.general, false) as FieldGeneralSettings;
@@ -154,6 +154,7 @@ function validateField(value: unknown, fieldKeys: Set<string>): FieldDefinition 
   if (field.default !== undefined) result.default = validateDefault(field.default);
   if (!validMonthDefault(result)) fail('default.value');
   if (field.suggestions !== undefined) result.suggestions = validateSuggestions(field.suggestions);
+  if (field.conditions_enabled !== undefined) result.conditions_enabled = boolean(field.conditions_enabled, 'field.conditions_enabled');
   if (field.repeat !== undefined) result.repeat = validateRepeat(field.repeat, 'field.repeat');
   if (result.options !== undefined && !['select', 'radio', 'checkbox'].includes(fieldType)) {
     fail('field.options');
@@ -178,7 +179,7 @@ function validateRepeat(value: unknown, name: string): FieldRepeatDefinition {
 
 function validateOverride(value: unknown): FieldDefinitionOverride {
   const override = object(value, 'field override');
-  exactKeys(override, ['general', 'input', 'options', 'default', 'suggestions', 'conditions', 'visibility'], 'field override');
+  exactKeys(override, ['general', 'input', 'options', 'default', 'suggestions', 'conditions', 'conditions_enabled', 'visibility'], 'field override');
   const result: FieldDefinitionOverride = {};
   if (override.general !== undefined) result.general = validateGeneral(override.general, true);
   if (override.input !== undefined) result.input = validateInput(override.input, true);
@@ -186,6 +187,7 @@ function validateOverride(value: unknown): FieldDefinitionOverride {
   if (override.default !== undefined) result.default = override.default === null ? null : validateDefault(override.default);
   if (override.suggestions !== undefined) result.suggestions = override.suggestions === null ? null : validateSuggestions(override.suggestions);
   if (override.conditions !== undefined) result.conditions = validateConditions(override.conditions);
+  if (override.conditions_enabled !== undefined) result.conditions_enabled = boolean(override.conditions_enabled, 'field override.conditions_enabled');
   if (override.visibility !== undefined) result.visibility = validateVisibility(override.visibility);
   if (Object.keys(result).length === 0) fail('field override');
   return result;
@@ -240,17 +242,22 @@ function validateInput(value: unknown, partial: boolean): FieldInputSettings | N
 function validateSource(value: unknown, allowValue = false): FieldSource {
   const source = object(value, 'source');
   exactKeys(source, allowValue
-    ? ['type', 'provider_key', 'entries', 'query', 'delegate_field_key', 'value']
-    : ['type', 'provider_key', 'entries', 'query', 'delegate_field_key'], 'source');
+    ? ['type', 'enabled', 'provider_key', 'entries', 'query', 'delegate_field_key', 'value']
+    : ['type', 'enabled', 'provider_key', 'entries', 'query', 'delegate_field_key'], 'source');
   const type = oneOf(source.type, ['custom', 'entries', 'query', 'database', 'delegate'] as const, 'source.type');
   const result: FieldSource = { type };
+  if (source.enabled !== undefined) result.enabled = boolean(source.enabled, 'source.enabled');
   if (source.provider_key !== undefined) result.provider_key = key(source.provider_key, 'source.provider_key');
   if (source.delegate_field_key !== undefined) result.delegate_field_key = key(source.delegate_field_key, 'source.delegate_field_key');
   if (source.entries !== undefined) {
+    const values = new Set<string>();
     result.entries = array(source.entries, 'source.entries', limits.entries).map((item) => {
       const entry = object(item, 'source entry');
       exactKeys(entry, ['value', 'label'], 'source entry');
-      return { value: string(entry.value, 'source entry value', 500), label: string(entry.label, 'source entry label', 500) };
+      const entryValue = string(entry.value, 'source entry value', 500, 1);
+      if (entryValue !== entryValue.normalize('NFC').trim() || values.has(entryValue)) fail('source entry value');
+      values.add(entryValue);
+      return { value: entryValue, label: string(entry.label, 'source entry label', 500) };
     });
   }
   if (source.query !== undefined) {
@@ -300,8 +307,11 @@ function validateSuggestions(value: unknown): FieldSuggestionSettings {
       suggestion.enabled && suggestion.mode === 'auto_fill' ? 1 : 0,
     ).map((item) => {
       const mapping = object(item, 'suggestion mapping');
-      exactKeys(mapping, ['source_field', 'target_field_key'], 'suggestion mapping');
-      return { source_field: key(mapping.source_field, 'suggestion mapping source'), target_field_key: key(mapping.target_field_key, 'suggestion mapping target') };
+      exactKeys(mapping, ['source_field', 'target_field_key', 'enabled'], 'suggestion mapping');
+      return {
+        source_field: key(mapping.source_field, 'suggestion mapping source'), target_field_key: key(mapping.target_field_key, 'suggestion mapping target'),
+        ...(mapping.enabled === undefined ? {} : { enabled: boolean(mapping.enabled, 'suggestion mapping enabled') }),
+      };
     }),
   };
 }
@@ -340,11 +350,13 @@ function validateConditionRules(
 }
 
 function validateConditions(value: unknown): FieldCondition[] {
+  const keys = new Set<string>();
   return array(value, 'conditions', limits.conditions).map((item) => {
     const condition = object(item, 'condition');
-    exactKeys(condition, ['key', 'match', 'rules', 'impacts'], 'condition');
+    exactKeys(condition, ['key', 'enabled', 'match', 'rules', 'impacts'], 'condition');
     return {
-      key: key(condition.key, 'condition.key'),
+      key: uniqueKey(condition.key, keys, 'condition.key'),
+      ...(condition.enabled === undefined ? {} : { enabled: boolean(condition.enabled, 'condition.enabled') }),
       match: oneOf(condition.match, ['all', 'any'] as const, 'condition.match'),
       rules: validateConditionRules(condition.rules),
       impacts: array(condition.impacts, 'condition.impacts', limits.impacts, 1).map((impactValue) => {
@@ -421,7 +433,7 @@ function validateReferences(
       addDelegateTarget(field.suggestions.source, targets, fieldKeys);
       for (const mapping of field.suggestions.mappings) {
         assertFieldReference(mapping.target_field_key, fieldKeys);
-        if (field.suggestions.enabled && field.suggestions.mode === 'auto_fill') {
+        if (field.suggestions.mode === 'auto_fill') {
           targets.add(mapping.target_field_key);
         }
       }
@@ -451,7 +463,7 @@ function validateOverrideReferences(
       addDelegateTarget(override.suggestions.source, targets, fieldKeys);
       for (const mapping of override.suggestions.mappings) {
         assertFieldReference(mapping.target_field_key, fieldKeys);
-        if (override.suggestions.enabled && override.suggestions.mode === 'auto_fill') {
+        if (override.suggestions.mode === 'auto_fill') {
           targets.add(mapping.target_field_key);
         }
       }

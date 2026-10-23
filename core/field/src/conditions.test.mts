@@ -3,6 +3,19 @@ import test from 'node:test';
 import { fieldConditionValueKinds, matchesConditionGroup, matchesTextConditionGroup, matchesRule, resolveConditionalSetting, resolveConditionImpacts, resolveConditionalVisibility } from './conditions.ts';
 import { validateConditionGroup } from './validation.ts';
 
+test('disabled conditions do not match or override active impacts and resume with retained rules', () => {
+  const condition = {
+    key: 'required', enabled: false, match: 'all' as const,
+    rules: [{ field_key: 'role', operator: 'equals' as const, value: 'admin' }],
+    impacts: [{ setting: 'input.required' as const, value: true }],
+  };
+  assert.deepEqual(resolveConditionImpacts([condition], { role: 'admin' }), []);
+  assert.equal(resolveConditionalSetting('input.required', false, [condition], { role: 'admin' }), false);
+  assert.deepEqual(resolveConditionImpacts([{ ...condition, enabled: true }], { role: 'admin' }), condition.impacts);
+  assert.deepEqual(resolveConditionImpacts([{ ...condition, enabled: undefined }], { role: 'admin' }), condition.impacts);
+  assert.deepEqual(condition.rules, [{ field_key: 'role', operator: 'equals', value: 'admin' }]);
+});
+
 test('show and hide conditions apply their inverse default and later matched overrides', () => {
   const show = { match: 'all' as const, rules: [{ field_key: 'role', operator: 'equals' as const, value: 'admin' }], visible: true };
   const hide = { ...show, visible: false };

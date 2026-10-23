@@ -29,6 +29,7 @@ const settings = {
     remove_field: false,
   },
   conditions: [],
+  conditions_enabled: false,
   visibility: [],
 };
 
@@ -41,6 +42,7 @@ const emailField: FieldDefinition = {
   general: { label: 'Email', ...settings.general },
   input: { required: true, ...settings.input },
   conditions: [],
+  conditions_enabled: false,
   visibility: [],
   repeat: { minimum_items: 1, initial_items: 2, maximum_items: 4 },
 };
@@ -101,6 +103,7 @@ test('reads a bounded Site-local schema with stable identities and a determinist
   assert.equal(first.groups[0]?.id, '10');
   assert.deepEqual(first.groups[0]?.groups[0]?.repeat, { minimum_items: 0, initial_items: 1, maximum_items: 3 });
   assert.equal(first.groups[0]?.fields[0]?.id, '11');
+  assert.equal(first.groups[0]?.fields[0]?.conditions_enabled, false);
   assert.deepEqual(first.groups[0]?.fields[0]?.repeat, { minimum_items: 1, initial_items: 2, maximum_items: 4 });
   assert.match(first.revision, /^[A-Za-z0-9_-]{43}$/u);
   assert.equal(second.revision, first.revision);
