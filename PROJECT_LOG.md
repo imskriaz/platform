@@ -1,5 +1,19 @@
 # Verified results and observations
 
+## Forms and required Core completion plan — 2026-10-24
+
+[The Forms authority](docs/29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence)
+now defines batches 0–10 with source baseline, owners/consumers, dependencies,
+observable exits, optional add-on boundaries and a state/recovery matrix.
+Source audit identifies unproven mask/lock enforcement and missing dynamic-source/
+Suggestions host wiring; old upload/notification status notes are reconciled with
+existing migrations and scoped receipts. The plan preserves answer-redacted
+partial-entry summaries and separates external delivery from outbox acceptance.
+Independent source review and documentation checks pass: 59 local links, six
+anchors, 11 ordered batches with owners/dependencies/exits, 16 recovery cases
+and four viewports. Planning only; no runtime, database, provider or browser
+acceptance is added, and existing pending gates remain.
+
 ## Core, Forms and community delivery plan — 2026-10-23
 
 [The parity delivery plan](docs/35-COMMUNITY_PARITY_DELIVERY_PLAN.md) maps official
