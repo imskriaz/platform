@@ -1,38 +1,42 @@
 # Platform documentation index
 
-After the root coordination files, use this index to open only the authority needed for the change. A detailed document owns one subject; this index does not duplicate its rules.
+Read [pending tasks](../pending_log.md), [verified observations](../PROJECT_LOG.md)
+and [repository rules](../AGENTS.md) first, then only the owning guides below.
+Contracts have one authority; detailed completed history stays in Git.
 
 ## Authorities
 
-| Need | Authority | Use it for |
-| --- | --- | --- |
-| Repository workflow and safety | [`AGENTS.md`](../AGENTS.md) | Editing, verification, ownership, and delivery rules |
-| Pending tasks and ownership | [`pending_log.md`](../pending_log.md) | First record for every assigned task; unfinished scope, next actions and open gates |
-| Completed results and observations | [`PROJECT_LOG.md`](../PROJECT_LOG.md) | Compact verified results and useful observations; no pending-task duplication |
-| Detailed engineering rules | [`28-ENGINEERING_RULES.md`](28-ENGINEERING_RULES.md) | Full architecture, data, UI, recovery, and delivery requirements referenced by AGENTS.md |
-| Current delivery status | [`09-ROADMAP.md`](09-ROADMAP.md) | Ordered work, acceptance gates, and known gaps |
-| Runtime, deployment, recovery | [`10-OPERATIONS.md`](10-OPERATIONS.md) | Node process, resources, migrations, and operations |
-| Node/React architecture | [`25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md`](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md) | Stack decision, evidence, and extension constraints |
-| Cutover execution | [`26-NODE_REACT_CUTOVER_PLAN.md`](26-NODE_REACT_CUTOVER_PLAN.md) | Migration phases, evidence, and release blockers |
-| Core and shared package boundary | [`27-CORE_AND_SHARED_PACKAGES.md`](27-CORE_AND_SHARED_PACKAGES.md) | What belongs in Core, shared packages, Plugins, Themes, and Languages |
-| Extension SDK | [`16-EXTENSION_FRAMEWORK.md`](16-EXTENSION_FRAMEWORK.md) | Public lifecycle, hooks, templates, registries, and security |
-| Plugin authoring | [`19-PLUGIN_DEVELOPMENT.md`](19-PLUGIN_DEVELOPMENT.md) | Package shape, APIs, storage, hooks, and release checks |
-| Theme authoring | [`20-THEME_DEVELOPMENT.md`](20-THEME_DEVELOPMENT.md) | Declarative templates, slots, tokens, and release checks |
-| Language authoring | [`21-LANGUAGE_DEVELOPMENT.md`](21-LANGUAGE_DEVELOPMENT.md) | Catalogs, fallback, translation identity, and release checks |
-| UI acceptance | [`15-UI_EXPERIENCE_RULESET.md`](15-UI_EXPERIENCE_RULESET.md) | Shared primitives, responsive behavior, accessibility, and visual rules |
-| Admin UI acceptance | [`31-ADMIN_UI_ACCEPTANCE.md`](31-ADMIN_UI_ACCEPTANCE.md) | Site addresses, responsive admin audit scope, recovery and verification evidence |
-| Form builder | [`29-FORM_BUILDER_PLAN.md`](29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence) | Forms/Core completion batches, source baseline, shared consumers, capability gaps, recovery matrix and acceptance gates; also owns builder/product requirements |
-| Tenancy, performance, and bugs | [`30-TENANCY_PERFORMANCE_BUG_AUDIT_PLAN.md`](30-TENANCY_PERFORMANCE_BUG_AUDIT_PLAN.md) | Source findings, tenant/API/hook design, query hotspots, implementation order, and acceptance matrix |
-| Full code audit and standards adoption | [`32-FULL_CODE_AUDIT_AND_REMEDIATION_PLAN.md`](32-FULL_CODE_AUDIT_AND_REMEDIATION_PLAN.md) | Repository-wide inventory, evidence-linked defects, selective AdonisJS convention adoption, exclusions, owners, dependencies, and acceptance gates |
-| AdonisJS developer experience execution | [`33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md`](33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md) | Generators, contract-derived validation, context/errors, lifecycle/fixtures, standalone-code evaluation, and measured developer-speed gates under the audit decision |
-| Block/editor contract | [`17-BLOCK_EDITOR_PROJECT.md`](17-BLOCK_EDITOR_PROJECT.md) | Block tree, editor boundary, and Theme integration |
-| Complete builder delivery and library selection | [`34-BUILDER_LIBRARY_EVALUATION_PLAN.md`](34-BUILDER_LIBRARY_EVALUATION_PLAN.md) | Consolidated seven-phase Page/Form/Theme goal, library decisions, recovery and final acceptance gates |
-| Extension audit evidence | [`22-EXTENSION_COMPLIANCE_AUDIT.md`](22-EXTENSION_COMPLIANCE_AUDIT.md) | Current compliance findings and remediation |
-| Community ownership | [`23-COMMUNITY_PLATFORM.md`](23-COMMUNITY_PLATFORM.md) | Plugin ownership boundaries for community features |
-| Core, Forms and community parity delivery | [`35-COMMUNITY_PARITY_DELIVERY_PLAN.md`](35-COMMUNITY_PARITY_DELIVERY_PLAN.md) | BuddyBoss feature coverage, baseline, phased owners/dependencies and acceptance; Forums excluded for this delivery |
-
-The remaining numbered documents are focused audits or client plans. They may link back here, but must not introduce a second authority for a contract owned above. When two documents disagree, update the owning authority and record the reconciliation in `PROJECT_LOG.md`.
+| Subject | Guide |
+| --- | --- |
+| Engineering and verification | [Engineering rules](28-ENGINEERING_RULES.md) |
+| Priorities and module acceptance | [Roadmap](09-ROADMAP.md) |
+| Setup, runtime and recovery | [Operations](10-OPERATIONS.md) |
+| Architecture decision | [Node/extension audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md) |
+| Cutover and release gates | [Cutover plan](26-NODE_REACT_CUTOVER_PLAN.md) |
+| Core/shared/Plugin placement | [Package boundaries](27-CORE_AND_SHARED_PACKAGES.md) |
+| Extension lifecycle and SDK | [Framework](16-EXTENSION_FRAMEWORK.md) |
+| Authoring extensions | [Plugins](19-PLUGIN_DEVELOPMENT.md), [Themes](20-THEME_DEVELOPMENT.md), [Languages](21-LANGUAGE_DEVELOPMENT.md) |
+| Extension compliance | [Compliance audit](22-EXTENSION_COMPLIANCE_AUDIT.md) |
+| UI composition and acceptance | [UI rules](15-UI_EXPERIENCE_RULESET.md), [UI audit](18-UI_AUDIT.md), [Admin acceptance](31-ADMIN_UI_ACCEPTANCE.md) |
+| Site settings | [Settings parity](16-SITE_SETTINGS_PARITY.md) |
+| Pages, blocks and Theme authoring | [Block editor](17-BLOCK_EDITOR_PROJECT.md) |
+| Forms and required Core delivery | [Forms plan](29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence) |
+| Forms package extraction context | [Handover](FORM_PACKAGE_HANDOVER.md); contracts remain in package/Forms guides |
+| Shared builder and library decisions | [Builder plan](34-BUILDER_LIBRARY_EVALUATION_PLAN.md) |
+| Tenancy, queries and recovery | [Tenancy/performance audit](30-TENANCY_PERFORMANCE_BUG_AUDIT_PLAN.md) |
+| Repository remediation | [Full audit](32-FULL_CODE_AUDIT_AND_REMEDIATION_PLAN.md) |
+| Setup and developer readiness | [Readiness audit](24-PROJECT_READINESS_AUDIT.md) |
+| Codex tooling and measured adoption | [Developer workflow](33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md) |
+| Community ownership and dependencies | [Community](23-COMMUNITY_PLATFORM.md) |
+| Core/Forms/community parity; Forums excluded | [Delivery plan](35-COMMUNITY_PARITY_DELIVERY_PLAN.md) |
+| Later mobile client | [Mobile](18-MOBILE_CLIENT.md) |
+| Frontend prototype brief | [Design brief](../.superdesign/PLATFORM_FRONTEND_PROTOTYPE_PROMPT.md); design-only scope |
+| AdminTerms scaffold usage | [Fixture reference](../tools/scaffold-fixtures/admin-terms/README.md) |
 
 ## Agent reading rule
 
-Start with `AGENTS.md`, `pending_log.md`, compact `PROJECT_LOG.md`, and this index. Record the assigned task in pending before starting; reuse its entry across sessions/chats. For a normal feature, read `09-ROADMAP.md`, `27-CORE_AND_SHARED_PACKAGES.md`, and the one feature authority. Read `25` and `26` only for architecture or migration work. Do not load every document by default.
+For feature work use the roadmap, package boundaries and its owning guide.
+Open architecture/cutover documents for architecture or migration changes.
+Reconcile conflicting facts in the owning authority; keep active gates and
+ownership only in `pending_log.md`, with concise completed observations in
+`PROJECT_LOG.md`.

@@ -1,11 +1,11 @@
 # Language developer guide
 
-Languages are bounded data catalogs, never executable extensions. Core owns catalog parsing, locale selection, fallback, plural evaluation, and lifecycle. Each editable resource owns its localized records separately.
+Languages are bounded data catalogs. Core owns parsing, locale selection/fallback, plurals and lifecycle; each editable resource owns its localized records.
 
 ## Package models
 
-- Source language: a manifest only. English uses Core source strings and is not a Marketplace archive.
-- Catalog language: a manifest plus synchronized POT, PO, and MO files. This is the distributable model.
+- Source language: `catalogs: []`; English uses Core source strings and has no Marketplace archive.
+- Catalog language: up to 32 unique owner-domain declarations, each with synchronized POT, PO and MO files.
 
 Use `languages/<key>/` with `manifest.json` and `package.json`. A catalog manifest is:
 
@@ -22,14 +22,16 @@ Use `languages/<key>/` with `manifest.json` and `package.json`. A catalog manife
   "locale": "bn",
   "flagEmoji": "🇧🇩",
   "pathSegment": "bn",
-  "textDomain": "platform",
-  "templateEntry": "platform.pot",
-  "sourceEntry": "platform-bn.po",
-  "translationEntry": "platform-bn.mo"
+  "catalogs": [{
+    "textDomain": "platform",
+    "templateEntry": "platform.pot",
+    "sourceEntry": "platform-bn.po",
+    "translationEntry": "platform-bn.mo"
+  }]
 }
 ```
 
-The four catalog fields are all-or-none. Filenames are bound to `textDomain` and `locale`: `<domain>.pot`, `<domain>-<locale>.po`, and `<domain>-<locale>.mo`. Package and manifest versions must match. Keys are lowercase kebab case with at most 64 characters; dependencies are exact and acyclic.
+Each catalog declares exactly its domain and three assets. Filenames are bound to `textDomain` and `locale`: `<domain>.pot`, `<domain>-<locale>.po`, and `<domain>-<locale>.mo`. Package and manifest versions must match. Keys are lowercase kebab case with at most 64 characters; dependencies are exact and acyclic.
 
 The current locale contract accepts a two- or three-letter lowercase language with an optional uppercase two-letter region, for example `bn` or `en-US`. `pathSegment` is lowercase and URL-safe. `flagEmoji` is exactly two regional-indicator characters. These are current platform constraints, not a claim of complete BCP-47 coverage.
 
@@ -47,7 +49,7 @@ pnpm --filter @platform/language-bangla build:marketplace
 pnpm --filter @platform/language-bangla check:release
 ```
 
-The generator validates quoted PO syntax, unique context plus message IDs, plural headers/indexes, locale identity, deterministic ordering, and deterministic MO bytes. `check:gettext` fails when POT or MO output is stale. `check:manifest` validates package-version parity and confined declared assets. `build:marketplace` derives `dist/<key>-<version>.zip` containing only the manifest and three catalogs.
+The generator validates quoted PO syntax, unique context plus message IDs, plural headers/indexes, locale identity, deterministic ordering, and deterministic MO bytes. `check:gettext` fails when POT or MO output is stale. `check:manifest` validates package-version parity and confined declared assets. `build:marketplace` derives `dist/<key>-<version>.zip` containing only the manifest and every declared catalog asset.
 
 English is deliberately different:
 
@@ -71,10 +73,7 @@ pnpm extension inspect --family language --archive languages/acme-bn/dist/acme-b
 `inspect` parses POT, PO, and MO and cross-checks message identities, plural
 forms, locale metadata, and translations before installation.
 
-Generated catalog packages include `test`, `generate:gettext` and
-`check:gettext` scripts using the owning compiler. `--source-only true` creates
-an authoring identity with checks, without a distributable catalog or packaging
-script. Creation supports `--dry-run true` and the shared
+Generated catalog packages include `test`, `generate:gettext` and `check:gettext`; source-only scaffolds omit packaging. Creation supports `--dry-run true` and the shared
 [scaffold recovery workflow](19-PLUGIN_DEVELOPMENT.md#developer-tools). Use
 `PLATFORM_REPOSITORY_ROOT` after moving the originating checkout.
 
@@ -82,7 +81,7 @@ script. Creation supports `--dry-run true` and the shared
 
 Use stable source messages and `msgctxt` where identical English text has different meaning. Preserve placeholders exactly. Provide every plural form required by the catalog `Plural-Forms` header. Translate user-facing labels, descriptions, navigation, notices, validation/recovery text, and accessibility names; do not translate keys, capabilities, URLs, diagnostic codes, or opaque configuration.
 
-The current coverage checker confirms literal message presence in configured TypeScript/JavaScript roots. It does not prove domain isolation, detect every stale/contextual entry, or scan arbitrary declarative assets automatically. Review the package `check:coverage` roots whenever Core, Plugin, or compiled Theme source moves, and rely on `check:gettext` for PO/MO semantic integrity. Plugin/Theme domain-specific runtime catalogs are not yet loaded independently; the active runtime catalog is locale-wide.
+Workspace coverage resolves `platform` shared roots and signed Plugin owner domains from manifests; it rejects an unknown source owner. Review declaration roots when source moves. The source checker does not prove every stale/contextual entry or scan arbitrary declarative assets automatically; `check:gettext` owns PO/MO integrity. The runtime selects `(locale, text_domain)` and the catalog endpoint defaults to `platform`; it verifies selected identity and active locale before returning data. Plugin UI/static declarations use independent owner catalogs; Theme-specific runtime injection and complete deployment/domain coverage remain owning acceptance gates.
 
 ## Runtime and fallback
 
@@ -94,7 +93,7 @@ Lifecycle is scoped at Platform, Network, and Site, with Platform rows acting as
 
 Catalogs translate application interface strings. They do not store translated Posts, Pages, terms, settings, widgets, or Plugin records. The owning resource needs one stable translation identity and must preserve its authorization, tenancy, RLS, revision, and publish rules.
 
-The supported editor flow is language selection, marked read-only primary fallback, explicit save to create an override, and revision-safe reset of only that override. Never silently copy or overwrite another locale. Current complete UI coverage exists for Posts/Pages/categories/tags; do not claim the same workflow for settings or arbitrary extension records until their owning contracts implement it.
+The supported editor flow is language selection, marked read-only primary fallback, explicit save to create an override, and revision-safe reset of only that override. Never silently copy or overwrite another locale. Posts/Pages/categories/tags have the established workflow; settings and extension records must pass their owning acceptance gates before claiming complete coverage.
 
 ## Security and release verification
 
@@ -106,5 +105,4 @@ Before release:
 - POT, PO, and MO are byte-current; representative singular/plural/context lookups pass.
 - Coverage roots include every currently supported code authority and new source strings are translated.
 - Fallback behavior and the affected resource override/reset flows are tested without silent writes.
-- Focused package checks and repository lint, typecheck, full tests, and build pass.
-- Any rendered-string change receives the standard Playwright breakpoint, accessibility, console, and failed-request checks.
+- Complete implementation before focused checks, full regression and applicable [engineering gates](28-ENGINEERING_RULES.md#delivery); rendered-string changes require four-viewport Playwright acceptance.

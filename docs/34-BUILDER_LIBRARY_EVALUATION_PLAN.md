@@ -1,344 +1,158 @@
-# Complete builder delivery goal and library evaluation
+# Complete builder delivery and library decision
 
-Goal revised 2026-10-14. Status: implementation authorized; expanded Gutenberg
-delivery and final acceptance remain open. “Dashem” is interpreted as dashem.io and the second
-builder as the form builder. This evaluation supports the owning
-[block/editor contract](17-BLOCK_EDITOR_PROJECT.md) and
-[Forms plan](29-FORM_BUILDER_PLAN.md); it creates no replacement authority.
+Complete the shared Page/Form authoring and typed Theme journeys through durable
+save/reload/publication. [Page](17-BLOCK_EDITOR_PROJECT.md),
+[Forms](29-FORM_BUILDER_PLAN.md) and Site settings remain owning contracts.
+Library selection does not accept product delivery; combined acceptance remains
+open under [pending](../pending_log.md).
 
 ## Consolidated delivery goal
 
-**Active objective:** assess Dashem/EmDash concepts and ready Page/Form libraries;
-complete the selected shared Form improvements; deliver end-to-end WordPress
-Gutenberg Page UI/UX parity and typed Theme authoring; use the existing template
-compiler for draft/public rendering; verify durable save, reload and publication
-through final regression and rendered acceptance. All preceding user tasks are
-included. Selection, implementation and acceptance are separate gates; the goal
-stays active until every required outcome below passes.
-
-The active goal's tool label remains **Implement all** because its interface
-cannot edit an unfinished objective. This section records the requested revised
-scope; it does not reset progress or declare unfinished work complete.
-
-| Requested task | Owning work and acceptance |
+| Required outcome | Scope/exit |
 | --- | --- |
-| Check Dashem concepts and ready builders | Finish the concept assessment and exact Page/Form candidate comparisons below. |
-| Decide library versus raw code, especially Forms | Record the evidence for retaining shared Core builders; adoption requires lossless integration and lower demonstrated work. |
-| Template driver / Astro-style rendering | Reuse the existing declarative compiler and trusted Theme slots; verify selected templates in draft, homepage/privacy and published Page output. |
-| Proceed with Form suggestions | Complete the shared Forms/Profile/Post Fields improvements and canonical Form embeds under doc29. |
-| End-to-end Gutenberg Page UI/UX parity | Complete every workflow in doc17's parity matrix, including durable publication, Plugin recovery and Theme switching. |
-| Typed Theme authoring | Complete header/footer/navigation/rails/widgets and responsive settings; compiled and installed Themes must use the same validated release assets. |
-| Deliver and verify all tasks | Close the recovery, translation, accessibility, performance, browser and regression gates below, then publish a coherent verified milestone. |
+| Dashem/EmDash and ready-builder assessment | Compare exact artifacts/licenses, maintenance, capabilities, accessibility, bundle/resources and matched complete Codex authoring waits. Rejected libraries receive no credit for shared pattern gains. |
+| Gutenberg Page UI/UX parity | Complete [doc17's parity matrix](17-BLOCK_EDITOR_PROJECT.md#gutenberg-ui-and-ux-parity): workspace, Blocks/Patterns/Media inserter/search/categories/slash, contextual toolbar/direct text, nested List/outline/breadcrumbs, multi-select/group/transforms, pointer/touch/keyboard moves, scoped commands/shortcuts/clipboard, inspectors/preferences and independent patterns/Form embeds. |
+| Durable content journey | Create/save/update/publish, active-Theme draft/public parity, autosave/revision recovery and unsaved navigation protection; retain unknown Plugin content and stable identities. No silent publication after stale/offline/partial/uncertain writes. |
+| Shared Forms | Complete selected Forms/Profile/Post Fields authoring improvements, inherited/owned fields, settings/conditions/repeats, templates/private files/respondent contracts. Every visible control persists and works through doc29. |
+| Typed Themes/templates | Header/footer/navigation/rails/widgets, compiled parts and responsive settings through existing revisioned Site settings; immutable release assets and trusted React slots. Reuse the declarative compiler; no Astro/template-driver runtime. |
+| Complete acceptance | Translations, accessibility, normal/recovery/security/resources, final regression and four-width/two-Theme rendered effects; inspect tabs/dialogs/new windows, cleanup and publish coherent verified milestone. |
 
-Complete all seven execution phases below and the full
-[Gutenberg UI/UX parity matrix](17-BLOCK_EDITOR_PROJECT.md#gutenberg-ui-and-ux-parity).
-Completion includes these outcomes together:
-
-1. Finish the Dashem/EmDash concept assessment and reproducible Page/Form library
-   comparisons, with exact licenses/artifacts, maintenance, capability mapping,
-   accessibility, bundle/resource cost and matched Codex authoring evidence.
-   Retain the existing builders where a replacement fails the adoption gates;
-   do not attribute shared pattern improvements to a rejected library.
-2. Deliver Page authoring with Gutenberg-equivalent working workspace, inserter
-   search/categories/Blocks/Patterns/Media, slash insertion, contextual toolbar,
-   direct editing, nested List view/outline/breadcrumbs, multi-selection,
-   grouping/transforms, pointer/touch/keyboard moves, scoped command search,
-   shortcuts/clipboard, Page/Block inspectors and usable editor preferences.
-   Include independent starter patterns and canonical Form embeds.
-3. Complete draft creation, save/update/publish, preview/public Theme parity,
-   existing durable autosave/revision recovery and unsaved navigation protection.
-   Preserve canonical identities, unknown content and Plugin disable/restore;
-   resolve stale, offline, partial and uncertain writes without silent publication.
-4. Deliver the selected shared Form authoring improvements across Forms, Profile
-   and Post Fields, preserving inherited/owned definitions, settings, conditional
-   and repeated fields, templates, private attachments and respondent contracts.
-   Every visible authoring control must save, reload and produce its effect.
-5. Deliver typed Theme authoring for header/footer/navigation/rails/widgets,
-   compiled template parts and responsive settings through the existing Site
-   settings authority. Reuse the declarative compiler and trusted React slots;
-   no additional Astro or template-driver runtime is required.
-6. Complete translations, accessibility and the full normal/failure/recovery
-   audit, retaining authorization, tenancy, forced RLS, bounded commands and
-   cleanup. Finish implementation before test commands. Close performance and
-   resource gates, including the unchanged public-posts latency threshold.
-7. Verify the final source with focused checks, full root/workspace regression,
-   types/lint/build/contracts/OpenAPI, applicable migration/database/query-plan
-   and security/resource gates. Inspect actual save/reload/publish and all relevant
-   menus/dialogs/previews/new tabs at the four required viewports with keyboard
-   and touch. Record scoped evidence, clean up owned fixtures/auth, then commit
-   and push the verified coherent changes without protected unrelated work.
-
-This goal remains active until every outcome and its owning acceptance gates
-pass. Earlier passes do not establish acceptance of later changes. The existing
-exclusions and authority boundaries below remain in force.
-
-The combined source implements private authoring notes, style copy/paste, durable
-copied/synchronized patterns, safe rich-text formatting, semantic presentation,
-server-evaluated conditions and Query/Post card/Form Input resources. Draft
-preview uses the owning API projection and never exposes private condition
-values. Pattern reads across Sites use a narrow published projection; table
-mutation remains Site-local. Renderer identities remain stable during draft
-edits so nested Plugin editors retain focus and their in-progress text.
-No visible control may be accepted without its validated, durable advertised
-effect. Preserve unknown Plugin content, tenant authorization and safe recovery.
-
-The source also fences Post Fields by owner and revision, preserves dirty edits
-through refetch/failure, rejects duplicate saves and uncertain/foreign receipts,
-and ships Theme alternatives in validated release HTML assets. Shared numeric
-inputs, authoring conditions, runtime comparison and migration 111 preserve exact
-BIGINT/decimal values. Invalid in-progress numeric input blocks save/autosave;
-stable rule identities preserve edits during unrelated inspector changes.
-The final source also bounds the Customiser desktop rail and makes both Theme
-Page wrappers shrink and wrap long authored titles. Shared resource cancellation
-and its owning test are reconciled builder preview prerequisites.
-
-Current completion gates, in execution order:
-
-1. Reconcile shared host recovery and run focused, root/full workspace, types,
-   lint, build and applicable contract/database/security checks on final sources.
-2. Complete four-viewport/two-Theme Page/Form/Profile/Post Fields and Theme
-   acceptance, including reusable templates, private uploads/Entries, realtime
-   preview, dialogs/new tabs, native touch/keyboard and durable public effects.
-3. Close the unchanged latency, query-plan and resource gates; inspect images,
-   console and requests, verify exact fixture/auth cleanup and canonical probes.
-4. Record current evidence in [PROJECT_LOG.md](../PROJECT_LOG.md), then push the
-   verified coherent milestone. Earlier partial passes do not close the goal.
+Retain Core `BlockTree`/`FieldSchemaDefinition`, compiled catalogs, server
+validation and forced-RLS transactions. Library state may be transient only.
+No second schema/history authority, hidden local drafts, listener, queue or
+remote editor service. Preserve keys, authored translations, revisions, nesting
+and unknown content; partial catalogs cannot authorize destructive saves.
 
 ## Outcome and recommendation
 
-Retain the canonical shared Page and Form builders. The pinned Puck proof failed
-the adoption gate; Form.io's mapping cost does not justify replacing the shared
-field authority. Reuse Core commands, schema controls and patterns to improve
-authoring. A future replacement must demonstrate lossless contracts,
-accessibility and lower complete authoring work across every consumer.
+Retain the canonical shared Page and Form builders. Puck's pinned proof failed
+the adoption gate; Form.io's mapping cost does not justify replacing Core fields.
+The user confirmed retaining shared Forms. Improve existing commands, schema
+controls and patterns. A future replacement needs lossless all-consumer behavior,
+free reproducible required tooling, accessibility and lower demonstrated complete
+work without a large fork or parallel contracts.
 
-The user subsequently authorized all seven execution phases. Core UI owns
-library adapters and shared controls; Web owns routes and save/preview transport;
-Forms retains its resource and respondent contracts; Theme assets own template
-source. Root owns reconciliation, translations and acceptance. CMS migration,
-paid services, arbitrary CSS/template source editing and external providers are
-excluded. The existing Page, Form and Site settings operations own publication.
-The user confirmed retaining the shared Form builder. No additional Form or
-template driver is required: `SchemaForm` owns interactive fields, and Core's
-existing declarative template compiler owns layouts/parts with trusted React
-slots. Astro's HTML/server rendering and hydration model would add another build
-path here; adopting that framework is outside this authoring slice.
+Core UI owns shared controls; Web owns routes/save/preview; Forms owns resources
+and respondents; Themes own template source; root reconciles catalogs/acceptance.
+CMS migration, paid required services, arbitrary CSS/template-source editing and
+external-provider implementation are outside this authoring slice.
 
 ## Dashem / EmDash concepts
 
-[Dashem](https://dashem.io/) describes managed EmDash hosting. The CMS and editor
-concepts come from [EmDash](https://github.com/emdash-cms/emdash), an Astro CMS
-with structured content, templates, Plugins and agent tooling. Its April beta
-articles are historical; use current upstream documentation for capabilities.
-Apply useful authoring ideas within Platform's existing Node/React contracts.
+[Dashem](https://dashem.io/) is the hosting reference;
+[EmDash](https://github.com/emdash-cms/emdash) supplies CMS/editor concepts. Use
+current upstream evidence when revisiting capabilities; historical beta articles
+are not current acceptance.
 
-| Reference concept | Proposed Platform application |
+| Reference | Apply within existing contracts |
 | --- | --- |
-| [Page layouts](https://docs.emdashcms.com/guides/page-layouts/) distinguish choosing one layout from composing many blocks | Keep Theme template selection separate from the Page's ordered block content. |
-| [Blocks](https://docs.emdashcms.com/guides/blocks/) have stable keys, retained schema versions and declared fields | Use the compiled catalog and canonical `BlockTree`; prove identity/order/nesting preservation. Audit future schema evolution in the owning block contract before adding version fields. |
-| [Sections](https://docs.emdashcms.com/guides/sections/) copy reusable content into an entry; centrally queried sections can stay synchronized | Offer starter patterns with independent copies. Keep shared header/footer parts under the Theme contract, with an explicit shared-edit action. |
-| [Preview](https://docs.emdashcms.com/guides/preview/) renders unpublished content through authorized, expiring access | Use the active Theme for draft/public parity. Authentication and expiry stay with Platform; reviewer-sharing links would be a separate API slice. |
+| [Page layouts](https://docs.emdashcms.com/guides/page-layouts/) | Separate Theme template choice from ordered Page blocks. |
+| [Blocks](https://docs.emdashcms.com/guides/blocks/) | Stable keys, compiled catalog, canonical tree and identity/order/nesting checks; schema evolution belongs to the block authority. |
+| [Sections](https://docs.emdashcms.com/guides/sections/) | Independent hero/features/CTA/FAQ/Form starter copies; explicit shared-edit for Theme parts and synchronized patterns. |
+| [Preview](https://docs.emdashcms.com/guides/preview/) | Authorized active-Theme draft/public parity; reviewer-sharing links need a separate expiry/API slice. |
 
-Candidate patterns: hero, feature grid, CTA, FAQ and form embed, composed from
-existing registered blocks where possible. Business-specific sections remain
-Plugin-owned. A form embed references the Forms resource and uses its canonical
-renderer; it does not copy a form definition into a Page or submit in editor preview.
+Form embeds reference the canonical Forms resource/renderer; they never copy the
+schema into Page content or submit from editor preview. Business sections stay
+Plugin-owned.
 
-## Existing implementation to preserve
+## Library comparison
 
-Source inspection confirms React 19 in `web/package.json`, with an existing
-`BlockEditorPanel.tsx`, bounded undo/redo, schema inspector, revision-aware save
-and Theme preview. `core/ui/src/block-editor-model.ts` supplies tree commands;
-OpenAPI owns block catalog/read/replace operations and the 500-block limit.
-Puck would replace editing interactions, not the API or public content format.
+Pinned source evidence below was inspected on 2026-10-14. Moving docs/main/latest
+are discovery references; reassess releases before any future adoption.
 
-`core/ui/src/field-schema-builder.tsx` and `core/field/src/builder-model.ts`
-already supply shared field authoring to Forms, Profile and Post Fields.
-`FormEditorWorkspace.tsx` adapts it to Forms; `EmbeddedForm.tsx` owns respondent
-composition. Forms already has conditional/repeated fields, templates, versioned
-publication, response/draft recovery and private attachments. Evaluate complete
-consumer parity before replacing any shared authoring surface; doc29 owns gaps.
+| Candidate | Decision/evidence to retain |
+| --- | --- |
+| [Puck 0.23.0](https://registry.npmjs.org/@puckeditor/core/0.23.0) | MIT, React 18/19; [`page-builder-evaluation.mjs`](../core/ui/scripts/page-builder-evaluation.mjs) pins SHA-512/provenance. Mapping/artifact checks passed, but rendered keyboard reparenting retained the old parent; transient tree/history and adapter cost had no demonstrated complete-work gain. Removed from dependencies. This rejects this proof, not all upstream capability. |
+| [Craft.js](https://github.com/prevwong/craft.js) | MIT React engine; custom resolver/serialization require host toolbar/inspector/preview/a11y. Unverified fallback; retain current editor unless full adoption gates pass. |
+| [GrapesJS](https://github.com/GrapesJS/grapesjs) | BSD-3-Clause HTML/CSS/project-JSON editor; React wrapper does not render React canvas components. Typed Theme/block mismatch; separate Studio renderer/license is not a required-tool choice. |
+| [Form.io 5.7.0](https://registry.npmjs.org/@formio/js/5.7.0) | MIT browser builder/renderer; [`form-builder-evaluation.mjs`](../core/ui/scripts/form-builder-evaluation.mjs) pins SHA-512 and inventories `fieldSettingPaths`. Seven of 20 setting paths have identifiable native controls; 13 need canonical mapping/custom UI. Pages/repeats/conditions/providers/private IDs/translations/inheritance add host work. No runtime or React wrapper adopted. Free accessibility unmeasured; separately licensed module cannot be required. |
+| [SurveyJS](https://surveyjs.io/faq/licensing) | MIT renderer, commercial visual Creator; excluded as required tooling under current policy. Revisit redistribution terms only if policy changes. |
+| [JSON Forms](https://jsonforms.io/community/) / [rjsf](https://github.com/rjsf-team/react-jsonschema-form) | MIT/Apache-2.0 renderers, not the requested ready visual builders. Schema translation still leaves authoring work; rjsf data-URL files do not replace opaque private attachment IDs. |
+| [dnd kit](https://github.com/clauderic/dnd-kit) | Optional MIT toolkit only for a measured interaction gap. Pin one API generation and prove keyboard/touch/nested moves through Core commands; no new drag authority. |
 
-## Page library shortlist
+The native Form.io paths are label/description/placeholder/label visibility/
+required/mask/visibility; host restrictions still apply. Source mapping is
+feasibility evidence, not proof upstream cannot represent other values. No
+arbitrary script/expression/provider-upload authoring may bypass Core capabilities.
 
-| Library | Verified offering | Decision and remaining proof |
-| --- | --- | --- |
-| [Puck](https://puckeditor.com/docs) | MIT visual React editor, own React components, nested slots and JSON data; [manifest](https://github.com/puckeditor/puck/blob/main/packages/core/package.json) declares React 18/19. [Server rendering](https://puckeditor.com/docs/integrating-puck/server-components) is available. | First proof of fit. Reuse Theme renderers and schema controls. Its [data model](https://puckeditor.com/docs/api-reference/data-model/data) must map to Platform's tree without losing fields or disabled Plugin blocks. Keyboard, touch and styling remain gates; [accessibility work](https://github.com/puckeditor/puck/issues/269) is not a compliance certificate. |
-| [Craft.js](https://github.com/prevwong/craft.js) | MIT React editor engine, custom component resolver and [node serialization](https://craft.js.org/docs/guides/save-load-state); [manifest](https://github.com/prevwong/craft.js/blob/main/packages/core/package.json) declares React 19. | Fallback if Puck cannot express the contract. Toolbar, inspector, preview composition and accessible interaction still need substantial host UI. SSR integration remains unverified. Compare against retaining the existing editor. |
-| [GrapesJS](https://github.com/GrapesJS/grapesjs) | BSD-3-Clause browser builder with project JSON. Its MIT [React wrapper](https://github.com/GrapesJS/react) supports React 19 but explicitly does not render React components in the canvas. | Poor default fit: HTML/CSS authoring conflicts with typed block/Theme output. The [Studio React renderer](https://app.grapesjs.com/docs-sdk/plugins/custom-renderer/react) has a separate [license](https://github.com/GrapesJS/studio/blob/main/LICENSE.md). Do not make it the required editor. |
-
-Puck's [composition](https://puckeditor.com/docs/extending-puck/composition),
-[theming](https://puckeditor.com/docs/extending-puck/theming) and dictionary must
-preserve shared semantic controls, Site design tokens and Language catalogs.
-Use local fonts and its no-external stylesheet where applicable. Paid Puck Cloud
-is unnecessary. Rich-text editors are field controls, not substitutes for a
-Page layout builder; reuse the installed MDX editor unless a specific gap proves
-another dependency necessary. Maintenance review should use the exact selected
-release, not a repository's moving main branch.
-
-## Form library shortlist
-
-| Library | License / actual builder | Decision and remaining proof |
-| --- | --- | --- |
-| [Form.io](https://github.com/formio/formio.js) with [React wrapper](https://github.com/formio/react) | MIT browser builder and renderer; wrapper declares React >=17 and documents React 18/19. Supports conditions, repeated grids and file controls. | First free ready-builder candidate. Restrict component options to Core capabilities; prove mapping, design tokens, translations and every shared consumer. Its [accessibility module](https://form.io/features/form-accessibility/) is separately licensed; OSS keyboard/assistive use must pass without requiring it. Browser code does not require replacing Platform with Form.io's backend. |
-| [SurveyJS](https://surveyjs.io/faq/licensing) | Form Library is MIT; visual Creator requires commercial developer licenses. React 19 is declared by current published React packages. | Ready commercial alternative if licensing policy changes. Separate Creator from the free renderer. Review redistribution/platform-use terms before adoption; no paid dependency assumed by this plan. |
-| [JSON Forms](https://jsonforms.io/community/) | MIT schema renderer; its official visual editor is an unmaintained proof of concept. | Does not supply the requested ready builder; adds schema/UI-schema translation while authoring remains ours. |
-| [rjsf](https://github.com/rjsf-team/react-jsonschema-form) | Apache-2.0 JSON Schema renderer with custom widgets, not a ready visual builder. | Does not replace authoring. Its default [file widget](https://rjsf-team.github.io/react-jsonschema-form/docs/usage/widgets/) uses data URLs; private attachments need the existing opaque-ID control. |
-
-Fallback: keep `FieldSchemaBuilder` and evaluate MIT
-[dnd kit](https://github.com/clauderic/dnd-kit) only for a measured interaction
-gap. Current [React docs](https://dndkit.com/react/quickstart/) use
-`@dnd-kit/react`; legacy `@dnd-kit/core`/`sortable` is a different API generation.
-Pin one generation after checking its keyboard/touch and nested move behavior.
-It is a drag toolkit, not a full form builder, and it must invoke Core commands.
-
-## Pinned candidate evidence
-
-Inspected 2026-10-14 against the published npm artifacts; repository `main`,
-current documentation and `latest` tags are discovery references, not pinned
-capability evidence. Both registry `latest` tags matched these pins on that date.
-Recent publication establishes maintenance activity, not future support or
-Platform accessibility compliance.
-
-| Candidate | Exact artifact and license | Reproducible local evidence |
-| --- | --- | --- |
-| Puck 0.23.0, published 2026-08-07 | [npm version metadata](https://registry.npmjs.org/@puckeditor/core/0.23.0), [492,501-byte archive](https://registry.npmjs.org/@puckeditor/core/-/core-0.23.0.tgz); manifest MIT and [license at published gitHead](https://github.com/puckeditor/puck/blob/b4204f09fde3f4b286294567fce53fafa7136858/LICENSE). The archive contains no separate license member. React peer is 18/19; 36 direct dependencies. [Pinned release notes](https://github.com/puckeditor/puck/releases/tag/v0.23.0) describe its dictionary and outline work. | [`page-builder-evaluation.mjs`](../core/ui/scripts/page-builder-evaluation.mjs) pins/verifies SHA-512 and checks removal from Core UI dependencies. Historical `output/builder-evaluation/puck.json` is the candidate inventory, not the current canvas. |
-| Form.io 5.7.0, published 2026-10-09 | [npm version metadata](https://registry.npmjs.org/@formio/js/5.7.0), [4,904,132-byte archive](https://registry.npmjs.org/@formio/js/-/js-5.7.0.tgz); its `package/LICENSE.txt` and manifest are MIT, with 35 direct dependencies. | [`form-builder-evaluation.mjs`](../core/ui/scripts/form-builder-evaluation.mjs) pins/verifies SHA-512 and inspects source without executing it. `output/builder-evaluation/formio/report.json` retains archive-member/line references and every canonical setting path. No React wrapper artifact was installed or evaluated. |
-
-The Form.io inventory consumes [`fieldSettingPaths`](../core/field/src/types.ts):
-20 conditional setting paths, 16 field types and 17 render types. Seven paths have
-identifiable native controls: label, description, placeholder, label visibility,
-required, mask and visibility. These still require host restrictions. The other
-13 require canonical mapping/custom controls; this is a source feasibility
-classification, not proof that upstream cannot represent their values. Pages,
-nested repeats, all/any conditions and 14 operators, approved data sources,
-private attachment IDs, translations and inherited Forms/Profile/Post Fields
-remain host integration costs. Script/provider authoring must be constrained.
-The vendor's [accessibility module](https://form.io/features/form-accessibility/)
-is separately licensed; free runtime accessibility remains unmeasured.
-
-The retained Puck build snapshot
-`output/builder-verification/build-d6b04cb0-9db2-499a-a6d9-e9ccad1d89e3` contains
-`web/dist/client/assets/page-builder-_xpPqBdM.js` (465,062 bytes) and
-`page-builder-CWTwUG0k.css` (92,545 bytes). Its `build-final.log` reports 124.08kB
-and 14.09kB gzip respectively. These historical lazy chunk costs include the host
-adapter; they are not marginal library size, total navigation transfer or the
-final canonical build. Form.io's published full bundle is 1,675,189 bytes,
-445,645 gzip in the source report; it was never shipped by Platform. Compression
-settings and transitive/shared chunks prevent treating these as matched totals.
-
-Retained Page attempts `builder-ab8c52b94a7f45839f200d43cd2d90da` and
-`builder-7dc5b771680948cc979058e2bb61ffcd` under `output/playwright/` both record
-pointer/touch reparenting followed by the keyboard placement retaining its prior
-parent. Cleanup passes; command waits were 302.2s and 82.8s. These failed attempts
-support rejection, not an upstream-wide defect or authoring-speed claim. The
-candidate also needed a transient nested tree and separate history beside Core.
-Neither candidate remains in the owning package manifest or current lockfile.
-
-The successful 1920px Hero pair in retained run
-`builder-029ee354ca174d7280cfdf568cf3b98f` compares the same four nodes/order with
-save/reload/publication. Manual authoring used 28 actions/2140ms and pattern
-authoring 4 actions/321ms; command waits were 1683/270ms and navigation 3.460/3.567s.
-Authentication, dependencies and the dev runtime were shared and warm; these are
-ready-editor authoring measurements, excluding setup/source swaps. They establish
-shared pattern reuse, not Puck benefit or Codex coding-speed savings. That run
-later stopped at the Customiser layout defect, so this scoped pair does not
-close combined browser acceptance. Final bundle/navigation/resource samples
-and their limits are recorded below.
+Exact artifact/license evidence and failed attempts remain reproducible through
+the scripts and ignored `output/builder-evaluation/`/`output/playwright/` reports.
+Historical compressed chunk sizes are unmatched costs, not final navigation or
+marginal library weight. The scoped matched Hero pattern/manual comparison
+supports Core pattern reuse only: shared warm setup, excludes source swaps/setup,
+and stopped before combined acceptance. It proves no library/Codex coding gain.
 
 ## Ordered execution and owners
 
-| Phase | Proposed owner, work and completion gate |
-| --- | --- |
-| 1. Baseline and provenance | Root reconciles active claims. Core/Web owners inventory supported blocks, Theme slots and Forms/Profile/Post field options. Record exact package artifacts, licenses and current editor baseline. Measure matched Codex authoring command waits and runtime bundle/resource use, disclosing cold/warm reuse. |
-| 2. Page proof of fit | Core UI owns the Puck adapter; Web owns the editor route/save adapter; Theme owner owns preview/public parity. Use heading, text, image, nested columns and a Forms embed. Round-trip through the existing API and compare canonical identity/content/order. Preserve unsupported stored nodes; no durable Puck JSON. Complete recovery and rendering before tests. |
-| 3. Forms proof of fit | Core field/UI compares a pinned Form.io artifact against the complete canonical settings inventory before creating runtime adapters. A candidate requiring extensive custom mappings can be rejected at this gate. Otherwise prove pages, nested repeats, all/any conditions, dynamic options, translations, private files and every shared consumer without script/expression execution or provider uploads. |
-| 4. Selection | Root compares adapter/UI code, retained capabilities, maintenance, accessibility, package weight and matched complete authoring waits. Accept only with lossless mapping, no required proprietary service and lower demonstrated work. Reject a mapping that needs a large fork or a second schema authority; record retaining the existing builder as a valid result. |
-| 5. Page delivery | Cut over the bounded Page authoring surface to the accepted option; deliver patterns, nested editing, responsive preview, undo/redo, inspector, save/reload and publication. Cover compiled Plugin contributions and Theme changes. Delete replaced interactions only after acceptance; no unapproved compatibility layer. |
-| 6. Forms delivery | If the replacement passes, cut over all shared consumers together. Otherwise improve the existing shared canvas using the measured interaction findings. Existing confirmations, notifications, Entries, templates, attachment/replay and provider contracts remain owners. |
-| 7. Theme authoring | Included in the authorized implementation under doc17: header/footer/rails/template parts and typed responsive settings. Compiled immutable template source stays Theme-owned; validated release-pinned choices publish through the Site settings revision/transaction. Page block saving cannot substitute for Theme settings saving. |
+All seven phases remain part of the authorized delivery; selection phases retain
+their decision without replaying rejected runtime implementations.
 
-Library state is transient editor state; persisted content is `BlockTree` or
-`FieldSchemaDefinition`. Derive component options from compiled registries and
-capabilities. Preserve client IDs, field keys, revisions, unknown stored content,
-localized authored values and parent/order relationships. Reuse server validation
-and forced-RLS transactions. No second autosave store, queue, listener or remote
-library service. Catalog unavailability must block destructive saves.
+| Phase | Owner/dependency; required exit |
+| --- | --- |
+| 1. Baseline/provenance | Root + Core/Web/Theme; inventory blocks, slots and all shared field settings. Pin licenses/artifacts and current baseline; matched Codex waits and bundle/resources disclose cold/warm/cache reuse. |
+| 2. Page proof | Core UI/Web/Theme; preserve exact canonical identity/content/order with heading/text/image/nested columns/Form embed, unknown content and public parity. Puck proof rejected; further candidates require complete recovery/rendering before tests. |
+| 3. Forms proof | Core field/UI; map every canonical setting before adapters. Reject excessive custom mapping early; otherwise prove pages/repeats/all-any/dynamic options/private files/translations/all hosts without script execution/provider uploads. Existing decision retains Core builder. |
+| 4. Selection | Root; compare retained capabilities, adapter code, maintenance, a11y, weight and complete waits. Lossless/no required proprietary service/lower complete work are mandatory. Current selection is canonical builders. |
+| 5. Page delivery | Core UI/Web/Theme; complete Gutenberg matrix, independent/synchronized patterns, nested edits/responsive preview/undo/inspectors, durable save/publication and Plugin disable/restore. Cleanly remove replaced interactions; no compatibility layer. |
+| 6. Forms delivery | Core field/UI + Forms/Profile/Post; improve existing shared canvas across all consumers. Doc29 owns settings/templates/confirmations/outbox/Entries/files/replay/provider behavior; do not duplicate them. |
+| 7. Theme authoring | Theme/Core settings/Web; header/footer/navigation/rails/widgets/compiled parts and typed responsive settings. Release-pinned choices save atomically with Site revision; Page saves cannot substitute for Theme settings. |
 
 ## Acceptance and recovery matrix
 
-Finish the complete selected slice and audit these paths before focused tests,
-then root/full workspace regression and applicable types/lint/build/contracts,
-OpenAPI/migration, database/RLS/query-plan, security/resource and browser gates.
+Use the complete [roadmap state matrix](09-ROADMAP.md#complete-feature-acceptance-workflow)
+and [engineering/UI rules](28-ENGINEERING_RULES.md#ui-and-design), finishing the
+whole implementation/recovery audit before tests. Builder-specific invariants:
 
-| Path | Required observable behavior |
-| --- | --- |
-| Normal / empty / maximum / reload | Insert/edit/move/duplicate/remove nested nodes; undo/redo; validate/save/reload/preview/publish with stable IDs. Prove declared node/depth/byte limits and responsive layout. |
-| Offline / reconnect / retry / partial reply | Preserve unsaved state, show explicit recovery and never silently publish on reconnect. Re-read the authoritative revision after uncertain saves; use each existing operation's replay rules. Forms submissions keep their accepted receipts and immutable commands. |
-| Stale / concurrent / duplicate | Reject stale revision without overwriting; expose reload/compare/discard. Double actions do not create duplicate durable writes, responses or notifications. Reordering retains stable field/block identities. |
-| Missing / retired / disabled / partial catalog | Preserve stored nodes and unavailable content; prevent new unsupported insertion. Catalog/renderer failures cannot prune a tree or turn a partial load into a valid save. Restore capability or explicitly resolve the affected content. |
-| Authorization / tenancy / malformed / expiry | Existing server capabilities/RLS control writes and private files. Reject foreign IDs, cycles, excessive nesting/payloads, unsafe URLs and executable content. Expired authentication/commands/attachments use existing recovery, without exposing drafts or secrets. |
-| Cancellation / timeout / dependency failure | Abort owned work, retain recoverable draft context, bound lifetimes and expose explicit retry. Remove observers/listeners/temporary URLs on unmount; editor failure leaves public rendering intact. Preview makes no submission/provider writes. |
-| Storage-full / reboot | Failed writes leave the last committed definition intact; no success indicator until confirmed. Recover server drafts/receipts/private objects under their existing policies. Unsaved in-memory edits have no reboot guarantee; do not imply one or introduce a hidden local store. |
-| Queue-full / provider failure | Page authoring adds no queue, so queue admission is not applicable there. Forms publication/submission must retain existing transactional outbox/admission rollback and retries; a library cannot bypass them. |
-| UI / extension lifecycle | Render 1920x1080, 1440x900, 1024x768 and 390x844, including inserter/inspector dialogs, preview and new tabs. Verify keyboard/touch moves, focus/Escape rollback, long labels, translations, overflow, console/requests and save/reload. Preview/public parity and Plugin disable/restore remain required. |
-
-Use `node tools/platform.mjs dev`, committed Playwright configuration and one
-reused authenticated context; evidence/auth stays ignored and auth is removed.
-No production build beside the dev runtime. Additional migration/query-plan
-checks apply only if the selected delivery actually changes those contracts.
+- Stable identities/nesting/unknown content through moves/undo/save/publication;
+  missing/partial catalogs never authorize destructive saves.
+- Stale/offline/partial/uncertain writes retain drafts and use explicit owning
+  read/retry recovery, without silent publication/reconnect writes.
+- Preview does not submit/deliver; editor failure leaves public output intact.
+  Dispose owned observers/controllers/URLs; no reboot guarantee for unsaved memory.
+- Page editing adds no queue. Forms keeps transactional outbox rollback and private
+  storage/receipt recovery. Libraries cannot bypass RLS, revision or host limits.
+- All four viewports/both Themes include keyboard/native touch, long catalogs,
+  focus/Escape rollback, dialogs/tabs/new windows, Plugin disable/restore and
+  durable public effects, not only route availability.
 
 ## Evidence and open gates
 
-Implemented scope; final combined acceptance remains open:
+Source contains canonical pattern reuse, private authoring notes, copied/synchronized
+patterns/style, safe rich text, server-evaluated conditions and Query/Post card/
+Form Input resources. Preview uses authorized projections without private condition
+values. Cross-Site patterns use narrow published reads; mutations remain Site-local.
+Stable renderer identities preserve nested editor focus. Post Fields owner/revision
+fences and dirty-save recovery must remain intact.
 
-- Puck 0.23.0 passed artifact/license and lossless mapping checks but failed the
-  adoption gate. Retained rendered attempts kept the previous parent after a
-  keyboard reparent command, despite store synchronization corrections. The
-  candidate adds a transient tree, separate history and substantial adapter code;
-  no lower complete authoring work is demonstrated. The pattern improvement is
-  Core-owned and works on either canvas, so it cannot justify library adoption.
-  Puck is removed; the lazy canonical canvas uses shared commands, Theme
-  renderers, schema controls, pointer/touch moves and bounded host history.
-  Hero/features/CTA/FAQ/Form patterns create independent copies; Form embeds
-  reference canonical Forms resources. This clean cutover remains under acceptance.
-- The source/artifact Form.io 5.7.0 comparison finds 7 of 20 canonical settings
-  native and 13 requiring custom mapping. Retain shared Core field authoring;
-  improve keyboard/touch movement across fields, containers and pages for all
-  consumers. No Form.io runtime or paid accessibility service is introduced.
-- Theme authoring supplies compiled header/footer/navigation alternatives,
-  widget/rail placement and four typed responsive values at three breakpoints.
-  Migration00102 stores choices relationally behind forced RLS, pinned to a Theme
-  release and saved atomically with the existing settings revision. Live preview
-  is bounded, same-origin and transient; respondent effects cannot mount there.
+Theme choices include release HTML assets, header/footer/navigation alternatives,
+widgets/rails and four typed responsive values at three breakpoints, stored by
+migration00102 under forced RLS and Site settings revision. Preview is bounded,
+same-origin/transient and excludes respondent effects. Exact BIGINT/decimal
+handling and stable condition identities prevent rounding/lost drafts; invalid
+in-progress numeric input blocks save/autosave.
 
-The pre-test recovery audit covers bounded/rejected moves, missing/disabled
-catalogs, partial/foreign save replies, offline/reconnect, stale/concurrent saves,
-uncertain-result reload/retry, cancellation/timeouts and Theme asset failure.
-Site handoff leaves the current document before reusing another tenant's cache.
-Settings mutations revalidate current requester, session and policy under locks
-and recheck request lifetime before commit. No new queue or local draft store is
-added: queue/provider admission remains Forms-owned, failed storage transactions
-roll back, and unsaved in-memory changes have no reboot guarantee. Authored checks
-include disposable PostgreSQL RLS, expiry, concurrency and rollback cases.
+Keep migration112 immutable; forward migration113 owns its policy correction.
+The public-posts p95 threshold stays **750ms at 100 requests/concurrency8**.
+Distinguish cold/warm navigation, RSS/heap, lazy chunks and total transfer;
+short samples do not establish long-run maxima.
 
-Pending acceptance and recovery are recorded once in
-[pending_log.md](../pending_log.md); compact completed results and observations
-belong in [PROJECT_LOG.md](../PROJECT_LOG.md). Production/test revisions, command waits,
-dependency/cache reuse, failed attempts, scoped passes and open gates must remain
-explicit. Do not use historical view counts or fallback-assisted movement to
-prove native touch or the full rendered matrix. Public Theme assets do not prove
-private Form uploads; each visible control needs its owning durable effect.
+Remaining combined gates are recorded in pending; completion requires:
 
-Keep migration 112 immutable; forward migration 113 owns its policy correction.
-The public-posts p95 budget remains 750ms at 100 requests/concurrency8. Preserve
-forced RLS, request/worker deadlines and truthful failure reporting. Runtime
-samples must distinguish cold/warm navigation, process RSS, browser heap, lazy
-chunks and total transfer; short samples are not long-run resource maxima.
+1. Reconcile shared host recovery and final focused/root/full workspace, types,
+   lint/build/contracts/database/RLS/security checks. Catalog, foreign/partial
+   receipts, stale/uncertain saves, cancellation and Theme failure remain covered.
+2. Freeze final sources; render Page/Form/Profile/Post/Theme at 1920×1080,
+   1440×900, 1024×768 and 390×844 with both Themes. Include notes recovery at every
+   width, picker lifecycle, expanded dialogs/tabs/new windows, translations,
+   native touch/keyboard and durable save/reload/public effects. Historical view
+   counts or fallback-assisted moves do not prove this matrix.
+3. Prove real UI template save/reuse with independent identities; actual private
+   upload, submission/Entries/download, anonymous denial and redaction at every
+   required width. Public Theme assets do not establish private-file behavior.
+4. Meet unchanged latency/query/resource gates, inspect rendered results, remove
+   owned fixtures/auth and restore the single dev listener plus ready/info/login
+   probes. Evidence stays ignored under `output/playwright/`; no competing build.
+5. Record scoped revision/commands/waits/cache reuse and explicit skips; compact
+   PROJECT_LOG, remove completed pending entry and commit/push only verified work.
 
-Retain the library comparison and matched Hero evidence above with their scope
-limits. New template reuse and private attachment journeys require real UI
-creation/selection/upload, reload, independent identities, submission/Entries,
-private downloads, anonymous denial and redaction at every required width.
-Finish rendered acceptance, inspect final results and verify owned cleanup and
-ready/info/login restoration before closing the complete builder goal.
+An accepted source slice or older browser pass cannot close the complete goal.

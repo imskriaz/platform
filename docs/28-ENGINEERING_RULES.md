@@ -1,69 +1,148 @@
 # Repository engineering rules
 
-Detailed requirements referenced by [AGENTS.md](../AGENTS.md). Read the relevant
-section when its subject is in scope; use the [documentation index](00-DOCUMENTATION_INDEX.md)
-to find contract authorities. Choose implementation details within these constraints.
+[AGENTS.md](../AGENTS.md) owns task intake, file claims, task-log cleanup and
+milestone publication. Use the [documentation index](00-DOCUMENTATION_INDEX.md)
+to find the single authority for each contract.
 
 ## Coordination and safety
 
-- Follow the task-log workflow in `AGENTS.md` in every session/chat: record each assigned task in `pending_log.md` before starting; keep unfinished scope, ownership and open gates there. Read `PROJECT_LOG.md` for compact completed results and observations. Remove completed pending entries at closure; never duplicate pending work in the project log. Claim exact files/hunks before editing; preserve unrelated worktree changes and never overlap another agent's edits, builds, migrations, resets, or browser control. Root owns final reconciliation and explicitly claimed verification artifacts.
-- Durable, cross-cutting user instructions belong in this file and the relevant canonical project document in the same change. When session feedback changes coding behavior, record it as a generic project preference with an explicit target (rule, workflow, or authority) and apply it consistently; keep temporary task details and prompt transcripts out of permanent rules.
-- Verify repository facts directly; never guess or overstate. Authority order: migrations (schema), OpenAPI (HTTP), compiled registries (capabilities), typed configuration, then code/tests. The log only coordinates work. If authorities conflict, stop and report both values and impact.
-- Keep secrets, personal data, credentials, and raw logs out of files, commits, and output. Use the smallest complete change; remove duplication, dead code, obsolete artifacts, unused dependencies, placeholders, and speculative abstractions.
+- Preserve unrelated changes, protected data and other agents' claims; serialize
+  shared fixtures, migrations, artifacts and browser operations. Root owns final
+  reconciliation and acceptance evidence.
+- Verify facts in the authority order defined by AGENTS; report conflicting
+  authorities and their impact before proceeding. Logs coordinate work, not facts.
+- Keep docs to current decisions, constraints, gaps, recovery and concise evidence
+  needed to assess acceptance. Remove completed narratives, transcripts, raw logs,
+  stale machine state and repeated rules; detailed history belongs in Git.
+- Record durable user preferences in their owning guide; keep session details out
+  of permanent rules. Protect secrets, personal data and credentials in files,
+  commits, diagnostics and tool output. Prefer the smallest complete change.
 
 ## Architecture and ownership
 
-- Give every fact, contract, configuration, and capability one authority and canonical name. Build reusable Core/Plugin behavior; never add tenant-, Network-, Site-, user-, route-, or instance-specific production exceptions. Variable behavior belongs in typed configuration with a validated, bounded, documented default.
-- Do not hardcode variable behavior or presentation in code, UI, Themes, migrations, or fixtures. Define it once in the owning typed authority; all consumers use that authority and default rather than adding case-by-case fallbacks.
-- Keep routes, validation, services, repositories, types, registration, and tests separated. Model malformed input, authorization, tenancy, replay, expiry, partial failure, concurrency, dependency failure, and recovery; bound timeouts, retries, pools, queues, batches, bodies, and pages. Repeated writes must be safe.
-- Keep API/database work in `/api`, browser code in `/web`, shared contracts in `/core`, and implementations in `/plugins`, `/themes`, `/languages`, and `/marketplace`.
-- The web/API runtime is one Node monolith on `WEB_HOST:WEB_PORT` (default `127.0.0.1:3000`). Do not use a separate API port or stale `API_INTERNAL_URL`/`API_UPSTREAM`; readiness probes `/ready`, `/api/v1/info`, and `/login` through that listener.
-- Preserve stable WordPress-style public APIs, actions, and filters. Plugins and Themes extend Core without editing or duplicating it; Plugins, Themes, and Languages remain separate registries and lifecycle authorities.
-- Architecture planning must retain Node.js and prioritize WordPress-style extension flexibility across the whole platform: independently packaged Plugins and Themes, published owner-scoped contribution APIs, and real-time flows without routine Core edits or host rebuilds. Preserve performance and reliability through comparative measurements and recovery gates; a framework choice does not establish parity or make executable extensions trustworthy. The target architecture and cutover gates are recorded in `docs/25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md`; current contracts remain authoritative until an accepted implementation replaces them.
-- Documentation starts at `docs/00-DOCUMENTATION_INDEX.md`; keep one authority per contract and reference detailed documents instead of duplicating them. Place reusable primitives according to `docs/27-CORE_AND_SHARED_PACKAGES.md`; consolidate overlapping capabilities before creating another Plugin or package.
-- Stack evaluations must compare candidates against whole-product requirements and reproducible evidence. Existing implementation, component reuse, and migration effort are separate considerations, not proof of superior flexibility, performance, or reliability; when a rewrite is acceptable they must not decide the winner. Distinguish capability evidence, architectural inference, and measured comparative results, and keep unmeasured choices provisional.
-- Community product behavior is Plugin-owned. Profile owns member fields, privacy, directory, and connections; Community owns groups and activity; Forums, Messaging, Moderation, and Memberships remain separate Plugins. Core may expose only reusable identity, tenancy/RLS, capability, task, notification, media, search, event, and HTTP primitives. Do not place community records, routes, policies, or UI in Core. The mobile application is a later client of the same OpenAPI operations and must not introduce a second contract or backend.
-- All work uses a clean current-state implementation and clean cutover. Do not add or preserve legacy aliases, bridges, dual reads/writes, deprecated routes, fallback variables, compatibility wrappers, or parallel old/new behavior by default. A compatibility exception requires explicit user approval plus a named owner, expiry, and removal criteria; update producers, consumers, migrations, contracts, generated files, tests, docs, and configuration together.
+- One authority/canonical name per fact or capability. Use reusable behavior and
+  typed bounded configuration/defaults; no tenant, Site, Network, user or route
+  exceptions. Do not hardcode variable behavior/presentation in code or fixtures.
+- Keep routes, validation, services, repositories, types, registration and tests
+  separate. Placement: `api` owns API/database, `web` browser, `core` shared
+  contracts, and extension roots their implementations. Follow
+  [Core boundaries](27-CORE_AND_SHARED_PACKAGES.md).
+- Retain the Node monolith and one `WEB_HOST:WEB_PORT` listener (default
+  `127.0.0.1:3000`), with `/ready`, `/api/v1/info`, `/login` probes. No separate
+  API port or obsolete `API_INTERNAL_URL`/`API_UPSTREAM` configuration.
+- Preserve public WordPress-style APIs/actions/filters and independent Plugin,
+  Theme and Language registries/lifecycles. Extensions use public contribution
+  contracts without routine Core edits or host rebuilds. A framework choice does
+  not establish parity, trust or reliability; see the [architecture audit](25-NODE_EXTENSION_ARCHITECTURE_AUDIT.md).
+- Evaluate stacks against complete product requirements and reproducible evidence.
+  Separate capability evidence, inference and measured comparisons; reuse or
+  migration cost alone does not prove better flexibility/performance/reliability.
+  Unmeasured decisions remain provisional; current contracts remain authoritative.
+- Community records, routes, policy and UI stay Plugin-owned: Profile owns fields,
+  privacy, directory/connections; Community owns groups/activity; Forums, Messaging,
+  Moderation and Memberships remain separate. Mobile is a later client of the
+  same OpenAPI, without a second backend. Follow [community ownership](23-COMMUNITY_PLATFORM.md).
+- Clean cutovers only: no legacy aliases, wrappers, bridges, dual reads/writes,
+  fallback configuration or parallel old/new behavior. Any compatibility exception
+  needs explicit user approval, owner, expiry and removal criteria; update all
+  producers, consumers, contracts, migrations, configuration and docs together.
 
 ### Declarative templates and translations
 
-- Theme/Plugin declarative assets use only the shared Core Blade-like engine: escaped variables, bounded conditionals/iteration, named layouts/partials, explicit React slots, and named pure helpers registered by trusted Core/Plugin code. Compile/cache at registration or build time; freeze helper registrations; bound helper arguments/results; validate referenced layouts, partials, and slots.
-- Template text must not evaluate JavaScript, resolve unregistered functions, emit executable attributes, or become a second data/content authority. Authorization, routing, data loading, translation, and mutations stay in typed Core/extension components. Typed React components are the boundary for named slots and behavior.
-- Every user-editable, user-facing field is translatable data with one typed translation identity and a consistent language-switch → fallback → override → reset flow. Missing translations remain explicit, read-only primary-language fallbacks until saved; never silently copy, overwrite, or detach another language's value. Preserve each resource authority's validation, authorization, revision, tenancy, RLS, and publish rules.
-- Core, Plugins, and Themes declare user-facing strings through the shared catalog contract. Manifests, registries, build checks, and Marketplace validation reject undeclared or stale entries; extension changes include catalog extraction/coverage tests. Runtime catalogs are data-only, not executable extensions or a second content authority.
-- Plugin/Theme settings, labels, descriptions, navigation, block/pattern content, notices, and editable data follow the same translation workflow. Internal keys, capability identifiers, diagnostics, and other non-user-facing configuration stay canonical.
+- Use the shared Core Blade-like engine: escaped variables, bounded iteration/
+  conditions, named layouts/partials, explicit React slots and pure helpers
+  registered by trusted code. Compile/cache at registration/build; freeze helper
+  registration, bound inputs/results and validate referenced assets/slots.
+- Template text cannot evaluate JavaScript, resolve arbitrary functions or emit
+  executable attributes. Typed Core/extension components own auth, routing, data,
+  translation and mutations; templates cannot become another content authority.
+- All authored/user-facing data uses one typed translation identity and language
+  switch → fallback → override → reset. Missing translations are explicit read-only
+  primary-language fallbacks until saved; never silently copy or detach values.
+  Preserve owning revision, validation, auth, RLS and publish rules.
+- Core/Plugin/Theme strings use declared catalogs; manifests, build and Marketplace
+  reject missing/stale entries. Runtime catalogs are data-only. Settings, labels,
+  descriptions, navigation and block content follow the same workflow; internal
+  keys/capability IDs remain canonical. See [Languages](21-LANGUAGE_DEVELOPMENT.md).
 
 ## Data, API, and security
 
-- PostgreSQL migrations are the schema authority; OpenAPI is the web/mobile HTTP authority. Consume generated types directly.
-- Store each business fact once. Use typed relational columns for queryable, sortable, constrained, authorized, reported, or retained facts; use JSON/meta only for opaque extensions. Reuse existing primitives; new authorities require evidence and user approval.
-- Enforce constraints, forced RLS, fail-closed tenant context, and transactions. Client-provided identity, role, or scope is never authorization evidence. Persist no raw session/challenge secrets; expose safe user errors and protected technical diagnostics.
-- Design bounded, deterministic queries from access patterns: select required columns, avoid N+1 work, paginate predictably, add only proven indexes, and verify critical paths with `EXPLAIN (ANALYZE, BUFFERS)`. Unexplained scans, spills, lock waits, bad estimates, or excess round trips are unfinished.
-- Treat resource use as correctness: measure cold/warm navigation, bound request/polling lifetimes, avoid duplicate fetches/subscriptions, lazy-load heavy workspaces, and release temporary resources. Local builds, typechecks, tests, and browser audits may use the machine's available CPU and memory with safe parallelism; stateful operations remain serialized.
+- Migrations own schema; OpenAPI owns HTTP and generated client types. Store each
+  business fact once: relational columns for queried/constrained/authorized/
+  reported/retained facts, JSON/meta for opaque extensions. New authorities need
+  evidence and user approval.
+- Enforce constraints, forced RLS, trusted tenant/current requester context,
+  transactions and replay safety. Client identity/role/scope is never auth proof.
+  Persist no raw session/challenge secrets; separate safe user errors from
+  protected technical diagnostics.
+- Bound input bodies, pages, batches, queues, pools, attempts, timeouts, retries
+  and lifetimes; validate at trust boundaries, including extension output. Model
+  malformed input, denial, expiry, concurrency and partial/dependency failure.
+- Select required columns, avoid N+1, paginate deterministically and add only
+  proven indexes. Inspect critical `EXPLAIN (ANALYZE, BUFFERS)` plans; unexplained
+  scans, spills, lock waits, estimate errors or round trips remain unfinished.
+- Treat resources as correctness: measure cold/warm navigation, lazy-load heavy
+  workspaces, bound polling/request life, avoid duplicate subscriptions/fetches and
+  release temporary resources. Local tooling may use available CPU/RAM safely;
+  stateful work stays serialized.
 
 ## UI and design
 
-- Follow `docs/15-UI_EXPERIENCE_RULESET.md`. The semantic design system and shared primitives are the only styling authority: feature UI must not hardcode raw colors, fonts, sizes, spacing, radii, shadows, or customer-specific presentation. Customer appearance enters through the typed Site Design System and semantic mappings.
-- Use the shared content canvas and responsive padding at every breakpoint. Do not add arbitrary width caps or fixed structural widths; named readability widths are the only exception. The configured wide canvas aligns Theme header, navigation, columns, preview, and footer; configured navigation width drives rails, brand, menus, and derived form/overlay widths.
-- Fix appearance generically in the shared resolver or primitive. Light, dark, and system modes use the same customer-configurable authority. Reuse semantic HTML/CSS compositions and extend existing abstractions; repeated controls, states, cards, lists, forms, navigation, and feedback belong in shared primitives.
-- Equivalent semantic elements must have parity across routes, roles, states, breakpoints, and appearance modes. Differences require named, reusable variants with documented purpose; page-specific drift is a defect.
-- Keep customer-facing copy brief, familiar, and outcome-focused. Remove redundant instructions, actions, decorative labels, and implementation terms; add concise labels, consequences, requirements, empty-state guidance, and recovery text only when needed. Capture durable UI/UX/flow preferences from session feedback in these generic rules.
-- Customiser settings use a compact one-open-at-a-time collapsible stack with a visible live preview on desktop and one scrollable panel on smaller screens. Preview any supported Site URL and select visible elements for contextual editing while preserving typed route/content contracts.
-- Visual Theme Builder/WYSIWYG is authoring over the typed Site Design System, validated Theme templates/layouts/partials/slots, and registered block tree. It may emit only versioned validated Theme assets or typed responsive settings; it must not persist arbitrary inline CSS/HTML/JavaScript, write user content, or become another routing, authorization, translation, block, template, or business-data authority. Content edits hand off to the canonical Post/Page/block editor; preview state never silently publishes.
-- Ship compact, calm, role-aware, accessible, responsive flows with clear hierarchy, one primary action, safe defaults, progressive disclosure, material consequences, and complete loading/active/empty/permission/conflict/error/success states. Compactness must preserve legibility, touch targets, grouping, whitespace, alignment, and content-to-navigation balance.
-- Use smart staged or layered composition when content and secondary actions can remain in context; do not add another permanent row merely to expose them. Prefer progressive disclosure within the owning surface while keeping labels, state, hierarchy, keyboard access, touch targets, and responsive readability clear.
-- Give every durable user-visible object a stable detail URL and make every meaningful tab or section selection URL-addressable so refresh, browser history, sharing, and direct links preserve context. Consolidate related personal features under the canonical `Me` workspace; do not create parallel account, membership-card, or settings destinations.
-- Keep top-level tabs few and task-oriented. When a workspace has several related object families or tools, group them under a compact responsive sidebar or in-context section navigation rather than extending a crowded horizontal tab bar; preserve visible active state, keyboard access, and mobile reachability.
-- A UI audit traces each defect to its shared authority, primitive, composition, state contract, or data flow; fixes it generically; and reruns affected routes, roles, states, breakpoints, and parity surfaces. Treat in-scope dependency/runtime/data/acceptance blockers as work; report a blocker only after safe recovery paths are exhausted or explicit destructive/external authorization is required.
-- Playwright rendering is the UI acceptance authority. Use committed `.playwright/cli.config.json`; authenticate once and reuse the context. For each affected flow, take snapshots before interaction and after material changes, and cover 1920×1080, 1440×900, 1024×768, and 390×844 plus keyboard/accessibility, horizontal/nested overflow, console errors, and failed requests. Keep evidence only under ignored `output/playwright/`; if Playwright cannot launch or authenticate, report browser acceptance blocked rather than substituting another browser controller. Auth state may exist only under ignored `output/playwright/.auth/` and must be removed after the audit.
+- Follow [UI rules](15-UI_EXPERIENCE_RULESET.md). Shared semantic primitives and the
+  typed Site Design System own colors, fonts, spacing, geometry, radii, shadows
+  and appearance modes. Fix shared causes; no page/customer styling exceptions.
+- Use one responsive canvas/gutter authority for header/navigation/content/preview/
+  footer; no arbitrary structural widths except named readability variants.
+  Equivalent elements retain parity across roles/routes/states and appearance.
+- Keep layouts compact: grouped controls, aligned rows, clear hierarchy, one
+  primary action, progressive disclosure, minimal repeated labels/rows/whitespace,
+  44px touch targets, keyboard access, wrapping and readable consequences.
+- Give durable objects stable detail URLs and meaningful sections URL state.
+  Personal features use canonical `Me`; related tool families use compact section
+  navigation rather than crowded top-level tabs. Show complete loading, empty,
+  permission, validation, conflict, error and success states.
+- Customiser uses one-open-at-a-time settings, desktop live preview and one mobile
+  scroll surface; supported Site URLs/elements target canonical settings/content.
+  Theme authoring emits only validated Theme assets/choices, registered block trees
+  or typed responsive settings. No arbitrary CSS/HTML/JS or duplicate content/
+  routing/auth authority; content edits hand off and preview never publishes.
+- Use `node tools/platform.mjs dev` for UI work. No competing production listener,
+  hand-built `web/dist` or `.web-production-*`; production start is explicit and
+  the launcher owns generated-bundle cleanup.
+- Playwright is rendered acceptance: committed `.playwright/cli.config.json`, one
+  reused authenticated context, before/after snapshots at 1920×1080, 1440×900,
+  1024×768 and 390×844. Inspect every changed tab/dialog/new window, save/reload,
+  keyboard/touch, overflow, console and requests. Source assertions do not replace
+  rendering; failed launch/auth leaves browser acceptance blocked, without another
+  browser-controller substitute. Evidence is ignored under `output/playwright/`;
+  auth only under its `.auth/`, removed afterward.
 
 ## Delivery
 
-- Complete-feature workflow: before changing a module, define its bounded user/developer outcome, owning authorities, dependencies, acceptance matrix, and explicit exclusions. Audit and implement the whole agreed slice across schema/RLS, contracts/generated clients, services, UI, translations, extension lifecycle, operations, and documentation before starting test commands. Cover applicable normal, offline, stale, missing, partial, reconnect, retry, duplicate/concurrent, queue-full, storage-full, reboot, timeout, and dependency-failure paths, including recovery and cleanup; record why any case is not applicable. Then run focused checks followed by the full regression suite and applicable database, build, performance, security, and Playwright gates. Fix failures and rerun affected gates; passing a partial suite, skipped required coverage, an API-only flow, or a scaffold does not make the feature complete. Close only with reproducible evidence, no known in-scope gaps, updated docs/log, and commit/push. Follow `docs/09-ROADMAP.md` for the acceptance record; prevent avoidable rework through shared-authority fixes without promising zero future defects or freezing future requirements.
-- Use available sub-agents for independent, non-overlapping work when it materially shortens completion. Give bounded ownership; the primary agent reconciles results and remains accountable for architecture, security, quality, verification, and final browser acceptance. Speed never lowers a gate.
-- Prefer larger complete delivery batches over serial microchanges. Define one acceptance matrix covering UI, UX, layout, complete flows, persistence, recovery and tests; audit owning contracts and failure paths before implementation, delegate independent files, then reconcile and verify the combined result. Aim for production-quality first-pass work through reuse, source review and actual rendering; prevent avoidable rework without promising defect-free delivery. Smaller slices need a concrete regression, ownership or data-protection reason. Report any failed or unverified gate and retain the full requested scope.
-- Development uses Codex: optimize repeatable agent authoring and verification, with actual command waits, cold/warm reuse and failed attempts disclosed. Human stopwatch measurements are optional; follow the Codex acceptance criteria in `docs/33-ADONISJS_DEVELOPER_EXPERIENCE_ADOPTION_PLAN.md` for adoption work.
-- Verify in proportion to risk: formatting, lint, types, tests, builds, smoke, migration/OpenAPI drift, clean database behavior, query plans, browser evidence, and bounded resource behavior. Warnings, drift, missing states, dependency failures, or authority conflicts mean unfinished work.
-- Required development/design tooling must be free/open-source, locally reproducible, and documented. Proprietary or machine-local tools may be optional aids only, never build, verification, authoring, or release authorities without approval and a portable fallback.
-- At completion, remove the task from `pending_log.md`, keep only compact completed results or observations in `PROJECT_LOG.md`, then commit and push the verified coherent change. Retain other unfinished tasks only in pending; keep detailed history in Git or its owning guide. Never leave a completed milestone only in the local worktree. Never commit secrets, local environment files, runtime/build artifacts, or unrelated work.
-
+- Follow [module isolation and acceptance](09-ROADMAP.md). Define bounded outcome,
+  files/owners, roles/scopes, dependencies, exclusions, consumers and acceptance
+  matrix before editing. Prefer complete batches; smaller slices need a concrete
+  regression, ownership or data-protection reason. Delegate independent files;
+  root reconciles once before combined acceptance.
+- Audit and implement the whole slice before test commands: normal, offline,
+  stale, missing, partial, reconnect, retry, duplicate/concurrent, queue-full,
+  storage-full, reboot, timeout, cancellation, dependency failure, malformed input,
+  auth/tenant isolation, expiry and cleanup. Explain not-applicable cases.
+- Include schema/RLS, generated contracts, services, UI, translations, extension
+  lifecycle, operations and recovery. Visible controls must validate, save, reload
+  and perform their effect; mocks, scaffolds or API-only journeys cannot close
+  requested end-to-end scope. Do not bypass translations or weaken tests.
+- After implementation run focused checks, then root/full regression and applicable
+  types, lint, isolated build, migration/OpenAPI drift, database/query-plan,
+  security, resource and rendered gates. Freeze source during browser acceptance;
+  serialize shared fixtures. Fix failures and rerun affected gates on the final tree.
+- Report implemented, verified and remaining separately with revision/environment,
+  commands/waits, failures, skips and cache/dependency reuse. Keep requested scope
+  open while a required gate fails or is skipped; historical passes are scoped.
+  Exhaust authorized safe recovery before declaring a dependency blocked.
+- Optimize measured Codex workflows; human stopwatch runs are optional. Use only
+  free/open-source reproducible required tooling; proprietary/machine-local aids
+  cannot become required without approval and a portable fallback. Prevent
+  avoidable rework without promising zero defects or freezing future requirements.
+- Clean task logs, then commit/push only the verified coherent milestone. Keep
+  secrets, local environment files, runtime/build artifacts and unrelated work out.

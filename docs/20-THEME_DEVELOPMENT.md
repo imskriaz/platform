@@ -89,15 +89,11 @@ A child lists its parent as an exact dependency:
 
 Installed external parents compose dependency-first. Parent configuration, semantic properties, and templates are merged, then the child overrides matching values. The effective result must contain all ten templates. The active asset endpoint resolves and caches the complete dependency closure as one immutable snapshot.
 
-Built-in compiled and installed Themes expose the same validated asset snapshots.
-Exact-version child dependencies compose through that shared authority; a child
-may override only its changed templates while inheriting the required remainder.
-
 ## Compiled Site Themes
 
 Implement `SiteThemeDefinition` and preserve every prop and state contract for `Root`, `Header`, `Footer`, `Home`, `Page`, `Collection`, `Card`, `Pagination`, and `Auth`. Use `FormThemeAdapter`, `BlockThemeDefinition`, `ThemeRegion`, and `ThemeWidgetArea` rather than private Plugin imports. Core selects routes/templates and supplies typed content; the Theme must not parse paths, perform authorization, or fetch an alternate record authority.
 
-Use the semantic Site Design System and shared primitives. Menu locations, widget areas, and extension regions use stable IDs. Preserve landmarks, heading order, accessible names, focus, keyboard behavior, safe Site-local links, touch targets, and loading/empty/permission/error/success states.
+Follow [UI rules](15-UI_EXPERIENCE_RULESET.md) and preserve all slot state/accessibility contracts. Menu locations, widget areas and extension regions use stable IDs; links remain Site-local.
 
 The Visual Theme Builder may emit only validated declarative assets, typed responsive settings, or registered block-tree operations. It may not persist arbitrary HTML/CSS/JavaScript or become another content, routing, or authorization authority.
 
@@ -124,9 +120,7 @@ pnpm extension pack --family theme --root themes/acme-site
 pnpm extension inspect --family theme --archive themes/acme-site/dist/acme-site-1.0.0.zip
 ```
 
-Child Themes may omit inherited templates when the exact parent is available in
-the reconciled compiled/installed registry. The archive inspector rejects executable or
-unknown files and validates the effective declarative asset contract.
+The inspector rejects executable/unknown files and validates effective assets against the available exact parent registry.
 
 Generated packages include an executable template check and checkout-aware tool
 scripts. Run their `test` script before packaging. Creation supports
@@ -146,7 +140,7 @@ pnpm --filter @platform/theme-community check:release
 
 `check:theme-assets` verifies manifest/package version parity, root-template completeness, file confinement, template syntax, bounded `theme.json`, and semantic CSS. `build:marketplace` repeats semantic validation and derives `dist/<key>-<version>.zip`. It includes `manifest.json`, `style.css`, `theme.json`, templates, and any present `parts/`, `patterns/`, or `styles/`; it excludes compiled source.
 
-For UI changes, run typechecks/tests/build and the committed Playwright matrix at 1920×1080, 1440×900, 1024×768, and 390×844. Cover public routes, keyboard/accessibility, overflow, appearance modes, loading/empty/permission/error states, console errors, and failed requests.
+Use the [engineering acceptance workflow](28-ENGINEERING_RULES.md#delivery), including public routes, appearance modes and four-viewport Playwright acceptance for UI changes.
 
 ## Release checklist
 

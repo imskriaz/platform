@@ -1,322 +1,121 @@
-# Core, Forms and BuddyBoss community delivery plan
+# Core, Forms and community delivery
 
-Baseline researched: 2026-10-23. This is a plan, not implementation acceptance.
-Scope: Core, Forms, Profiles, Groups, Social Activity and the community services
-needed to complete their journeys. **Forums are excluded by user direction**;
-forum screens, records, subscriptions and forum-only activity sources are not gates.
+Baseline researched 2026-10-23. Plan only, not implementation acceptance.
+Scope: Core, Forms, Profiles, Groups, Social Activity and the services needed for
+complete community web journeys. **Forums are excluded by user direction**,
+including forum records/screens/subscriptions/activity sources.
 
 ## Outcome and authorities
 
-An administrator configures a community; a member joins, completes a profile,
-connects/follows, joins groups, publishes/discovers activity, exchanges messages,
-controls notifications/privacy and reports abuse. Every advertised setting saves,
-survives reload and changes the real journey. Target functional parity for the
-declared community web features, using this platform's design and architecture.
+Administrators configure a community; members join, manage profiles/privacy,
+connect/follow, use groups/activity/messages, control notifications and report
+abuse. Advertised settings persist and affect the real journey. Functional
+coverage uses this platform's architecture and design, without WordPress runtime
+compatibility or copied branding/visuals.
 
-This document owns delivery sequence and comparative coverage. Product boundaries
-stay in [Community](23-COMMUNITY_PLATFORM.md), reusable contracts in
-[Core/shared packages](27-CORE_AND_SHARED_PACKAGES.md), Forms requirements in
-[Forms](29-FORM_BUILDER_PLAN.md), and completion gates in
-[the roadmap](09-ROADMAP.md#complete-feature-acceptance-workflow). Existing builder,
-cutover and audit gates remain independent. Active assignments, file claims and
-unfinished acceptance belong only in [pending](../pending_log.md).
+[Community](23-COMMUNITY_PLATFORM.md) owns product boundaries;
+[Core](27-CORE_AND_SHARED_PACKAGES.md) owns primitives;
+[Forms](29-FORM_BUILDER_PLAN.md) owns its requirements;
+[roadmap acceptance](09-ROADMAP.md#complete-feature-acceptance-workflow) owns
+completion. This document owns comparative coverage/dependency order. Current
+assignments/files/gates belong only in [pending](../pending_log.md).
+Existing builder/cutover/audit/release gates remain independent.
 
-Courses/LMS, paid commerce, events/video meetings, gamification and native mobile
-remain separate extension/client programs under the Community authority. These
-are outside the named modules; their absence prevents entire-BuddyBoss-suite
-parity claims. No PHP/WordPress runtime compatibility, vendor branding or copied
-visual design is required. Forms follows its existing product contract: BuddyBoss
-lists form products as integrations, rather than defining our builder scope.
+LMS/courses, paid commerce, events/video meetings, gamification and native mobile
+are separate programs. Their absence precludes whole-BuddyBoss-suite parity.
+BuddyBoss treats Forms as integrations; our builder scope remains doc29-owned.
 
 ## Source-backed feature coverage
 
-Official sources checked on the baseline date. Freeze concrete settings and
-behaviors in Phase 0. Pricing and older plan-comparison documentation differ on
-tier placement; use the community feature union without importing tier names or
-claiming every feature is free.
+Official sources checked on the baseline date. Phase 0 freezes concrete settings;
+use the community feature union rather than vendor pricing-tier names/free claims.
 
 | Reference | Required coverage | Phase |
 | --- | --- | --- |
-| [Profiles](https://buddyboss.com/features/member-profiles/) | Field sets/types, repeaters/social links, field audiences, connections/follows, invitation rules, profile navigation, export/account closure | 3, 5, 10 |
-| [Profile configuration](https://buddyboss.com/docs/configure-platform-settings-readylaunch/) | Names/safe stable URLs, avatars/covers/defaults, header/card elements, grid/list directory, advanced search, action ordering, default types | 3, 5 |
-| [Social groups](https://buddyboss.com/features/social-groups/) | Public/private/hidden groups, creation/join rules, roles/types, directory/header/navigation settings, images and whole-group messages | 6, 9 |
-| [Group controls](https://buddyboss.com/docs/configure-group-settings-in-buddyboss/) and [hierarchies](https://www.buddyboss.com/doc-categories/social-groups/) | Parent/subgroups, subscriptions, creation restrictions and group communication | 6, 9, 10 |
-| [Activity feed](https://buddyboss.com/features/activity-feed/) | Relevant/personal/group feeds, filters/search, refresh, titles/featured images, edit windows, pins, scheduling, polls, sharing and threaded comments | 7, 8 |
-| [Activity settings](https://buddyboss.com/docs/configure-activity-settings-in-buddyboss/) and [topics](https://buddyboss.com/docs/how-to-enable-and-manage-buddyboss-activity-topics/) | Posting permissions, comment controls, source-event switches, global/group topics and permissions; exclude forum sources | 7, 8 |
-| [Reactions](https://buddyboss.com/features/like-reactions/) | Like/emotion modes, post/comment reactions, custom labelled icons, management and count-preserving changes | 8, 9 |
-| [Media](https://buddyboss.com/features/media-uploading/) | Photos/albums, video/audio playback, documents/folders/previews, emoji/GIF picker, upload/batch/type/access limits | 1, 3, 6, 8, 9 |
-| [Moderation](https://buddyboss.com/features/moderations/) | Reports, personal blocks, reasons, review history, hiding/suspension thresholds, reversal and operator alerts | 4; later content adapters |
-| [Messaging](https://buddyboss.com/features/messaging/) | Private/group threads, inbox/unread/archive/search, attachments, recent-thread popup, participant/media panels and contact rules | 9 |
-| [Notifications](https://buddyboss.com/features/notifications/) and [message email behavior](https://buddyboss.com/docs/how-to-configure-messaging-emails-in-buddyboss/) | Bell/history/toasts/read state, event/channel preferences, retention, web push, active-user suppression, delayed/coalesced unread-message email | 1 primitives; owner events; 10 |
-| [Feature comparison](https://buddyboss.com/pricing/) | Social login/member invitations, global search, digests, post bookmarks/subscriptions, language, domain restrictions and SEO surfaces | 1, 5, 8, 10, 11 |
-| [Member blogging](https://buddyboss.com/features/member-blog/) | Member editor/drafts, review/scheduling, own-post/profile tab, directory/categories/tags, author bio, sharing/bookmarks and activity publication | 11 |
-| [Media offload](https://buddyboss.com/features/offload-media/) | Equivalent storage/CDN adapter, access safety, bounded migration/optimization and usage reporting; retain local operation | 1 boundary; 10 |
-| [Existing Forms contract](29-FORM_BUILDER_PLAN.md) | Authoring/runtime, progress/responses, attachments, confirmations/delivery, privacy and supported providers | 2; integration in 10 |
+| [Profiles](https://buddyboss.com/features/member-profiles/) / [configuration](https://buddyboss.com/docs/configure-platform-settings-readylaunch/) | Fields/sets/types/repeats/social links/audiences; names/URLs/avatar/cover/defaults, directory grid/list/advanced search, header/navigation/action order, connection/follow/invite rules, export/closure | 3, 5, 10 |
+| [Groups](https://buddyboss.com/features/social-groups/) / [controls](https://buddyboss.com/docs/configure-group-settings-in-buddyboss/) / [hierarchy](https://www.buddyboss.com/doc-categories/social-groups/) | Public/private/hidden, creation/join rules, roles/types, directories/headers/navigation/images, parent/subgroups, subscriptions, whole-group communication | 6, 9, 10 |
+| [Activity](https://buddyboss.com/features/activity-feed/) / [settings](https://buddyboss.com/docs/configure-activity-settings-in-buddyboss/) / [topics](https://buddyboss.com/docs/how-to-enable-and-manage-buddyboss-activity-topics/) | Relevant/personal/group feeds, posting/comments/source permissions, filters/search/refresh, edit windows, titles/featured images, pins/schedules/polls/sharing/threaded comments, global/group topics; exclude forum sources | 7, 8 |
+| [Reactions](https://buddyboss.com/features/like-reactions/) | Like/emotion/custom labelled icons, post/comment reactions and count-preserving management | 8, 9 |
+| [Media](https://buddyboss.com/features/media-uploading/) | Photos/albums, audio/video, documents/folders/previews, emoji/GIF, batch/type/access/upload bounds | 1, 3, 6, 8, 9 |
+| [Moderation](https://buddyboss.com/features/moderations/) | Reports/blocks/reasons/review, thresholds for hide/suspend, reversal/operator alerts | 4 + content adapters |
+| [Messaging](https://buddyboss.com/features/messaging/) | Private/group threads, contact/participant rules, inbox/unread/archive/search, files, recent popup and participant/media panels | 9 |
+| [Notifications](https://buddyboss.com/features/notifications/) / [message email](https://buddyboss.com/docs/how-to-configure-messaging-emails-in-buddyboss/) | Bell/history/toasts/read state, event/channel preferences/retention/push, active-user suppression and delayed/coalesced unread email | 1, owner events, 10 |
+| [Comparison](https://buddyboss.com/pricing/) | Social login/invites, global search/digests, bookmarks/subscriptions, language/domain restrictions/SEO | 1, 5, 8, 10, 11 |
+| [Member blogging](https://buddyboss.com/features/member-blog/) | Editor/drafts/review/scheduling, own-post/profile tab, directory/categories/tags/bio, bookmarks/sharing and activity publication | 11 |
+| [Offload](https://buddyboss.com/features/offload-media/) | Equivalent bounded storage/CDN adapters, migration/optimization/usage and private access; retain local operation | 1, 10 |
+| [Forms](29-FORM_BUILDER_PLAN.md) | Authoring/runtime/progress/Entries/files/confirmation/delivery/privacy/providers | 2, 10 |
 
 ## Starting position and ownership
 
-Presence in source is not a current acceptance pass.
+| Owner | Baseline and reconciliation |
+| --- | --- |
+| Core | Existing `api/src/core/`, `core/`, migrations/OpenAPI own identity/RLS, tasks/outbox, uploads/hooks/client/UI. Reuse them; existing release gates remain. |
+| Forms | Substantial API/Web and migration00084–00100 foundations. Follow doc29 completion batches, including current field-host and delivery gaps; do not rebuild or infer final acceptance. |
+| Profile | Directory/typed values/privacy/relationship sources and operations exist. Match self-edit/export/erasure/graph evidence to current revision before acceptance; guide status differs from broader browser readiness. |
+| Community/Moderation/Messaging | Not in baseline `builtInPluginRegistrations` or inspected first-party roots; planned modules. Generic comments/notifications do not establish them. |
+| Providers/presentation | Existing Notifications Plugin, Themes/Languages and registries remain separate lifecycles. |
 
-| Owner | Inspected evidence | Implication |
-| --- | --- | --- |
-| Core | `api/src/core/`, migrations, `api/openapi/openapi.yaml`, `core/` | Reuse identity/RLS, tasks/outbox, uploads, hooks, client and UI; reconcile existing release gates. |
-| Forms | `api/src/plugins/forms/`, `web/src/features/forms/`, migrations 00084–00100 and Forms guide | Substantial implementation; finish remaining capabilities and combined builder gates instead of rebuilding. |
-| Profile | `api/src/plugins/profile/`, `web/src/features/profile/`, migrations 00057/00058 and member/connection OpenAPI operations | Directory, values, privacy and relationship code exist; complete member/graph journeys require evidence. |
-| Community/Moderation/Messaging | Absent from `builtInPluginRegistrations` in `api/src/core/plugins/registry.ts`; inspected first-party roots contain Forms/Profile/Memberships | Treat as planned, not installed/accepted. Generic comments/notifications do not establish these modules. |
-| Providers/presentation | `plugins/notifications/`, notification UI and existing Themes/Languages | Extend public registries; preserve separate lifecycles. |
+Core owns product-neutral primitives; Forms owns definitions/responses; Profile
+owns member facts/relationships; Community groups/activity; Moderation cases/
+enforcement; Messaging conversations; existing content/editor owns blog posts.
+Profile's relationship/block record ownership must be reconciled with Moderation's
+shared-block wording before implementation: one authority/public contract, no
+duplicate block storage. Treat this as a Phase 0 gate, not authorization for a
+second record system.
 
-Status reconciliation: Community labels Profile self-values complete while the
-roadmap leaves rendered self-edit/privacy journeys open; source contains self-edit
-UI. Forms retains older open delivery notes beside newer acceptance. Phase 0
-must match evidence to revision/journey and correct owning notes before assigning
-accepted status. Do not infer either missing code or current acceptance from prose.
-
-Core owns reusable primitives; Forms owns definitions/responses; Profile owns
-member facts/graph; Community owns groups/activity; Moderation owns cases and
-enforcement; Messaging owns conversations. Existing post/editor contracts own
-blog content. Themes own presentation and Languages own catalogs.
-
-Community's ownership table mentions blocks under both Profile and Moderation.
-Phase 0 must clarify the single-record authority before implementation: retain
-Profile's declared relationship ownership; Moderation consumes its public block
-contract for cases/automation. Do not create duplicate block storage.
-
-Before each implementation phase claim exact files/hunks in pending. Expected
-families: owning API Core/Plugin module and package/manifest, Web feature,
-migrations, OpenAPI/generated client, translations, fixtures/tests and guide.
-New Plugins follow the extension packaging authority, not hardwired Core domains.
-Before shared-field changes enumerate Forms, Profile and Post Fields; before
-identity/media/delivery/search changes enumerate all affected consumers. Update
-producers/consumers together. No private-table cross-Plugin reads, duplicate
-queue/outbox, new framework or parallel authentication authority.
+Claim exact API module/package/manifest, Web, migrations, OpenAPI/client,
+catalogs/tests/fixtures and guide files before each phase. Enumerate all affected
+consumers before shared changes, especially Forms/Profile/Post Fields. No private
+cross-Plugin table reads or duplicate queue/auth/runtime authorities.
 
 ## Phase-by-phase delivery
 
-Each phase delivers UI, persistence, security, recovery, translations, lifecycle
-and verification together. Each exit includes the common gates below. Accept one
-owning journey before the next; isolate shared dependency changes explicitly.
-No calendar estimate until Phase 0 measures actual gaps and Codex command waits.
+Every phase includes complete UI, persistence, translations, lifecycle, security
+and recovery with the common gates below. Dependency changes are explicit slices;
+accept one owning journey before the next. Estimate after Phase 0 measures gaps
+and Codex waits, disclosing reused caches. No protected-data reset is authorized.
 
-### Phase 0 — Freeze the baseline and acceptance ledger
-
-Owner: root; dependencies: existing sources/evidence. Expand the coverage table
-to one row per feature/setting: owner, source/version, route/API, roles,
-implemented/verified/missing/blocked state, evidence and phase. Resolve status and
-block-authority ambiguities in owning guides. Fix Network/Site scope, guest
-visibility and privacy defaults before schema design. Inventory shared consumers,
-protected data and existing builder/cutover/release dependencies.
-
-Exit: every required feature has one owner and observable journey/exit check;
-estimates use remaining work and measured Codex runs with cache reuse disclosed.
-Planning does not authorize database reset or migration of protected data.
-
-### Phase 1 — Complete required Core foundations
-
-Owner: Core; dependency: 0. Finish necessary install/upgrade/restore, auth/session
-and account lifecycle, social-login adapter binding, tenancy/capabilities,
-extension contracts and fail-closed activation. Complete required shared gaps in
-typed fields, private media/storage, bounded HTTP, tasks/outbox, search and
-realtime: quotas, replay, revocation, worker restart and diagnostics. Keep social
-policy in Plugins and retain the single Node listener/public APIs.
-
-Exit: fresh install and populated upgrade/restart/restore work; revocation stops
-HTTP/socket/media access; outages/full capacity stay bounded; existing consumers
-pass together. Unmet existing architecture/release gates remain open.
-
-### Phase 2 — Complete Forms operation end to end
-
-Owner: Forms; dependency: 1. Reconcile Forms/builder evidence and finish supported
-schema/capability validation, pages/conditions/repeaters, templates/import/export,
-revision recovery, preview/embed/publish, progress/drafts, limits/schedules,
-private attachments, confirmations/delivery, Entries/search/CSV and retention/
-redaction/audit. Close partial-entry/delivery-attachment gaps. Implement configured
-Populate/Suggestions/providers through registered bounded adapters. Unsupported
-capabilities stay unavailable and cannot publish. Define Don't Save, moderation
-and sensitive-input policy through their owners before enabling those controls;
-never store raw passwords as answers. Optional Forms add-ons retain doc29 scope.
-
-Exit: create → publish/embed → submit/resume → recover receipt → operate Entries
-and cleanup survives reload. Retry creates no duplicate response/delivery. Shared
-Profile/Post consumers and applicable combined builder gates pass; this does not
-close independent Page/Theme work.
-
-### Phase 3 — Complete Profile identity, fields and privacy
-
-Owner: Profile; dependencies: 1 and accepted shared-field contract from 2.
-Finish self/admin edits, type-specific fields/defaults, audiences, registration
-field contribution, social links, avatar/cover cropping/defaults, display names,
-safe stable URLs, headers/navigation and directory grid/list/search/filtering.
-Compose future tabs through registered contributions. Finish Profile export/
-erasure UI without implying deletion of other owners' records.
-
-Exit: edits/settings survive reload and change real profiles/directories;
-guest/member/connection/self projections return only allowed facts/media. Type
-changes/deleted fields follow explicit data policy. Connection-only audiences
-remain closed until Phase 5 supplies an authorized relationship.
-
-### Phase 4 — Deliver Moderation and safety contracts
-
-Owner: Moderation; dependencies: 1, 3 and Profile's single block authority.
-Deliver reasons, member/content reports, block management, review/history,
-hide/restore, suspend/reinstate, configured thresholds and alerts. Publish
-content-owner enforcement contracts; later owners add their adapters. Restrict
-reporter identity, retain safe audit decisions, prevent duplicate threshold
-inflation and provide authorized reversal.
-
-Exit: report/block → review/enforce → reverse works under concurrency/retry.
-Direct URLs, search, media and notifications cannot bypass safety. Later feeds
-and chat cannot ship without their enforcement adapters.
-
-### Phase 5 — Complete Profile relationships and onboarding
-
-Owner: Profile; dependencies: 3–4. Accept existing request/accept/decline/remove
-code end to end; finish cancellation, follows/lists/counts, optional auto-follow
-and type-based contact rules. Add invitation expiry/revoke/resend and onboarding
-defaults through Core identity; untrusted invites cannot grant privilege. Add
-real directory/profile actions and durable notification events. Message actions
-activate with Phase 9.
-
-Exit: two members complete graph/invite journeys across reload/tabs, including
-simultaneous requests, stale revisions, blocked accounts and expired invites;
-counts, audiences and delivery match committed facts.
-
-### Phase 6 — Deliver Groups
-
-Owner: Community; dependencies: 4–5. Deliver create/edit/archive/delete,
-public/private/hidden privacy, types, parent/subgroups with cycle/depth bounds,
-images, directory/sorting, headers/navigation, roles/member lists and
-join/request/approve/reject/leave/remove/ban/invite/subscription flows. Access
-rules consume public Profile/capability/entitlement contracts. Define last-owner
-handover and independent child privacy; parent membership grants no implicit
-child access. Feed/message tabs activate with 7/9.
-
-Exit: group administration/membership survives reload and races; hidden names/
-counts and private content/member lists never leak to unauthorized users.
-
-### Phase 7 — Deliver Social Activity
-
-Owner: Community; dependency: 6 and Profile/Moderation contracts. Deliver global,
-member/group/relevant timelines, audiences, composer, edit/delete windows,
-titles, comments/replies/threading, bounded paging, permalinks and refresh/
-reconnect. Add own/following/connections/groups/mentions/reacted-to filters and
-search. Register permitted member/group/post event sources after commit;
-exclude forum events. Apply authorization to items, counts and mentions.
-
-Exit: post → discover → reply → edit/delete → reload works for each audience;
-cursor catch-up neither loses nor duplicates items; privacy/deletion invalidates
-stale representations and access.
-
-### Phase 8 — Complete engagement and community media
-
-Owner: Community; dependency: 7 plus Core media/tasks. Deliver reactions/custom
-emoji/count-preserving changes, bookmarks/post subscriptions, pins, topics and
-permissions, polls/voting/closing, schedule/edit/cancel/publish, comment closure,
-featured images and sharing. Complete media albums, video/audio, documents/
-folders/previews, emoji/GIF providers and safe bounded link previews; reuse in
-member/group tabs. Private-source shares must not widen access. Protect outbound
-preview fetches from private-network access.
-
-Exit: features persist and produce their public effects; concurrent votes obey
-policy; schedules publish once after reboot and recheck permission; cancellation
-prevents publication; quota failures clean temporary objects; shared links
-recheck current source visibility.
-
-### Phase 9 — Deliver Messaging
-
-Owner: Messaging; dependencies: 4–6 and 8's media contract. Deliver private/group
-conversations, participant lifecycle, rich messages/attachments/reactions,
-read receipts, unread/archive/search, participant/media panels and recent-thread
-popup. Add profile/directory/group entry points, connection/type contact rules,
-leave/remove/history policy and bounded whole-group messages. Use Core realtime
-with durable catch-up and delayed/coalesced unread email through the outbox.
-
-Exit: sends/files/read state survive reload/reconnect without duplicates or
-unread drift. Block/removal/revocation stops existing socket/download access;
-whole-group sends use defined membership snapshots and bounded fan-out.
-
-### Phase 10 — Complete shared discovery, delivery and account operations
-
-Owner: Core contracts and serialized consumer slices; dependencies: 2–9.
-Finish authorized global member/group/activity/comment/media search and private
-message search; existing post owner registers its results. Deliver event/channel
-preferences, bell/history/toasts/read state, subscriptions/digests, retention,
-push opt-in/revoke and active-user suppression; recheck eligibility at dispatch.
-Complete cross-owner export/account closure, retention/erasure, organizer
-handover, domain restrictions, storage usage/quotas and adapter-based offload/
-CDN/migration/optimization. Keep local installation and required tooling free
-and reproducible; no mandatory paid provider.
-
-Exit: search/previews/counts disclose no private data; selected email/push
-adapters have delivery/failure/retry evidence; closure covers every owner while
-preserving required audit/legal retention. Storage cutover/rollback and provider
-outages preserve data. Missing external credentials leave that delivery gate open.
-
-### Phase 11 — Complete member publishing and presentation
-
-Owner: existing post/editor authority plus community contributions;
-dependencies: 8–10. Deliver member editor/autosaved drafts, review/scheduling,
-own-post/profile tab, public directory/categories/tags, bio, bookmarks,
-subscriptions/sharing and activity projections through existing contracts.
-Keep content/comments singular; apply capabilities/types/moderation. Finish
-navigation/layout settings, locale catalogs, accessible responsive states and
-SEO/Open Graph/private indexing through Themes/Languages and Site settings.
-
-Exit: draft → review → publish/schedule → feed/search/profile works; edit/delete/
-privacy updates reconcile projections. Settings, dialogs/tabs and configured
-Themes/languages have rendered acceptance.
-
-### Phase 12 — Combined acceptance and release
-
-Owner: root; dependencies: 0–11 and applicable existing release gates. Freeze
-source; run the full feature/role/state ledger, clean install, populated upgrade,
-backup/restore, reboot, outages, cleanup, measured query plans/load and resource
-gates. Reconcile evidence by revision; remove test auth/fixtures safely; update
-owning guides/logs and commit/push only the verified coherent milestone.
-
-Exit: every required ledger row passes with no known in-scope gap or required
-skip. Claim community web parity for this declared set, Forums excluded; do not
-claim whole-suite/mobile/commercial-extension parity.
+| Phase | Owner; dependencies | Work and observable exit |
+| --- | --- | --- |
+| **0. Baseline/acceptance** | Root; current sources/evidence | One row per feature/setting with source/version, owner/API/route/roles/scope, implemented/verified/missing/blocked, evidence and phase. Resolve status/block ownership, privacy defaults and guest visibility; inventory consumers/protected data/release dependencies. **Exit:** one owner and measurable journey for every required feature. |
+| **1. Core foundations** | Core; 0 | Required install/upgrade/restore, auth/account/social-login adapter binding, tenancy/capabilities and extension fail-closed activation. Finish required typed-field/private-media/storage/HTTP/task/outbox/search/realtime quotas/replay/revocation/restart/diagnostics. Keep social policy Plugin-owned. **Exit:** fresh and populated install/restart/restore, revoked HTTP/socket/media access and bounded outage/capacity recovery; dependent consumers pass. |
+| **2. Forms** | Forms; 1 | Execute [doc29](29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence): truthful field hosts, Populate/Suggestions/adapters, authoring/templates/import/export/preview/embed/publish, progress/limits/schedules/files, confirmations/delivery attachments, partial-entry consent, Entries/CSV/privacy/audit/integrations. Don't Save/moderation/sensitive settings need owners; no password answers. **Exit:** create → publish/embed → submit/resume → recover → Entries/cleanup after reload, without duplicate response/delivery; shared hosts and applicable builder gates pass. |
+| **3. Profile/identity/privacy** | Profile; 1 + shared fields from 2 | Self/admin edits, member-type fields/defaults/audiences/registration contributions/social links, avatar/cover cropping/defaults, names/stable URLs/header/nav, grid/list/filter/search and contributed future tabs. Own export/erasure UI does not imply other owners' deletion. **Exit:** persisted edits change profiles/directories; guest/member/connection/self projections obey privacy. Explicit type/deleted-field policy; connection-only fields closed until 5. |
+| **4. Safety/moderation** | Moderation; 1, 3, single Profile block contract | Reasons/reports/blocks/cases/history, hide/restore/suspend/reinstate, thresholds/alerts and content-owner enforcement adapters. Protect reporter identity, safe audit, reversal and duplicate-resistant thresholds. **Exit:** report/block → enforce → reverse survives concurrency; direct URL/search/media/delivery cannot bypass safety. Later feeds/chat require adapters. |
+| **5. Relationships/onboarding** | Profile; 3–4 | Accept request/accept/decline/remove, cancellation/follows/lists/counts/auto-follow/type contact rules, invite expiry/revoke/resend and Core-backed onboarding defaults. Invites cannot grant privilege; directory/profile actions emit durable notifications. Message actions await 9. **Exit:** two-member graph/invite journeys across reload/tabs, races/blocks/expiry with correct counts/audiences/delivery. |
+| **6. Groups** | Community; 4–5 | CRUD/archive, privacy/types/bounded acyclic hierarchy, images/directory/header/nav, roles/member lists and join/request/review/leave/remove/ban/invite/subscription. Consume public Profile/capability/entitlement rules; explicit last-owner handover/child privacy, no implicit child access. Feed/message tabs await 7/9. **Exit:** membership/admin survives races/reload without hidden-name/count/member/content leaks. |
+| **7. Social Activity** | Community; 6 + safety/Profile | Global/member/group/relevant feeds, audiences/composer/edit/delete windows/titles/comments/threading, cursors/permalinks/reconnect. Own/following/connections/groups/mentions/reacted filters/search; authorized post/member/group event sources after commit, no forum sources. **Exit:** post/discover/reply/edit/delete/reload per audience, catch-up without duplicates/loss; privacy/deletion invalidates stale access/counts/mentions. |
+| **8. Engagement/media** | Community; 7 + Core media/tasks | Reactions/custom emoji/count preservation, bookmarks/subscriptions/pins/topics/permissions/polls, scheduling/edit/cancel/publish/comment closure, featured images/sharing. Albums/audio/video/documents/folders/previews/emoji/GIF/link previews reused in group/member tabs. No private-source widening or private-network fetch. **Exit:** durable effects, concurrent vote policy, reboot-safe once-only scheduled publication with permission recheck, cancellation, quota cleanup and current visibility checks. |
+| **9. Messaging** | Messaging; 4–6 + media from 8 | Private/group threads/participants, rich messages/files/reactions/receipts, unread/archive/search, panels/recent popup and profile/directory/group entry. Type/connection/block/contact and leave/remove/history rules; bounded whole-group fan-out/snapshots. Realtime catch-up plus delayed/coalesced unread email through Core. **Exit:** durable sends/files/read state, no duplicate/unread drift; revoked/blocked/removed users lose socket/download access. |
+| **10. Discovery/delivery/accounts** | Core + serialized owner slices; 2–9 | Authorized global member/group/activity/comment/media/post search plus private message search. Preferences/bell/history/toasts/read/subscription/digest/retention/push opt-in/revoke/suppression, rechecking eligibility at dispatch. Cross-owner export/closure/handover/erasure, domain restrictions, usage/quotas and local/offload/CDN migration/optimization. **Exit:** no private search/count leaks; real selected email/push delivery/failure/retry; all-owner closure preserves legal audit; storage cutover/rollback/outages safe. Missing provider credentials keep that gate open. |
+| **11. Publishing/presentation** | Existing content/editor + community; 8–10 | Member editor/autosave/drafts/review/schedule, own-post/profile tab, directory/taxonomies/bio/bookmark/subscription/sharing and activity projections. One content/comment authority, capabilities/types/moderation. Theme/Site navigation/layout/locale/accessibility/SEO/Open Graph/private indexing. **Exit:** draft/review/publish/schedule reaches feed/search/profile; edit/delete/privacy reconcile projections; settings/tabs/dialogs render in configured Themes/locales. |
+| **12. Combined release** | Root; 0–11 + applicable release gates | Freeze final source, full feature/role/state ledger, clean install/populated upgrade/backup/restore/reboot/outage/cleanup, plans/load/resources. Reconcile revision evidence, safely remove owned fixtures/auth and publish verified coherent milestone. **Exit:** no required gap/skip; claim parity only for declared community web set, Forums excluded. |
 
 ## State and recovery acceptance matrix
 
-Audit every phase before implementation; explain genuinely inapplicable cases.
-
-| State | Required result/recovery |
-| --- | --- |
-| Normal/loading/empty | Complete journey, bounded reads, stable navigation and accessible empty/success states; reload persistence. |
-| Offline/reconnect | Preserve safe edits where supported; distinguish unsent/uncertain/accepted; recover authoritative state without silently replaying uncertain writes. |
-| Stale/concurrent/duplicate | Recoverable revision conflicts, transactional uniqueness/idempotency; no lost updates, duplicate relationships/votes/events/delivery or quota bypass. |
-| Missing/partial/malformed | Deleted member/group/field/file and partial replies fail safely; boundary validation, recoverable input and no invented success. |
-| Queue/storage full | Bounded admission/actionable state; required side-effect reservation rolls back its transaction; clean unclaimed uploads; never promise unreserved delivery. |
-| Reboot/lease expiry | Durable tasks/outbox/uploads/schedules recover; expired leases retry; committed facts remain discoverable without duplicate effects/leaks. |
-| Timeout/cancel/retry | Bounded work; distinguish canceled-before-commit from uncertain outcome; read recovery or identical idempotent retry follows owning contract. |
-| Dependency failure | Missing/disabled Plugin, outage, bad credentials or failed storage/search/realtime adapter fails closed with bounded retry and visible recovery. |
-| Authorization/tenancy | Guest/self/member/connection/group role/moderator/admin, cross-Site/Network, revoked/blocked/suspended users checked on HTTP, sockets, media, search/counts and delivery. |
-| Expiry/privacy/cleanup | Bounded invite/token/schedule/retention lifetimes; invalidate stale access; export/erasure follows each owner and retention policy. |
-
-Content phases also cover sanitization, unsafe URLs/files, rate/admission limits
-and redacted audit logs. Measure normal/degraded behavior at unchanged configured
-limits; do not invent scale or BuddyBoss performance comparisons.
+Apply the complete [roadmap state matrix](09-ROADMAP.md#complete-feature-acceptance-workflow)
+before implementation, with explicit inapplicability reasons. Unique community
+invariants: graph/votes/events/delivery cannot duplicate or bypass quotas; revoked,
+blocked or suspended access ends across HTTP/sockets/media/search/counts; hidden
+group/relationship facts never leak; schedules/outbox survive lease/reboot while
+rechecking eligibility; cross-owner erasure preserves required legal audit.
+Bound content/URL/file/provider input and diagnostics. Measure normal/degraded
+workloads without loosening budgets or claiming unmeasured scale/vendor speed.
 
 ## Verification and progression
 
-Finish the entire phase and applicable recovery implementation before tests.
+Finish each complete phase and applicable recovery before focused checks, then
+root `pnpm test`, serialized `pnpm test:all`, types/lint/build and applicable
+OpenAPI/client/catalog/manifest, migration/RLS/query-plan, security/resource/fault
+gates. Follow [engineering rules](28-ENGINEERING_RULES.md).
 
-1. Focused owner/shared-consumer checks and applicable database integration.
-2. Root `pnpm test`, serialized workspace `pnpm test:all`, types/lint/build,
-   OpenAPI/client/catalog/manifest drift, migrations/RLS/query plans and applicable
-   security/resource/fault gates. Use current repository scripts/build workflow.
-3. Rendered acceptance through `node tools/platform.mjs dev`, committed
-   `.playwright/cli.config.json`, one reused authenticated context and frozen
-   relevant sources. Check 390×844, 1024×768, 1440×900, 1920×1080, all required
-   roles/states/dialogs/tabs, keyboard/focus, 44px targets, compact alignment,
-   overflow, console/requests and save/reload. Keep evidence/auth under ignored
-   `output/playwright/` and remove auth afterward; no parallel production bundle.
-4. Probe `/ready`, `/api/v1/info`, `/login`; record exact revision, commands/waits,
-   cache reuse and passed/failed/skipped/not-run results. A required unavailable
-   environment/provider gate leaves that feature open.
+Render through single `node tools/platform.mjs dev`, committed Playwright config,
+frozen relevant source, reused authenticated context and before/after snapshots
+at 390×844, 1024×768, 1440×900 and 1920×1080. Inspect all roles/states/tabs/dialogs,
+keyboard/focus/44px targets, compact layout/overflow, requests/console and durable
+effects. Keep evidence/auth under ignored `output/playwright/`, remove auth and
+owned fixtures, restore ready/info/login probes. No parallel production bundle.
 
-Each implementation assignment keeps its next dependency/open gates in pending.
-Completion removes only that assignment and records a compact PROJECT_LOG result.
-The plan defines future scope, not a duplicate pending-task ledger. Smaller
-milestones can be accepted by name but cannot close this complete outcome.
+Record revision, command waits/cache reuse and passed/failed/skipped/not-run.
+Required unavailable gates stay open in pending; compact completed results go in
+PROJECT_LOG. Smaller accepted milestones never close this complete outcome.

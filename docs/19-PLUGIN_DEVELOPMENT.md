@@ -1,335 +1,87 @@
 # Plugin developer guide
 
-Plugins extend Core through registered, bounded contracts. They do not fork Core routing, authorization, data, or UI. This guide describes what the current runtime actually supports.
+Plugins extend typed, bounded Core contracts rather than fork routing, authorization, data or UI. Manifest family/key is identity; workspace folders are packaging locations and installed assets use verified release metadata.
 
-Workspace folder names are packaging locations, not Plugin identities. Build,
-catalog, and fixture tooling discovers each workspace package from its manifest
-and resolves it by family plus manifest key; moving a package directory does not
-change its owner key, routes, capabilities, or stored records. Installed
-Marketplace releases use their verified artifact metadata and never infer
-identity from a source folder name.
+Installed SDK behavior below includes authored, unverified work. Current release gates belong in the [cutover plan](26-NODE_REACT_CUTOVER_PLAN.md), with active work in `pending_log.md`. Contract, migration/RLS/lock-contention, full regression, catalog/artifact/deployment, restart/revocation, resource and four-viewport browser acceptance remain required; source tests do not establish release acceptance.
 
 ## Packaged roles and Post types
 
-The signed `contributions` SDK version 1 declares up to 16 owner-prefixed roles and 16 Post types, with at most 128 stable message identities. Labels resolve through the declared owner catalog. Post types reuse Core Posts, fields, taxonomies, routes and publishing actions; their capability must declare all nine existing publishing actions. Public rewrite bases cannot collide. The independently packaged Text analysis reference declares Notes and Reviewer without trusted registrar code.
+Signed `contributions` SDK v1 permits up to 16 owner-prefixed roles, 16 Post types and 128 stable message identities. Labels use the owner catalog. Post types reuse Core Posts, fields, taxonomies, routes and publishing, declare all nine publishing actions and cannot collide on public rewrite bases. The `text-analysis` reference declares Notes and Reviewer.
 
-Plugin roles are Network/Site identities, never Platform authorities, Core administrator replacements, default roles or automatic grants. Discovery and activation do not write roles or assignments. Explicit administrator permission edits or assignments materialize an owner-tagged relational role; labels, base lineage and default status remain declaration-owned. Reset removes only unassigned local decisions; the signed role remains discoverable. Current assignment, membership, release generation, dependency versions and scope activation are rechecked under the caller transaction before effects.
+Plugin roles are Network/Site identities, never Platform authorities, administrator replacements, defaults or automatic grants. Discovery/activation do not write assignments. Explicit administrator policy/assignment edits materialize owner-tagged relational roles; labels, lineage and default status remain declaration-owned. Reset removes only unassigned local decisions. Effects recheck assignment, membership, release generation, exact dependencies and activation in the transaction.
 
-Migration 00074 fences contribution reference writers against release activation and removal. Retained Posts, Post-type overrides, Post field schemas and role decisions prevent a release from dropping their identities or changing a referenced publishing capability. Invalid staged candidates roll back and are quarantined without replacing the current release. Disable/quarantine retains records and hides executable authority. Restore a validated signed release before ordinary UI mutation or cleanup; removal conflicts while references remain. Trusted database maintenance can archive/delete existing retained rows after quarantine, without admitting new references or executing inactive Plugin code.
+Migration 00074 fences contribution reference writers against activation/removal. Retained Posts, Post-type overrides, field schemas and role decisions prevent dropping identities or changing referenced publishing capabilities. Invalid candidates roll back/quarantine without replacing active state. Disable/quarantine retains records and removes executable authority; ordinary mutation/cleanup requires a restored validated release. Removal conflicts while references remain. Trusted database maintenance may archive/delete retained quarantined rows without admitting references or running inactive code.
 
-Installation, scope, policy and schema locks survive through each authorized effect. Role policy writers acquire the global policy fence before installation/hierarchy locks; schema reads also fence absent roots. Database/storage outages roll back writes, and catalog failures retain explicit primary text. This slice adds no queue, external transport or file writer; existing deployment/storage/task authorities own those capacity and restart cases. Authored tests are not acceptance: root must run contracts, migration/RLS/lifecycle/lock contention, complete regression, catalog drift, packaged deployment and four-viewport browser gates before release.
-
-Release acceptance remains open; the [cutover plan](26-NODE_REACT_CUTOVER_PLAN.md)
-records current implementation and evidence. The Task security correction is
-authored but unverified: requester identity, current permission checks, signed
-scheduled ceilings and atomic scheduler progress require restricted database,
-revocation, restart and full regression acceptance before release.
+Hold installation, scope, policy and schema fences through effects. Policy writers acquire the global policy fence before installation/hierarchy locks; schema reads fence absent roots. Outages roll back; catalog failures preserve explicit source text. Existing storage/deployment/task authorities own capacity/restart cases.
 
 ## Installed business storage cutover
 
-Installed executable handlers are invocation-local. Module globals and closures
-cannot persist state between requests, users, Sites or execution targets. Use
-owned Records, Tasks and bounded host services for durable/derived state.
-Nested application actions/filters share only their owning invocation. Releases
-must register deterministic metadata; descriptor drift fails before execution.
-Compiled operator-trusted integrations have a separate execution boundary.
-The fresh-child correction is authored; acceptance is tracked in the cutover plan.
+Installed handlers are invocation-local: module globals/closures cannot persist across requests, users, Sites or targets. Use Records, Tasks and bounded host services. Nested actions/filters share only the owning invocation. Metadata must be deterministic; descriptor drift fails before execution. Compiled operator-trusted integrations retain their separate execution boundary.
 
 ### Bounded host services
 
-The signed runtime may declare `plugin.cache.get/set/delete`,
-`plugin.media.list/get`, and `plugin.notifications.enqueue`. Each enabled
-service requires one exact `hostPermissions` entry referencing an owner
-capability/action. Requesters recheck active identity, membership and current
-policy in the effect transaction. Scheduled Tasks require the same signed Task
-ceiling for Site cache/media reads; requester notifications never accept
-scheduled identity. Current release, activation and catalog fences apply.
+Signed runtime services `plugin.cache.get/set/delete`, `plugin.media.list/get` and `plugin.notifications.enqueue` each require an exact owner capability/action in `hostPermissions`. Requesters recheck active identity, membership and policy in the effect transaction; scheduled Site cache/media reads require the signed Task ceiling. Notifications never adopt scheduled identity. Release, activation and catalog fences apply throughout.
 
-Cache stores evictable derived scalar data only. It must never store business
-facts, credentials, sessions or secrets. Each process starts empty; restart,
-eviction and unavailable entries return a miss. The host derives the namespace
-from owner, release version, activation generation, Network, Site and requester
-or scheduled origin. Plugins supply only a bounded local key. Signed `cache`
-bounds TTL (at most one hour), entry bytes (32 KiB), owner entries (256) and
-owner bytes (1 MiB), aggregated across requester namespaces. Core global budgets
-default to 16 MiB/4096 entries (`PLUGIN_CACHE_GLOBAL_BYTES` and
-`PLUGIN_CACHE_GLOBAL_ENTRIES`, bounded at 64 MiB/16384). Full admission returns
-`stored:false`; exact overwrite, deletion and expiry release capacity. Failed
-authorization/commit drops that owner's cached data. No durable transients or
-cross-process consistency are promised.
+| Service | Contract and recovery |
+|---|---|
+| Cache | Evictable derived scalar data only; never business facts, credentials, sessions or secrets. Host namespaces owner/version/generation/Network/Site/requester-or-scheduled origin. Restart/eviction/unavailability is a miss; no durability or cross-process consistency. Signed limits: TTL ≤1h, entry ≤32 KiB, owner ≤256 entries/1 MiB across requester namespaces. `PLUGIN_CACHE_GLOBAL_BYTES`/`PLUGIN_CACHE_GLOBAL_ENTRIES` default 16 MiB/4096, maximum 64 MiB/16384. Full admission returns `stored:false`; overwrite/delete/expiry release capacity. Failed authorization/commit drops owner cache. |
+| Media | Canonical active/ready safe metadata and existing URLs only; requester also needs `core.assets:view`. No storage keys, checksums, paths, bytes, upload or arbitrary file operations. List 1–32 items, offset 0–10000. Missing/deleted/staged/inaccessible records return no item. Mutation stays on the asset HTTP pipeline. |
+| Requester notifications | Signed owner declaration keys and subject/body catalog messages; resolve active selected Language → Site primary → explicit source fallback. Input supplies declaration and bounded deduplication key, never recipient/prose. Host queues requester-only in-app delivery through the encrypted transactional outbox. Exact replay returns existing identity before capacity/catalog work, even after terminal payload cleanup; changed declaration conflicts. Quota, channel/key/storage/cancellation failures leave no partial metadata/payload. No external providers/addresses or bulk audience. Existing retry/retention remains authoritative. |
 
-Media reads reuse the canonical active/ready asset repository and return safe
-metadata plus existing content URLs. Requesters additionally require
-`core.assets:view`; Plugins receive no object keys, checksums, storage paths or
-binary bytes. Lists allow 1–32 items with bounded offset (0–10000). Missing,
-deleted, staged and inaccessible assets return no item. Uploads and mutation
-remain on the canonical asset HTTP pipeline; this SDK exposes no upload or
-arbitrary file operation.
+### Records and migrations
 
-Requester notifications declare owner keys with subject/body source messages
-in the signed runtime catalog. The host resolves the current selected active
-Language, then Site primary, then explicit source fallback. Plugins provide
-only the declaration key and bounded deduplication key. The host binds the
-recipient to the current requester and queues an in-app inbox notification
-through the existing encrypted outbox on the same transaction. Exact replay
-returns the existing identity before capacity/catalog work, including terminal
-payload cleanup; changed declaration conflicts. Quota, missing channel/key,
-storage failure, cancellation or rollback cannot leave partial notification
-metadata or payload. Providers, external addresses, bulk audiences and arbitrary
-notification prose are excluded operations. Existing outbox delivery/retry and
-inbox retention remain the authority.
+The signed manifest declares an immutable migration prefix and typed tables/columns; PostgreSQL migrations and the host DDL executor own actual schema/ledger. Plugins receive no SQL or credentials. Permit relation creation or appended columns with validated constant defaults: ≤8 relations, ≤16 columns each, ≤32 append-only migrations. Explicit Site/user scopes reject caller tenant/actor fields. Translatable text retains resource/field/locale identity and explicit fallback/override/reset; internal text remains canonical.
 
-These contracts and failure cases are authored; restricted database, lifecycle,
-catalog, resource and full regression acceptance remain open.
+`plugin.records.create` accepts exact declared values. The host derives UUID from command identity and table/Network/Site/user scope, stable across compatible upgrades. Reads use bounded projected keyset pages; writes require revisions and exact retries do not repeat effects. Delete clears content/locale children but keeps an identity/revision tombstone so old creates cannot resurrect it. `PLUGIN_RECORD_CAPACITY` includes tombstones per owner/table/Site/user scope: default 10000, maximum 1000000. Declared purge resumes in batches; retain preserves records. Missing/reordered applied migration prefixes fail closed; schema/release evidence survives removal.
 
-Implementation is in progress. Acceptance requires the complete path below;
-the declarations alone do not establish a working persistence SDK.
+Browser/mobile records use `/extensions/{pluginKey}/records/{tableKey}` with fixed `X-Plugin-Version` and `X-Plugin-Activation-Generation`. The host checks both under the installation lock before authorization/effects; same-version reactivation cannot adopt old commands. Migration 00068 creates fresh generations. UI clients remount on generation change, cancel revoked lifetimes and reject late results. Persistence-only clients discover identity through `GET /api/v1/extensions/{pluginKey}/record-descriptors/{tableKey}`, which checks read capability and returns no business rows. No application screen or Plugin-management grant is required. JSON input is bounded at 512 KiB separately from field/page limits.
 
-The outcome is owner-scoped typed relational records, applied migrations before
-activation, and authorized bounded reads and revision-safe writes through the
-host broker. The signed Plugin manifest declares an immutable migration prefix
-and table/column contracts. PostgreSQL migrations and the host DDL executor own
-the actual schema and applied ledger. Plugins receive neither SQL nor database
-credentials. Core identity, Site activation, owner capabilities, forced RLS,
-the Language authority, and the existing removal task remain dependencies.
+A persistence-only package declares matching `persistence`/`runtime` services and registers exact empty task/hook handlers when unused. UI, settings and application descriptors stay absent unless declared. `text-analysis` demonstrates metrics/translatable-note records, bounded list/detail/save/override/reset/delete and no retained analysis source text. Complete durable-record, standalone-route, removal/reinstall and restart acceptance remains required.
 
-Migrations can create a declared relation or append columns with validated
-constant defaults. Each Plugin has at most eight relations, sixteen columns per
-relation and thirty-two append-only migrations. Site and user scopes are
-explicit; caller-supplied tenant or actor fields are never accepted. Translatable
-text retains a typed resource/field/locale identity with explicit missing
-fallback, save and reset behavior. Canonical internal text stays untranslated.
+### Task authority and scheduler
 
-`plugin.records.create` takes a declared table and exact typed values. The host
-derives the resource UUID from the command identity and owning table/Network/
-Site/user scope; a Plugin cannot choose an identity or tenant. Compatible release
-upgrades preserve this identity. Reads use bounded projected keyset pages. Writes
-use the owning revision and permit exact retries without repeating mutations.
-Deletion clears declared content and language overrides while retaining an
-identity/revision tombstone, preventing an old create retry from resurrecting it.
-`PLUGIN_RECORD_CAPACITY` bounds records including tombstones per owner/table/Site
-(and owning user for user-scoped tables), default 10,000 and maximum 1,000,000.
-Owner-declared purge removes rows in resumable batches; retain preserves them.
-Removing an entire migration declaration or changing its applied prefix fails
-closed. Schema metadata and release evidence survive removal.
+Durable Plugin Tasks carry host-owned requester/scheduled origin, owner/version/generation and task identity. Requester dispatch and every effect recheck current user membership/policy/capability. Scheduled Tasks have only signed Site Task authority; missing/revoked requester identity never falls back to scheduled authority. Queue-worker privilege grants no record access; generic Core Tasks retain null Plugin authority metadata.
 
-Browser/mobile access uses the canonical `/extensions/{pluginKey}/records/{tableKey}`
-OpenAPI operations and required `X-Plugin-Version` header. Record access depends
-on the owning declared table capability; it does not grant or require Plugin
-management privileges. Authenticated identity, effective Site activation and
-the current installed release are rechecked before the transaction. The typed
-UI SDK pins the owner/version and cancels work when its registration is revoked.
-The reference `text-analysis` package stores metrics and a translatable note,
-supports bounded list/detail pages and explicit save/override/reset/delete, and
-retains no submitted analysis text. HTTP JSON input is bounded at 512 KiB by the
-shared Plugin request reader, separately from per-field and record-page bounds.
-These implementations still require the full database/browser/recovery gates.
+Requester effects hold shared fences until commit; role policy, hierarchy, assignment and membership writers use matching exclusive fences. `lock_current_requester(user, network, site)` pins active status and current administrator flags before Site/hierarchy locks and returns no row after revocation. Read current policy on the same client; never reuse actor snapshots. Activation retirement/catalog replacement cancels stale effects before commit. Migration 00072 irreversibly retires unattributed dispatch rows; applied 00070/00071 remain unchanged.
 
-A persistence-only package declares `persistence` and its matching `runtime`
-capabilities/services, then registers that exact runtime with empty task/hook
-handlers if it has none. It needs no application operation or screen. The host
-exposes the same record operations and activation/generation fences; application
-descriptors, UI and settings remain unavailable unless declared. This standalone
-path and worker restart cases are authored and await acceptance verification.
+Requester admission is `POST /extensions/{pluginKey}/tasks/{taskKey}` with version/generation headers and bounded idempotent input, also for runtime-only packages. Actor, tenant, origin and authorization overrides are prohibited. Scheduler insertion and per-Plugin/Network/Site next-index progress share one locked transaction. Partial Sites resume first, then least recently visited Sites; every attempt consumes pulse budget including deduplication. Progress pins release/generation; replacement resets under the installation fence. Periodic downtime coalesces into the current bucket without historical catch-up. Cleanup is bounded.
 
-Queued Plugin Tasks carry a host-owned origin (`requester` or `scheduled`),
-owner/version/generation and task identity in the durable task row. Requester
-Tasks retain the authenticated user identity and recheck current membership,
-role policy and capability at dispatch and each host effect. Scheduled Tasks
-have no user authority and are limited by the signed Task capability and Site
-scope. Queue-worker privileges do not grant Plugin record access. Missing or
-retired requester identity, activation generation, or capability fails closed;
-it never falls back to scheduled authority. Generic Core tasks keep null Plugin
-authority metadata. Full database/restart/revocation/standalone-route gates
-remain required before this behavior is accepted.
+### Localized settings
 
-Requester checks hold shared database fences until effect commit; role policy,
-hierarchy, assignment and membership writers take matching exclusive fences.
-The current account row pins active status and administrator flags. Catalog
-replacement or activation retirement cancels stale effects before commit.
-Migration 00072 retires old unattributed dispatch rows and is an irreversible
-security cutover. Applied migrations 00070 and 00071 remain unchanged.
-The shared SQL primitive `lock_current_requester(user, network, site)` returns
-one current `platform_admin`/`network_admin` pair, or no row for a revoked
-requester. Call it before Site/hierarchy locks and hold its transaction through
-the effect; derive actor flags from its result and read current role policy on
-the same client without reusing a stored role or admin snapshot.
+Text settings and editor flows are authored and await complete database/browser/recovery acceptance. Migration 00067 stores immutable primary-language identity and bounded locale children on existing Settings with forced RLS, shared revisions and cascading cleanup. Text declarations require empty defaults and ≤32768 UTF-16 units; complete Setting JSON is ≤256 KiB UTF-8.
 
-Requester admission uses the canonical `POST /extensions/{pluginKey}/tasks/{taskKey}`
-operation with `X-Plugin-Version` and `X-Plugin-Activation-Generation` headers.
-Its bounded idempotent body is available to runtime-only packages and never
-accepts an actor, tenant, origin, or authorization override.
-Scheduler progress is persisted per Plugin/Network/Site with the next Task
-index. Queue insertion and cursor settlement share one locked transaction;
-failure rolls both back. Partial Sites resume first, then the least recently
-visited Sites, including after reboot. Every attempted Task consumes the pulse
-budget even when deduplication returns no new work. Cleanup is bounded.
-Progress pins release version and activation generation; replacement resets
-the index under the installation fence, so reordered declarations are revisited.
-Periodic schedules coalesce missed intervals into the current bucket after
-downtime; this contract does not promise historical catch-up execution.
+The signed-source reader resolves Site → nearest Network → Platform in one bounded query for exact active-release fields. Revision hashes include trusted scope, Setting IDs/revisions, selector, current Site primary Language, source/child identity and activation, preventing value restoration from reviving an old revision. Source selection precedes child lookup: missing children stay missing and never borrow ancestor translations; saved empty text remains saved. Primary reads validate immutable language identity. New overrides need the active Site primary Language; existing-resource writes retain/validate their original Language after default changes and alter only edited fields.
 
-Acceptance covers first install and upgrade, drift/downgrade rejection,
-transaction rollback, activation failure, revision conflicts and duplicate
-writes, cross-Site/user denial, disabled or retired generations, bounded pages
-and storage, database/queue/storage failures, cancellation, reboot, translated
-fallback/override/reset, and resumable removal preserving migration/audit
-evidence. The reference Plugin must demonstrate durable business records.
-Arbitrary downloaded SQL, destructive schema changes and cross-owner relation
-access are excluded; the host does not become a general database proxy.
+Snapshots require `locale`, `primary_locale` and read-only per-field `fields` metadata: default/Platform/Network/Site source and `none`, `primary`, `saved` or `missing` state. Reads accept optional canonical active `locale`; missing children display marked primary fallback, inactive Languages are unavailable and corrupt/partial children fail admission. Read snapshots and primary replacement inputs are distinct generated contracts. Browser caches isolate primary/selected locales under the owning lifecycle prefix.
 
-Text settings remain an unfinished vertical. Migration 00067 is authored to
-keep primary text and language identity on the existing Setting, with bounded
-locale children, forced RLS, immutable primary language, shared revisions and
-cascading cleanup. Restricted-role and concurrent capacity tests are authored
-and unrun. The existing bounded signed-source query now takes a required nullable
-locale and returns primary text plus the chosen Setting's exact locale child.
-Missing children remain null; saved empty text remains a saved child. Source
-selection precedes the locale lookup, so a missing child never borrows another
-ancestor's translation. Restricted-role inheritance, empty/missing/reset and
-foreign-Site cases are authored, unrun. Primary-text admission and storage are
-now also authored: declarations require an empty default and a maximum of 32768
-UTF-16 units, and complete Setting values have a shared 256 KiB UTF-8 JSON ceiling.
-Primary reads validate the resource's immutable language identity; primary writes
-require an active Site primary Language and change only edited fields. A language
-identity mismatch fails rather than writing into another primary language.
-The compiled Language provider, scalar HTTP/host types and request-to-commit
-cancellation are connected. Declaration/value/budget/primary-write, unchanged
-inheritance, stale/retry/partial rollback and language availability cases are
-authored, unrun. Editor language selection, localized authoring, override/reset
-and full browser/acceptance gates remain unfinished; this worktree
-is not an accepted text-settings release.
+`POST /extensions/{pluginKey}/settings/{fieldKey}` takes `revision`, `locale`, `action`, `value`. `locale:null` selects the primary Site override; `override` saves a scalar, `reset` requires null. Equal inherited values can become explicit overrides without copying peers. Primary reset removes locale children and reveals inheritance. Locale writes require an existing Site-owned text Setting, reject ancestors/primary locale and affect only that child. Saved empty is distinct from missing; unchanged values/missing-child resets do not bump revisions. Stale input conflicts before effects; uncertain writes require an owning-locale read before retry. Language/installation/settings/parent locks, RLS and request-to-commit cancellation protect effects. Child capacity blocks new admission while preserving update/reset recovery.
 
-Settings snapshots now have required `locale`, `primary_locale` and per-field
-`fields` metadata. Each field identifies its default/Platform/Network/Site source
-and `none`, `primary`, `saved` or `missing` translation state. The store has an
-authored active-Language-admitted localized read; missing children display the
-owning resource's primary value while remaining explicitly missing. Saved empty
-translations stay saved. Revisions bind to the selector, current Site primary
-Language, source/locale-child identity, source revisions and activation. Read
-snapshots and primary replacement inputs have separate generated contracts;
-metadata is never writable configuration. Localized read, corrupt/partial child,
-inactive Language and Site-primary revision cases are authored, unrun. HTTP reads
-accept one optional canonical `locale`; inactive Languages remain unavailable.
-Browser queries isolate the primary view and each selected locale under the
-owning Plugin lifecycle cache prefix. Query admission and client cases are
-authored, unrun. Localized mutation and editor acceptance remain open.
+The editor uses URL selections `settings_locale` and `setting` with one contextual field surface. Inherited/missing values stay read-only until explicit blank authoring; reset states its resource/locale consequence. Operations consume primary `settings`; registered UI consumes host-admitted `localizedSettings`. Numeric-only packages reuse primary without an extra locale query. Failed locale reads block presentation rather than adopt unrelated cache; empty saved headings render nothing and text uses escaped React content. `text-analysis` declares an empty-default Heading reference.
 
-Explicit field commands are now authored at
-`POST /extensions/{pluginKey}/settings/{fieldKey}`. The generated input contains
-`revision`, `locale`, `action` and `value`: `locale: null` selects the primary
-Site override; `override` saves the supplied scalar, while `reset` requires
-`value: null`. Equal inherited values can become an explicit local override
-without copying any other field. Resetting the primary override removes its
-locale children and exposes inheritance again. A locale command requires an
-existing Site-owned text Setting, targets only that exact child and rejects
-inherited ancestors or the resource's primary locale. Missing translations stay
-missing until explicitly saved; saved empty text remains saved. Stale commands
-conflict before effects; after an uncertain response, read the owning language
-view before retrying. Unchanged local values and missing-child resets avoid
-revision changes. The shared Language/installation/settings locks, forced RLS,
-parent-row locks and request-to-commit cancellation own effects. Schema language
-capacity rejects new children without weakening update/reset recovery. Contract,
-client, malformed/access and restricted-role inheritance/empty/reset/stale/storage
-cases are authored, unrun. Editor and full release acceptance remain open.
+Writes cancel prior reads and invalidate owning views; direct entry prefetches only its selected locale. Permission denial hides cached fields; dependency/refresh failure makes them read-only. Stale/uncertain writes retain drafts and require reload. Navigation/history guard unsaved/pending work; disposal cancels late results. Catalog/artifact, concurrent/reboot and rendered acceptance remain open.
 
-The settings editor is now authored with URL-addressable `settings_locale` and
-`setting` selection and one contextual field surface. Inherited values and missing
-translations are read-only until explicit blank authoring begins. Saved empty
-values remain editable; reset shows its resource/locale consequence. Primary
-field commands retain and validate the resource's existing Language after a Site
-default change; new overrides use the active Site primary Language. Operations
-continue consuming primary settings. Writes cancel old query work and invalidate
-all owning views, while direct entry prefetches its selected language only.
-Permission denial hides cached fields; refresh/dependency failures make them
-read-only. Stale or uncertain writes retain drafts and require reload; navigation
-and history guard unsaved/pending work, and context disposal cancels late results.
-Workflow/direct-entry cases and catalog additions are authored; browser, actual
-concurrency/restart and complete release acceptance remain unrun.
+### Installation resources and recovery
 
-The actual `text-analysis` reference now declares the bounded empty-default Heading
-Setting. Its registered UI consumes `localizedSettings`, the host-admitted viewer
-Language snapshot, for presentation; `settings` remains the primary configuration
-and operation revision. Numeric-only packages reuse the primary view without an
-extra locale read. A locale read failure blocks presentation rather than adopting
-an unrelated cached language. Empty saved headings render no title, missing
-children retain their declared primary fallback, and text is rendered through
-escaped React content. Numeric-only database/parser fixtures now explicitly
-declare one field; actual signed reference and UI coverage remain separate.
-Registered-screen locale/empty/fallback/escaping cases are authored, unrun.
-Artifact/catalog, actual database, browser and measured resource gates remain
-required before this reference or the settings feature can be accepted.
+The shared Plugin/Theme/Language installer validates manifests/attestations before traversing a bounded graph, resolves shared nodes once, prepares every artifact, then stages dependency order in one transaction under family and sorted-owner locks. Active releases remain available. Strict metadata/body readers bound decoded bytes and identity lengths; archives stop at signed size. Body failures never replay HTTP. Cancellation holds admission until actual settlement; ignored cancellation fails readiness after grace and requires process replacement.
 
-Interactive operations now have authored generation capture before execution,
-generation-pinned host calls and a completion recheck. Migration 00068 assigns
-a new activation generation when an existing artifact is reactivated, and
-settings revisions bind to it even without stored overrides. These changes and
-their recovery cases are unverified. Application descriptors now include
-`activation_generation`; every record read/write requires that fixed identity
-in `X-Plugin-Activation-Generation` alongside `X-Plugin-Version`. The broker checks
-it under the owning installation lock before authorization and effects. Same-version
-reactivation cannot adopt an old command. Browser clients keep the identity fixed,
-remount on activation changes and reject late results after lifetime cancellation.
-Persistence-only clients discover the current version/generation through
-`GET /api/v1/extensions/{pluginKey}/record-descriptors/{tableKey}`. This operation
-checks the table's read capability and returns no business rows; application
-screens and Plugin management grants are unnecessary. Header, discovery,
-stale-command, cleanup/reactivation and retained-record cases are authored, unrun.
-Full removal/reinstall, concurrency, real restart and browser acceptance remain open.
+Typed bounds live in `api/src/core/extension-installation/configuration.ts`:
 
-Dependency installation has authored whole-plan staging: strict shared
-manifests and release attestations precede graph traversal; repeated nodes
-resolve once; every artifact is prepared before one transaction stages the
-dependency order under family and sorted owner locks. The same implementation
-serves Plugins, Themes and Languages. Existing active releases remain available
-during staging. Failure/retry and restricted PostgreSQL cases are authored,
-not verified evidence; bounded artifact retention, global storage quota and final
-install acceptance remain unfinished.
+| Selector | Default | Range |
+|---|---|---|
+| `EXTENSION_INSTALL_MAX_PLAN_BYTES` |100 MiB|1 MiB–1 GiB|
+| `EXTENSION_INSTALL_MAX_EXPANDED_BYTES` |200 MiB|1 MiB–2 GiB|
+| `EXTENSION_INSTALL_TIMEOUT_MS` |180000 ms|50–600000 ms|
+| `EXTENSION_INSTALL_SETTLEMENT_GRACE_MS` |1000 ms|50–5000 ms|
+| `EXTENSION_INSTALL_CONCURRENCY` |2|1–8|
 
-Marketplace metadata and archive body consumption now has an authored shared
-HTTP deadline and bulkhead. Readers bound decoded bytes, validate identity
-lengths and stop archives at their signed size. Body failures never replay a
-request. Cancellation retains admission until actual cleanup settles; a provider
-that ignores cancellation fails readiness after bounded grace and requires
-process replacement. The recovery coverage is authored, unrun, and does not
-establish performance parity.
-
-Each signed dependency graph also has an authored distinct archive byte ceiling:
-`EXTENSION_INSTALL_MAX_PLAN_BYTES`, default 100 MiB, range 1 MiB–1 GiB. Admission
-rejects excess bytes before preparing files or staging rows and counts shared
-dependencies once. `EXTENSION_INSTALL_MAX_EXPANDED_BYTES` separately bounds
-validated uncompressed ZIP totals across the plan: default 200 MiB, range
-1 MiB–2 GiB, with the existing 100 MiB per-archive limit. Reservations count each
-immutable release once, including prepared-release reuse and installation-race
-retry, and reject before its extraction. ZIP inspection, extraction and integrity
-readers process entries sequentially and await stream/file cleanup before returning.
-These changes and exact/overflow/identity/storage-failure cases are authored,
-unrun. Retention and a global storage quota remain unfinished.
-
-The authored whole-installation lifetime defaults to 180 seconds, with one
-second of cleanup grace and two shared admission slots across all production
-families. Configure `EXTENSION_INSTALL_TIMEOUT_MS` (50–600000 ms),
-`EXTENSION_INSTALL_SETTLEMENT_GRACE_MS` (50–5000 ms), and
-`EXTENSION_INSTALL_CONCURRENCY` (1–8). There is no queue. Expired work cannot
-advance from download/storage/preparation or start a new commit; its slot stays
-held until actual settlement. A late commit response remains uncertain and
-recovers through an exact-release retry. Non-responsive work fails readiness
-and requires process replacement. The phase, recovery and database cases are
-authored, unrun; measured resource/reliability gates remain open.
-
-The authored source reader binds exact fields to the active signed release and
-resolves Site, nearest Network and Platform values in one query. Revision hashes
-now include trusted scope and Setting IDs/revisions, so a restored value does
-not revive an earlier revision. These reads and their restricted-role tests are
-unverified; language-aware authoring and inherited override/reset UI are authored
-and still require browser acceptance.
+Plan admission counts each immutable release once, including prepared reuse/race retries, and rejects before extraction; per-archive expanded limit remains 100 MiB. ZIP inspection/extraction/integrity process sequentially and await cleanup. There is no installation queue. Expired work cannot advance preparation or start commit, slots remain held through settlement, and uncertain late commits recover by exact-release retry. Retention/quota behavior is defined under [aggregate storage](#aggregate-extension-storage); authored phase/security/restricted-database/resource recovery is not acceptance evidence.
 
 ## Choose the execution model
 
 | Capability | Trusted compiled Plugin | Installed package implementation (acceptance pending) |
 |---|---:|---:|
 | Core hooks and compiled services | Yes | Owner actions/filters and published bounded Post projections; no arbitrary Core service access |
-| Post types, blocks, roles, Site UI contributions | Yes | Signed blocks/widgets/shortcodes, capabilities, operation screens and trusted UI; general Post types and independent roles remain open |
+| Post types, blocks, roles, Site UI contributions | Yes | Signed roles/Post types, blocks/widgets/shortcodes, capabilities, operation screens and trusted UI; complete SDK acceptance remains open |
 | Notification drivers and managed connections | Yes | Yes |
 | Publish a versioned Plugin contract | Yes | Yes |
 | Consume a Plugin contract | Runtime-owned integration only | No worker client yet |
@@ -391,7 +143,7 @@ export const registration = Object.freeze({
 });
 ```
 
-The worker is permission-restricted, memory-bounded, deadline/cancellation-aware, and receives no application secrets. `credentialVault.seal/open` is the only credential-state seam. Bind ciphertext to the Plugin and stable resource identity; never cache plaintext or read encryption keys.
+The worker is permission-restricted, memory-bounded, deadline/cancellation-aware, and receives no application secrets. `credentialVault.seal/open` is the only credential-state seam. Bind ciphertext to the Plugin and stable resource identity; plaintext/ciphertext limits are 44/64 KiB. Never cache plaintext or read encryption keys.
 
 `runTransaction` is invocation-bound. Core derives the tenant context and permits only published notification relations. SQL is size/parameter/result bounded; multiple statements, DDL, anonymous `DO`, `CALL`, privilege changes, and undeclared relations are rejected. PostgreSQL `INSERT ... ON CONFLICT ... DO UPDATE` is supported. RLS remains authoritative. This relation capability is shared notification state, not general private Plugin storage.
 
@@ -447,8 +199,8 @@ when its owner is inactive or uninstalled.
 | --- | --- | --- |
 | Actions and filters | Core action/filter registry (`add_action`, `add_filter`, scoped removal) | Owner-prefixed hooks; rebuilding the active registry removes the contribution |
 | Post types, taxonomies, blocks, shortcodes, and widgets | Post-type, block, and frontend-contribution registries (`register_post_type`, `add_shortcode`, sidebar widgets) | Runtime definitions leave atomically; persisted records follow the Plugin retention policy |
-| Options and settings | Typed settings registry (planned) | Schema/defaults are Plugin-owned; uninstall removes only namespaced values |
-| REST routes and admin pages/menus | OpenAPI route and admin-contribution registries (generic registrar planned) | Capability/scope declarations are mandatory; inactive owners are not routable |
+| Options and settings | Signed typed settings declarations and host field commands (acceptance pending) | Schema/defaults are Plugin-owned; uninstall removes only namespaced values |
+| REST routes and admin pages/menus | Published OpenAPI operations and signed application screens; arbitrary route registration remains unavailable | Capability/scope declarations are mandatory; inactive owners are not routable |
 | Cron and background work | Core task registry and durable task ledger | Namespaced task types; deactivation stops new work and uninstall drains or cancels owned tasks |
 | Cache and transients | Bounded non-durable derived-data cache; durable transients excluded | Trusted owner/release/activation/tenant/requester namespace; inactive owner cannot read; restart is a miss |
 | Uploads, media, and files | Core asset/object-store seam | Metadata changes are transactional; object deletion is claimed and retried before final row removal |
@@ -493,18 +245,15 @@ objects and abandoned temporary work under its physical and database fences.
 Platform downloads and extracted releases belong to `EXTENSION_STORAGE_ROOT`;
 publisher uploads/downloads belong to `MARKETPLACE_STORAGE_ROOT`, and Core Media
 uses `ASSET_STORAGE_ROOT`. Configure absolute disjoint directories. The stores
-never substitute another owner's root. Path/default-root coverage is authored
-and unrun. Listener startup has authored physical alias checks; cleanup
-revalidates deletion targets and references. Storage/restart recovery remains an
-acceptance gate; timestamp age never authorizes deletion.
+never substitute another owner's root. Startup checks physical aliases; cleanup revalidates deletion targets and references. Path/root, storage and restart acceptance remain open; timestamp age never authorizes deletion.
 
 ## Hooks, HTTP, data, and UI
 
-Use only names declared by `CoreFilterDefinitions` and `CoreActionDefinitions`; those types are the signature authority. Filters return the same typed value, actions return no replacement value, and lower priority executes first. Plugin-owned hooks stay under the Plugin namespace.
+Use only names declared by `CoreFilterDefinitions` and `CoreActionDefinitions`; those types are the signature authority. Filters return the same typed value, actions return no replacement value, and lower priority executes first. Callbacks are owner-scoped, duplicate/count bounded and asynchronous-invocation isolated; `AbortSignal` deadlines and `Hooks.drain()` govern cancellation/shutdown. Plugin-owned hooks stay under the Plugin namespace. WordPress aliases (`add_action`, `do_action`, `add_filter`, `apply_filters`, `accepted_args`, `*_ref_array`, `has_*`, `did_action`, `doing_*`, `current_*` and remove-all methods) resolve through that registry. Shortcodes are frontend contributions, with helpers in `core/ui/src/site-extension-renderer.tsx`.
 
 New HTTP behavior belongs in `api/openapi/openapi.yaml`, generated `@platform/api-client` types, separate route/validation/service/repository modules, and tests in one change. Derive identity and scope server-side. Use forced RLS, transactions, bounded queries and bodies, optimistic revisions, and idempotency for repeated writes.
 
-Compiled browser contributions use `@platform/ui/site-theme`. Keep links Site-local, declare admin capabilities, render extension regions through error boundaries, and never use visibility as authorization. Admin Theme registration remains a trusted compiled shell/token contract. The production shell now consumes its compiled registry and a validated scope-specific browser preference; downloaded Marketplace Plugins still cannot contribute React/Admin Theme code.
+Compiled browser contributions use `@platform/ui/site-theme`. Keep links Site-local, declare admin capabilities, render extension regions through error boundaries, and never use visibility as authorization. Admin Theme registration remains a trusted compiled shell/token contract. The production shell consumes its compiled registry and validated scope-specific browser preference. Installed signed Site UI follows its separate trust contract; downloaded Admin Theme code remains prohibited.
 
 ## Developer tools
 
@@ -554,7 +303,7 @@ LICENSE
 THIRD_PARTY_NOTICES.txt
 ```
 
-Run repository gates after focused checks:
+Follow the [engineering acceptance workflow](28-ENGINEERING_RULES.md#delivery) after completing implementation; run focused checks, then repository gates:
 
 ```text
 pnpm lint
@@ -563,7 +312,7 @@ pnpm test:all
 pnpm build
 ```
 
-If the change alters HTTP, run the OpenAPI checks and regenerate the client. If it alters rendered UI, use the committed Playwright configuration at 1920×1080, 1440×900, 1024×768, and 390×844, including keyboard, overflow, console, and failed-request checks.
+HTTP changes require OpenAPI checks and regenerated clients; UI changes require the [Playwright matrix](28-ENGINEERING_RULES.md#ui-and-design).
 
 ## Release checklist
 
