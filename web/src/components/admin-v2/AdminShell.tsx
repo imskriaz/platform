@@ -76,6 +76,13 @@ import { usePluginApplications } from '@/extensions/application-api';
 import { AdminLocalizationProvider, adminTranslator } from './adminLocalization';
 import { useOwnerCatalogs } from '@/extensions/owner-localization';
 import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
+import {
+  ADMIN_NAVIGATION_MAX_WIDTH,
+  ADMIN_NAVIGATION_MIN_WIDTH,
+  clampAdminNavigationWidth,
+  readRememberedAdminNavigationWidth,
+  rememberAdminNavigationWidth,
+} from './adminNavigationWidth';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
@@ -127,6 +134,8 @@ export function AdminShell({
   const appearance = useAppearanceMode();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [navigationWidth, setNavigationWidth] = useState<number | null>(null);
+  const [navigationResizing, setNavigationResizing] = useState(false);
   const [networksMenuOpened, setNetworksMenuOpened] = useState(false);
   const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenu | null>(null);
   const [activeNetworkID, setActiveNetworkID] = useState<string | null>(null);
@@ -138,6 +147,8 @@ export function AdminShell({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const toolbarCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toolbarAutoOpenRef = useRef<ToolbarMenu | null>(null);
+  const navigationResizeRef = useRef<{ pointerID: number; startX: number; startWidth: number } | null>(null);
+  const navigationWidthRef = useRef<number | null>(null);
   const siteHref = useSiteHref();
   const pathname = useLocation().pathname;
   const [searchParameters] = useSearchParams();
@@ -226,6 +237,16 @@ export function AdminShell({
     networkID: environment.network_id,
     siteID: environment.site_id,
   });
+  useEffect(() => {
+    let remembered: number | null = null;
+    try {
+      remembered = readRememberedAdminNavigationWidth(window.localStorage, adminThemeScope);
+    } catch {
+      // The theme width remains usable when browser storage is unavailable.
+    }
+    navigationWidthRef.current = remembered;
+    setNavigationWidth(remembered);
+  }, [adminThemeScope]);
   const { themeKey: selectedAdminThemeKey, selectTheme: selectAdminTheme } = useAdminThemeSelection({
     registry: adminThemeRegistry,
     persistenceScope: adminThemeScope,
@@ -414,6 +435,74 @@ export function AdminShell({
       searchInputRef.current?.focus();
     }
   }, [toolbarMenu]);
+
+  const updateNavigationWidth = (value: number) => {
+    const next = clampAdminNavigationWidth(value);
+    navigationWidthRef.current = next;
+    setNavigationWidth(next);
+  };
+
+  const persistNavigationWidth = () => {
+    const width = navigationWidthRef.current;
+    if (width !== null) {
+      try {
+        rememberAdminNavigationWidth(window.localStorage, adminThemeScope, width);
+      } catch {
+        // The current width remains usable when browser storage is unavailable.
+      }
+    }
+  };
+
+  const navigationResizeStart = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (collapsed || navigationResizeRef.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const aside = event.currentTarget.parentElement;
+    const startWidth = aside?.getBoundingClientRect().width;
+    if (!startWidth) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    navigationResizeRef.current = { pointerID: event.pointerId, startX: event.clientX, startWidth };
+    updateNavigationWidth(startWidth);
+    setNavigationResizing(true);
+  };
+
+  const navigationResizeMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = navigationResizeRef.current;
+    if (!drag || drag.pointerID !== event.pointerId) return;
+    updateNavigationWidth(drag.startWidth + event.clientX - drag.startX);
+  };
+
+  const navigationResizeEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = navigationResizeRef.current;
+    if (!drag || drag.pointerID !== event.pointerId) return;
+    navigationResizeRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    persistNavigationWidth();
+    setNavigationResizing(false);
+  };
+
+  const navigationResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (collapsed) return;
+    const aside = event.currentTarget.parentElement;
+    const currentWidth = navigationWidthRef.current ?? aside?.getBoundingClientRect().width;
+    if (!currentWidth) return;
+    const nextWidth = event.key === 'ArrowLeft'
+      ? currentWidth - 8
+      : event.key === 'ArrowRight'
+        ? currentWidth + 8
+        : event.key === 'Home'
+          ? ADMIN_NAVIGATION_MIN_WIDTH
+          : event.key === 'End'
+            ? ADMIN_NAVIGATION_MAX_WIDTH
+            : null;
+    if (nextWidth === null) return;
+    event.preventDefault();
+    updateNavigationWidth(nextWidth);
+    try {
+      rememberAdminNavigationWidth(window.localStorage, adminThemeScope, clampAdminNavigationWidth(nextWidth));
+    } catch {
+      // The current width remains usable when browser storage is unavailable.
+    }
+  };
 
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[var(--admin-theme-surface-navigation)] text-[var(--admin-theme-text-inverse)]">
@@ -934,11 +1023,31 @@ export function AdminShell({
           region="admin.navigation.before"
         />
         <aside
-          className={`hidden shrink-0 border-r border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_14%,transparent)] transition-[width] duration-150 md:block ${
+          className={`relative hidden shrink-0 border-r border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_14%,transparent)] md:block ${navigationResizing ? '' : 'transition-[width] duration-150'} ${
             collapsed ? 'w-[var(--admin-theme-layout-navigation-collapsed)]' : 'w-[var(--admin-theme-layout-navigation-collapsed)] lg:w-[var(--admin-theme-layout-navigation)]'
           }`}
+          style={!collapsed && navigationWidth !== null ? { width: `${navigationWidth}px` } : undefined}
         >
           {sidebar()}
+          {!collapsed && (
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label={__('Navigation width')}
+              aria-valuemin={ADMIN_NAVIGATION_MIN_WIDTH}
+              aria-valuemax={ADMIN_NAVIGATION_MAX_WIDTH}
+              aria-valuenow={navigationWidth ?? undefined}
+              className="group absolute inset-y-0 -right-1 z-20 hidden w-2 cursor-col-resize touch-none items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--admin-theme-focus-ring)] lg:flex"
+              onPointerDown={navigationResizeStart}
+              onPointerMove={navigationResizeMove}
+              onPointerUp={navigationResizeEnd}
+              onPointerCancel={navigationResizeEnd}
+              onKeyDown={navigationResizeKeyDown}
+            >
+              <span className="h-10 w-px bg-transparent transition-colors group-hover:bg-[var(--admin-theme-focus-ring)]" aria-hidden="true" />
+            </div>
+          )}
         </aside>
         <ThemeRegion
           context={{
