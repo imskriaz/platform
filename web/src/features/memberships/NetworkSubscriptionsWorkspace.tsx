@@ -23,7 +23,7 @@ import {
   AdminListToolbar,
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
-import { formatMediumDate } from '@/lib/dateFormat';
+import { formatMediumDate } from '@platform/ui/date-format';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import type { AdminWorkspaceAccess } from '@/components/admin-v2/adminWorkspaceTypes';
 import { MEMBERSHIP_PAGE_SIZE, statusLabel } from './model';

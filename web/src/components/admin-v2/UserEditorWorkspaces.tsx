@@ -16,10 +16,10 @@ import {
   useUpdatePlatformUser,
   useUpdatePlatformUserMembership,
 } from '@platform/api-client';
-import { AdminFormControl, Button, ErrorState, Tabs, TabsList, TabsTrigger, type FormOption } from '@platform/ui';
+import { AdminFormControl, Button, ErrorState, type FormOption } from '@platform/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
-import { formatMediumDate } from '@/lib/dateFormat';
+import { formatMediumDate } from '@platform/ui/date-format';
 import { text } from '@/lib/text';
 import { AdminEditor, type AdminEditorPanelSpec } from './AdminEditor';
 import {
@@ -164,7 +164,7 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
           <Fact label="Authority" value={user.platform_admin ? 'Platform Admin' : 'User'} />
           <Fact label="Email verified" value={user.email_verified_at ? formatMediumDate(user.email_verified_at) : 'Not verified'} />
           <Button
-            className="w-full rounded-none"
+            className="w-full"
             disabled={updateIdentity.isPending}
             onClick={async () => {
               try {
@@ -260,7 +260,7 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
               }}
             />
             <Button
-              className="w-full rounded-none"
+              className="w-full"
               disabled={!user.role_editable || updateMembership.isPending}
               onClick={async () => {
                 try {
@@ -404,12 +404,10 @@ function ReadOnlyIdentity({ user }: { user: NetworkAdminUser }) {
 
 function TabBar({ value, onChange }: { value: 'networks' | 'sites'; onChange: (value: 'networks' | 'sites') => void }) {
   return (
-    <Tabs value={value} onValueChange={(next) => onChange(next as 'networks' | 'sites')}>
-      <TabsList aria-label="User access scope" className="px-3 pt-2">
-        <TabsTrigger value="networks">Networks</TabsTrigger>
-        <TabsTrigger value="sites">Sites</TabsTrigger>
-      </TabsList>
-    </Tabs>
+    <div role="group" aria-label="User access scope" className="flex gap-1 border-b border-[var(--border)] px-3 py-2">
+      <Button type="button" variant={value === 'networks' ? 'secondary' : 'ghost'} aria-pressed={value === 'networks'} onClick={() => onChange('networks')}>Networks</Button>
+      <Button type="button" variant={value === 'sites' ? 'secondary' : 'ghost'} aria-pressed={value === 'sites'} onClick={() => onChange('sites')}>Sites</Button>
+    </div>
   );
 }
 
@@ -429,12 +427,12 @@ const statusOptions: FormOption[] = [
 function ConfirmRegenerateButton({ disabled, compact = false, onConfirm }: { disabled: boolean; compact?: boolean; onConfirm: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
   if (!confirming) {
-    return <Button type="button" variant="outline" className={compact ? 'rounded-none' : 'w-full rounded-none'} disabled={disabled} onClick={() => setConfirming(true)}>Regenerate member ID</Button>;
+    return <Button type="button" variant="outline" className={compact ? undefined : 'w-full'} disabled={disabled} onClick={() => setConfirming(true)}>Regenerate member ID</Button>;
   }
   return (
     <div className="flex flex-wrap gap-1">
-      <Button type="button" className="rounded-none" disabled={disabled} onClick={async () => { await onConfirm(); setConfirming(false); }}>Confirm new ID</Button>
-      <Button type="button" variant="outline" className="rounded-none" onClick={() => setConfirming(false)}>Cancel</Button>
+      <Button type="button" disabled={disabled} onClick={async () => { await onConfirm(); setConfirming(false); }}>Confirm new ID</Button>
+      <Button type="button" variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
       <p className="w-full text-xs text-[var(--text-secondary)]">Links using the current ID will stop working.</p>
     </div>
   );

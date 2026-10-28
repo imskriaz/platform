@@ -92,7 +92,8 @@ async function projectMember(
   actor: MemberProfileActor,
 ): Promise<MemberProfile> {
   if (projection.values.length > MAXIMUM_PROFILE_VALUES) throw new MemberProfileProjectionError('Member profile has too many values.');
-  const byId = new Map(definitions.flatMap((field) => field.id ? [[field.id, field] as const] : []));
+  const publicDefinitions = definitions.filter((field) => !field.input.password && field.field_type !== 'password' && field.field_type !== 'hidden');
+  const byId = new Map(publicDefinitions.flatMap((field) => field.id ? [[field.id, field] as const] : []));
   const valuesByKey = new Map<string, FieldValue[]>();
   for (const value of projection.values) {
     const field = byId.get(value.field_id);
@@ -106,8 +107,8 @@ async function projectMember(
     [...valuesByKey.entries()].map(([key, values]) => [key, values[0]]),
   );
   const visible = new Map<string, { field: FieldDefinition; value: FieldValue }>();
-  const kinds = fieldConditionValueKinds(definitions);
-  for (const field of definitions) {
+  const kinds = fieldConditionValueKinds(publicDefinitions);
+  for (const field of publicDefinitions) {
     const state = await fieldRuntime.resolveState(field, valueMap, audience, {
       operation: 'profile.member.view',
       contextKey: 'profile',
@@ -115,7 +116,7 @@ async function projectMember(
       tenant,
       actor: { userId: actor.userId },
     } satisfies CoreFieldContext, kinds);
-    if (state.visible && state.access !== 'redacted' && state.value !== undefined && !field.input.password && field.field_type !== 'password' && field.field_type !== 'hidden') {
+    if (state.visible && state.access !== 'redacted' && state.value !== undefined) {
       visible.set(field.id ?? field.key, { field: state.field, value: state.value });
     }
   }

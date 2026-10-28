@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createFormCreationCommandKey } from '@platform/api-client/form-creation-command';
 import { routeAdminOperation } from './admin-routes.ts';
 import { isAdminOperation } from './router.ts';
-import { FormCreationCapacityError,FormCreationConflictError,FormTemplateCapacityError,FormTemplateConflictError,FormNotFoundError,FormsForbiddenError } from '../plugins/forms/errors.ts';
+import { FormCreationCapacityError,FormCreationConflictError,FormTemplateCapacityError,FormTemplateConflictError,FormNotFoundError,FormsForbiddenError } from '@platform/forms/server/errors';
 
 test('creation and owner recovery HTTP are authenticated, strict and never cached',async()=>{
   const tenant={network_id:'1',site_id:'2',url:'http://localhost',scope:'site',status:'public'} as Parameters<typeof routeAdminOperation>[2];

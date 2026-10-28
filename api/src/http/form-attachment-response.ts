@@ -1,4 +1,4 @@
-import type { FormAttachment } from '../plugins/forms/types.ts';
+import type { FormAttachment } from '@platform/forms/server/types';
 import { contentDisposition } from '../core/admin-assets-network/index.ts';
 
 export function formAttachmentResponse(value: { attachment: FormAttachment; body: Buffer }): Response {

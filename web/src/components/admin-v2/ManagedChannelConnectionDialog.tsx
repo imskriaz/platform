@@ -227,8 +227,8 @@ export function ManagedChannelConnectionDialog({
               {recoverError && <Notice tone="error">{managedConnectionMutationError(recoverError, 'recover')}</Notice>}
               {loading && !connection ? (
                 <div className="space-y-3" aria-label="Loading provider connection" aria-busy="true">
-                  <div className="h-5 w-36 animate-pulse rounded bg-[var(--surface-2)]" />
-                  <div className="h-24 animate-pulse rounded bg-[var(--surface-2)]" />
+                  <div className="h-5 w-36 animate-pulse rounded-[var(--site-control-radius)] bg-[var(--surface-2)]" />
+                  <div className="h-24 animate-pulse rounded-[var(--site-card-radius)] bg-[var(--surface-2)]" />
                 </div>
               ) : queryError && !connection ? (
                 <ErrorState title={isConnectionError(queryError) ? 'Connection unavailable' : 'Provider connection unavailable'} onRetry={onRetry} />
@@ -423,7 +423,7 @@ function PairingCode({ providerName, code, expiresAt, copyStatus, onCopy }: { pr
   return (
     <div className="text-center">
       <p className="text-sm leading-6 text-[var(--text-primary)]">Open the phone-number linking screen in {providerName}, then enter:</p>
-      <output className="mx-auto mt-3 block w-fit select-all rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-3 font-mono text-2xl font-semibold tracking-[0.18em] text-[var(--text-primary)]" aria-label={`${providerName} pairing code`}>
+      <output className="mx-auto mt-3 block w-fit select-all rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-3 font-mono text-2xl font-semibold tracking-[0.18em] text-[var(--text-primary)]" aria-label={`${providerName} pairing code`}>
         {formatPairingCode(code)}
       </output>
       <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={onCopy}>Copy code</Button>

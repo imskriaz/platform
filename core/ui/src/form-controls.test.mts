@@ -3,7 +3,31 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { compareNumericValues, fieldSubmissionLimits } from '@platform/field';
+import { cn } from './utils.ts';
+import type { FormThemeAdapter } from './form-theme.ts';
+
+test('Core, public and admin adapters preserve accessible groups with shared Site corner roles', async () => {
+  const source = await readFile(new URL('./form-adapters.tsx', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText;
+  const loaded = { exports: {} as Record<string, FormThemeAdapter> };
+  const dependencies: Record<string, unknown> = { react: React, './utils': { cn }, './field-translation': {} };
+  vm.runInNewContext(`(function(require,module,exports){${code}\n})`)((name: string) => dependencies[name] ?? assert.fail(name), loaded, loaded.exports);
+  const group = { key: 'contact', label: 'Contact', description: 'Your details', sort_order: 0, fields: [], groups: [] };
+  for (const name of ['coreFormAdapter', 'publicFormAdapter', 'adminFormAdapter']) {
+    const adapter = loaded.exports[name]!;
+    const html = renderToStaticMarkup(React.createElement(adapter.Step, { group, headingId: 'contact-step', children:
+      React.createElement(adapter.Group, { group, depth: 0, headingId: 'contact-group', children: 'Contact fields' }),
+    }));
+    assert.match(html, /aria-labelledby="contact-step"/u);
+    assert.match(html, /aria-describedby="contact-group-description"/u);
+    assert.match(html, /<legend[^>]*id="contact-group">Contact<\/legend>/u);
+    if (name !== 'coreFormAdapter') assert.match(html, /rounded-\[var\(--site-card-radius\)\]/u);
+    assert.match(adapter.controlClassName, /min-h-11 min-w-0 w-full rounded-\[var\(--site-control-radius\)\]/u);
+  }
+});
 
 test('runtime options ignore disabled and inactive retained entries', async () => {
   const source = await readFile(new URL('./form-controls.tsx', import.meta.url), 'utf8');

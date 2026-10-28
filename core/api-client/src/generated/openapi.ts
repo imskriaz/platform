@@ -788,6 +788,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/forms/{formId}/field-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryAdminFormFieldSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forms/{formId}/field-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryFormFieldSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/me/fields/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryMyProfileFieldSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/fields/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queryAdminPostFieldSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/forms/{formId}": {
         parameters: {
             query?: never;
@@ -796,6 +860,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPublishedForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/forms/{formId}/submissions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportAdminFormSubmissions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -900,7 +980,7 @@ export interface paths {
         get: operations["getFormDraft"];
         put?: never;
         post: operations["saveFormDraft"];
-        delete?: never;
+        delete: operations["deleteOwnFormDraft"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3900,7 +3980,7 @@ export interface components {
             user?: components["schemas"]["AuthUser"];
             /** Format: date-time */
             expires_at?: string;
-        };
+        } & unknown;
         Member: {
             id: string;
             network_id: string;
@@ -3925,6 +4005,7 @@ export interface components {
             fields: components["schemas"]["MemberProfileField"][];
         };
         ProfileFieldValues: {
+            locked_occurrences?: components["schemas"]["FieldLockedOccurrences"];
             schema: components["schemas"]["ProfileFieldSchema"];
             answers: components["schemas"]["FormAnswer"][];
             revision: string;
@@ -4365,8 +4446,50 @@ export interface components {
             confirmation?: components["schemas"]["FormConfirmation"];
             confirmations?: components["schemas"]["FormConfirmationRule"][];
             notifications?: components["schemas"]["FormNotification"][];
+            webhooks?: components["schemas"]["FormWebhook"][];
             spam_protection?: components["schemas"]["FormSpamProtection"];
             schema: components["schemas"]["FormFieldSchema"];
+        };
+        FormFieldSourcePreviewInput: {
+            schema: components["schemas"]["FormFieldSchema"];
+            query: components["schemas"]["FieldSourceQueryInput"];
+        };
+        FieldSourceQueryInput: {
+            revision: string;
+            field_key: string;
+            /** @enum {string} */
+            purpose: "options" | "default" | "suggestions";
+            search?: string;
+            selected?: string;
+            occurrence_path?: string[];
+            answers?: components["schemas"]["FormAnswer"][];
+        };
+        FieldSourceQueryResult: {
+            revision: string;
+            choices: {
+                value: string;
+                label: string;
+            }[];
+            records: {
+                [key: string]: string | number | boolean | null;
+            }[];
+            values: {
+                [key: string]: string | number | boolean | null;
+            };
+        };
+        FieldLockedOccurrences: {
+            field_key: string;
+            occurrence_path: string[];
+        }[];
+        FormWebhook: {
+            key: string;
+            enabled: boolean;
+            destination: string;
+            fields: string[];
+        };
+        FormSubmissionExport: {
+            csv: string;
+            submission_count: number;
         };
         FormSpamProtection: {
             /** @description Reject non-empty hidden website fields before creating a receipt or delivery. */
@@ -4403,6 +4526,7 @@ export interface components {
             value?: string;
         };
         FormNotification: {
+            attachments?: string[];
             condition?: {
                 /** @enum {string} */
                 match: "all" | "any";
@@ -4473,6 +4597,7 @@ export interface components {
             confirmation?: components["schemas"]["FormConfirmation"];
             confirmations?: components["schemas"]["FormConfirmationRule"][];
             notifications?: components["schemas"]["FormNotification"][];
+            webhooks?: components["schemas"]["FormWebhook"][];
             spam_protection?: components["schemas"]["FormSpamProtection"];
             schema: components["schemas"]["FormFieldSchema"];
         };
@@ -4525,6 +4650,7 @@ export interface components {
         };
         /** @description Exact retries preserve the original 30-day token deadline. */
         FormDraftReceipt: {
+            locked_occurrences?: components["schemas"]["FieldLockedOccurrences"];
             form_id: string;
             draft_key: string;
             version: string;
@@ -4535,6 +4661,7 @@ export interface components {
             saved_at: string;
         };
         FormDraft: {
+            locked_occurrences?: components["schemas"]["FieldLockedOccurrences"];
             form_id: string;
             version: string;
             revision: string;
@@ -5377,6 +5504,7 @@ export interface components {
             groups: components["schemas"]["ProfileFieldGroupDefinition"][];
         };
         PostFieldValues: {
+            locked_occurrences?: components["schemas"]["FieldLockedOccurrences"];
             schema: components["schemas"]["PostFieldSchema"];
             answers: components["schemas"]["FormAnswer"][];
             revision: string;
@@ -6457,6 +6585,7 @@ export interface components {
                 /** Format: int64 */
                 max: number;
             };
+            /** @description Counts of application tables readable by the runtime role and their indexes. */
             objects: {
                 /** Format: int64 */
                 table_count: number;
@@ -6476,6 +6605,7 @@ export interface components {
                 }[];
                 page: components["schemas"]["PageInfo"];
             };
+            /** @description Row-level security coverage of application tables readable by the runtime role. */
             rls: {
                 /** Format: int64 */
                 tenant_table_count: number;
@@ -6544,6 +6674,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Absolute local routing path used for tenant resolution; does not authorize access. */
+        TenantSitePath: string;
         NetworkId: string;
         SiteId: string;
         UserId: string;
@@ -7170,7 +7302,10 @@ export interface operations {
     getApiInfo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Absolute local routing path used for tenant resolution; does not authorize access. */
+                "X-Platform-Site-Path"?: components["parameters"]["TenantSitePath"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -7185,6 +7320,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiInfo"];
                 };
             };
+            421: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getActiveThemeAssets: {
@@ -7405,7 +7542,10 @@ export interface operations {
     getAuthSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Absolute local routing path used for tenant resolution; does not authorize access. */
+                "X-Platform-Site-Path"?: components["parameters"]["TenantSitePath"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -7414,12 +7554,20 @@ export interface operations {
             /** @description Current session or an unauthenticated state. */
             200: {
                 headers: {
+                    /** @description Resolved Network used to authenticate this session. */
+                    "X-Platform-Network-Id"?: string;
+                    /** @description Resolved Site used to authenticate this session. */
+                    "X-Platform-Site-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AuthSession"];
                 };
             };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            421: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     logout: {
@@ -8215,6 +8363,136 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    queryAdminFormFieldSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormFieldSourcePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized bounded field choices and explicitly selected mapped values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldSourceQueryResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    queryFormFieldSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldSourceQueryInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized bounded field choices and explicitly selected mapped values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldSourceQueryResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    queryMyProfileFieldSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldSourceQueryInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized bounded field choices and explicitly selected mapped values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldSourceQueryResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    queryAdminPostFieldSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldSourceQueryInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized bounded field choices and explicitly selected mapped values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldSourceQueryResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getPublishedForm: {
         parameters: {
             query?: never;
@@ -8238,6 +8516,36 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exportAdminFormSubmissions: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded CSV from one authorized snapshot; no private attachment identities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionExport"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -8547,6 +8855,34 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteOwnFormDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Form-Draft-Token": string;
+                "X-Form-Draft-Version": string;
+            };
+            path: {
+                formId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Own saved progress removed or already absent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10393,6 +10729,10 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            421: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getSiteSettings: {

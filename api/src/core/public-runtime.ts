@@ -1,4 +1,6 @@
 import { FieldGroupsService, FieldRuntime } from './field/index.ts';
+import { FieldSourceService } from './field/source-service.ts';
+import { createFormsDeliveryResolver } from '@platform/forms/server/attachments';
 import { extensionStorage } from './extension-installation/storage.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AdminLanguageService } from './languages/admin-service.ts';
@@ -39,7 +41,7 @@ import { PlatformUserDirectoryService } from './admin-platform/users.ts';
 import { NetworkManagementService } from './admin-platform/network-management.ts';
 import { AdminAssetMutationService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
 import { AdminRoleService, PostgreSQLAdminRoleRepository } from './admin-control/index.ts';
-import { createFormsRegistration } from '../plugins/forms/runtime.ts';
+import { createFormsRegistration } from './forms-runtime.ts';
 import { DefaultBlockService, PostgresBlockRepository, DefaultBlockPatternService, DefaultBlockNoteService, PostgresBlockPatternRepository, PostgresBlockNoteRepository } from './blocks/index.ts';
 import { expandBlockPatternReferences, readPublishedBlockPatterns } from './blocks/patterns-expansion.ts';
 import { ChannelConfigurationService } from './channels/configuration.ts';
@@ -160,10 +162,17 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
   const pluginContributions = new InstalledPluginContributions(pluginManifests, pluginActivation);
   const pluginHostHooks = new InstalledPluginHostHooks(plugins.runtimeRegistrations(), pluginActivation);
   const hooks = createCoreHooks([...plugins.coreHookRegistrations(), ...pluginHostHooks.registrations()]);
-  const field = new FieldRuntime(hooks);
   const languages = new ActiveLanguagesService(languageRegistry.manifests(), undefined, undefined, hooks);
   const roleRegistry = new RoleCapabilityRegistry(plugins.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore(undefined, pluginContributions));
+  const field: FieldRuntime = new FieldRuntime(hooks, {
+    assertSupported: (schema) => fieldSources.assertSupported(schema),
+    materialize: (...args) => fieldSources.materialize(...args),
+    query: (...args) => fieldSources.query(...args),
+  });
+  const sitePostTypes = new SitePostTypeService(plugins, undefined, undefined, pluginContributions, authorization, undefined, field);
+  const publicPosts = new PublicPostService(new PublishedPostRepository(), plugins, languages, hooks, sitePostTypes);
+  const fieldSources: FieldSourceService = new FieldSourceService(publicPosts, field);
   const pluginApplications = new PluginApplicationService([...plugins.applicationRegistrations(), ...plugins.recordRegistrations(), ...plugins.runtimeRegistrations()], pluginActivation, authorization,
     new PostgreSQLPluginApplicationSettings(pluginActivation, undefined, () => languageRegistry.manifests()), undefined,
     new PluginApplicationBroker(pluginActivation, undefined, process.env,
@@ -172,13 +181,12 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
           prepareQueuedNotification:(...args)=>notificationDelivery.prepareQueuedNotification(...args),
           reservePreparedQueuedInTransaction:(...args)=>notificationDelivery.reservePreparedQueuedInTransaction(...args),
         },pluginHostMessageResolver(()=>languageRegistry)) }));
-  const forms = createFormsRegistration(authorization, hooks, pluginManifests);
+  const forms = createFormsRegistration(authorization, hooks, pluginManifests, field, fieldSources);
   const profile = createProfileRegistration(authorization, field, pluginManifests);
   const memberships = createMembershipsRegistration(authorization, pluginManifests, profile.eligibility);
   const pluginMarketplace = createPluginMarketplaceClientService();
   const themeMarketplace = createThemeMarketplaceClientService();
   const languageMarketplace = createLanguageMarketplaceClientService();
-  const sitePostTypes = new SitePostTypeService(plugins, undefined, undefined, pluginContributions, authorization);
   const installedBlockCatalog = new InstalledPluginBlockCatalog(plugins.blocks(), plugins.blockRegistrations().map(({ manifest }) => manifest), pluginActivation);
   const blockRepository = new PostgresBlockRepository();
   const blocks = new DefaultBlockService(blockRepository, plugins.blocks(), plugins, authorization, hooks, sitePostTypes, installedBlockCatalog, undefined, {
@@ -200,6 +208,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     undefined,
     hooks,
   );
+  notificationDelivery.registerSourceResolver('forms', createFormsDeliveryResolver());
   const authentication = new AuthenticationService(
     undefined,
     process.env,
@@ -219,7 +228,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     languages,
     languageCatalogs: new LanguageCatalogService(languages, languageRegistry),
     themeAssets: new ThemeAssetService(undefined, undefined, themes),
-    posts: new PublicPostService(new PublishedPostRepository(), plugins, languages, hooks, sitePostTypes),
+    posts: publicPosts,
     comments: new CommentsService(
       new PostgreSQLCommentRepository(),
       authorization,

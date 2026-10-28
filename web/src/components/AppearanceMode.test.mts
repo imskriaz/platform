@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { messageTranslator, type MessageTranslator } from '../lib/messageTranslator.ts';
 
 type Mode = 'system' | 'light' | 'dark';
 type Preview = { site_id: string; appearance_mode: Mode };
@@ -53,7 +54,9 @@ async function fixture(options: { stored?: string; denied?: boolean; dark?: bool
     removeEventListener(name: string, listener: Listener) { assert.equal(name, 'storage'); storageListeners.delete(listener); },
   };
   const dataset: { appearanceMode?: string; appearancePreference?: string } = {};
-  const context = vm.createContext({ window, document: { documentElement: { dataset } } });
+  const classes = new Set<string>(['existing-theme-class']);
+  const classList = { toggle: (name: string, enabled: boolean) => enabled ? classes.add(name) : classes.delete(name) };
+  const context = vm.createContext({ window, document: { documentElement: { dataset, classList } } });
   async function load(file: string, dependencies: Record<string, unknown>) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8');
     const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -68,11 +71,20 @@ async function fixture(options: { stored?: string; denied?: boolean; dark?: bool
   });
   const loaded = await load('./AppearanceMode.tsx', {
     react,
-    'react/jsx-runtime': { jsx: (_type: unknown, props: { value: typeof contextValue; children: unknown }) => { contextValue = props.value; return props.children; } },
+    'react/jsx-runtime': { jsx: (type: unknown, props: { value: typeof contextValue; children: unknown }) => {
+      if (type === 'AppearanceProvider') { contextValue = props.value; return props.children; }
+      return { type, props };
+    } },
     'lucide-react': { Monitor: 'Monitor', Moon: 'Moon', Sun: 'Sun' },
+    '@radix-ui/themes': { Theme: 'Theme' },
     '@platform/api-client': { useApiInfo: () => ({ data: siteID ? { site_id: siteID } : undefined }) },
     '@/lib/useCustomiserPreview': previewHook,
-  }) as { AppearanceModeProvider: (props: { children: unknown }) => unknown };
+  }) as {
+    AppearanceModeProvider: (props: { children: unknown }) => unknown;
+    AppearanceModeControl: (props: { mode: Mode; onChange: (mode: Mode) => void; translate: MessageTranslator }) => {
+      type: string; props: { 'aria-label': string; title: string; onClick: () => void; className: string };
+    };
+  };
   const render = () => {
     for (let pass = 0; pass < 10; pass++) {
       cursor = 0; dirty = false; pending = [];
@@ -81,7 +93,14 @@ async function fixture(options: { stored?: string; denied?: boolean; dark?: bool
         slots[index]?.cleanup?.();
         slots[index] = { dependencies, cleanup: effect() || undefined };
       }
-      if (!dirty) return;
+      if (!dirty) {
+        if (dataset.appearanceMode) {
+          assert.equal(classes.has('dark'), dataset.appearanceMode === 'dark');
+          assert.equal(classes.has('light'), dataset.appearanceMode === 'light');
+          assert.ok(classes.has('existing-theme-class'));
+        }
+        return;
+      }
     }
     assert.fail('Appearance effects did not settle.');
   };
@@ -91,6 +110,7 @@ async function fixture(options: { stored?: string; denied?: boolean; dark?: bool
     preference: () => contextValue.mode,
     attempts: () => writeAttempts,
     stored: () => stored,
+    control(translate: MessageTranslator) { return loaded.AppearanceModeControl({ mode: contextValue.mode, onChange(mode) { contextValue.setMode(mode); render(); }, translate }); },
     setMode(mode: Mode) { contextValue.setMode(mode); render(); },
     preview(value: Preview | null) { preview = value; render(); },
     site(value?: string) { siteID = value; render(); },
@@ -113,6 +133,38 @@ test('denied preference storage still applies system and explicit appearance mod
   assert.equal(f.writes.length, 0);
   assert.equal(f.attempts(), 2);
   f.unmount();
+  assert.equal(f.storageListeners.size, 0);
+});
+
+test('translated appearance controls cycle real preferences and persistence without changing their effect', async () => {
+  const translate = messageTranslator({ locale: 'bn', text_domain: 'platform', plural_forms: 'nplurals=2; plural=(n != 1);', messages: {
+    System: ['সিস্টেম'], Light: ['হালকা'], Dark: ['গাঢ়'],
+    'Appearance: {mode}. Switch to {next}': ['চেহারা: {mode}। {next} মোডে যান'],
+    'Appearance: {mode}': ['চেহারা: {mode}'],
+  } });
+  const f = await fixture({ stored: 'system' });
+  for (const [mode, next, label, title] of [
+    ['system', 'light', 'চেহারা: সিস্টেম। হালকা মোডে যান', 'চেহারা: সিস্টেম'],
+    ['light', 'dark', 'চেহারা: হালকা। গাঢ় মোডে যান', 'চেহারা: হালকা'],
+    ['dark', 'system', 'চেহারা: গাঢ়। সিস্টেম মোডে যান', 'চেহারা: গাঢ়'],
+  ] as const) {
+    assert.equal(f.preference(), mode);
+    const writes = f.writes.length;
+    const control = f.control(translate);
+    assert.equal(control.type, 'button');
+    assert.equal(control.props['aria-label'], label);
+    assert.equal(control.props.title, title);
+    assert.match(control.props.className, /\bh-11 w-11\b/u);
+    assert.doesNotMatch(control.props.className, /\bsm:(?:h|w)-8\b/u);
+    assert.equal(f.writes.length, writes, 'Rendering translated names cannot change the preference.');
+    control.props.onClick();
+    assert.equal(f.preference(), next);
+    assert.equal(f.dataset.appearancePreference, next);
+    assert.equal(f.stored(), next);
+    assert.equal(f.writes.length, writes + 1, 'Each activation persists exactly one preference.');
+  }
+  f.unmount();
+  assert.equal(f.mediaListeners.size, 0);
   assert.equal(f.storageListeners.size, 0);
 });
 

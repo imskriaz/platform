@@ -28,9 +28,9 @@ const CommentsWorkspace = lazy(() => import('@/comments/CommentsWorkspace').then
 const CustomiserWorkspace = lazy(() => import('./CustomiserWorkspace').then((loaded) => ({ default: loaded.CustomiserWorkspace })));
 const DatabaseWorkspace = lazy(() => import('./DatabaseWorkspace').then((loaded) => ({ default: loaded.DatabaseWorkspace })));
 const TaskQueueWorkspace = lazy(() => import('./TaskQueueWorkspace').then((loaded) => ({ default: loaded.TaskQueueWorkspace })));
-const FormEditorWorkspace = lazy(() => import('@/features/forms/FormEditorWorkspace').then((loaded) => ({ default: loaded.FormEditorWorkspace })));
-const FormsWorkspace = lazy(() => import('@/features/forms/FormsWorkspace').then((loaded) => ({ default: loaded.FormsWorkspace })));
-const FormSubmissionsWorkspace = lazy(() => import('@/features/forms/FormSubmissionsWorkspace').then((loaded) => ({ default: loaded.FormSubmissionsWorkspace })));
+const FormEditorWorkspace = lazy(() => import('@platform/forms/browser/FormEditorWorkspace').then((loaded) => ({ default: loaded.FormEditorWorkspace })));
+const FormsWorkspace = lazy(() => import('@platform/forms/browser/FormsWorkspace').then((loaded) => ({ default: loaded.FormsWorkspace })));
+const FormSubmissionsWorkspace = lazy(() => import('@platform/forms/browser/FormSubmissionsWorkspace').then((loaded) => ({ default: loaded.FormSubmissionsWorkspace })));
 const MediaWorkspace = lazy(() => import('./MediaWorkspace').then((loaded) => ({ default: loaded.MediaWorkspace })));
 const NetworkMemberTypesWorkspace = lazy(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => ({ default: loaded.NetworkMemberTypesWorkspace })));
 const NetworkUserMembershipPlansWorkspace = lazy(() => import('@/features/memberships/UserMembershipPlansWorkspace').then((loaded) => ({ default: loaded.NetworkUserMembershipPlansWorkspace })));
@@ -67,8 +67,8 @@ function WorkspaceLoading() {
   const __ = useAdminTranslations();
   return (
     <div className="space-y-3" aria-busy="true" aria-label={__('Loading workspace')}>
-      <div className="h-7 w-48 animate-pulse rounded bg-[var(--surface-2)]" />
-      <div className="h-24 animate-pulse rounded border border-[var(--border)] bg-[var(--surface)]" />
+      <div className="h-7 w-48 animate-pulse rounded-[var(--site-control-radius)] bg-[var(--surface-2)]" />
+      <div className="h-24 animate-pulse rounded-[var(--site-card-radius)] border border-[var(--border)] bg-[var(--surface)]" />
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { ErrorState, LoadingState, MAX_BLOCK_THEME_RENDERERS, createBlockThemeRe
 import { isSafeThemeUrl } from '@platform/ui/theme-url';
 import { createBlockResourceRenderers, formInputBindings } from './BlockResourceRenderers';
 
-const PageFormBlock = lazy(() => import('@/features/forms/PageFormBlock'));
+const PageFormBlock = lazy(() => import('@platform/forms/browser/PageFormBlock'));
 
 /** Installed templates are data. The host owns typed content, visibility and React slots. */
 export function createInstalledBlockTheme(base: BlockThemeDefinition, definitions: readonly BlockTypeDefinition[], unavailable?: ReactNode, siteHref: (path: string) => string = (path) => path, translate: (message: string) => string = (message) => message, resourceTheme?: Pick<SiteThemeDefinition, 'Card' | 'Collection'>): BlockThemeDefinition {

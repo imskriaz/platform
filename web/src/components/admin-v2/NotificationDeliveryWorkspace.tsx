@@ -389,17 +389,17 @@ function ChannelCard({ area, channel, disabled, onEdit, onManageConnection, onRe
 
       <div className="mt-auto flex flex-wrap gap-2 pt-5">
         {channel.connection_providers.map((provider) => (
-          <Button key={provider.provider_key} type="button" size="sm" className="min-h-11 rounded-[2px]" disabled={disabled} onClick={() => onManageConnection(provider)}>
+          <Button key={provider.provider_key} type="button" size="sm" className="min-h-11" disabled={disabled} onClick={() => onManageConnection(provider)}>
             {activeManagedProvider?.provider_key === provider.provider_key ? 'Manage connection' : `Connect ${provider.name}`}
           </Button>
         ))}
         {!activeManagedProvider && (
-          <Button type="button" size="sm" variant={channel.channel_type === 'whatsapp' ? 'outline' : 'default'} className="min-h-11 rounded-[2px]" disabled={disabled} onClick={onEdit}>
+          <Button type="button" size="sm" variant={channel.channel_type === 'whatsapp' ? 'outline' : 'default'} className="min-h-11" disabled={disabled} onClick={onEdit}>
             {inherited ? 'Create override' : 'Edit settings'}
           </Button>
         )}
         {area === 'network' && channel.source === 'network' && !inheritedFromParent && (
-          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" disabled={disabled} onClick={onRevert}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={disabled} onClick={onRevert}>
             Use inherited setting
           </Button>
         )}
@@ -634,7 +634,7 @@ function Notice({ tone, children }: { tone: 'success' | 'warning' | 'error'; chi
 
 
 function ChannelLoadingState() {
-  return <div className="grid max-w-6xl gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading notification delivery settings" aria-busy="true">{channelTypes.map((type) => <div key={type} className="h-64 animate-pulse border border-[var(--border)] bg-[var(--surface)] p-4"><div className="h-5 w-24 rounded bg-[var(--surface-2)]" /><div className="mt-6 h-3 w-full rounded bg-[var(--surface-2)]" /><div className="mt-3 h-3 w-2/3 rounded bg-[var(--surface-2)]" /></div>)}</div>;
+  return <div className="grid max-w-6xl gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading notification delivery settings" aria-busy="true">{channelTypes.map((type) => <div key={type} className="h-64 animate-pulse border border-[var(--border)] bg-[var(--surface)] p-4"><div className="h-5 w-24 rounded-[var(--site-control-radius)] bg-[var(--surface-2)]" /><div className="mt-6 h-3 w-full rounded-[var(--site-control-radius)] bg-[var(--surface-2)]" /><div className="mt-3 h-3 w-2/3 rounded-[var(--site-control-radius)] bg-[var(--surface-2)]" /></div>)}</div>;
 }
 
 function channelDraft(channel: ChannelConfiguration): ChannelDraft {

@@ -68,6 +68,19 @@ async function main() {
     } else {
       console.log(await currentMigrationVersion(client));
     }
+    if (['up','dev-up','reset'].includes(command) && !environment.MIGRATIONS_DIR) {
+      await client.query('BEGIN');
+      try {
+        await client.query("SELECT set_config('app.is_platform_admin','true',true)");
+        if (environment.PLATFORM_URL) {
+          await client.query(`INSERT INTO setting(network_id,site_id,setting_key,value_kind,value_integer)
+            SELECT NULL,NULL,'core.platform_site_id','integer',s.id FROM sites s JOIN networks n ON n.id=s.network_id
+            WHERE s.url=$1 AND s.is_primary AND s.status IN ('public','private') AND n.status='active'
+            ON CONFLICT (network_id,site_id,setting_key) DO NOTHING`, [environment.PLATFORM_URL]);
+        }
+        await client.query('COMMIT');
+      } catch (error) { await client.query('ROLLBACK'); throw error; }
+    }
   } finally {
     await client.end();
   }

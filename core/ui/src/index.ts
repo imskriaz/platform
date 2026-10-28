@@ -2,6 +2,7 @@ export * from './utils';
 export * from './primitives';
 export * from './states';
 export * from './dialog';
+export { createDialogFocusHandlers } from './dialog-focus';
 export * from './popover';
 export * from './tabs';
 export * from './accordion';

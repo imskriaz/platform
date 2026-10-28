@@ -11,14 +11,23 @@ export const LIVE_LIMITS = LIVE_RESOURCE_DEFAULTS;
 type Principal = { userId: string; networkId: string; siteId: string; request: Request };
 
 export async function authorizeLive(request: Request, dispatch: ApiDispatch): Promise<Principal> {
-  const infoResponse = await dispatch(internalApiRequest(request, '/api/v1/info'));
-  const sessionResponse = await dispatch(internalApiRequest(request, '/api/v1/auth/session'));
-  if (!infoResponse.ok || !sessionResponse.ok) throw new Error('Live access denied.');
-  const info = await boundedJson(infoResponse, 64 * 1024, request.signal) as ApiInfo;
+  const read = async (endpoint: string) => {
+    request.signal.throwIfAborted();
+    const response = await dispatch(internalApiRequest(request, endpoint));
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      throw new Error('Live access denied.');
+    }
+    return response;
+  };
+  const info = await boundedJson(await read('/api/v1/info'), 64 * 1024, request.signal) as ApiInfo;
+  const sessionResponse = await read('/api/v1/auth/session');
   const session = await boundedJson(sessionResponse, 64 * 1024, request.signal) as AuthSession;
   const identifier = (value: unknown) => typeof value === 'string' && /^[1-9]\d{0,18}$/u.test(value);
   if (!session.authenticated || !session.user || !identifier(session.user.id)
     || !identifier(info.network_id) || !identifier(info.site_id)) throw new Error('Live access denied.');
+  if (sessionResponse.headers.get('X-Platform-Network-Id') !== info.network_id
+    || sessionResponse.headers.get('X-Platform-Site-Id') !== info.site_id) throw new Error('Live access denied.');
   return { userId: session.user.id, networkId: info.network_id, siteId: info.site_id, request };
 }
 
@@ -29,6 +38,7 @@ export function attachLive(app: FastifyInstance, dispatch: ApiDispatch, options:
   const limits = options.configuration ?? liveConfiguration();
   const trustedPeer = trustedProxyMatcher(options.trustedProxies);
   let available = false;
+  let authorizationEpoch = 0;
   let pending = 0;
   let closed = false;
   let authorizationWork = 0;
@@ -89,6 +99,7 @@ export function attachLive(app: FastifyInstance, dispatch: ApiDispatch, options:
   io.engine.on('connection', (socket) => { if (socket.request) upgrades.get(socket.request)?.release(); });
   io.use(async (socket, next) => {
     if (!available || principals.size + pending >= limits.connections) return next(new Error('Live service unavailable.'));
+    const epoch = authorizationEpoch;
     pending += 1;
     try {
       const sitePath: unknown = socket.handshake.auth.sitePath;
@@ -98,14 +109,15 @@ export function attachLive(app: FastifyInstance, dispatch: ApiDispatch, options:
       if (socket.request.headers.cookie) headers.set('cookie', socket.request.headers.cookie);
       const request = new Request(new URL(sitePath, origin), { headers, signal: AbortSignal.timeout(limits.authTimeoutMs) });
       const principal = await authorizeLive(request, admittedDispatch);
-      if (!available || closed || principals.size >= limits.connections) throw new Error('Live service unavailable.');
+      if (!available || closed || epoch !== authorizationEpoch || principals.size >= limits.connections) throw new Error('Live service unavailable.');
       socket.data.principal = principal;
+      socket.data.authorizationEpoch = epoch;
       next();
     } catch { next(new Error('Live access denied.')); }
     finally { pending -= 1; }
   });
   io.on('connection', (socket) => {
-    if (!available || closed) { socket.disconnect(true); return; }
+    if (!available || closed || socket.data.authorizationEpoch !== authorizationEpoch) { socket.disconnect(true); return; }
     const principal = socket.data.principal as Principal;
     principals.set(socket.id, principal);
     void socket.join([`authorization:${principal.userId}`, `notifications:${principal.networkId}:${principal.userId}`,
@@ -155,6 +167,7 @@ export function attachLive(app: FastifyInstance, dispatch: ApiDispatch, options:
   };
   const announce = (event: InternalLiveChange) => {
     if (closed || !available) return;
+    if (event.topic === 'topology' || event.topic === 'authorization' || event.topic === 'scope') authorizationEpoch += 1;
     if (event.topic === 'topology') { recoverContent(); changedRooms.clear(); return; }
     if (event.topic === 'content-source') {
       if (!principals.size) return;
@@ -191,6 +204,7 @@ export function attachLive(app: FastifyInstance, dispatch: ApiDispatch, options:
     announcementTimer.unref();
   };
   const listener = (options.listenerFactory ?? ((change, state) => new LiveNotificationListener(change, state)))(announce, (ready) => {
+    if (ready !== available) authorizationEpoch += 1;
     available = ready;
     if (!ready) { resetContent(); changedRooms.clear(); io.disconnectSockets(true); }
   });

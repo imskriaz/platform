@@ -1,8 +1,11 @@
+@layer theme, base, radix, components, utilities;
 @import 'tailwindcss' source(none);
+@import '@radix-ui/themes/styles.css' layer(radix);
 @import 'intl-tel-input/dist/css/intlTelInput-no-assets.css';
 @source '../';
 @source '../../../core/ui/src';
 @source '../../../themes';
+@source '../../../plugins/forms/src/browser';
 
 :root {
   --iti-path-flags-1x: url('intl-tel-input/dist/img/flags.webp');
@@ -28,6 +31,10 @@ body {
   color: var(--text-primary);
 }
 
+[data-form-builder-header] {
+  isolation: isolate;
+}
+
 :where([data-site-theme]) {
   font-family: var(--site-font-body);
   font-size: var(--site-font-size);
@@ -35,16 +42,16 @@ body {
   letter-spacing: var(--site-letter-spacing);
 }
 
-:where([data-site-theme]) :is(h1, h2, h3, h4, h5, h6) {
+:where([data-site-theme]) :is(h1, h2, h3, h4, h5, h6):not(:where(.radix-themes *)) {
   font-family: var(--site-font-heading);
   font-weight: var(--site-heading-weight);
 }
 
-:where([data-site-theme]) :is(a, button, input, select, textarea, summary) {
+:where([data-site-theme]) :is(a, button, input, select, textarea, summary):not(:where(.radix-themes *)) {
   transition-duration: var(--site-transition);
 }
 
-:where([data-site-theme]) :where(input, select, textarea) {
+:where([data-site-theme]) :where(input, select, textarea):not(:where(.radix-themes *)) {
   min-height: var(--site-control-height);
   border-radius: var(--site-control-radius);
   border-width: var(--site-field-border-width);
@@ -52,7 +59,7 @@ body {
   padding-inline: var(--site-input-padding);
 }
 
-:where([data-site-theme]) :where(input, select, textarea):focus-visible {
+:where([data-site-theme]) :where(input, select, textarea):not(:where(.radix-themes *)):focus-visible {
   outline: var(--site-focus-width) solid var(--site-focus);
   outline-offset: var(--site-focus-width);
 }
@@ -106,11 +113,11 @@ body {
 }
 
 .login-phone-field .iti__selected-country {
-  border-radius: 6px 0 0 6px;
+  border-radius: var(--site-control-radius) 0 0 var(--site-control-radius);
 }
 
 .login-phone-field .iti__dropdown-content {
-  border-radius: 6px;
+  border-radius: var(--site-card-radius);
   box-shadow: var(--site-shadow, 0 8px 24px color-mix(in srgb, var(--text-primary) 14%, transparent));
 }
 
@@ -121,14 +128,65 @@ body {
 }
 
 .admin-shell {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans,
-    Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  isolation: isolate;
+  --admin-control-height: 36px;
+  --admin-control-radius: var(--radius-3, var(--site-control-radius));
+  --admin-control-border: var(--gray-7, var(--border-strong));
+  --admin-control-surface: var(--color-panel-solid, var(--surface));
 }
 
-/* Administration workspaces use the available canvas. A centered content cap
-   creates a dead gutter beside lists and forces data columns into less space. */
+/* One native-control rule keeps legacy browser controls visually aligned with
+   Radix controls. Radix-owned elements are excluded from this compatibility
+   layer so their component tokens remain authoritative. */
+.admin-shell :where(input, select, textarea):not(:where(.radix-themes *)):not([type='checkbox']):not([type='radio']):not([type='file']) {
+  min-height: var(--admin-control-height);
+  border: 1px solid var(--admin-control-border);
+  border-radius: var(--admin-control-radius);
+  background: var(--admin-control-surface);
+  color: var(--text-primary);
+  padding-inline: 10px;
+  outline: none;
+}
+
+.admin-shell :where(input, select, textarea):not(:where(.radix-themes *)):not([type='checkbox']):not([type='radio']):not([type='file']):focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 28%, transparent);
+}
+
+@media (max-width: 639px) {
+  .admin-shell :where(input, select, textarea):not(:where(.radix-themes *)):not([type='checkbox']):not([type='radio']):not([type='file']) {
+    min-height: 44px;
+  }
+}
+
+/* One canvas rule keeps every admin screen aligned; full-bleed tools opt out. */
 .admin-shell #admin-main {
   max-width: none;
+  padding: var(--admin-content-padding, 16px);
+}
+
+.admin-shell #admin-main.admin-workspace {
+  background: var(--admin-theme-surface-canvas, var(--surface-2));
+}
+
+.admin-shell #admin-main.admin-customiser-layout,
+.admin-shell #admin-main.admin-database-screen {
+  padding: 0;
+}
+
+.admin-shell #admin-main > header.mb-2 {
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+
+.admin-shell .admin-workspace-controls {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+
+.admin-shell .admin-content-scroll {
+  scrollbar-gutter: stable;
 }
 
 .admin-customiser-layout {
@@ -156,9 +214,9 @@ body {
 }
 
 .admin-page-header-action > :is(a, button) {
-  min-height: 44px;
+  min-height: 36px;
   border: 1px solid var(--teal-600);
-  border-radius: 0;
+  border-radius: var(--site-control-radius);
   background: transparent;
   box-shadow: none;
   color: var(--link);
@@ -180,8 +238,8 @@ body {
 }
 
 .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr > :is(td, th) {
-  height: 44px;
-  padding: 6px 8px;
+  height: 36px;
+  padding: 4px 8px;
   vertical-align: top;
 }
 
@@ -216,10 +274,22 @@ body {
   min-width: 0;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+  border-radius: var(--site-card-radius);
+  border-color: var(--border);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 
 .admin-list-table table {
   min-width: 100%;
+}
+
+.admin-list-table thead,
+.admin-list-table tfoot {
+  letter-spacing: 0.01em;
+}
+
+.admin-list-table tbody > tr > :is(td, th) {
+  transition: background-color 120ms ease;
 }
 
 .admin-list-sort-button {
@@ -316,7 +386,7 @@ body {
   display: block;
   width: min(100%, 160px);
   height: 12px;
-  border-radius: 2px;
+  border-radius: var(--site-control-radius);
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface) 50%, var(--surface-2) 75%);
   background-size: 200% 100%;
   animation: admin-list-skeleton 1.2s ease-in-out infinite;
@@ -536,16 +606,6 @@ body {
   border-right: 1px solid var(--border-strong);
 }
 
-.admin-help-tabs button {
-  width: 100%;
-  min-height: 36px;
-  border-left: 2px solid var(--teal-600);
-  background: var(--surface);
-  padding: 7px 12px;
-  color: var(--text-primary);
-  text-align: left;
-}
-
 .admin-help-topic {
   max-width: 72rem;
   padding: 6px 20px;
@@ -558,9 +618,17 @@ body {
   }
 }
 
+@media (max-width: 639px) {
+  .admin-page-header-action > :is(a, button) {
+    min-height: 44px;
+  }
+}
+
 .admin-rich-editor {
   --baseTextContrast: var(--text-primary);
+  overflow: hidden;
   border: 1px solid var(--border-strong);
+  border-radius: var(--site-control-radius);
   background: var(--surface);
 }
 
@@ -746,6 +814,8 @@ body {
     border: 1px solid var(--border-strong);
     background: var(--surface);
     padding: 12px;
+    border-radius: var(--site-card-radius);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--border-strong) 55%, transparent);
   }
 
   .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr:nth-child(even) {
@@ -795,6 +865,34 @@ body {
     line-height: 1.3;
   }
 
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody {
+    gap: 6px;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr {
+    gap: 6px 12px;
+    padding: 10px;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) > .admin-list-primary-action {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) > .admin-list-row-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+
   /* Active rows keep one card surface on mobile instead of painting each cell. */
   .admin-list-table tbody > tr.admin-list-row--active {
     background: var(--accent-subtle);
@@ -841,39 +939,6 @@ body {
   }
 }
 
-/* Keep the record name and its immediate actions on one balanced row on
-   narrow screens. Secondary metadata continues below the name instead of
-   forcing every card to grow vertically. */
-@media (max-width: 767px) {
-  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody {
-    gap: 6px;
-  }
-
-  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr {
-    gap: 6px 12px;
-    padding: 10px;
-  }
-
-  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 12px;
-    row-gap: 2px;
-  }
-
-  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) > .admin-list-primary-action {
-    grid-column: 1;
-    min-width: 0;
-  }
-
-  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) > .admin-list-row-actions {
-    grid-column: 2;
-    grid-row: 1;
-    justify-content: flex-end;
-  }
-}
-
 @media (max-width: 479px) {
   .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr {
     grid-template-columns: minmax(0, 1fr);
@@ -904,7 +969,7 @@ body {
   background: var(--text-muted);
 }
 
-:focus-visible {
+:focus-visible:not(:where(.radix-themes *)) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -1019,6 +1084,24 @@ body {
 }
 
 @media print {
+  [data-form-print-root] {
+    color-scheme: light;
+    --surface: #fff;
+    --surface-2: #fff;
+    --text-primary: #111;
+    --text-secondary: #444;
+    --border: #aaa;
+    --border-strong: #888;
+    --form-heading: #111;
+    --form-label: #111;
+    --form-value: #111;
+    --form-muted: #444;
+    --form-border: #888;
+    --form-control-surface: #fff;
+    --form-surface: #fff;
+    --form-placeholder: #555;
+  }
+
   /* A modal may be portaled to body or nested inside its fullscreen owner. */
   body:has([data-form-print-root]) *:not([data-form-print-root]):not([data-form-print-root] *):not(:has([data-form-print-root])) {
     display: none !important;

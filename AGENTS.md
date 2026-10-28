@@ -50,6 +50,17 @@ System and translation/catalog authorities govern presentation.
 - Visible controls must validate, persist, reload and perform their effect.
   Keep full scope open; do not weaken tests, bypass translations or silently defer
   dependencies. Report implemented, verified and remaining separately.
+- UI must be compact and professionally composed: fit related content in one
+  aligned row when it remains readable; remove unnecessary rows, padding and
+  repeated chrome. Use shared Site radius tokens consistently for equivalent
+  controls/surfaces; no page-specific corner overrides.
+  Trial native Radix Themes defaults in Form Builder; field-relative hover/focus controls
+  follow the [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
+  Review the complete layout, states and shared consumers before
+  implementation to prevent avoidable rework. Preserve accessible controls and
+  responsive/localized behavior; follow the [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
+  Modern, polished visual quality is required acceptance: functional tests alone
+  cannot pass a visually unfinished or inconsistent surface.
 - After implementation run focused checks, then root/full regression and
   applicable types/lint/build/contracts/database/security/resource/browser gates.
   Partial passes and known required gaps cannot close a milestone.

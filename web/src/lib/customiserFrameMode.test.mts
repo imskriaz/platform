@@ -81,19 +81,18 @@ test('Page Form and direct Form routes SSR only the loading gate and never mount
   const Loading = () => React.createElement('span', { role: 'status' }, 'Loading form…');
   const translations = { useAdminTranslations: () => (message: string) => message };
   const frameMode = { useCustomiserFrameMode };
-  const page = await loadModule(new URL('../features/forms/PageFormBlock.tsx', import.meta.url), {
+  const page = await loadModule(new URL('../../../plugins/forms/src/browser/PageFormBlock.tsx', import.meta.url), {
     'react/jsx-runtime': jsxRuntime,
     '@platform/ui': { LoadingState: Loading },
-    '@/components/admin-v2/adminLocalization': translations,
-    '@/lib/useCustomiserFrameMode': frameMode,
-    './EmbeddedForm': { EmbeddedForm: () => { respondentRenders++; return React.createElement('form'); } },
-    './hooks': { useAdminForm: () => { adminReads++; assert.fail('SSR must not mount the preview query before frame ownership.'); } },
+    './host.tsx': { ...translations, ...frameMode },
+    './EmbeddedForm.tsx': { EmbeddedForm: () => { respondentRenders++; return React.createElement('form'); } },
+    './hooks.ts': { useAdminForm: () => { adminReads++; assert.fail('SSR must not mount the preview query before frame ownership.'); } },
   });
-  const direct = await loadModule(new URL('../features/forms/EmbeddedForm.tsx', import.meta.url), {
+  const direct = await loadModule(new URL('../../../plugins/forms/src/browser/EmbeddedForm.tsx', import.meta.url), {
     react: React,
     'react/jsx-runtime': jsxRuntime,
-    '@/lib/useCustomiserFrameMode': frameMode,
-    './PageFormBlock': { FormEmbedLoading: Loading, PageFormPreview: () => { adminReads++; assert.fail('SSR must wait before mounting preview services.'); } },
+    './host.tsx': frameMode,
+    './PageFormBlock.tsx': { FormEmbedLoading: Loading, PageFormPreview: () => { adminReads++; assert.fail('SSR must wait before mounting preview services.'); } },
     '@tanstack/react-query': { useQueryClient: () => { respondentRenders++; assert.fail('Respondent queries must remain unreachable during SSR.'); } },
   });
   const PageForm = page.default as React.ComponentType<{ block: { content: { form_id: string } }; context: { mode: 'public' } }>;

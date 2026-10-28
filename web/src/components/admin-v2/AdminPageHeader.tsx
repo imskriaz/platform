@@ -1,6 +1,7 @@
 'use client';
 
 import { useAdminTranslations } from './adminLocalization';
+import { Flex, Heading } from '@radix-ui/themes';
 
 export function AdminPageHeader({
   title,
@@ -12,18 +13,16 @@ export function AdminPageHeader({
   const __ = useAdminTranslations();
   return (
     <header className="mb-2">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="min-w-0 break-words text-[23px] font-normal leading-8 text-[var(--text-primary)]">
+      <Flex align="center" wrap="wrap" gap="2" className="min-w-0">
+          <Heading as="h1" size="6" weight="medium" className="min-w-0 break-words">
             {__(title)}
-          </h1>
+          </Heading>
           {action && (
             <div className="admin-page-header-action">
               {action}
             </div>
           )}
-        </div>
-      </div>
+      </Flex>
     </header>
   );
 }

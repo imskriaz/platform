@@ -109,7 +109,7 @@ export function AssetPickerDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent
-        className="asset-picker-dialog h-[calc(100dvh-1rem)] max-h-[760px] w-[calc(100%-1rem)] max-w-[1480px] rounded-md sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
+        className="asset-picker-dialog h-[calc(100dvh-1rem)] max-h-[760px] w-[calc(100%-1rem)] max-w-[1480px] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
         closeDisabled={pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -128,8 +128,8 @@ export function AssetPickerDialog({
             {ASSET_PICKER_TABS.map((item) => <TabsTrigger key={item.id} disabled={pending} value={item.id}>{__(item.label)}</TabsTrigger>)}
           </TabsList>
 
-          <TabsContent className="min-h-0 flex-1 overflow-hidden" value={tab}>
-            <DialogBody className="h-full p-0">
+          {ASSET_PICKER_TABS.map((item) => <TabsContent key={item.id} className="min-h-0 flex-1 overflow-hidden" value={item.id}>
+            {tab === item.id && <DialogBody className="h-full p-0">
           {tab === 'upload' ? (
             <AssetUpload
               kind={kind}
@@ -150,8 +150,8 @@ export function AssetPickerDialog({
               onSelect={setSelected}
             />
           )}
-            </DialogBody>
-          </TabsContent>
+            </DialogBody>}
+          </TabsContent>)}
         </Tabs>
 
         <DialogFooter className="min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">

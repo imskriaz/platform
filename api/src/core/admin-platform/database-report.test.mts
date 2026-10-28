@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { DatabaseReportForbiddenError, DatabaseReportInputError, PlatformDatabaseReportService } from './database-report.ts';
+import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNotFoundError, PlatformDatabaseReportService } from './database-report.ts';
 
 const tenant = { network_id: '10', site_id: '20' } as never;
 
@@ -34,6 +34,20 @@ test('uses the dedicated read-only transaction runner by default', () => {
   assert.match(source, /constructor\(runTransaction: TransactionRunner = withReadOnlyTransaction\)/u);
   assert.doesNotMatch(source, /client\.query\('SET TRANSACTION READ ONLY'\)/u);
   assert.match(source, /relname NOT IN \('schema_migrations',\s*'network_closure'\)/u);
+});
+
+test('inaccessible tables stop before metadata or row inspection', async () => {
+  const statements: string[] = [];
+  const service = new PlatformDatabaseReportService(async (_context, operation) => operation({
+    query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.includes('FROM pg_class AS table_entry')) return { rows: [{ exists: false }] };
+      assert.equal(statements.length, 1, 'Only the bounded timeout precedes table admission.');
+      return { rows: [] };
+    },
+  } as never));
+  await assert.rejects(service.table(tenant, { userId: '7', platformAdmin: true }, 'form_submission_mutation_guard', 50, 0), DatabaseTableNotFoundError);
+  assert.equal(statements.length, 2);
 });
 
 test('redacts direct authentication secrets in the SQL projection', async () => {

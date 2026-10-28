@@ -1,0 +1,20 @@
+{
+  "key": "forms",
+  "name": "Forms",
+  "summary": "Create structured forms and collect immutable submissions.",
+  "author": "Platform Core Team",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": [
+    "network",
+    "site"
+  ],
+  "dependencies": [],
+  "translation": {
+    "textDomain": "forms",
+    "sourceRoots": [
+      "src"
+    ]
+  },
+  "serverEntry": "server.mjs"
+}

@@ -1,0 +1,891 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Platform 1.0.0\n"
+"Language: bn\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A form copy is awaiting confirmation. Retry retrieves the same copy. Dismissing this request can leave an existing copy in the list."
+msgstr "ফর্মের অনুলিপি নিশ্চিত হওয়ার অপেক্ষায় আছে। আবার চেষ্টা করলে একই অনুলিপি পাওয়া যাবে। অনুরোধটি বন্ধ করলেও তৈরি হওয়া অনুলিপি তালিকায় থাকতে পারে।"
+
+msgid "Active"
+msgstr "সক্রিয়"
+
+msgid "Add a condition. Empty rules do not match any response."
+msgstr "একটি শর্ত যোগ করুন। খালি নিয়ম কোনো উত্তরের সঙ্গে মেলে না।"
+
+msgid "Add condition"
+msgstr "শর্ত যোগ করুন"
+
+msgid "Add conditional confirmation"
+msgstr "শর্তাধীন নিশ্চিতকরণ যোগ করুন"
+
+msgid "Add integration"
+msgstr "ইন্টিগ্রেশন যোগ করুন"
+
+msgid "Add notification"
+msgstr "বিজ্ঞপ্তি যোগ করুন"
+
+msgid "Add page"
+msgstr "পৃষ্ঠা যোগ করুন"
+
+msgid "Add your own fields to an empty form."
+msgstr "খালি ফর্মে আপনার প্রয়োজনীয় ফিল্ড যোগ করুন।"
+
+msgid "Adds a hidden website field and rejects automated responses that fill it."
+msgstr "একটি গোপন ওয়েবসাইট ক্ষেত্র যোগ করে এবং স্বয়ংক্রিয়ভাবে পূরণ করা উত্তর প্রত্যাখ্যান করে।"
+
+msgid "All"
+msgstr "সব"
+
+msgid "All conditions"
+msgstr "সব শর্ত"
+
+msgid "Always"
+msgstr "সবসময়"
+
+msgid "Any condition"
+msgstr "যেকোনো শর্ত"
+
+msgid "Apply"
+msgstr "প্রয়োগ করুন"
+
+msgid "Audit history"
+msgstr "অডিট ইতিহাস"
+
+msgid "Automatic progress saving stopped. Previously saved answers remain until you delete them or they expire."
+msgstr "স্বয়ংক্রিয় সংরক্ষণ বন্ধ। আগের উত্তর মুছে ফেলা বা মেয়াদ শেষ হওয়া পর্যন্ত থাকবে।"
+
+msgid "Back to builder"
+msgstr "বিল্ডারে ফিরুন"
+
+msgid "Blank form"
+msgstr "খালি ফর্ম"
+
+msgid "Body"
+msgstr "বিষয়বস্তু"
+
+msgid "Bulk actions"
+msgstr "একাধিক কাজ"
+
+msgid "Cancel"
+msgstr "বাতিল"
+
+msgid "Cancel request"
+msgstr "অনুরোধ বাতিল করুন"
+
+msgid "Check again"
+msgstr "আবার যাচাই করুন"
+
+msgid "Check availability"
+msgstr "প্রতিক্রিয়া গ্রহণের অবস্থা দেখুন"
+
+msgid "Check or retry file"
+msgstr "ফাইল যাচাই বা পুনরায় চেষ্টা করুন"
+
+msgid "Check whether the form was created, or retry with its original name. Dismissing this request can leave a form in the list."
+msgstr "ফর্মটি তৈরি হয়েছে কি না দেখুন, অথবা মূল নাম দিয়ে আবার চেষ্টা করুন। এই অনুরোধ বাদ দিলে তালিকায় একটি ফর্ম থেকে যেতে পারে।"
+
+msgid "Check your fields and confirmation settings, then try again."
+msgstr "ফিল্ড ও নিশ্চিতকরণের সেটিংস যাচাই করে আবার চেষ্টা করুন।"
+
+msgid "Checking file…"
+msgstr "ফাইল যাচাই হচ্ছে…"
+
+msgid "Checking your response…"
+msgstr "আপনার উত্তর যাচাই করা হচ্ছে…"
+
+msgid "Checking…"
+msgstr "দেখা হচ্ছে…"
+
+msgid "Choose a form"
+msgstr "একটি ফর্ম বেছে নিন"
+
+msgid "Choose a non-empty file up to {size} MB."
+msgstr "সর্বোচ্চ {size} এমবি আকারের খালি নয় এমন একটি ফাইল বেছে নিন।"
+
+msgid "Choose a valid form to embed."
+msgstr "এম্বেড করার জন্য একটি বৈধ ফর্ম বেছে নিন।"
+
+msgid "Choose the first matching confirmation after a response. Rules are evaluated in order; the default is used when none match."
+msgstr "উত্তরের পর প্রথম মিলে যাওয়া নিশ্চিতকরণ দেখানো হবে। নিয়মগুলো ক্রমানুসারে যাচাই হবে; কোনোটিই না মিললে ডিফল্ট দেখাবে।"
+
+msgid "Close"
+msgstr "বন্ধ করুন"
+
+msgid "Closes at (UTC)"
+msgstr "শেষের সময় (UTC)"
+
+msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000. Retention must be a whole number from 1 to 3,650 days."
+msgstr "শেষের সময় শুরুর পরে হতে হবে। প্রতিক্রিয়ার সীমা ১ থেকে ১০,০০,০০০ এবং সংরক্ষণকাল ১ থেকে ৩,৬৫০ দিনের মধ্যে পূর্ণসংখ্যা হতে হবে।"
+
+msgid "Confirmation rule name"
+msgstr "নিশ্চিতকরণ নিয়মের নাম"
+
+msgid "Confirmation type"
+msgstr "নিশ্চিতকরণের ধরন"
+
+msgid "Confirmations"
+msgstr "নিশ্চিতকরণ"
+
+msgid "Contains"
+msgstr "অন্তর্ভুক্ত"
+
+msgid "Continue"
+msgstr "চালিয়ে যান"
+
+msgid "Copy a tag into a message, email subject or body. Links and recipients stay unchanged."
+msgstr "বার্তা, ইমেইলের বিষয় বা মূল লেখায় একটি ট্যাগ কপি করুন। লিংক ও প্রাপক অপরিবর্তিত থাকবে।"
+
+msgid "Copying…"
+msgstr "অনুলিপি করা হচ্ছে…"
+
+msgid "Create form"
+msgstr "ফর্ম তৈরি করুন"
+
+msgid "Create your first form"
+msgstr "আপনার প্রথম ফর্ম তৈরি করুন"
+
+msgid "Creating…"
+msgstr "তৈরি হচ্ছে…"
+
+msgid "Creation is not confirmed. Retry with the original name to recover the same request."
+msgstr "তৈরি হওয়া নিশ্চিত নয়। একই অনুরোধ পুনরুদ্ধার করতে মূল নাম দিয়ে আবার চেষ্টা করুন।"
+
+msgid "Default confirmation"
+msgstr "ডিফল্ট নিশ্চিতকরণ"
+
+msgid "Delete"
+msgstr "মুছুন"
+
+msgid "Delete partial entry"
+msgstr "আংশিক এন্ট্রি মুছুন"
+
+msgid "Delete partial entry?"
+msgstr "আংশিক এন্ট্রি মুছবেন?"
+
+msgid "Delete saved progress"
+msgstr "সংরক্ষিত অগ্রগতি মুছুন"
+
+msgid "Delete saved template"
+msgstr "সংরক্ষিত টেমপ্লেট মুছুন"
+
+msgid "Delete this reusable template?"
+msgstr "এই পুনরায় ব্যবহারযোগ্য টেমপ্লেট মুছবেন?"
+
+msgid "Deleting template…"
+msgstr "টেমপ্লেট মুছে ফেলা হচ্ছে…"
+
+msgid "Deleting…"
+msgstr "মুছে ফেলা হচ্ছে…"
+
+msgid "Description"
+msgstr "বিবরণ"
+
+msgid "Details unavailable"
+msgstr "বিস্তারিত তথ্য পাওয়া যাচ্ছে না"
+
+msgid "Discard your unsaved form changes?"
+msgstr "ফর্মের অসংরক্ষিত পরিবর্তন বাতিল করবেন?"
+
+msgid "Dismiss request"
+msgstr "অনুরোধ বন্ধ করুন"
+
+msgid "Does not equal"
+msgstr "সমান নয়"
+
+msgid "Downloading…"
+msgstr "ডাউনলোড হচ্ছে…"
+
+msgid "Duplicate selected"
+msgstr "নির্বাচিতটি অনুলিপি করুন"
+
+msgid "Edit"
+msgstr "সম্পাদনা"
+
+msgid "Edit form"
+msgstr "ফর্ম সম্পাদনা করুন"
+
+msgid "Email attachments"
+msgstr "ইমেইলের সংযুক্তি"
+
+msgid "Enable honeypot spam protection"
+msgstr "হানিপট স্প্যাম সুরক্ষা চালু করুন"
+
+msgid "Enabled"
+msgstr "সক্রিয়"
+
+msgid "Entries"
+msgstr "এন্ট্রি"
+
+msgid "Equals"
+msgstr "সমান"
+
+msgid "Export PDF"
+msgstr "PDF রপ্তানি করুন"
+
+msgid "Export all"
+msgstr "সব রপ্তানি করুন"
+
+msgid "Export definition"
+msgstr "সংজ্ঞা রপ্তানি করুন"
+
+msgid "Export selected"
+msgstr "নির্বাচিতগুলো এক্সপোর্ট করুন"
+
+msgid "Exported"
+msgstr "রপ্তানি করা হয়েছে"
+
+msgid "Exporting…"
+msgstr "রপ্তানি হচ্ছে…"
+
+msgid "Field"
+msgstr "ফিল্ড"
+
+msgid "File recovery storage is unavailable. Enable browser storage and reload before choosing a file."
+msgstr "ফাইল পুনরুদ্ধারের সংরক্ষণ ব্যবস্থা পাওয়া যাচ্ছে না। ব্রাউজারের সংরক্ষণ চালু করে আবার লোড করার পর ফাইল বেছে নিন।"
+
+msgid "Form"
+msgstr "ফর্ম"
+
+msgid "Form ID"
+msgstr "ফর্ম আইডি"
+
+msgid "Form name"
+msgstr "ফর্মের নাম"
+
+msgid "Form pages"
+msgstr "ফর্মের পৃষ্ঠা"
+
+msgid "Form responses"
+msgstr "ফর্মের উত্তর"
+
+msgid "Form settings"
+msgstr "ফর্ম সেটিংস"
+
+msgid "Form settings sections"
+msgstr "ফর্ম সেটিংসের বিভাগসমূহ"
+
+msgid "Form unavailable"
+msgstr "ফর্ম অনুপলব্ধ"
+
+msgid "Forms"
+msgstr "ফর্মসমূহ"
+
+msgid "Forms unavailable"
+msgstr "ফর্মগুলো অনুপলব্ধ"
+
+msgid "Import definition"
+msgstr "সংজ্ঞা আমদানি করুন"
+
+msgid "In progress"
+msgstr "চলমান"
+
+msgid "Inactive"
+msgstr "নিষ্ক্রিয়"
+
+msgid "Included fields"
+msgstr "অন্তর্ভুক্ত ফিল্ড"
+
+msgid "Integration"
+msgstr "ইন্টিগ্রেশন"
+
+msgid "Integrations"
+msgstr "ইন্টিগ্রেশনসমূহ"
+
+msgid "Invalid form definition file"
+msgstr "ফর্মের সংজ্ঞা ফাইল সঠিক নয়"
+
+msgid "Is empty"
+msgstr "খালি"
+
+msgid "Is not empty"
+msgstr "খালি নয়"
+
+msgid "Keep editing"
+msgstr "সম্পাদনা চালিয়ে যান"
+
+msgid "Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot."
+msgstr "সময়সূচি, সীমা বা স্বয়ংক্রিয় প্রতিক্রিয়া মেয়াদ না চাইলে ফাঁকা রাখুন। সংরক্ষিত উত্তর প্রতিক্রিয়ার স্লট দখল করে না।"
+
+msgid "Load saved answers"
+msgstr "সংরক্ষিত উত্তর লোড করুন"
+
+msgid "Loading forms…"
+msgstr "ফর্ম লোড হচ্ছে…"
+
+msgid "Loading form…"
+msgstr "ফর্ম লোড হচ্ছে…"
+
+msgid "Loading responses…"
+msgstr "উত্তর লোড হচ্ছে…"
+
+msgid "Loading response…"
+msgstr "উত্তর লোড হচ্ছে…"
+
+msgid "Loading templates…"
+msgstr "টেমপ্লেট লোড হচ্ছে…"
+
+msgid "Loading {label}…"
+msgstr "{label} লোড হচ্ছে…"
+
+msgid "Manage all forms"
+msgstr "সব ফর্ম পরিচালনা করুন"
+
+msgid "Manual redaction"
+msgstr "ম্যানুয়াল অপসারণ"
+
+msgid "Match"
+msgstr "মিল"
+
+msgid "Merge tag"
+msgstr "মার্জ ট্যাগ"
+
+msgid "Merge tags"
+msgstr "মার্জ ট্যাগ"
+
+msgid "Message"
+msgstr "বার্তা"
+
+msgid "Move down"
+msgstr "নিচে সরান"
+
+msgid "Move up"
+msgstr "ওপরে সরান"
+
+msgid "Name"
+msgstr "নাম"
+
+msgid "Next"
+msgstr "পরবর্তী"
+
+msgid "No audit events yet."
+msgstr "এখনও কোনো নিরীক্ষা ঘটনা নেই।"
+
+msgid "No forms match your search"
+msgstr "আপনার অনুসন্ধানের সঙ্গে কোনো ফর্ম মেলেনি"
+
+msgid "No forms match your search."
+msgstr "আপনার অনুসন্ধানে কোনো ফর্ম পাওয়া যায়নি।"
+
+msgid "No forms match “{search}”."
+msgstr "“{search}” অনুসন্ধানের সঙ্গে কোনো ফর্ম মেলেনি।"
+
+msgid "No value required"
+msgstr "কোনো মান প্রয়োজন নেই"
+
+msgid "No {status} forms"
+msgstr "কোনো {status} ফর্ম নেই"
+
+msgid "Notifications"
+msgstr "বিজ্ঞপ্তি"
+
+msgid "Opens at (UTC)"
+msgstr "শুরুর সময় (UTC)"
+
+msgid "Operator"
+msgstr "অপারেটর"
+
+msgid "Original name"
+msgstr "মূল নাম"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "PDF design and export"
+msgstr "PDF নকশা ও রপ্তানি"
+
+msgid "PDF export preview"
+msgstr "PDF রপ্তানির প্রিভিউ"
+
+msgid "Page path"
+msgstr "পৃষ্ঠার পথ"
+
+msgid "Page {number}"
+msgstr "পৃষ্ঠা {number}"
+
+msgid "Partial entries"
+msgstr "আংশিক এন্ট্রি"
+
+msgid "Partial entries for {name}"
+msgstr "{name}-এর আংশিক এন্ট্রি"
+
+msgid "Partial entries unavailable"
+msgstr "আংশিক এন্ট্রি পাওয়া যাচ্ছে না"
+
+msgid "Preview and export PDF"
+msgstr "PDF প্রিভিউ ও রপ্তানি করুন"
+
+msgid "Preview ignores the schedule and response limit."
+msgstr "প্রাকদর্শনে সময়সূচি ও প্রতিক্রিয়ার সীমা প্রযোজ্য নয়।"
+
+msgid "Previous"
+msgstr "আগের"
+
+msgid "Progress is private to your account and expires after 30 days. Turn saving off to stop future saves, or delete saved progress."
+msgstr "অগ্রগতি শুধু আপনার অ্যাকাউন্টে ব্যক্তিগতভাবে থাকে এবং ৩০ দিন পর মেয়াদ শেষ হয়। নতুন সংরক্ষণ বন্ধ করুন অথবা সংরক্ষিত অগ্রগতি মুছুন।"
+
+msgid "Publish"
+msgstr "প্রকাশ করুন"
+
+msgid "Publish form"
+msgstr "ফর্ম প্রকাশ করুন"
+
+msgid "Publish {name}?"
+msgstr "{name} প্রকাশ করবেন?"
+
+msgid "Publishing…"
+msgstr "প্রকাশ করা হচ্ছে…"
+
+msgid "Recipients"
+msgstr "প্রাপক"
+
+msgid "Recover form copy"
+msgstr "ফর্মের অনুলিপি পুনরুদ্ধার করুন"
+
+msgid "Recover form creation"
+msgstr "ফর্ম তৈরি পুনরুদ্ধার করুন"
+
+msgid "Redact"
+msgstr "মুছে দিন"
+
+msgid "Redact response"
+msgstr "প্রতিক্রিয়া মুছে দিন"
+
+msgid "Redact this response?"
+msgstr "এই প্রতিক্রিয়া মুছে দেবেন?"
+
+msgid "Redacted"
+msgstr "মুছে দেওয়া হয়েছে"
+
+msgid "Redacting…"
+msgstr "মুছে দেওয়া হচ্ছে…"
+
+msgid "Redirect"
+msgstr "রিডাইরেক্ট"
+
+msgid "Redirect URL"
+msgstr "রিডাইরেক্ট URL"
+
+msgid "Reload"
+msgstr "পুনরায় লোড করুন"
+
+msgid "Reload server version"
+msgstr "সার্ভারের সংস্করণ পুনরায় লোড করুন"
+
+msgid "Reloading…"
+msgstr "আবার লোড হচ্ছে…"
+
+msgid "Remove"
+msgstr "সরান"
+
+msgid "Remove file"
+msgstr "ফাইল সরান"
+
+msgid "Remove integration"
+msgstr "ইন্টিগ্রেশন সরান"
+
+msgid "Remove notification"
+msgstr "বিজ্ঞপ্তি সরান"
+
+msgid "Removing file…"
+msgstr "ফাইল সরানো হচ্ছে…"
+
+msgid "Reset preview"
+msgstr "প্রাকদর্শন পুনরায় শুরু করুন"
+
+msgid "Resolve these field issues before publishing."
+msgstr "প্রকাশের আগে এই ফিল্ড সমস্যাগুলো ঠিক করুন।"
+
+msgid "Respondent preview"
+msgstr "উত্তরদাতার প্রাকদর্শন"
+
+msgid "Response availability and privacy"
+msgstr "প্রতিক্রিয়ার প্রাপ্যতা ও গোপনীয়তা"
+
+msgid "Response details"
+msgstr "উত্তরের বিস্তারিত"
+
+msgid "Response received"
+msgstr "উত্তর গ্রহণ করা হয়েছে"
+
+msgid "Response recovery"
+msgstr "উত্তর পুনরুদ্ধার"
+
+msgid "Response retention (days)"
+msgstr "প্রতিক্রিয়া সংরক্ষণকাল (দিন)"
+
+msgid "Response unavailable"
+msgstr "উত্তর পাওয়া যাচ্ছে না"
+
+msgid "Responses"
+msgstr "উত্তরসমূহ"
+
+msgid "Responses received by {name}"
+msgstr "{name}-এ পাওয়া উত্তর"
+
+msgid "Responses unavailable"
+msgstr "উত্তরগুলো অনুপলব্ধ"
+
+msgid "Resume link"
+msgstr "চালিয়ে যাওয়ার লিংক"
+
+msgid "Retention policy"
+msgstr "সংরক্ষণ নীতি"
+
+msgid "Retry"
+msgstr "আবার চেষ্টা করুন"
+
+msgid "Retry copy"
+msgstr "অনুলিপির জন্য আবার চেষ্টা করুন"
+
+msgid "Retry creation"
+msgstr "তৈরি করার অনুরোধ আবার পাঠান"
+
+msgid "Retry the same response"
+msgstr "একই উত্তর আবার জমা দেওয়ার চেষ্টা করুন"
+
+msgid "Review and publish"
+msgstr "পর্যালোচনা করে প্রকাশ করুন"
+
+msgid "Review and start another response"
+msgstr "যাচাই করে আরেকটি উত্তর শুরু করুন"
+
+msgid "Review and try again"
+msgstr "যাচাই করে আবার চেষ্টা করুন"
+
+msgid "Review current form"
+msgstr "বর্তমান ফর্ম পর্যালোচনা করুন"
+
+msgid "Review saved answers"
+msgstr "সংরক্ষিত উত্তর পর্যালোচনা করুন"
+
+msgid "Routing key"
+msgstr "রাউটিং কী"
+
+msgid "Rule {number} · evaluated in order"
+msgstr "নিয়ম {number} · ক্রমানুসারে যাচাই হবে"
+
+msgid "Save"
+msgstr "সংরক্ষণ করুন"
+
+msgid "Save and continue"
+msgstr "সংরক্ষণ করে পরে চালিয়ে যান"
+
+msgid "Save as reusable template"
+msgstr "পুনরায় ব্যবহারযোগ্য টেমপ্লেট হিসেবে সংরক্ষণ করুন"
+
+msgid "Save as template"
+msgstr "টেমপ্লেট হিসেবে সংরক্ষণ করুন"
+
+msgid "Save form"
+msgstr "ফর্ম সংরক্ষণ করুন"
+
+msgid "Save progress as I continue"
+msgstr "কাজ করার সময় অগ্রগতি সংরক্ষণ করুন"
+
+msgid "Save template"
+msgstr "টেমপ্লেট সংরক্ষণ করুন"
+
+msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
+msgstr "ভবিষ্যতের ফর্মের জন্য এই যাচাইকৃত ক্ষেত্র বিন্যাস সংরক্ষণ করুন। এই সাইটে শুধু আপনার অ্যাকাউন্ট এটি ব্যবহার করতে পারবে।"
+
+msgid "Saving answers…"
+msgstr "উত্তর সংরক্ষণ করা হচ্ছে…"
+
+msgid "Saving…"
+msgstr "সংরক্ষণ হচ্ছে…"
+
+msgid "Search forms"
+msgstr "ফর্ম খুঁজুন"
+
+msgid "Search member IDs"
+msgstr "সদস্য আইডি খুঁজুন"
+
+msgid "Search responses"
+msgstr "উত্তর খুঁজুন"
+
+msgid "Searching forms…"
+msgstr "ফর্ম খোঁজা হচ্ছে…"
+
+msgid "Select a merge tag"
+msgstr "একটি মার্জ ট্যাগ বাছুন"
+
+msgid "Selected private files are sent with the email. Delivered copies cannot be recalled."
+msgstr "নির্বাচিত ব্যক্তিগত ফাইল ইমেইলে পাঠানো হবে। পাঠানো কপি ফেরত নেওয়া যাবে না।"
+
+msgid "Send an email after a response is saved."
+msgstr "উত্তর সংরক্ষণের পর একটি ইমেইল পাঠান।"
+
+msgid "Send only when conditions match"
+msgstr "শর্ত মিললেই পাঠান"
+
+msgid "Send selected answers through the configured CRM webhook channel. Use its routing key; configure credentials and destination in Channels."
+msgstr "কনফিগার করা CRM ওয়েবহুক চ্যানেল দিয়ে নির্বাচিত উত্তর পাঠান। তার রাউটিং কী ব্যবহার করুন; চ্যানেলস থেকে পরিচয়তথ্য ও গন্তব্য ঠিক করুন।"
+
+msgid "Settings"
+msgstr "সেটিংস"
+
+msgid "Show message"
+msgstr "বার্তা দেখান"
+
+msgid "Show page"
+msgstr "পৃষ্ঠা দেখান"
+
+msgid "Shown when no conditional rule matches."
+msgstr "কোনো শর্তাধীন নিয়ম না মিললে দেখানো হবে।"
+
+msgid "Sign in"
+msgstr "সাইন ইন করুন"
+
+msgid "Sign in again"
+msgstr "আবার সাইন ইন করুন"
+
+msgid "Sign in again with the same account to recover your file."
+msgstr "আপনার ফাইল ফিরে পেতে একই অ্যাকাউন্ট দিয়ে আবার সাইন ইন করুন।"
+
+msgid "Sign in to complete this form."
+msgstr "এই ফর্ম পূরণ করতে সাইন ইন করুন।"
+
+msgid "Sign in with the same account to recover your response."
+msgstr "আপনার উত্তর ফিরে পেতে একই অ্যাকাউন্ট দিয়ে সাইন ইন করুন।"
+
+msgid "Signed-in member"
+msgstr "সাইন-ইন করা সদস্য"
+
+msgid "Some saved answers cannot be restored because their fields changed or are no longer available. Omitted answers: {count}"
+msgstr "কিছু সংরক্ষিত উত্তর পুনরুদ্ধার করা যায়নি, কারণ সংশ্লিষ্ট ক্ষেত্র পরিবর্তিত হয়েছে বা আর নেই। বাদ দেওয়া উত্তর: {count}"
+
+msgid "Start a new saved response"
+msgstr "নতুন করে উত্তর সংরক্ষণ শুরু করুন"
+
+msgid "Start blank or choose a template. You can edit every field."
+msgstr "খালি ফর্ম দিয়ে শুরু করুন বা একটি টেমপ্লেট বেছে নিন। প্রতিটি ফিল্ড সম্পাদনা করতে পারবেন।"
+
+msgid "Subject"
+msgstr "বিষয়"
+
+msgid "Submit"
+msgstr "জমা দিন"
+
+msgid "Submit another response"
+msgstr "আরেকটি উত্তর জমা দিন"
+
+msgid "Submitted"
+msgstr "জমা দেওয়া হয়েছে"
+
+msgid "Submitting…"
+msgstr "জমা দেওয়া হচ্ছে…"
+
+msgid "Switch form. Current form: {name}"
+msgstr "ফর্ম বদলান। বর্তমান ফর্ম: {name}"
+
+msgid "Template"
+msgstr "টেমপ্লেট"
+
+msgid "Template name"
+msgstr "টেমপ্লেটের নাম"
+
+msgid "Templates could not be loaded. You can create a blank form or retry."
+msgstr "টেমপ্লেট লোড করা যায়নি। খালি ফর্ম তৈরি করুন বা আবার চেষ্টা করুন।"
+
+msgid "Thank you. Your response has been received."
+msgstr "ধন্যবাদ। আপনার উত্তর গ্রহণ করা হয়েছে।"
+
+msgid "The PDF uses this form’s title, description, sections, and fields in a print-ready layout."
+msgstr "PDF-তে এই ফর্মের শিরোনাম, বিবরণ, বিভাগ ও ফিল্ড মুদ্রণ-উপযোগী বিন্যাসে থাকবে।"
+
+msgid "The answers were redacted and are no longer available."
+msgstr "উত্তরগুলো মুছে দেওয়া হয়েছে এবং আর উপলভ্য নয়।"
+
+msgid "The copy may already exist. Retry to recover it."
+msgstr "অনুলিপি ইতিমধ্যে তৈরি হয়ে থাকতে পারে। পুনরুদ্ধারের জন্য আবার চেষ্টা করুন।"
+
+msgid "The copy recovery address is invalid. Check the forms list before starting another copy."
+msgstr "অনুলিপি পুনরুদ্ধারের ঠিকানা সঠিক নয়। আরেকটি অনুলিপি করার আগে ফর্মের তালিকা দেখুন।"
+
+msgid "The creation recovery address is invalid. Check the forms list before starting another form."
+msgstr "ফর্ম পুনরুদ্ধারের ঠিকানা সঠিক নয়। আরেকটি ফর্ম শুরুর আগে ফর্মের তালিকা দেখুন।"
+
+msgid "The file could not be downloaded."
+msgstr "ফাইল ডাউনলোড করা যায়নি।"
+
+msgid "The form may already exist. Check again or retry with the original name."
+msgstr "ফর্মটি ইতিমধ্যে তৈরি হয়ে থাকতে পারে। আবার দেখুন অথবা মূল নাম দিয়ে আবার চেষ্টা করুন।"
+
+msgid "The form or file changed. Remove this file, reload the form and choose it again."
+msgstr "ফর্ম বা ফাইল পরিবর্তিত হয়েছে। ফাইলটি সরিয়ে ফর্ম আবার লোড করুন এবং ফাইলটি আবার বেছে নিন।"
+
+msgid "The form will accept responses wherever it is embedded."
+msgstr "ফর্মটি যেখানে এম্বেড করা আছে সেখানেই উত্তর গ্রহণ করবে।"
+
+msgid "The original form or its copy is unavailable."
+msgstr "মূল ফর্ম বা তার অনুলিপি পাওয়া যাচ্ছে না।"
+
+msgid "The partial entry could not be deleted. Retry to check its current state."
+msgstr "আংশিক এন্ট্রি মুছতে পারা যায়নি। বর্তমান অবস্থা যাচাই করতে আবার চেষ্টা করুন।"
+
+msgid "The recovery address could not be cleared."
+msgstr "পুনরুদ্ধারের ঠিকানা মুছে ফেলা যায়নি।"
+
+msgid "The recovery address could not be saved. No copy was requested."
+msgstr "পুনরুদ্ধারের ঠিকানা সংরক্ষণ করা যায়নি। অনুলিপি করার অনুরোধ পাঠানো হয়নি।"
+
+msgid "The recovery address could not be saved. No form was requested."
+msgstr "পুনরুদ্ধারের ঠিকানা সংরক্ষণ করা যায়নি। ফর্ম তৈরি করার অনুরোধ পাঠানো হয়নি।"
+
+msgid "The request could not be completed."
+msgstr "অনুরোধ সম্পন্ন করা যায়নি।"
+
+msgid "The response could not be redacted. Retry to check its current state."
+msgstr "প্রতিক্রিয়া মুছে দেওয়া যায়নি। বর্তমান অবস্থা যাচাই করতে আবার চেষ্টা করুন।"
+
+msgid "The response export could not be completed. Try again or narrow the search."
+msgstr "উত্তর রপ্তানি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন অথবা অনুসন্ধান সীমিত করুন।"
+
+msgid "The same fields are shown in a print-ready layout. Choose “Save as PDF” in the print dialog."
+msgstr "একই ফিল্ডগুলো মুদ্রণ-উপযোগী বিন্যাসে দেখানো হয়েছে। প্রিন্ট ডায়ালগে “PDF হিসেবে সংরক্ষণ করুন” বেছে নিন।"
+
+msgid "The template could not be saved. Try again."
+msgstr "টেমপ্লেট সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "This copy request expired or conflicts with an earlier request."
+msgstr "অনুলিপির এই অনুরোধের মেয়াদ শেষ হয়েছে অথবা আগের অনুরোধের সঙ্গে মিলছে না।"
+
+msgid "This creation request expired or its original name or template does not match. Check the forms list."
+msgstr "এই ফর্ম তৈরির অনুরোধের মেয়াদ শেষ হয়েছে অথবা মূল নাম বা টেমপ্লেট মিলছে না। ফর্মের তালিকা দেখুন।"
+
+msgid "This file is unavailable. Remove it and choose a file again."
+msgstr "এই ফাইলটি পাওয়া যাচ্ছে না। এটি সরিয়ে আবার একটি ফাইল বেছে নিন।"
+
+msgid "This form changed since your answers were saved. Review the current form before continuing."
+msgstr "আপনার উত্তর সংরক্ষণের পর ফর্মটি পরিবর্তিত হয়েছে। চালিয়ে যাওয়ার আগে বর্তমান ফর্ম পর্যালোচনা করুন।"
+
+msgid "This form changed while you were completing it. Reload the form, review the latest questions, and submit again."
+msgstr "আপনি পূরণ করার সময় ফর্মটি পরিবর্তিত হয়েছে। ফর্মটি পুনরায় লোড করে সর্বশেষ প্রশ্নগুলো যাচাই করুন এবং আবার জমা দিন।"
+
+msgid "This form has reached its response limit. Your answers are still here."
+msgstr "এই ফর্মের প্রতিক্রিয়ার সীমা পূর্ণ হয়েছে। আপনার উত্তরগুলো এখানেই আছে।"
+
+msgid "This form is closed. Your answers are still here."
+msgstr "এই ফর্মে প্রতিক্রিয়া গ্রহণ বন্ধ হয়েছে। আপনার উত্তরগুলো এখানেই আছে।"
+
+msgid "This form is not accepting responses yet. Your answers are still here."
+msgstr "এই ফর্মে এখনো প্রতিক্রিয়া গ্রহণ শুরু হয়নি। আপনার উত্তরগুলো এখানেই আছে।"
+
+msgid "This form is not available."
+msgstr "এই ফর্মটি উপলভ্য নয়।"
+
+msgid "This older response has no saved confirmation. Check your entries before starting another response."
+msgstr "এই পুরোনো উত্তরের নিশ্চিতকরণ সংরক্ষিত নেই। আরেকটি উত্তর শুরু করার আগে জমা দেওয়া উত্তর যাচাই করুন।"
+
+msgid "This permanently removes the stored answers and marks the response as redacted. The action cannot be undone."
+msgstr "এটি সংরক্ষিত উত্তর স্থায়ীভাবে মুছে দিয়ে প্রতিক্রিয়াটিকে মুছে দেওয়া হিসেবে চিহ্নিত করবে। এই কাজ ফিরিয়ে নেওয়া যাবে না।"
+
+msgid "This removes the saved answers and resume link. The member can start a new saved response."
+msgstr "এতে সংরক্ষিত উত্তর ও পুনরায় চালুর লিংক মুছে যাবে। সদস্য নতুন সংরক্ষিত উত্তর শুরু করতে পারবেন।"
+
+msgid "This response has no answers."
+msgstr "এই জমা দেওয়া উত্তরে কোনো তথ্য নেই।"
+
+msgid "This saved response has expired. Start a new saved response to keep your current answers."
+msgstr "এই সংরক্ষিত উত্তরের মেয়াদ শেষ হয়েছে। বর্তমান উত্তর রাখতে নতুন করে সংরক্ষণ শুরু করুন।"
+
+msgid "Too many recent forms. Retry this request later."
+msgstr "সম্প্রতি অনেক ফর্ম তৈরি করা হয়েছে। এই অনুরোধটি পরে আবার চেষ্টা করুন।"
+
+msgid "Total response limit"
+msgstr "মোট প্রতিক্রিয়ার সীমা"
+
+msgid "Try your form. Responses are not saved and links stay in preview."
+msgstr "আপনার ফর্ম পরীক্ষা করুন। উত্তর সংরক্ষিত হবে না এবং লিংক প্রাকদর্শনেই থাকবে।"
+
+msgid "Unavailable"
+msgstr "পাওয়া যাচ্ছে না"
+
+msgid "Untitled form"
+msgstr "শিরোনামহীন ফর্ম"
+
+msgid "Uploading file…"
+msgstr "ফাইল আপলোড হচ্ছে…"
+
+msgid "Value"
+msgstr "মান"
+
+msgid "View"
+msgstr "দেখুন"
+
+msgid "View responses"
+msgstr "উত্তর দেখুন"
+
+msgid "We could not confirm deletion. Load saved answers to check the current version, then retry deleting saved progress."
+msgstr "মুছে ফেলা নিশ্চিত হয়নি। বর্তমান সংস্করণ যাচাই করতে সংরক্ষিত উত্তর লোড করুন, তারপর আবার মুছুন।"
+
+msgid "We could not confirm your response. Check again before starting another response."
+msgstr "আপনার উত্তর নিশ্চিত করা যায়নি। আরেকটি উত্তর শুরু করার আগে আবার যাচাই করুন।"
+
+msgid "You are offline. Your answers stay here; edit again or choose Save and continue when connected."
+msgstr "আপনি অফলাইনে আছেন। উত্তর এখানে থাকবে; সংযোগ ফিরলে সম্পাদনা করুন অথবা সংরক্ষণ করে চালিয়ে যান বেছে নিন।"
+
+msgid "Your access changed before the copy could be recovered."
+msgstr "অনুলিপি পুনরুদ্ধারের আগে আপনার প্রবেশাধিকার বদলে গেছে।"
+
+msgid "Your access changed before the form could be recovered."
+msgstr "ফর্ম পুনরুদ্ধারের আগে আপনার প্রবেশাধিকার বদলে গেছে।"
+
+msgid "Your answers are saved until {expires}. Keep this link and sign in with the same account to continue."
+msgstr "আপনার উত্তর {expires} পর্যন্ত সংরক্ষিত থাকবে। এই লিংক রাখুন এবং চালিয়ে যেতে একই অ্যাকাউন্ট দিয়ে প্রবেশ করুন।"
+
+msgid "Your answers could not be saved. They are still here; try again. If another tab changed this saved response, reload it or start a new saved response."
+msgstr "উত্তর সংরক্ষণ করা যায়নি। উত্তর এখানেই আছে; আবার চেষ্টা করুন। অন্য ট্যাবে এই উত্তর পরিবর্তিত হলে পৃষ্ঠা পুনরায় খুলুন অথবা নতুন করে সংরক্ষণ শুরু করুন।"
+
+msgid "Your compatible answers are restored. Review the form, then save your answers before submitting."
+msgstr "সামঞ্জস্যপূর্ণ উত্তরগুলো পুনরুদ্ধার করা হয়েছে। ফর্ম পর্যালোচনা করে জমা দেওয়ার আগে উত্তর সংরক্ষণ করুন।"
+
+msgid "Your earlier response may have been received. Starting another can create a duplicate."
+msgstr "আপনার আগের উত্তর জমা হয়ে থাকতে পারে। আরেকটি শুরু করলে একই উত্তর আবার জমা হতে পারে।"
+
+msgid "Your file could not be confirmed. Retry with the same file, or remove it before continuing."
+msgstr "আপনার ফাইল নিশ্চিত করা যায়নি। একই ফাইল দিয়ে আবার চেষ্টা করুন অথবা চালিয়ে যাওয়ার আগে এটি সরিয়ে ফেলুন।"
+
+msgid "Your response was not submitted. Your answers are still here, so you can try again."
+msgstr "আপনার উত্তর জমা দেওয়া হয়নি। উত্তর এখানেই আছে, তাই আবার চেষ্টা করতে পারেন।"
+
+msgid "Your saved answers are ready. Review them before submitting."
+msgstr "আপনার সংরক্ষিত উত্তর প্রস্তুত। জমা দেওয়ার আগে যাচাই করুন।"
+
+msgid "Your saved answers could not be loaded. Reload to retry, or start a new saved response with the answers shown here."
+msgstr "সংরক্ষিত উত্তর আনা যায়নি। আবার চেষ্টা করতে পৃষ্ঠা পুনরায় খুলুন, অথবা এখানে দেখানো উত্তর দিয়ে নতুন করে সংরক্ষণ শুরু করুন।"
+
+msgid "Your saved progress was deleted. Other answers stay here until you leave or submit. Select files again if needed."
+msgstr "সংরক্ষিত অগ্রগতি মুছে ফেলা হয়েছে। চলে যাওয়া বা জমা দেওয়া পর্যন্ত অন্য উত্তর এখানে থাকবে। প্রয়োজনে আবার ফাইল বেছে নিন।"
+
+msgid "Your sign-in expired. Sign in again before saving your answers."
+msgstr "আপনার প্রবেশের মেয়াদ শেষ হয়েছে। উত্তর সংরক্ষণের আগে আবার প্রবেশ করুন।"
+
+msgid "Your sign-in expired. Sign in again before submitting."
+msgstr "আপনার সাইন ইনের মেয়াদ শেষ হয়েছে। জমা দেওয়ার আগে আবার সাইন ইন করুন।"
+
+msgid "Your sign-in expired. Sign in again to resume your saved answers."
+msgstr "আপনার প্রবেশের মেয়াদ শেষ হয়েছে। সংরক্ষিত উত্তর চালিয়ে যেতে আবার প্রবেশ করুন।"
+
+msgid "section"
+msgstr "বিভাগ"
+
+msgid "sections"
+msgstr "বিভাগ"
+
+msgid "this form"
+msgstr "এই ফর্ম"
+
+msgid "{name} responses"
+msgstr "{name}-এর উত্তর"
+
+msgid "{sections} {sectionLabel} · {fields} fields"
+msgstr "{sections}টি {sectionLabel} · {fields}টি ফিল্ড"
+
+msgid "{size} KB"
+msgstr "{size} কেবি"
+

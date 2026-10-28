@@ -1,142 +1,122 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
-import { cva, type VariantProps } from 'class-variance-authority';
+import {
+  Badge as RadixBadge,
+  Box,
+  Button as RadixButton,
+  Card as RadixCard,
+  Checkbox as RadixCheckbox,
+  Flex,
+  Heading,
+  Text,
+  TextArea as RadixTextArea,
+  TextField,
+  type ButtonProps as RadixButtonProps,
+  type CardProps as RadixCardProps,
+} from '@radix-ui/themes';
 import { cn } from './utils';
 
-// --- Button Primitive & Wrapper ---
-const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
-  {
-    variants: {
-      variant: {
-        default: 'bg-[var(--accent-strong,#2271b1)] text-[var(--on-accent,#fff)] hover:bg-[var(--accent-strong,#2271b1)] shadow hover:shadow-md',
-        destructive: 'bg-[var(--danger-strong,#b32d2e)] text-[var(--on-danger,#fff)] hover:bg-[var(--danger-strong,#b32d2e)] shadow-sm hover:shadow-md',
-        outline: 'border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)]',
-        secondary: 'bg-[var(--surface-2,#f0f0f1)] text-[var(--text-primary,#1d2327)] hover:bg-[var(--border,#dcdcde)]',
-        ghost: 'hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)]',
-        link: 'text-[var(--link,#2271b1)] underline-offset-4 hover:underline',
-      },
-      size: {
-        default: 'h-11 px-4 py-2 sm:h-10',
-        sm: 'h-11 rounded-md px-3 text-xs sm:h-9',
-        lg: 'h-12 rounded-md px-8 text-base',
-        icon: 'h-11 w-11 sm:h-10 sm:w-10',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
-  }
-);
+// Radix owns the control treatment. These aliases preserve the public Core API
+// while mapping legacy names to the bounded Radix variant and size vocabulary.
+type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
+type ButtonSize = 'default' | 'sm' | 'lg' | 'icon';
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
+export interface ButtonProps extends Omit<RadixButtonProps, 'variant' | 'size' | 'color'> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button';
+  ({ className, variant = 'default', size = 'default', ...props }, ref) => {
+    const radixVariant: RadixButtonProps['variant'] = variant === 'default' || variant === 'destructive'
+      ? 'solid'
+      : variant === 'secondary'
+        ? 'soft'
+        : variant === 'link'
+          ? 'ghost'
+          : variant;
+    const radixSize: RadixButtonProps['size'] = size === 'icon' ? '2' : size === 'sm' ? '2' : size === 'lg' ? '4' : '3';
     return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
-        ref={ref}
+      <RadixButton
         {...props}
+        ref={ref}
+        variant={radixVariant}
+        color={variant === 'destructive' ? 'red' : undefined}
+        size={radixSize}
+        className={cn('min-h-9 min-w-9 max-sm:min-h-11 max-sm:min-w-11', variant === 'link' && 'underline-offset-4 hover:underline', size === 'icon' && 'aspect-square', className)}
       />
     );
-  }
+  },
 );
 Button.displayName = 'Button';
 
-// --- Card Components ---
-export const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      'rounded-xl border border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] text-[var(--text-primary,#1d2327)] shadow-sm transition-shadow hover:shadow-md',
-      className
-    )}
-    {...props}
-  />
-));
+export const Card = React.forwardRef<HTMLDivElement, RadixCardProps>(
+  ({ className, size = '1', variant = 'surface', ...props }, ref) => (
+    <RadixCard ref={ref} size={size} variant={variant} className={className} {...props} />
+  ),
+);
 Card.displayName = 'Card';
 
-export const CardHeader = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn('flex flex-col space-y-1.5 p-6', className)} {...props} />
-));
+export const CardHeader = React.forwardRef<HTMLDivElement, Omit<React.HTMLAttributes<HTMLDivElement>, 'color'>>(
+  ({ className, ...props }, ref) => <Flex ref={ref} direction="column" gap="2" className={cn('p-4', className)} {...props} />,
+);
 CardHeader.displayName = 'CardHeader';
 
-export const CardTitle = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3
-    ref={ref}
-    className={cn('text-lg font-semibold leading-none tracking-tight text-[var(--text-primary,#1d2327)]', className)}
-    {...props}
-  />
-));
+export const CardTitle = React.forwardRef<HTMLHeadingElement, Omit<React.HTMLAttributes<HTMLHeadingElement>, 'color'>>(
+  ({ className, ...props }, ref) => <Heading ref={ref} as="h3" size="4" className={className} {...props} />,
+);
 CardTitle.displayName = 'CardTitle';
 
-export const CardDescription = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLParagraphElement>
->(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn('text-sm text-[var(--text-secondary,#646970)]', className)} {...props} />
-));
+export const CardDescription = React.forwardRef<HTMLParagraphElement, Omit<React.HTMLAttributes<HTMLParagraphElement>, 'color'>>(
+  ({ className, ...props }, ref) => <Text ref={ref} as="p" size="2" color="gray" className={className} {...props} />,
+);
 CardDescription.displayName = 'CardDescription';
 
-export const CardContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn('p-6 pt-0', className)} {...props} />
-));
+export const CardContent = React.forwardRef<HTMLDivElement, Omit<React.HTMLAttributes<HTMLDivElement>, 'color'>>(
+  ({ className, ...props }, ref) => <Box ref={ref} className={cn('p-4 pt-0', className)} {...props} />,
+);
 CardContent.displayName = 'CardContent';
 
-// --- Input Component ---
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
-const textControlClass = 'flex min-w-0 w-full rounded-md border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] px-3 py-2 text-sm text-[var(--text-primary,#1d2327)] ring-offset-[var(--surface,#fff)] placeholder:text-[var(--text-muted,#8c8f94)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50';
+export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'color' | 'defaultValue' | 'value'> {
+  size?: '1' | '2' | '3';
+  defaultValue?: string | number;
+  value?: string | number;
+}
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, ...props }, ref) => {
-    return (
-      <input
-        type={type}
-        className={cn(
-          textControlClass, 'h-11 file:border-0 file:bg-transparent file:text-sm file:font-medium sm:h-10',
-          className
-        )}
-        ref={ref}
-        {...props}
-      />
-    );
-  }
+  ({ className, type = 'text', size = '2', ...props }, ref) => {
+    // Radix TextField intentionally excludes file inputs; retain the native
+    // upload control so browser file selection and form semantics stay intact.
+    if (type === 'file') return <input {...props} ref={ref} type={type} className={className} />;
+    return <TextField.Root {...props} ref={ref} type={type as React.ComponentProps<typeof TextField.Root>['type']} size={size} className={cn('min-h-9 max-sm:min-h-11', className)} />;
+  },
 );
 Input.displayName = 'Input';
 
-export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
-  ({ className, ...props }, ref) => <textarea ref={ref} className={cn(textControlClass, 'min-h-24 resize-y', className)} {...props} />,
+export const Textarea = React.forwardRef<HTMLTextAreaElement, Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'color' | 'defaultValue' | 'value'> & { defaultValue?: string; value?: string }>(
+  ({ className, ...props }, ref) => <RadixTextArea ref={ref} className={cn('min-h-24', className)} {...props} />,
 );
 Textarea.displayName = 'Textarea';
 
+// Native selects remain the compatibility boundary for existing option trees,
+// form refs, and browser-native keyboard semantics. Radix Select is used where
+// the owning feature already has a typed item model.
 export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
-  ({ className, ...props }, ref) => <select ref={ref} className={cn(textControlClass, 'h-11 sm:h-10', className)} {...props} />,
+  ({ className, ...props }, ref) => <select ref={ref} className={cn('min-h-9 w-full rounded-[var(--radius-3)] border border-[var(--gray-7)] bg-[var(--color-panel-solid)] px-2 text-sm text-[var(--gray-12)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-8)] max-sm:min-h-11', className)} {...props} />,
 );
 NativeSelect.displayName = 'NativeSelect';
 
-export function Checkbox({ label, className, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: React.ReactNode }) {
-  return <label className={cn('flex min-h-11 items-center gap-2 text-sm', className)}>
-    <input {...props} type="checkbox" className="size-5 accent-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" />{label}
-  </label>;
+export function Checkbox({ label, className, onChange, ...props }: Omit<React.ComponentPropsWithoutRef<typeof RadixCheckbox>, 'onCheckedChange' | 'onChange' | 'children'> & {
+  label?: React.ReactNode;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+}) {
+  const control = (
+    <RadixCheckbox
+      {...props}
+      className={className}
+      onCheckedChange={(checked) => onChange?.({ target: { checked: checked === true } } as React.ChangeEvent<HTMLInputElement>)}
+    />
+  );
+  return label === undefined ? control : <label className="inline-flex min-h-11 items-center gap-2 text-sm">{control}{label}</label>;
 }
 
 /** One field surface for contextual settings, including read-only provenance
@@ -152,28 +132,11 @@ export function FieldGroup({ label, status, actions, children, ...props }: React
   </fieldset>;
 }
 
-// --- Badge Component ---
-const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--focus,#2271b1)] focus:ring-offset-2',
-  {
-    variants: {
-      variant: {
-        default: 'border-transparent bg-[var(--accent-strong,#2271b1)] text-[var(--on-accent,#fff)]',
-        secondary: 'border-transparent bg-[var(--surface-2,#f0f0f1)] text-[var(--text-primary,#1d2327)] hover:bg-[var(--border,#dcdcde)]',
-        destructive: 'border-transparent bg-[var(--danger-strong,#b32d2e)] text-[var(--on-danger,#fff)]',
-        outline: 'border-[var(--border-strong,#c3c4c7)] text-[var(--text-primary,#1d2327)]',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-    },
-  }
-);
+export interface BadgeProps extends Omit<React.ComponentPropsWithoutRef<typeof RadixBadge>, 'variant' | 'color'> {
+  variant?: 'default' | 'secondary' | 'destructive' | 'outline';
+}
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
-
-export function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+export function Badge({ className, variant = 'default', ...props }: BadgeProps) {
+  const radixVariant = variant === 'default' || variant === 'destructive' ? 'solid' : variant === 'secondary' ? 'soft' : 'outline';
+  return <RadixBadge {...props} variant={radixVariant} color={variant === 'destructive' ? 'red' : undefined} className={className} />;
 }

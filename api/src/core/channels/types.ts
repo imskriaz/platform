@@ -3,6 +3,8 @@ import type {
   ConfiguredChannel,
   DriverMessage,
   NotificationTransport,
+  NotificationSourceReference,
+  NotificationAttachmentReference,
 } from '@platform/notification-contracts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
@@ -24,6 +26,8 @@ export type SendNotificationInput = {
   expiresAt?: Date;
   supersedePending?: boolean;
   idempotencyKey: string;
+  source?: NotificationSourceReference;
+  attachments?: readonly NotificationAttachmentReference[];
 };
 
 export type SendNotificationResult = {
@@ -57,6 +61,8 @@ export type NormalizedNotification = {
   supersedePending: boolean;
   idempotencyKey: string;
   requestHash: string;
+  source?: NotificationSourceReference;
+  attachments?: readonly NotificationAttachmentReference[];
 };
 
 export type UnboundNotificationInput = Omit<SendNotificationInput, 'recipientUserId'>;
@@ -97,7 +103,9 @@ export type DeliveryChannelSnapshot = ConfiguredChannel & {
 
 export type DeliveryPayload = {
   channel: DeliveryChannelSnapshot;
-  message: Omit<DriverMessage, 'idempotencyKey'>;
+  message: Omit<DriverMessage, 'idempotencyKey' | 'attachments'>;
+  source?: NotificationSourceReference;
+  attachments?: readonly NotificationAttachmentReference[];
 };
 
 export type OutboxBatchResult = {

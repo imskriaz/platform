@@ -13,7 +13,7 @@ import type { CoreHookRegistration, RegisterCoreHooks } from '../extensions/core
 import { compilePostTypes, type PostTypeRegistrar } from '../post-type/index.ts';
 import type { PostTypeCatalog } from '../posts/types.ts';
 import type { RoleCapabilityContribution } from '../roles/types.ts';
-import { formsManifest, formsRoleContribution } from '../../plugins/forms/manifest.ts';
+import { formsManifest, formsRoleContribution } from '@platform/forms/server/manifest';
 import { membershipsManifest, membershipsRoleContribution } from '../../plugins/memberships/manifest.ts';
 import { profileManifest, profileRoleContribution } from '../../plugins/profile/manifest.ts';
 import type { PluginManifest } from './types.ts';

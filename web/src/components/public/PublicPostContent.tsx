@@ -2,7 +2,7 @@
 
 import type { PublishedPostPage } from '@platform/api-client';
 import { useSitePresentation } from '@/components/SiteChrome';
-import { formatMediumDate } from '@/lib/dateFormat';
+import { formatMediumDate } from '@platform/ui/date-format';
 import { PublicPostBlocks } from './PublicPostBlocks';
 import { PublicPostDiscussion } from './PublicPostDiscussion';
 

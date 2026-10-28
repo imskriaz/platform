@@ -3,6 +3,8 @@ import { resolveEffectiveFieldState } from './effective-state.ts';
 import { defaultValueForField } from './sources.ts';
 import { monthValueBounds, normalizedMonth, validMonthDefault } from './month.ts';
 import { normalizedDecimal, normalizedInteger } from './numeric.ts';
+import { fieldMaskSupported, normalizeFieldMaskValue } from './mask.ts';
+import { isFieldContractCompatible } from './schema.ts';
 import type {
   FieldAudienceContext,
   FieldDefinition,
@@ -74,12 +76,34 @@ type SubmissionField = {
 
 export type FieldSubmissionOptions = {
   /** The owning consumer must verify private attachment scope and lifecycle. */
-  capabilities?: { files?: true };
+  capabilities?: { files?: true; edit_locks?: true; dynamic_sources?: true; suggestions?: true };
+  persisted?: FieldSubmissionPersistedState;
+  /** Owning adapters prove these choice sets were resolved, including no results. */
+  resolved_options?: ReadonlySet<string>;
   audience?: FieldAudienceContext;
   default_records?: Readonly<Record<string, readonly FieldSourceRecord[]>>;
   /** Preserve type/visibility checks while allowing an incomplete draft. */
   partial?: boolean;
 };
+
+export type FieldSubmissionPersistedState = {
+  now: number;
+  first_saved: Readonly<Record<string, number>>;
+  answers: readonly NormalizedFieldSubmissionAnswer[];
+};
+
+export function fieldValueLockIdentity(fieldId: string, occurrencePath: readonly string[]): string {
+  return JSON.stringify([fieldId, occurrencePath]);
+}
+
+export function isFieldValueLocked(field: FieldDefinition, path: readonly string[], persisted?: FieldSubmissionPersistedState): boolean {
+  if (!persisted || !field.id || field.input.edit_lock === 'none') return false;
+  const first = persisted.first_saved[fieldValueLockIdentity(field.id, path)];
+  if (first === undefined) return false;
+  if (!Number.isFinite(first) || !Number.isFinite(persisted.now)) throw new TypeError('Invalid field lock clock.');
+  return field.input.edit_lock === 'after_first_save'
+    || persisted.now >= first + (field.input.edit_lock_seconds ?? 0) * 1_000;
+}
 
 export class InvalidFieldSubmissionError extends Error {
   readonly issues: readonly FieldSubmissionIssue[];
@@ -91,6 +115,11 @@ export class InvalidFieldSubmissionError extends Error {
   }
 }
 
+export function assertFieldSubmissionAnswers(value: unknown): asserts value is FieldSubmissionAnswer[] {
+  assertPayloadBound(value);
+  if (readAnswers(value).some((answer) => !answer)) throw new InvalidFieldSubmissionError([{ code: 'invalid_answer' }]);
+}
+
 export function processFieldSubmission(
   schema: FieldSchemaDefinition,
   answersValue: unknown,
@@ -98,6 +127,10 @@ export function processFieldSubmission(
 ): NormalizedFieldSubmissionAnswer[] {
   const submissionFields = collectSubmissionFields(schema.groups);
   const fields = submissionFields.map(({ field }) => field);
+  if (options.persisted) options = { ...options, persisted: { ...options.persisted, answers: options.persisted.answers.filter((answer) => {
+    const current = submissionFields.find(({ field }) => field.key === answer.field_key && field.id === answer.field_id && field.value_kind === answer.value_kind);
+    return current && answer.occurrence_path.length === occurrenceDepth(current);
+  }) } };
   assertPayloadBound(answersValue);
   const answers = readAnswers(answersValue);
   const issues: FieldSubmissionIssue[] = [];
@@ -170,6 +203,37 @@ export function processFieldSubmission(
     }
   }
 
+  const persistedByIdentity = new Map((options.persisted?.answers ?? []).map((answer) => [answerIdentity(answer.field_key, answer.occurrence_path), answer]));
+  const lockValues = new Map([...persistedByIdentity, ...normalizedByIdentity]);
+  for (const submissionField of submissionFields) {
+    const { field } = submissionField;
+    const paths = uniquePaths([
+      ...(suppliedPaths.get(field.key) ?? []),
+      ...(options.persisted?.answers ?? []).filter((answer) => answer.field_key === field.key).map((answer) => answer.occurrence_path),
+    ]);
+    for (const path of paths) {
+      const effective = resolveEffectiveFieldState(field, valuesForOccurrence(submissionFields, submissionField, path, lockValues), options.audience).field;
+      if (effective.input.edit_lock !== 'none' && !options.persisted) {
+        issues.push({ code: 'unsupported_field', field_key: field.key, occurrence_path: path }); continue;
+      }
+      if (!isFieldValueLocked(effective, path, options.persisted)) continue;
+      const identity = answerIdentity(field.key, path); const retained = persistedByIdentity.get(identity);
+      const incoming = normalizedByIdentity.get(identity);
+      if (incoming && effective.input.mask) {
+        try { normalizedByIdentity.set(identity, { ...incoming, value: normalizeFieldMaskValue(effective.input.mask, incoming.value) }); }
+        catch { invalidIdentities.add(identity); }
+      }
+      if (suppliedIdentities.has(identity) && (!retained || invalidIdentities.has(identity)
+        || JSON.stringify(normalizedByIdentity.get(identity)?.value) !== JSON.stringify(retained.value))) {
+        issues.push({ code: 'read_only_field', field_key: field.key, occurrence_path: path });
+      }
+      if (retained) {
+        normalizedByIdentity.set(identity, retained);
+        const known = suppliedPaths.get(field.key) ?? [];
+        suppliedPaths.set(field.key, uniquePaths([...known, [...path]]));
+      }
+    }
+  }
   const groupOccurrences = validateRepeatCardinality(
     submissionFields,
     suppliedPaths,
@@ -179,6 +243,7 @@ export function processFieldSubmission(
   applyDefaults(
     submissionFields,
     groupOccurrences,
+    suppliedPaths,
     normalizedByIdentity,
     invalidIdentities,
     issues,
@@ -198,6 +263,7 @@ export function processFieldSubmission(
     options,
   );
   if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
+  if (normalizedByIdentity.size > MAXIMUM_ANSWERS) throw new InvalidFieldSubmissionError([{ code: 'invalid_answer' }]);
 
   return submissionFields.flatMap((submissionField) => [...normalizedByIdentity.values()]
     .filter((answer) => answer.field_key === submissionField.field.key)
@@ -263,7 +329,7 @@ export function fieldSubmissionSchemaIssues(
     const { field } = submissionField;
     if (
       seen.has(field.key)
-      || !supportedDefinition(field, options)
+      || !supportedDefinition(field, options, true)
       || occurrenceDepth(submissionField) > MAXIMUM_OCCURRENCE_DEPTH
       || !conditionReferencesSupported(submissionField, fieldsByKey)
     ) {
@@ -297,11 +363,20 @@ function readAnswers(value: unknown): Array<FieldSubmissionAnswer | undefined> {
   });
 }
 
-function supportedDefinition(field: FieldDefinition, options: FieldSubmissionOptions): boolean {
+function supportedDefinition(field: FieldDefinition, options: FieldSubmissionOptions, schemaOnly = false): boolean {
   if (field.input.password) return false;
   if (field.input.moderation) return false;
-  if (field.suggestions?.enabled && field.suggestions.source.enabled !== false) return false;
-  if (dynamicSource(field.options) || dynamicSource(field.default)) return false;
+  if (!fieldMaskSupported(field)) return false;
+  if (field.input.edit_lock !== 'none' && options.capabilities?.edit_locks !== true) return false;
+  if (field.conditions_enabled !== false && field.conditions.some((condition) => condition.enabled !== false && condition.impacts.some((impact) => {
+    if (impact.setting === 'general.render_type') return !isFieldContractCompatible(field.field_type, field.value_kind, impact.value);
+    if (impact.setting === 'input.password' || impact.setting === 'input.moderation') return impact.value;
+    if (impact.setting === 'input.edit_lock') return impact.value !== 'none' && options.capabilities?.edit_locks !== true;
+    if (impact.setting === 'input.mask') return !fieldMaskSupported({ ...field, input: { ...field.input, mask: impact.value } });
+    return false;
+  }))) return false;
+  if (field.suggestions?.enabled && field.suggestions.source.enabled !== false && !(schemaOnly && options.capabilities?.suggestions)) return false;
+  if ((dynamicSource(field.options) || (field.default?.type !== 'delegate' && dynamicSource(field.default))) && !(schemaOnly && options.capabilities?.dynamic_sources)) return false;
   if (field.default?.enabled !== false && !validMonthDefault(field)) return false;
 
   switch (field.field_type) {
@@ -321,9 +396,9 @@ function supportedDefinition(field: FieldDefinition, options: FieldSubmissionOpt
       return field.value_kind === 'timestamp' && field.options === undefined;
     case 'select':
     case 'radio':
-      return field.value_kind === 'text' && (staticOptions(field.options)?.size ?? 0) > 0;
+      return field.value_kind === 'text' && ((staticOptions(field.options)?.size ?? 0) > 0 || (options.resolved_options?.has(field.key) === true && staticOptions(field.options) !== undefined) || (schemaOnly && options.capabilities?.dynamic_sources === true && dynamicSource(field.options)));
     case 'checkbox':
-      return field.value_kind === 'json' && (staticOptions(field.options)?.size ?? 0) > 0;
+      return field.value_kind === 'json' && ((staticOptions(field.options)?.size ?? 0) > 0 || (options.resolved_options?.has(field.key) === true && staticOptions(field.options) !== undefined) || (schemaOnly && options.capabilities?.dynamic_sources === true && dynamicSource(field.options)));
     case 'toggle':
       return field.value_kind === 'boolean' && field.options === undefined;
     case 'file':
@@ -353,13 +428,20 @@ function staticOptions(source: FieldSource | undefined): ReadonlySet<string> | u
 function normalizeValue(
   field: FieldDefinition,
   rawValue: unknown,
+  effective = false,
 ): NormalizedFieldSubmissionValue | typeof EMPTY_VALUE {
   if (rawValue === null || rawValue === undefined || rawValue === '') return EMPTY_VALUE;
   switch (field.field_type) {
     case 'text': return normalizedText(rawValue, MAXIMUM_TEXT_LENGTH);
     case 'textarea': return normalizedTextarea(rawValue);
     case 'email': return normalizedEmail(rawValue);
-    case 'phone': return normalizedPhone(rawValue);
+    case 'phone': {
+      if (!effective && (field.input.mask || (field.conditions_enabled !== false && field.conditions.some((condition) => condition.enabled !== false && condition.impacts.some((impact) => impact.setting === 'input.mask' && impact.value))))) return normalizedText(rawValue, 160);
+      if (!field.input.mask) return normalizedPhone(rawValue);
+      const formatted = normalizeFieldMaskValue(field.input.mask, rawValue);
+      normalizedPhone(formatted.replace(/[ ().-]/gu, ''));
+      return formatted;
+    }
     case 'url': return normalizedURL(rawValue);
     case 'number': return field.value_kind === 'integer'
       ? normalizedInteger(rawValue)
@@ -533,15 +615,27 @@ function applyConditionalRules(
         continue;
       }
       if (state.access !== 'editable' || state.field.input.read_only) {
+        const retained = options.persisted?.answers.find((answer) => answer.field_key === field.key && compareOccurrencePaths(answer.occurrence_path, path) === 0);
+        if (retained && JSON.stringify(normalizedByIdentity.get(identity)?.value) === JSON.stringify(retained.value)) continue;
         normalizedByIdentity.delete(identity);
         if (supplied) {
           issues.push({ code: 'read_only_field', field_key: field.key, occurrence_path: path });
         }
         continue;
       }
+      if (state.field.input.edit_lock !== 'none' && !options.persisted) {
+        issues.push({ code: 'unsupported_field', field_key: field.key, occurrence_path: path }); continue;
+      }
+      if (isFieldValueLocked(state.field, path, options.persisted)) {
+        const retained = options.persisted?.answers.find((answer) => answer.field_key === field.key && compareOccurrencePaths(answer.occurrence_path, path) === 0);
+        if (valueImpact && JSON.stringify(effectiveValue) !== JSON.stringify(retained?.value)) issues.push({ code: 'read_only_field', field_key: field.key, occurrence_path: path });
+        if (retained) normalizedByIdentity.set(identity, retained);
+        else normalizedByIdentity.delete(identity);
+        continue;
+      }
       if (effectiveValue !== undefined && (!supplied || valueImpact)) {
         try {
-          const normalized = normalizeValue(field, effectiveValue);
+          const normalized = normalizeValue(state.field, effectiveValue);
           if (normalized !== EMPTY_VALUE) {
             normalizedByIdentity.set(identity, normalizedAnswer(field, path, normalized));
           } else {
@@ -561,28 +655,61 @@ function applyConditionalRules(
       ) {
         issues.push({ code: 'missing_required', field_key: field.key, occurrence_path: path });
       }
+      const normalized = normalizedByIdentity.get(identity);
+      if (normalized) {
+        try {
+          const value = normalizeValue(state.field, normalized.value, true);
+          if (value === EMPTY_VALUE) normalizedByIdentity.delete(identity);
+          else normalizedByIdentity.set(identity, { ...normalized, value: state.field.input.mask ? normalizeFieldMaskValue(state.field.input.mask, value) : value });
+        }
+        catch { issues.push({ code: 'invalid_value', field_key: field.key, occurrence_path: path }); }
+      }
     }
   }
+}
+
+function defaultDependencyOrder(fields: readonly SubmissionField[]): readonly SubmissionField[] {
+  const ordered: SubmissionField[] = []; const visiting = new Set<string>(); const visited = new Set<string>();
+  const byKey = new Map(fields.map((field) => [field.field.key, field]));
+  const visit = (entry: SubmissionField) => {
+    if (visited.has(entry.field.key)) return;
+    if (visiting.has(entry.field.key)) throw new InvalidFieldSubmissionError([{ code: 'unsupported_field', field_key: entry.field.key }]);
+    visiting.add(entry.field.key);
+    const source = entry.field.default;
+    if (source?.enabled !== false && source?.type === 'delegate' && source.delegate_field_key) {
+      const dependency = byKey.get(source.delegate_field_key);
+      if (dependency) visit(dependency);
+    }
+    visiting.delete(entry.field.key); visited.add(entry.field.key); ordered.push(entry);
+  };
+  fields.forEach(visit); return ordered;
 }
 
 function applyDefaults(
   fields: readonly SubmissionField[],
   groupOccurrences: ReadonlyMap<RepeatedGroup, readonly string[][]>,
+  suppliedPaths: ReadonlyMap<string, readonly string[][]>,
   normalizedByIdentity: Map<string, NormalizedFieldSubmissionAnswer>,
   invalidIdentities: Set<string>,
   issues: FieldSubmissionIssue[],
   records: Readonly<Record<string, readonly FieldSourceRecord[]>>,
   options: FieldSubmissionOptions,
 ): void {
-  for (const submissionField of fields) {
+  for (const submissionField of defaultDependencyOrder(fields)) {
     const { field } = submissionField;
-    // A repeat item needs a client-owned stable occurrence identifier; defaults
-    // must not invent one that the browser cannot preserve across retries.
-    if (!supportedDefinition(field, options) || field.repeat) continue;
-    for (const path of parentOccurrencePaths(submissionField, groupOccurrences)) {
+    // Defaults use existing client-owned occurrence identifiers, never invent them.
+    if (!supportedDefinition(field, options)) continue;
+    const paths = field.repeat ? uniquePaths(suppliedPaths.get(field.key) ?? []) : parentOccurrencePaths(submissionField, groupOccurrences);
+    for (const path of paths) {
       const identity = answerIdentity(field.key, path);
       if (normalizedByIdentity.has(identity)) continue;
       const values = valuesForOccurrence(fields, submissionField, path, normalizedByIdentity);
+      if (field.default?.type === 'delegate' && field.default.enabled !== false) {
+        const source = fields.find((candidate) => candidate.field.key === field.default?.delegate_field_key);
+        if (!source) continue;
+        const state = resolveEffectiveFieldState(source.field, values, options.audience);
+        if (!state.visible || state.access === 'hidden' || state.access === 'redacted') continue;
+      }
       const raw = defaultValueForField(field, values, records[field.key] ?? []);
       if (raw === undefined) continue;
       try {
@@ -761,6 +888,11 @@ function conditionReferencesSupported(
   target: SubmissionField,
   fieldsByKey: ReadonlyMap<string, SubmissionField>,
 ): boolean {
+  const delegated = target.field.default;
+  if (delegated?.enabled !== false && delegated?.type === 'delegate') {
+    const source = fieldsByKey.get(delegated.delegate_field_key ?? '');
+    if (!source || source.field.repeat || !lineageStartsWith(target.repeatedGroups, source.repeatedGroups)) return false;
+  }
   return target.field.conditions_enabled === false || target.field.conditions.every((condition) => condition.enabled === false || condition.rules.every((rule) => {
     const source = fieldsByKey.get(rule.field_key);
     if (!source) return false;

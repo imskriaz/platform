@@ -19,15 +19,18 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
+  NativeSelect,
   PermissionState,
+  Textarea,
 } from '@platform/ui';
 import { UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
-import { formatMediumDateTime } from '@/lib/dateFormat';
+import { formatMediumDateTime } from '@platform/ui/date-format';
 import {
   AdminListBottomControls,
   AdminListEmpty,
+  AdminListActionButton,
   AdminListFilters,
   AdminListImage,
   AdminListPagination,
@@ -164,9 +167,9 @@ export function CommentsWorkspace() {
   const bulkControls = (id: string) => (
     <div className="flex min-w-0 items-center gap-2">
       <label className="sr-only" htmlFor={id}>{__('Bulk actions')}</label>
-      <select
+      <NativeSelect
         id={id}
-        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
+        className="min-w-40"
         value={bulkAction}
         disabled={pending}
         onChange={(event) => setBulkAction(event.target.value as BulkAction)}
@@ -185,7 +188,7 @@ export function CommentsWorkspace() {
             <option value="trash">{__('Move to Trash')}</option>
           </>
         )}
-      </select>
+      </NativeSelect>
       <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={!bulkAction || selectedItems.length === 0 || pending} onClick={applyBulkAction}>
         {__('Apply')}
       </Button>
@@ -205,15 +208,15 @@ export function CommentsWorkspace() {
         )}
       </div>
       <AdminListRowActions>
-        {comment.status !== 'trash' && <button type="button" disabled={pending} onClick={() => setEditComment(comment)}>{__('Edit')}</button>}
-        {comment.status !== 'approved' && comment.status !== 'trash' && <button type="button" disabled={pending} onClick={() => moderateComment(comment, 'approved', 'Comment approved.')}>{__('Approve')}</button>}
-        {comment.status === 'approved' && <button type="button" disabled={pending} onClick={() => moderateComment(comment, 'pending', 'Comment moved to pending review.')}>{__('Unapprove')}</button>}
-        {comment.status !== 'spam' && comment.status !== 'trash' && <button type="button" disabled={pending} onClick={() => moderateComment(comment, 'spam', 'Comment marked as spam.')}>{__('Spam')}</button>}
-        {comment.status !== 'trash' && <button type="button" disabled={pending} className="text-[var(--danger)]" onClick={() => moderateComment(comment, 'trash', 'Comment moved to Trash.')}>{__('Trash')}</button>}
+        {comment.status !== 'trash' && <AdminListActionButton disabled={pending} onClick={() => setEditComment(comment)}>{__('Edit')}</AdminListActionButton>}
+        {comment.status !== 'approved' && comment.status !== 'trash' && <AdminListActionButton disabled={pending} onClick={() => moderateComment(comment, 'approved', 'Comment approved.')}>{__('Approve')}</AdminListActionButton>}
+        {comment.status === 'approved' && <AdminListActionButton disabled={pending} onClick={() => moderateComment(comment, 'pending', 'Comment moved to pending review.')}>{__('Unapprove')}</AdminListActionButton>}
+        {comment.status !== 'spam' && comment.status !== 'trash' && <AdminListActionButton disabled={pending} onClick={() => moderateComment(comment, 'spam', 'Comment marked as spam.')}>{__('Spam')}</AdminListActionButton>}
+        {comment.status !== 'trash' && <AdminListActionButton tone="danger" disabled={pending} onClick={() => moderateComment(comment, 'trash', 'Comment moved to Trash.')}>{__('Trash')}</AdminListActionButton>}
         {comment.status === 'trash' && (
           <>
-            <button type="button" disabled={pending} onClick={() => moderateComment(comment, comment.status_before_trash ?? 'pending', 'Comment restored.')}>{__('Restore')}</button>
-            <button type="button" disabled={pending} className="text-[var(--danger)]" onClick={() => { remove.reset(); setDeleteSelection([comment]); }}>{__('Delete permanently')}</button>
+            <AdminListActionButton disabled={pending} onClick={() => moderateComment(comment, comment.status_before_trash ?? 'pending', 'Comment restored.')}>{__('Restore')}</AdminListActionButton>
+            <AdminListActionButton tone="danger" disabled={pending} onClick={() => { remove.reset(); setDeleteSelection([comment]); }}>{__('Delete permanently')}</AdminListActionButton>
           </>
         )}
       </AdminListRowActions>
@@ -393,8 +396,8 @@ function EditCommentDialog({ comment, onClose }: { comment: AdminComment | null;
         <DialogBody>
           <label className="grid gap-2 text-sm font-semibold text-[var(--text-primary)]">
             {__('Comment')}
-            <textarea
-              className="min-h-40 w-full resize-y rounded-md border border-[var(--border)] px-3 py-2 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+            <Textarea
+              className="min-h-40 w-full text-sm font-normal"
               maxLength={32_768}
               value={value}
               onChange={(event) => {

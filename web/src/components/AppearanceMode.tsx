@@ -2,8 +2,10 @@
 
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { Theme } from '@radix-ui/themes';
 import { useApiInfo } from '@platform/api-client';
 import { useCustomiserPreview } from '@/lib/useCustomiserPreview';
+import type { MessageTranslator } from '@/lib/messageTranslator';
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
 type AppearanceModeContextValue = { mode: AppearanceMode; setMode: (mode: AppearanceMode) => void };
@@ -58,6 +60,8 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
       const resolved = effectiveMode === 'dark' || (effectiveMode === 'system' && media.matches) ? 'dark' : 'light';
       document.documentElement.dataset.appearanceMode = resolved;
       document.documentElement.dataset.appearancePreference = effectiveMode;
+      document.documentElement.classList.toggle('dark', resolved === 'dark');
+      document.documentElement.classList.toggle('light', resolved === 'light');
     };
     apply();
     if (!previewActive) {
@@ -71,16 +75,25 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
 
   return (
     <AppearanceContext.Provider value={{ mode: effectiveMode, setMode }}>
-      {children}
+      <Theme
+        appearance={effectiveMode === 'system' ? 'inherit' : effectiveMode}
+        accentColor="teal"
+        grayColor="slate"
+        radius="medium"
+        scaling="90%"
+        hasBackground={false}
+      >
+        {children}
+      </Theme>
     </AppearanceContext.Provider>
   );
 }
 
-export function AppearanceModeControl({ mode, onChange }: { mode: AppearanceMode; onChange: (mode: AppearanceMode) => void }) {
+export function AppearanceModeControl({ mode, onChange, translate }: { mode: AppearanceMode; onChange: (mode: AppearanceMode) => void; translate: MessageTranslator }) {
   const Icon = mode === 'dark' ? Moon : mode === 'light' ? Sun : Monitor;
   const nextMode = mode === 'system' ? 'light' : mode === 'light' ? 'dark' : 'system';
   return (
-    <button type="button" aria-label={`Appearance: ${labels[mode]}. Switch to ${labels[nextMode]}`} title={`Appearance: ${labels[mode]}`} onClick={() => onChange(nextMode)} className="grid h-11 w-11 place-items-center text-[var(--admin-theme-text-inverse,var(--text-primary))] hover:bg-[var(--admin-theme-navigation-hover,var(--surface-2))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring,var(--focus))] sm:h-8 sm:w-8">
+    <button type="button" aria-label={translate('Appearance: {mode}. Switch to {next}', { mode: translate(labels[mode]), next: translate(labels[nextMode]) })} title={translate('Appearance: {mode}', { mode: translate(labels[mode]) })} onClick={() => onChange(nextMode)} className="grid h-11 w-11 place-items-center text-[var(--admin-theme-text-inverse,var(--text-primary))] hover:bg-[var(--admin-theme-navigation-hover,var(--surface-2))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring,var(--focus))]">
       <Icon size={16} aria-hidden="true" />
     </button>
   );

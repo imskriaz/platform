@@ -187,7 +187,6 @@ export class NetworkManagementService {
         }
       }
       if (current.is_primary && !siteIsAvailable(input.status)) throw new NetworkManagementInputError('The root Site must remain available.');
-      if (this.platformURL && current.url === this.platformURL && (config.url !== current.url || !siteIsAvailable(input.status))) throw new NetworkManagementInputError('The configured Platform Site must remain available.');
       if (this.languageManifests.length && !await primaryLocaleIsActive(
         client,
         { network_id: current.network_id, site_id: siteId },
@@ -213,7 +212,7 @@ export class NetworkManagementService {
       `, [siteId, networkId]);
       const current = row.rows[0];
       if (!current) throw new Error('Site was not found.');
-      if (current.is_primary || (this.platformURL && current.url === this.platformURL)) throw new NetworkManagementInputError('The protected Site cannot be deleted.');
+      if (current.is_primary) throw new NetworkManagementInputError('The protected Site cannot be deleted.');
       await client.query('DELETE FROM sites WHERE id=$1::BIGINT AND ($2=\'\' OR network_id=$2::BIGINT)', [siteId, networkId]);
     });
   }

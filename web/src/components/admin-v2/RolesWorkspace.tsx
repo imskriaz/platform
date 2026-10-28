@@ -147,7 +147,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       <label className="sr-only" htmlFor="role-bulk-action">{__('Bulk actions')}</label>
       <select
         id="role-bulk-action"
-        className="h-11 min-w-36 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8"
+        className="h-11 min-w-36 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8"
         defaultValue="delete"
       >
         <option value="delete">{__('Delete')}</option>
@@ -156,7 +156,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
         type="button"
         size="sm"
         variant="outline"
-        className="h-11 rounded-none sm:h-8"
+        className="h-11 sm:h-8"
         disabled={selected.size === 0 || deleting}
         onClick={() => {
           setError('');
@@ -183,7 +183,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       description={__('Manage the role policy applied at the {scope} level.', { scope: __(scopeLabel(area)) })}
       help={__(roleHelp(area))}
       action={(
-        <Button type="button" variant="outline" size="sm" className="rounded-none" onClick={() => { setError(''); setCreateOpen(true); }}>
+        <Button type="button" variant="outline" size="sm" onClick={() => { setError(''); setCreateOpen(true); }}>
           {__('Add New')}
         </Button>
       )}
@@ -287,7 +287,7 @@ function CreateRoleDialog({
               <label className="mb-1 block text-sm font-medium" htmlFor="new-role-name">{__('Name')}</label>
               <Input
                 id="new-role-name"
-                className="h-11 rounded-none"
+                className="h-11"
                 maxLength={80}
                 autoFocus
                 required
@@ -299,7 +299,7 @@ function CreateRoleDialog({
               <label className="mb-1 block text-sm font-medium" htmlFor="new-role-description">{__('Description')}</label>
               <textarea
                 id="new-role-description"
-                className="min-h-20 w-full rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+                className="min-h-20 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
                 maxLength={240}
                 value={description}
                 onChange={(event) => onDescriptionChange(event.target.value)}
@@ -309,7 +309,7 @@ function CreateRoleDialog({
               <label className="mb-1 block text-sm font-medium" htmlFor="new-role-base">{__('Start with')}</label>
               <select
                 id="new-role-base"
-                className="h-11 w-full rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm"
+                className="h-11 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm"
                 value={baseRoleKey}
                 onChange={(event) => onBaseRoleChange(event.target.value as RoleKey)}
               >
@@ -454,7 +454,7 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
       description={roleText(role.data?.description ?? `Review ${scopeLabel(area)} role permissions.`)}
       help={roleHelp(area)}
       action={
-        <Button asChild variant="outline" size="sm" className="rounded-none">
+        <Button asChild variant="outline" size="sm">
           <SiteLink href={backPath}><ArrowLeft aria-hidden="true" className="mr-1.5 size-4" />Roles</SiteLink>
         </Button>
       }
@@ -475,7 +475,7 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
                 type="button"
                 variant="outline"
                 size="sm"
-                className="shrink-0 rounded-none"
+                className="shrink-0"
                 disabled={updateRole.isPending}
                 onClick={() => {
                   setDraft(allInheritedDraft(role.data));
@@ -526,7 +526,6 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
                 type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-none"
                 disabled={changedCount === 0 || updateRole.isPending}
                 onClick={() => {
                   setDraft(currentDraft);
@@ -542,7 +541,6 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
               <Button
                 type="button"
                 size="sm"
-                className="rounded-none"
                 disabled={changedCount === 0 || updateRole.isPending}
                 onClick={() => setConfirmOpen(true)}
               >
@@ -678,7 +676,7 @@ function roleEditorPanels({
                 <label className="mb-1 block text-xs font-medium" htmlFor="role-name">Name</label>
                 <Input
                   id="role-name"
-                  className="h-10 rounded-none"
+                  className="h-10"
                   maxLength={80}
                   value={draftName}
                   disabled={pending}
@@ -689,7 +687,7 @@ function roleEditorPanels({
                 <label className="mb-1 block text-xs font-medium" htmlFor="role-description">Description</label>
                 <textarea
                   id="role-description"
-                  className="min-h-20 w-full rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+                  className="min-h-20 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
                   maxLength={240}
                   value={draftDescription}
                   disabled={pending}
@@ -728,7 +726,7 @@ function roleEditorPanels({
           </dl>
           {role.deletable && (
             <div className="border-t border-[var(--border)] p-3">
-              <Button type="button" variant="link" size="sm" className="h-auto min-h-0 rounded-none p-0 text-[var(--danger)]" onClick={onDelete}>
+              <Button type="button" variant="link" size="sm" className="h-auto min-h-0 p-0 text-[var(--danger)]" onClick={onDelete}>
                 {translate(role.plugin_owner ? 'Reset' : 'Delete')}
               </Button>
             </div>

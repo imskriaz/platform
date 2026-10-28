@@ -1,12 +1,13 @@
 'use client';
 
-import { ApiError, type PostFieldValues, useAdminPostFields, useUpdateAdminPostFields } from '@platform/api-client';
+import { apiRequest, ApiError, type PostFieldValues, useAdminPostFields, useUpdateAdminPostFields } from '@platform/api-client';
 import { validatePostFieldValuesResponse } from '@platform/api-client/post-field-values';
-import { processFieldSubmission, validateFieldSchemaDefinition, type FieldValueMap } from '@platform/field';
+import { flattenFields, processFieldSubmission, validateFieldSchemaDefinition, type FieldValueMap, type NormalizedFieldSubmissionAnswer, type FieldSourceQueryInput, type FieldSourceQueryResult } from '@platform/field';
 import { AdminSchemaForm, Button, ErrorState, LoadingState, encodeFieldValueKey } from '@platform/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSiteBasePath } from '@/components/SitePathProvider';
-import { formAnswers } from '@/features/forms/model';
+import { fieldValueAnswers } from '@platform/ui/form-occurrences';
+import { hasRuntimeFieldSources } from '@platform/ui/field-sources';
 import { useUnsavedChanges } from './useUnsavedChanges';
 import { useAdminTranslations } from './adminLocalization';
 
@@ -16,6 +17,7 @@ export function PostFieldsPanel({ postId, postType, disabled = false }: { postId
   const __ = useAdminTranslations();
   const sitePath = useSiteBasePath();
   const owner = `${sitePath}:${postId}:${postType}`;
+  const resolveSource = useCallback((input: FieldSourceQueryInput, signal: AbortSignal) => apiRequest<FieldSourceQueryResult>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/fields/sources`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal }), [postId]);
   const query = useAdminPostFields(postId, { retry: false, networkMode: 'always' });
   const update = useUpdateAdminPostFields({ retry: false });
   const received = useMemo(() => ownedValues(query.data, postType), [query.data, postType]);
@@ -69,18 +71,18 @@ export function PostFieldsPanel({ postId, postType, disabled = false }: { postId
   function save(values: FieldValueMap) {
     const submitted = latest.current;
     if (!live() || current.current.disabled || operation.current || blocked || !submitted || submitted.owner !== owner) return;
-    let expected: string;
-    try { expected = normalizedAnswers(submitted.base, formAnswers(values)); }
+    let expected: string | undefined;
+    try { expected = hasRuntimeFieldSources(submitted.base.schema) ? undefined : normalizedAnswers(submitted.base, fieldValueAnswers(values)); }
     catch { setNotice({ owner, error: __('Post Field values could not be saved.') }); return; }
     const submittedValues = { ...values };
     const beforeValues = submitted.values;
     const token = {}; operation.current = token; setPending('save'); setNotice(undefined);
-    update.mutate({ postId, input: { revision: submitted.base.revision, answers: formAnswers(submittedValues) } }, {
+    update.mutate({ postId, input: { revision: submitted.base.revision, answers: fieldValueAnswers(submittedValues) } }, {
       onSuccess(saved) {
         if (!live(token)) return;
         const receipt = ownedValues(saved, postType);
         try {
-          if (!receipt || receipt.schema.revision !== submitted.base.schema.revision || normalizedAnswers(receipt, receipt.answers) !== expected) throw new Error('receipt');
+          if (!receipt || receipt.schema.revision !== submitted.base.schema.revision || expected !== undefined && normalizedAnswers(receipt, receipt.answers) !== expected) throw new Error('receipt');
           const values = { ...answerValues(receipt) };
           const retained = latest.current?.owner === owner ? latest.current.values : submittedValues;
           // Apply only edits made after dispatch over the normalized saved values.
@@ -115,7 +117,7 @@ export function PostFieldsPanel({ postId, postType, disabled = false }: { postId
     {notice?.owner === owner && notice.saved && !dirty && !stale && !unavailable && <p role="status" className="text-[13px] text-[var(--success)]">{__('Post Fields saved.')}</p>}
     {(stale || unavailable || error || recovery) && <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={disabled || Boolean(pending)} onClick={reload}>{pending === 'reload' ? __('Reloading…') : __('Reload fields')}</Button>}
     {ownDraft.base.schema.groups.length === 0 ? <p className="text-[13px] text-[var(--text-secondary)]">{__('No fields are assigned to this Post Type.')}</p> : <AdminSchemaForm
-      key={owner} translate={__} schema={ownDraft.base.schema} values={ownDraft.values} disabled={blocked}
+      key={owner} translate={__} schema={ownDraft.base.schema} sourceRevision={ownDraft.base.schema.revision} resolveSource={resolveSource} readOnlyValues={(ownDraft.base.locked_occurrences ?? []).map((answer) => encodeFieldValueKey(answer.field_key, answer.occurrence_path))} values={ownDraft.values} disabled={blocked}
       actions={<Button type="submit" size="sm" variant="outline" className="min-h-11" disabled={blocked || Boolean(pending) || !dirty}>{pending === 'save' ? __('Saving…') : __('Save Fields')}</Button>}
       onValuesChange={(values) => {
         if (!live() || current.current.disabled || blocked || latest.current?.owner !== owner) return;
@@ -130,6 +132,8 @@ function ownedValues(value: unknown, postType: string): PostFieldValues | undefi
   try {
     validatePostFieldValuesResponse(value);
     validateFieldSchemaDefinition(value.schema, { contextKey: 'post', schemaKey: postType });
+    const known = new Set(flattenFields(value.schema.groups).map((field) => field.key));
+    if (value.answers.some((answer) => !known.has(answer.field_key))) return undefined;
     const identities = value.answers.map(answer => encodeFieldValueKey(answer.field_key, answer.occurrence_path));
     if (new Set(identities).size !== identities.length) return undefined;
     return value;
@@ -141,11 +145,16 @@ function answerValues(value: PostFieldValues): FieldValueMap {
 }
 
 function sameValues(left: FieldValueMap, right: FieldValueMap): boolean {
-  return JSON.stringify(formAnswers(left).sort((a, b) => encodeFieldValueKey(a.field_key, a.occurrence_path).localeCompare(encodeFieldValueKey(b.field_key, b.occurrence_path))))
-    === JSON.stringify(formAnswers(right).sort((a, b) => encodeFieldValueKey(a.field_key, a.occurrence_path).localeCompare(encodeFieldValueKey(b.field_key, b.occurrence_path))));
+  return JSON.stringify(fieldValueAnswers(left).sort((a, b) => encodeFieldValueKey(a.field_key, a.occurrence_path).localeCompare(encodeFieldValueKey(b.field_key, b.occurrence_path))))
+    === JSON.stringify(fieldValueAnswers(right).sort((a, b) => encodeFieldValueKey(a.field_key, a.occurrence_path).localeCompare(encodeFieldValueKey(b.field_key, b.occurrence_path))));
 }
 
 function normalizedAnswers(value: PostFieldValues, answers: PostFieldValues['answers']): string {
-  return JSON.stringify(processFieldSubmission(value.schema, answers).map(({ field_key, occurrence_path, value }) => ({ field_key, occurrence_path, value }))
+  const fields = new Map(flattenFields(value.schema.groups).map((field) => [field.key, field]));
+  const persisted = value.answers.map((answer): NormalizedFieldSubmissionAnswer => {
+    const field = fields.get(answer.field_key)!;
+    return { field_id: field.id, field_key: answer.field_key, occurrence_path: answer.occurrence_path, value_kind: field.value_kind, value: answer.value as NormalizedFieldSubmissionAnswer['value'] };
+  });
+  return JSON.stringify(processFieldSubmission(value.schema, answers, { capabilities: { edit_locks: true }, persisted: { now: 0, first_saved: {}, answers: persisted } }).map(({ field_key, occurrence_path, value }) => ({ field_key, occurrence_path, value }))
     .sort((a, b) => encodeFieldValueKey(a.field_key, a.occurrence_path).localeCompare(encodeFieldValueKey(b.field_key, b.occurrence_path))));
 }

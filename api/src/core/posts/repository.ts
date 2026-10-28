@@ -5,6 +5,8 @@ import type {
   PublicPostListInput,
   PublishedPostRecord,
   PublishedPostRecords,
+  PublicPostReferenceInput,
+  PublishedPostReference,
 } from './types.ts';
 import { parseDatabaseCount } from '../pagination.ts';
 
@@ -103,6 +105,21 @@ export class PublishedPostRepository {
     this.runTransaction = runTransaction;
   }
 
+  async listPublishedReferences(tenant: TenantContext, input: PublicPostReferenceInput, publicPostTypes: readonly string[]): Promise<PublishedPostReference[]> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+      const result = await client.query<PublishedPostReference>({
+        name: 'platform-published-references-v1',
+        text: `WITH site_configuration AS (
+          SELECT site.default_locale FROM sites site
+          WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status IN ('public','private')
+        ), ${publishedLocalePosts('post.id::TEXT AS id,post.post_type,post.title,post.slug,post.published_at,post.created_at')}
+        SELECT id,title,slug,post_type FROM locale_posts ORDER BY COALESCE(published_at,created_at) DESC,id DESC LIMIT $4 OFFSET $5`,
+        values: publicPostQueryValues(tenant, { ...input, offset: 0 }, publicPostTypes),
+      });
+      return result.rows;
+    });
+  }
+
   async listPublished(
     tenant: TenantContext,
     input: PublicPostListInput,
@@ -113,7 +130,7 @@ export class PublishedPostRepository {
       async (client) => {
         const result = await client.query<PublishedPostRow>({
           // Bump the bounded name whenever this SQL changes.
-          name: 'platform-published-posts-v3',
+          name: 'platform-published-posts-v4',
           text: `
           WITH site_configuration AS (
             SELECT MAX(site.default_locale) AS default_locale,
@@ -128,69 +145,7 @@ export class PublishedPostRepository {
             WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status IN ('public','private')
             GROUP BY site.id
           ),
-          effective_posts AS (
-            SELECT effective.post_id
-            FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective
-          ),
-          locale_posts AS (
-            SELECT DISTINCT ON (post.translation_group_id)
-              ${PUBLISHED_POST_COLUMNS}
-            FROM effective_posts
-            JOIN post ON post.id = effective_posts.post_id
-            JOIN sites AS source_site
-              ON source_site.network_id=post.network_id AND source_site.id=post.site_id
-            CROSS JOIN site_configuration
-            WHERE post.post_type = ANY($3::VARCHAR[])
-              AND post.status = 'published'
-              AND post.visibility = 'public'
-              AND ($11::BIGINT IS NULL OR post.id = $11::BIGINT)
-              AND (
-                $7 = '' OR to_tsvector(
-                  'simple'::regconfig,
-                  COALESCE(post.title, '') || ' ' || COALESCE(post.excerpt, '') || ' ' || COALESCE(post.body_markdown, '')
-                ) @@ websearch_to_tsquery('simple'::regconfig, $7)
-              )
-              AND ($8 = '' OR EXISTS (
-                SELECT 1
-                FROM term_relationship AS relationship
-                JOIN term
-                  ON term.id = relationship.term_id
-                 AND term.network_id = relationship.network_id
-                WHERE relationship.network_id = post.network_id
-                  AND relationship.post_id = post.id
-                  AND term.taxonomy = 'category'
-                  AND term.locale = post.locale
-                  AND term.slug = $8
-                  AND term.status = 'active'
-              ))
-              AND ($9 = '' OR EXISTS (
-                SELECT 1
-                FROM term_relationship AS relationship
-                JOIN term
-                  ON term.id = relationship.term_id
-                 AND term.network_id = relationship.network_id
-                WHERE relationship.network_id = post.network_id
-                  AND relationship.post_id = post.id
-                  AND term.taxonomy = 'tag'
-                  AND term.locale = post.locale
-                  AND term.slug = $9
-                  AND term.status = 'active'
-              ))
-              AND ($10 = '' OR EXISTS (
-                SELECT 1
-                FROM user_data AS membership
-                WHERE membership.network_id = post.network_id
-                  AND membership.membership_user_id = post.author_user_id
-                  AND membership.record_type = 'membership'
-                  AND membership.member_slug = $10
-                  AND membership.status = 'active'
-              ))
-            ORDER BY post.translation_group_id,
-              (post.locale = COALESCE(NULLIF($6, ''), site_configuration.default_locale)) DESC,
-              (post.locale = site_configuration.default_locale) DESC,
-              (post.site_id = $2::BIGINT) DESC,
-              post.locale, post.id DESC
-          ),
+          ${publishedLocalePosts(PUBLISHED_POST_COLUMNS)},
           visible_count AS (
             SELECT COUNT(*)::TEXT AS total FROM locale_posts
           ),
@@ -252,19 +207,7 @@ export class PublishedPostRepository {
           CROSS JOIN visible_count
           CROSS JOIN archive_context
           LEFT JOIN visible_posts ON TRUE
-        `, values: [
-          tenant.network_id,
-          tenant.site_id,
-          publicPostTypes,
-          input.limit,
-          input.offset,
-          input.locale ?? '',
-          input.search ?? '',
-          input.category ?? '',
-          input.tag ?? '',
-          input.author ?? '',
-          input.post_id ?? null,
-        ] });
+        `, values: publicPostQueryValues(tenant, input, publicPostTypes) });
         const first = result.rows[0];
         if (!first) throw new Error('The resolved Site is not active.');
         const total = parseDatabaseCount(first.total, {
@@ -286,6 +229,11 @@ export class PublishedPostRepository {
       },
     );
   }
+}
+
+function publicPostQueryValues(tenant: TenantContext, input: PublicPostListInput, publicPostTypes: readonly string[]): unknown[] {
+  return [tenant.network_id,tenant.site_id,publicPostTypes,input.limit,input.offset,input.locale ?? '',input.search ?? '',
+    input.category ?? '',input.tag ?? '',input.author ?? '',input.post_id ?? null];
 }
 
 function hasPost(row: PublishedPostRow): row is PublishedPostRow & { id: string } {
@@ -313,4 +261,71 @@ function postRecordFromRow(row: PublishedPostRow & { id: string }): PublishedPos
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function publishedLocalePosts(columns: string): string {
+  return `
+          effective_posts AS (
+            SELECT effective.post_id
+            FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective
+          ),
+          locale_posts AS (
+            SELECT DISTINCT ON (post.translation_group_id)
+              ${columns}
+            FROM effective_posts
+            JOIN post ON post.id = effective_posts.post_id
+            JOIN sites AS source_site
+              ON source_site.network_id=post.network_id AND source_site.id=post.site_id
+            CROSS JOIN site_configuration
+            WHERE post.post_type = ANY($3::VARCHAR[])
+              AND post.status = 'published'
+              AND post.visibility = 'public'
+              AND ($11::BIGINT IS NULL OR post.id = $11::BIGINT)
+              AND (
+                $7 = '' OR to_tsvector(
+                  'simple'::regconfig,
+                  COALESCE(post.title, '') || ' ' || COALESCE(post.excerpt, '') || ' ' || COALESCE(post.body_markdown, '')
+                ) @@ websearch_to_tsquery('simple'::regconfig, $7)
+              )
+              AND ($8 = '' OR EXISTS (
+                SELECT 1
+                FROM term_relationship AS relationship
+                JOIN term
+                  ON term.id = relationship.term_id
+                 AND term.network_id = relationship.network_id
+                WHERE relationship.network_id = post.network_id
+                  AND relationship.post_id = post.id
+                  AND term.taxonomy = 'category'
+                  AND term.locale = post.locale
+                  AND term.slug = $8
+                  AND term.status = 'active'
+              ))
+              AND ($9 = '' OR EXISTS (
+                SELECT 1
+                FROM term_relationship AS relationship
+                JOIN term
+                  ON term.id = relationship.term_id
+                 AND term.network_id = relationship.network_id
+                WHERE relationship.network_id = post.network_id
+                  AND relationship.post_id = post.id
+                  AND term.taxonomy = 'tag'
+                  AND term.locale = post.locale
+                  AND term.slug = $9
+                  AND term.status = 'active'
+              ))
+              AND ($10 = '' OR EXISTS (
+                SELECT 1
+                FROM user_data AS membership
+                WHERE membership.network_id = post.network_id
+                  AND membership.membership_user_id = post.author_user_id
+                  AND membership.record_type = 'membership'
+                  AND membership.member_slug = $10
+                  AND membership.status = 'active'
+              ))
+            ORDER BY post.translation_group_id,
+              (post.locale = COALESCE(NULLIF($6, ''), site_configuration.default_locale)) DESC,
+              (post.locale = site_configuration.default_locale) DESC,
+              (post.site_id = $2::BIGINT) DESC,
+              post.locale, post.id DESC
+          )`;
 }

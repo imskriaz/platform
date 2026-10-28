@@ -17,6 +17,18 @@ const payload = {
   message: { type: 'sms' as const, to: '+8801700000000', body: 'Your code is 123456.' },
 };
 
+test('private attachment envelopes retain opaque identities and reject inline bytes or cross-transport references', () => {
+  const vault = new DeliveryPayloadVault(environment('current', { current: Buffer.alloc(32, 7).toString('base64url') }));
+  const mail = { ...payload, channel: { ...payload.channel, type: 'mail' as const }, message: { type: 'mail' as const, to: 'member@example.test', subject: 'Private', body: 'Stored' },
+    source: { owner: 'forms', resourceId: '7', eventId: 'response-1' }, attachments: [{ id: 'attachment-1' }] };
+  const sealed = vault.seal(binding, mail);
+  assert.doesNotMatch(sealed, /attachment-1|response-1/u);
+  assert.deepEqual(vault.open(binding, sealed).attachments, mail.attachments);
+  assert.throws(() => vault.open(binding, vault.seal(binding, { ...mail, message: { ...mail.message, attachments: [{ content: 'private' }] } } as never)), InvalidEncryptedNotificationError);
+  assert.throws(() => vault.open(binding, vault.seal(binding, { ...payload, source: mail.source, attachments: mail.attachments })), InvalidEncryptedNotificationError);
+  assert.throws(() => vault.open(binding, vault.seal(binding, { ...mail, source: { ...mail.source, objectKey: '/private/secret' } } as never)), InvalidEncryptedNotificationError);
+});
+
 test('keeps old payload keys readable during rotation without exposing plaintext', () => {
   const oldKey = Buffer.alloc(32, 3).toString('base64url');
   const currentKey = Buffer.alloc(32, 7).toString('base64url');

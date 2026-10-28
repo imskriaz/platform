@@ -137,10 +137,15 @@ test('schema renderer exposes fixed admin entry points and safe unsupported stat
   assert.match(adapters, /role="alert"/);
   assert.match(adapters, /tabIndex=\{-1\}/);
   assert.match(adapters, /same semantic Site Design System variables/);
+  assert.match(adapters, /field: 'relative min-w-0'/u);
   assert.match(adapters, /bg-\[var\(--form-surface,var\(--surface,#fff\)\)\]/u);
   assert.match(adapters, /bg-\[var\(--form-control-surface,var\(--surface,#fff\)\)\]/u);
   assert.match(adapters, /text-\[var\(--form-value,var\(--text-primary,#0f172a\)\)\]/u);
   assert.doesNotMatch(adapters, /\b(?:bg|text|border)-(?:white|red|slate|teal)-/u);
   assert.match(source, /bg-\[var\(--form-surface,var\(--surface,#fff\)\)\]/u);
-  assert.match(source, /min-h-11 rounded-md/gu);
+  assert.match(source, /min-h-11 rounded-\[var\(--site-control-radius\)\]/u);
+  assert.match(source, /rounded-\[var\(--site-card-radius\)\]/u);
+  for (const presentation of [source, adapters]) {
+    assert.doesNotMatch(presentation, /\brounded-(?:none|sm|md|lg|xl)|rounded-\[\d/u);
+  }
 });

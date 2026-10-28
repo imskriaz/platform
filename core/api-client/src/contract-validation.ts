@@ -1,4 +1,5 @@
 import * as compiled from './generated/validators.ts';
+import * as compiledAuth from './generated/auth-validators.ts';
 import * as compiledBlocks from './generated/block-validators.ts';
 import * as compiledPatterns from './generated/pattern-validators.ts';
 import * as compiledNotes from './generated/note-validators.ts';
@@ -7,14 +8,14 @@ import type { components } from './generated/openapi.ts';
 export { adminTermFieldLimits } from './generated/validators.ts';
 
 export type BlockAuthoringOperationId = keyof typeof compiledBlocks.validationOperations | keyof typeof compiledPatterns.validationOperations | keyof typeof compiledNotes.validationOperations | keyof typeof compiledPostLists.validationOperations;
-export type ContractOperationId = keyof typeof compiled.validationOperations | BlockAuthoringOperationId;
+export type ContractOperationId = keyof typeof compiled.validationOperations | keyof typeof compiledAuth.validationOperations | BlockAuthoringOperationId;
 export type OperationRequest = { path: Record<string, unknown>; query: Record<string, unknown>; body?: unknown };
 type Validator = ((value: unknown) => boolean) & { errors?: { keyword: string; instancePath: string }[] | null };
 type OperationMetadata = { method: string; path: string; request: string; responses: Record<string, string | null>; query: Record<string, { type?: string; default?: unknown }> };
-const validators = { ...compiled, ...compiledBlocks, ...compiledPatterns, ...compiledNotes, ...compiledPostLists } as unknown as Record<string, Validator>;
+const validators = { ...compiled, ...compiledAuth, ...compiledBlocks, ...compiledPatterns, ...compiledNotes, ...compiledPostLists } as unknown as Record<string, Validator>;
 const blockOperations = { ...compiledBlocks.validationOperations, ...compiledPatterns.validationOperations, ...compiledNotes.validationOperations, ...compiledPostLists.validationOperations };
-const operations = { ...compiled.validationOperations, ...blockOperations } as Record<ContractOperationId, OperationMetadata>;
-const schemas = { ...compiled.validationSchemas, ...compiledBlocks.validationSchemas, ...compiledPatterns.validationSchemas, ...compiledNotes.validationSchemas, ...compiledPostLists.validationSchemas };
+const operations = { ...compiled.validationOperations, ...compiledAuth.validationOperations, ...blockOperations } as Record<ContractOperationId, OperationMetadata>;
+const schemas = { ...compiled.validationSchemas, ...compiledAuth.validationSchemas, ...compiledBlocks.validationSchemas, ...compiledPatterns.validationSchemas, ...compiledNotes.validationSchemas, ...compiledPostLists.validationSchemas };
 export type ContractSchemaName = keyof typeof schemas;
 const operationRoutes = (Object.keys(operations) as ContractOperationId[]).map((id) => ({
   id, method: operations[id].method, pattern: new RegExp(`^${operations[id].path.replace(/\{[^}]+\}/gu, '[^/]+')}$`, 'u'),

@@ -43,7 +43,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { Languages } from 'lucide-react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
-import { formatMediumDateTime } from '@/lib/dateFormat';
+import { formatMediumDateTime } from '@platform/ui/date-format';
 import { AdminEditor } from './AdminEditor';
 import {
   AdminListBottomControls,
@@ -225,7 +225,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       <label className="sr-only" htmlFor={`${contentType}-bulk-action`}>{__('Bulk actions')}</label>
       <select
         id={`${contentType}-bulk-action`}
-        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
+        className="h-11 min-w-40 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
         value={bulkAction}
         disabled={pending}
         onChange={(event) => setBulkAction(event.target.value)}
@@ -238,7 +238,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
           </>
         ) : <option value="archive">{__('Move to Trash')}</option>}
       </select>
-      <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={!bulkAction || selectedItems.length === 0 || pending} onClick={applyBulkAction}>
+      <Button type="button" size="sm" variant="outline" disabled={!bulkAction || selectedItems.length === 0 || pending} onClick={applyBulkAction}>
         {__('Apply')}
       </Button>
     </div>
@@ -335,7 +335,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       title={label}
       description={definition?.description || __(`Create and manage ${label.toLowerCase()}.`)}
       help={__(`Use filters and search to find ${label.toLowerCase()}. Trash is reversible until an item is permanently deleted.`)}
-      action={<Button asChild size="sm" variant="outline" className="rounded-none border-[var(--teal-600)] text-[var(--link)]"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>}
+      action={<Button asChild size="sm" variant="outline" className="border-[var(--teal-600)] text-[var(--link)]"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>}
       screenOptions={
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <fieldset>
@@ -356,7 +356,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
           </fieldset>
           <label className="grid gap-1 text-xs font-semibold text-[var(--text-primary)]">
             {__('Items per page')}
-            <select className="h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
+            <select className="h-11 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
               <option value={25}>25</option><option value={50}>50</option><option value={100}>100</option><option value={200}>200</option>
             </select>
           </label>
@@ -936,7 +936,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }] : []),
     ...(editorFeatures.excerpt ? [{
       id: 'excerpt', title: __('Excerpt'), description: __('A short summary used in lists and search results.'),
-      content: <div className="p-3"><textarea id="post-excerpt" name="excerpt" aria-label={__('Excerpt')} className="min-h-24 w-full resize-y border border-[var(--border-strong)] p-2 text-sm outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={1000} value={draft.excerpt} onChange={(event) => change('excerpt', event.target.value)} /></div>,
+      content: <div className="p-3"><textarea id="post-excerpt" name="excerpt" aria-label={__('Excerpt')} className="min-h-24 w-full resize-y rounded-[var(--site-control-radius)] border border-[var(--border-strong)] p-2 text-sm outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={1000} value={draft.excerpt} onChange={(event) => change('excerpt', event.target.value)} /></div>,
     }] : []),
     ...(item && !creatingTranslation ? [{
       id: 'post-fields', title: __('Post Fields'),
@@ -1027,14 +1027,14 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     : undefined;
   const documentActions = item ? <div className="theme-row">
       {resetTranslationAction}
-      <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>
+      <Button asChild size="sm" variant="outline"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>
     </div> : undefined;
   const titleField = editorFeatures.title ? <>
     <label className="sr-only" htmlFor="content-title">{__('Title')}</label>
     <Input
       id="content-title"
       autoFocus={resolvedContentType === 'page'}
-      className="h-11 rounded-none border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xl"
+      className="h-11 border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xl"
       placeholder={__('Add title')}
       maxLength={300}
       disabled={pending || Boolean(documentRecovery)}
@@ -1113,15 +1113,15 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               <Link href={`${listPath}${listQuery}`}>{__('Review drafts')}</Link>
               <Button variant="secondary" disabled={pending} onClick={() => setNewCreationOpen(true)}>{__('Start another draft')}</Button>
             </div>}
-            {autosaveQuery.data && !creatingTranslation && !dirty && !blockDirty && !documentRecovery && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" disabled={pending || blockRecoveryPending} onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
+            {autosaveQuery.data && !creatingTranslation && !dirty && !blockDirty && !documentRecovery && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" disabled={pending || blockRecoveryPending} onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
             {autosaveNotice && <div className="flex flex-wrap items-center gap-2 text-sm" role="status"><span>{__(autosaveNotice)}</span>{autosavePaused && <Button type="button" variant="outline" disabled={pending || Boolean(documentRecovery)} onClick={() => { lastAutosaveSnapshot.current = ''; setAutosavePaused(false); setAutosaveNotice(''); }}>{__('Retry autosave')}</Button>}</div>}
             {autosaveQuery.error && <div role="alert" className="text-sm"><span>{__('Autosave recovery is unavailable. Your current changes are kept here.')}</span><Button type="button" variant="outline" disabled={pending} onClick={() => void autosaveQuery.refetch()}>{__('Retry')}</Button></div>}
             {documentRecovery && <div className="mt-2 space-y-2 border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm" role="alert">
               <p>{__(documentRecovery.kind === 'uncertain' ? 'The save result is uncertain. Check the saved version before saving again.' : 'This page changed elsewhere. Your local changes are kept here.')}</p>
               {documentRecovery.latest && <p>{__('Saved title')}: {documentRecovery.latest.title || __('Untitled')} — {__(contentStatusLabel(documentRecovery.latest.status))}</p>}
               {documentRecovery.latest && <details><summary className="min-h-11 cursor-pointer py-2 font-semibold">{__('Compare changes')}</summary><div className="grid min-w-0 gap-3 md:grid-cols-2">
-                <label className="grid min-w-0 gap-1">{__('Your changes')}<textarea readOnly className="min-h-40 w-full border border-[var(--border)] bg-[var(--surface)] p-2" value={JSON.stringify(documentRecovery.input, null, 2)} /></label>
-                <label className="grid min-w-0 gap-1">{__('Saved version')}<textarea readOnly className="min-h-40 w-full border border-[var(--border)] bg-[var(--surface)] p-2" value={JSON.stringify({ ...documentRecovery.latest, ...(documentRecovery.latestBlocks ? { blocks: documentRecovery.latestBlocks.blocks } : {}) }, null, 2)} /></label>
+                <label className="grid min-w-0 gap-1">{__('Your changes')}<textarea readOnly className="min-h-40 w-full rounded-[var(--site-control-radius)] border border-[var(--border)] bg-[var(--surface)] p-2" value={JSON.stringify(documentRecovery.input, null, 2)} /></label>
+                <label className="grid min-w-0 gap-1">{__('Saved version')}<textarea readOnly className="min-h-40 w-full rounded-[var(--site-control-radius)] border border-[var(--border)] bg-[var(--surface)] p-2" value={JSON.stringify({ ...documentRecovery.latest, ...(documentRecovery.latestBlocks ? { blocks: documentRecovery.latestBlocks.blocks } : {}) }, null, 2)} /></label>
               </div></details>}
               <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={pending} onClick={() => void checkSavedDocument()}>{__('Check saved version')}</Button><Button type="button" variant="outline" disabled={pending} onClick={() => setDiscardDocumentOpen(true)}>{__('Discard local changes and reload')}</Button></div>
             </div>}
@@ -1228,7 +1228,7 @@ function PublishLanguage({
             {__('Language')}
             <select
               id="post-language"
-              className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
+              className="min-h-11 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
               value={draft.locale}
             onChange={(event) => onChange('locale', event.target.value)}
             >
@@ -1241,7 +1241,7 @@ function PublishLanguage({
             {__('Link to another language')}
             <select
               id="post-translation"
-              className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
+              className="min-h-11 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
               value={draft.translation_post_id ?? ''}
               onChange={(event) => onChange('translation_post_id', event.target.value || null)}
             >
@@ -1319,13 +1319,13 @@ function ContentParentPanel({
   const rows = arrangeContentHierarchy(candidates, true);
   return (
     <div className="p-3 text-[13px]">
-      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option>{!['default', 'page'].includes(templateKey) && <option value={templateKey}>{templateKey}</option>}</select></label>}
+      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="min-h-11 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option>{!['default', 'page'].includes(templateKey) && <option value={templateKey}>{templateKey}</option>}</select></label>}
       {showFormat && <ContentFormatPanel value={postFormat} onChange={onFormatChange} />}
       <label className="grid gap-1 font-semibold" htmlFor="content-parent">
         {__('Parent')}
         <select
           id="content-parent"
-          className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
+          className="min-h-11 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal"
           value={parentPostId ?? ''}
           onChange={(event) => onChange(event.target.value || null)}
         >
@@ -1344,7 +1344,7 @@ function ContentParentPanel({
         {__('Order')}
         <Input
           id="content-menu-order"
-          className="min-h-11 rounded-none px-2 font-normal"
+          className="min-h-11 px-2 font-normal"
           type="number"
           min={0}
           max={1_000_000}
@@ -1359,7 +1359,7 @@ function ContentParentPanel({
 
 function ContentFormatPanel({ value, onChange }: { value: Post['post_format']; onChange: (value: Post['post_format']) => void }) {
   const __ = useAdminTranslations();
-  return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="min-h-11 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
+  return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="min-h-11 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
 }
 
 function ContentRevisionsPanel({ revisions, loading, disabled, onLoad }: { revisions: PostRevision[]; loading: boolean; disabled: boolean; onLoad: (snapshot: UpdatePostInput) => void }) {
@@ -1414,7 +1414,7 @@ function ContentPermalinkEditor({
           <Input
             id="permalink-slug"
             autoFocus
-            className="h-11 min-w-48 flex-1 rounded-none px-2 font-mono text-xs sm:max-w-sm"
+            className="h-11 min-w-48 flex-1 px-2 font-mono text-xs sm:max-w-sm"
             required
             maxLength={180}
             pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -1430,12 +1430,12 @@ function ContentPermalinkEditor({
               }
             }}
           />
-          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-none px-2" onClick={onSave}>{__('Save')}</Button>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 px-2" onClick={onSave}>{__('Save')}</Button>
           <button type="button" className="min-h-11 min-w-11 px-1 text-[var(--link)] hover:underline" onClick={onCancel}>{__('Cancel')}</button>
         </>
       ) : (
         <>
-          <Button ref={editButton} type="button" size="sm" variant="outline" className="min-h-11 rounded-none px-2" onClick={onEdit}>{__('Edit')}</Button>
+          <Button ref={editButton} type="button" size="sm" variant="outline" className="min-h-11 px-2" onClick={onEdit}>{__('Edit')}</Button>
         </>
       )}
     </div>

@@ -73,6 +73,13 @@ authored labels/options/values. Native `month` stores `YYYY-MM` (0001-01–9999-
 `searchable_multiselect` uses checkbox JSON string arrays/local filtering and the
 shared 100-selection cap.
 
+`@platform/forms` owns server and browser Forms business modules. API composition,
+HTTP/OpenAPI and migrations remain host-owned; browser adapters inject navigation,
+localization and administration primitives through `FormsHostProvider`. Forms uses
+published host subpaths; reusable Core modules never import Forms. The boundary
+check rejects old implementation trees and private host imports. Forms translations
+use their own domain with shared platform fallback.
+
 ## Plugins, Themes and Languages
 
 Plugins own coherent business records/routes/policy/hooks/tasks/UI/catalogs and

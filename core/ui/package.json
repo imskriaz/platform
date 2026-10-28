@@ -19,7 +19,10 @@
     "./admin-theme": "./src/admin-theme.ts",
     "./site-theme": "./src/site-theme.ts",
     "./theme-surfaces.css": "./src/theme-surfaces.css",
-    "./generate-theme-tokens": "./scripts/generate-theme-tokens.mjs"
+    "./generate-theme-tokens": "./scripts/generate-theme-tokens.mjs",
+    "./csv": "./src/csv.ts",
+    "./date-format": "./src/date-format.ts",
+    "./field-sources": "./src/field-source-model.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",
@@ -32,6 +35,8 @@
     "@radix-ui/react-dialog": "1.1.23",
     "@radix-ui/react-popover": "1.1.23",
     "@radix-ui/react-slot": "^1.1.0",
+    "@radix-ui/react-tabs": "1.2.1",
+    "@radix-ui/themes": "3.3.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.28.0",

@@ -29,7 +29,7 @@ import {
   type StoredProfileSchema,
 } from './fields-repository.ts';
 import type { ProfileHooks } from './hooks.ts';
-import type { FieldRuntime } from '../../core/field/runtime.ts';
+import { FieldRuntime } from '../../core/field/runtime.ts';
 
 export type ProfileFieldActor = {
   userId: string;
@@ -77,7 +77,7 @@ export class ProfileFieldsService {
     this.repository = repository;
     this.runTransaction = runTransaction;
     this.hooks = hooks;
-    this.fieldRuntime = fieldRuntime;
+    this.fieldRuntime = fieldRuntime ?? new FieldRuntime();
   }
 
   async getPlatform(tenant: TenantContext, actor: ProfileFieldActor): Promise<ProfileFieldSchema> {
@@ -111,6 +111,7 @@ export class ProfileFieldsService {
     if (containsReservedRoot(candidate.groups)) {
       throw new InvalidFieldSchemaError('The profile schema root is reserved.');
     }
+    this.fieldRuntime!.assertSupported(candidate);
     const result = await this.runTransaction(transactionContext(tenant, actor), async (client) => {
       await this.repository.lockPlatform(client);
       const current = versioned(await this.repository.readPlatform(client));
@@ -134,7 +135,7 @@ export class ProfileFieldsService {
             ),
           };
           const overrides = validateFieldSchemaOverrides(survivingOverrides, fieldIds, fieldKeys);
-          networkSchema(candidateProfile, overrides);
+          this.fieldRuntime!.assertSupported(networkSchema(candidateProfile, overrides));
         } catch (error) {
           if (error instanceof InvalidFieldSchemaError) throw new ProfileFieldDefinitionConflictError();
           throw error;
@@ -226,7 +227,9 @@ export class ProfileFieldsService {
         .flatMap((group) => group.id === undefined ? [] : [group.id]));
       const overrides = validateProfileOverrides(input.overrides, fieldIds, fieldKeys, groupIds);
       await this.repository.replaceNetworkOverrides(client, tenant.network_id, overrides);
-      return storedNetworkHierarchy(platform, await this.repository.readNetworkLayers(client, tenant.network_id));
+      const updated = storedNetworkHierarchy(platform, await this.repository.readNetworkLayers(client, tenant.network_id));
+      this.fieldRuntime!.assertSupported(updated.effective);
+      return updated;
     });
     await this.hooks?.doAction('profile.fields.network.updated', tenant, actor, result);
     return result;

@@ -1,7 +1,7 @@
 import { ApiError, queryKeys, type ApiInfo, type AuthSession, type SitePresentation, type PublishedPostPage, type PublicBlockTree, type ActiveLanguage, type LanguageMessageCatalog, type ThemeAssetSnapshot, type AdminEnvironment, type PluginApplicationDescriptor, type PluginApplicationPage, type PluginApplicationSettings } from '@platform/api-client';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { QueryObserver, type FetchQueryOptions, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { redirect } from 'react-router';
-import type { ApplicationBootstrap } from './applicationBootstrap.ts';
+import { applicationSessionIdentity, applicationTenantIdentity, isApplicationQueryClientRetired, retireApplicationQueryClient, type ApplicationBootstrap } from './applicationBootstrap.ts';
 import { normalizeSiteBasePath, sitePathHref } from './sitePath.ts';
 import { publicArchiveRoute } from './publicArchive.ts';
 import { resolveBrowserLocale, resolvePathLocale } from './publicLocalization.ts';
@@ -21,22 +21,63 @@ export async function loadApplicationRoute(request: Request, route: string, boot
   const url = new URL(request.url);
   const base = normalizeSiteBasePath(bootstrap.siteBasePath);
   const path = url.pathname.slice(base.length) || '/';
+  const assertCurrent = () => {
+    request.signal.throwIfAborted();
+    if (isApplicationQueryClientRetired(client)) throw new Response(null, { status: 409 });
+  };
+  let sessionTenantIdentity: string | undefined;
   const transport = new ApiClient({ baseUrl: url.origin, sitePath: () => url.pathname,
-    ...(dispatch ? { transport: async (input: string | URL | Request, init?: RequestInit) => dispatch(new Request(input, init)) } : {}),
+    transport: async (input: string | URL | Request, init?: RequestInit) => {
+      const response = dispatch ? await dispatch(new Request(input, init)) : await fetch(input, init);
+      if (!dispatch && new URL(input instanceof Request ? input.url : input).pathname === '/api/v1/auth/session') {
+        sessionTenantIdentity = JSON.stringify([response.headers.get('X-Platform-Network-Id'), response.headers.get('X-Platform-Site-Id')]);
+      }
+      return response;
+    },
   });
   const read = async <T,>(endpoint: string, signal: AbortSignal): Promise<T> => {
+    if (isApplicationQueryClientRetired(client)) throw new Response(null, { status: 409 });
     const headers = new Headers({ 'Accept': 'application/json', 'X-Platform-Site-Path': url.pathname });
     if (dispatch) {
-      for (const name of ['cookie', 'host', 'x-forwarded-proto']) {
+      for (const name of ['cookie', 'authorization', 'host', 'x-forwarded-proto']) {
         const value = request.headers.get(name);
         if (value) headers.set(name, value);
       }
     }
-    const options = { headers, signal: AbortSignal.any([request.signal, signal]) };
+    const options = { headers, signal };
     return transport.request<T>(endpoint, options);
   };
-  const cached = <T,>(key: QueryKey, endpoint: string) => client.ensureQueryData<T>({ queryKey: key, queryFn: ({ signal }) => read<T>(endpoint, signal) });
-  const cachedPublicBlocks = (postId: string) => client.ensureQueryData<PublicBlockTree>({
+  const routeQuery = async <T,>(options: FetchQueryOptions<T>, fresh = false): Promise<T> => {
+    assertCurrent();
+    let unsubscribe = () => {};
+    let observer: QueryObserver<T> | undefined;
+    let rejectCancelled: (reason: unknown) => void = () => {};
+    const cancelled = new Promise<never>((_, reject) => { rejectCancelled = reject; });
+    // Observer setup can fail before the cancellation race is installed.
+    void cancelled.catch(() => {});
+    const abort = () => {
+      unsubscribe();
+      const query = observer?.getCurrentQuery();
+      // A paused refresh with cached data has not consumed its transport signal yet.
+      if (query?.getObserversCount() === 0) void query.cancel({ revert: true });
+      rejectCancelled(request.signal.reason);
+    };
+    request.signal.addEventListener('abort', abort, { once: true });
+    try {
+      // TanStack keeps a shared read alive while any navigation or mounted view consumes it.
+      observer = new QueryObserver<T>(client, { ...options, enabled: false });
+      unsubscribe = observer.subscribe(() => {});
+      assertCurrent();
+      const value = await Promise.race([fresh ? client.fetchQuery(options) : client.ensureQueryData(options), cancelled]);
+      assertCurrent();
+      return value;
+    } finally {
+      request.signal.removeEventListener('abort', abort);
+      unsubscribe();
+    }
+  };
+  const cached = <T,>(key: QueryKey, endpoint: string) => routeQuery<T>({ queryKey: key, queryFn: ({ signal }) => read<T>(endpoint, signal) });
+  const cachedPublicBlocks = (postId: string) => routeQuery<PublicBlockTree>({
     queryKey: queryKeys.publicPostBlocks(postId),
     queryFn: async ({ signal }) => {
       const tree = await read<PublicBlockTree>(`/api/v1/posts/${encodeURIComponent(postId)}/blocks`, signal);
@@ -44,7 +85,7 @@ export async function loadApplicationRoute(request: Request, route: string, boot
       if (tree.post_id !== postId) throw new ApiError(0, 'invalid_response', 'The response does not match its API contract.');
       return tree;
     },
-    retry: (failures, error) => failures < 1 && !request.signal.aborted && error instanceof ApiError && error.status === 503,
+    retry: (failures, error) => failures < 1 && error instanceof ApiError && error.status === 503,
     retryDelay: 100,
   });
   const loadLocalization = async () => {
@@ -54,31 +95,49 @@ export async function loadApplicationRoute(request: Request, route: string, boot
         ? acceptedLanguages(request.headers.get('accept-language'))
         : navigator.languages?.length ? navigator.languages : [navigator.language]) ?? bootstrap.initialSite.primary_locale
       : bootstrap.initialSite?.primary_locale ?? 'en');
+    assertCurrent();
     bootstrap.initialLocale = locale;
     if (locale !== 'en') await cached<LanguageMessageCatalog>(queryKeys.languageCatalog(locale), `/api/v1/languages/${encodeURIComponent(locale)}/catalog`);
     return locale;
   };
   try {
-    // A root Site's wildcard can address another Site prefix. Resolve that tenant
-    // before consulting this document's cache, then let a new bootstrap own it.
-    if (!dispatch && route === '*' && bootstrap.initialSite) {
+    assertCurrent();
+    if (base && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) throw new Response(null, { status: 404 });
+    // Any application route can be remapped to another Site while this document lives.
+    if (!dispatch) {
+      if (!bootstrap.initialSite) throw new Response(null, { status: 503 });
       const destination = await read<ApiInfo>('/api/v1/info', request.signal);
-      request.signal.throwIfAborted();
+      assertCurrent();
       validateContractSchema('ApiInfo', destination, request.signal);
-      if (destination.site_id !== bootstrap.initialSite.site_id || destination.network_id !== bootstrap.initialSite.network_id) {
+      if (applicationTenantIdentity(destination) !== applicationTenantIdentity(bootstrap.initialSite)) {
+        retireApplicationQueryClient(client);
         window.location.replace(url.href);
         throw new Response(null, { status: 409 });
       }
     }
     if (bootstrap.deniedPath === url.pathname) throw new Response(null, { status: 404 });
     if (path === '/__protected-resource-not-found') throw new Response(null, { status: 404 });
+    let browserSession: AuthSession | undefined;
+    if (!dispatch) {
+      browserSession = await read<AuthSession>('/api/v1/auth/session', request.signal);
+      assertCurrent();
+      const previous = client.getQueryData<AuthSession>(queryKeys.session);
+      if (sessionTenantIdentity !== JSON.stringify([bootstrap.initialSite!.network_id, bootstrap.initialSite!.site_id])
+        || previous && applicationSessionIdentity(previous) !== applicationSessionIdentity(browserSession)) {
+        retireApplicationQueryClient(client);
+        window.location.replace(url.href);
+        throw new Response(null, { status: 409 });
+      }
+      client.setQueryData(queryKeys.session, browserSession);
+    }
     if (route === 'admin' || route.startsWith('admin/')) {
       const environment = dispatch && bootstrap.initialAdminEnvironment
         ? bootstrap.initialAdminEnvironment
-        : await client.fetchQuery<AdminEnvironment>({ queryKey: queryKeys.adminEnvironment, staleTime: 0, queryFn: ({ signal }) => read('/api/v1/admin/environment', signal) });
+        : await read<AdminEnvironment>('/api/v1/admin/environment', request.signal);
+      assertCurrent();
       if (!canAccessAdminArea(environment, adminAreaFromPath(path))) throw new Response(null, { status: 404 });
       client.setQueryData(queryKeys.adminEnvironment, environment);
-      const [, locale] = await Promise.all([cached<AuthSession>(queryKeys.session, '/api/v1/auth/session'), loadLocalization()]);
+      const [, locale] = await Promise.all([browserSession ?? cached<AuthSession>(queryKeys.session, '/api/v1/auth/session'), loadLocalization()]);
       if (adminAreaFromPath(path) === 'site') {
         try { await cached<PluginApplicationPage>(applicationKeys.list, '/api/v1/extensions'); }
         catch (error) { if (!(error instanceof ApiError) || ![401, 403].includes(error.status)) throw error; }
@@ -101,14 +160,15 @@ export async function loadApplicationRoute(request: Request, route: string, boot
           await cached<LanguageMessageCatalog>(queryKeys.languageCatalog(locale, descriptor.text_domain), `/api/v1/languages/${encodeURIComponent(locale)}/catalog?text_domain=${encodeURIComponent(descriptor.text_domain)}`).catch(() => undefined);
         }
       }
+      assertCurrent();
       return null;
     }
-    const session = await cached<AuthSession>(queryKeys.session, '/api/v1/auth/session');
+    const session = browserSession ?? await cached<AuthSession>(queryKeys.session, '/api/v1/auth/session');
     if (bootstrap.initialSite?.status === 'private' && !session.authenticated && route !== 'login') {
       throw redirect(sitePathHref(bootstrap.siteBasePath, `/login?next=${encodeURIComponent(path + url.search)}`));
     }
     // Login must remain available even when private content/languages are denied.
-    if (route === 'login') return null;
+    if (route === 'login') { assertCurrent(); return null; }
     const [storedPresentation, locale] = await Promise.all([
       cached<SitePresentation>(queryKeys.sitePresentation, '/api/v1/presentation'),
       loadLocalization(),
@@ -117,18 +177,18 @@ export async function loadApplicationRoute(request: Request, route: string, boot
           throw error;
       }),
     ]);
-    if (route !== '' && route !== '*') return null;
+    if (route !== '' && route !== '*') { assertCurrent(); return null; }
     let presentation = storedPresentation;
     const preview = !dispatch ? getCustomiserPreview(bootstrap.initialSite?.site_id) : null;
     if (preview && bootstrap.initialSite) {
       const selected = await Promise.all([preview.page_settings.homepage_post_id, preview.page_settings.posts_post_id, preview.page_settings.privacy_policy_post_id].map(async (id) => {
         if (!id) return null;
         const query = `limit=1&offset=0&post_id=${encodeURIComponent(id)}`;
-        const result = await client.fetchQuery<PublishedPostPage>({ queryKey: [...queryKeys.posts, query], staleTime: 0,
-          queryFn: ({ signal }) => read(`/api/v1/posts?${query}`, signal) });
+        const result = await routeQuery<PublishedPostPage>({ queryKey: [...queryKeys.posts, query], staleTime: 0,
+          queryFn: ({ signal }) => read(`/api/v1/posts?${query}`, signal) }, true);
         return publicCustomiserPage(result, id, preview.site_id);
       }));
-      request.signal.throwIfAborted();
+      assertCurrent();
       if (getCustomiserPreview(preview.site_id) !== preview) throw new Response(null, { status: 503 });
       presentation = projectCustomiserPresentation(storedPresentation, preview, bootstrap.initialSite.route_url ?? bootstrap.initialSite.url,
         [selected[0]!, selected[1]!, selected[2]!]);
@@ -158,10 +218,12 @@ export async function loadApplicationRoute(request: Request, route: string, boot
       throw new Response(null, { status: 404 });
     }
     if (selectedPost) await Promise.all([cachedPublicBlocks(selectedPost.id), cached(queryKeys.blockTypes, '/api/v1/blocks/types')]);
+    assertCurrent();
     return null;
   } catch (error) {
-    if (error instanceof Response) throw error;
     if (request.signal.aborted) throw request.signal.reason;
+    if (error instanceof Response) throw error;
+    if (isApplicationQueryClientRetired(client)) throw new Response(null, { status: 409 });
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) throw new Response(null, { status: 404 });
     throw new Response(null, { status: 503 });
   }

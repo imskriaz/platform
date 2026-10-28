@@ -65,7 +65,7 @@ export const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed z-[81] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] text-[var(--text-primary,#1d2327)] shadow-2xl outline-none',
+          'fixed z-[81] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-[var(--site-card-radius,0.5rem)] border border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] text-[var(--text-primary,#1d2327)] shadow-[var(--site-card-shadow)] outline-none',
           className,
         )}
         style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)', ...style }}
@@ -86,7 +86,7 @@ export const DialogContent = React.forwardRef<
           <button
             type="button"
             aria-label={translate('Close')}
-            className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary,#646970)] transition-colors hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:right-3 sm:top-3 print:hidden"
+            className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-[var(--site-control-radius,0.375rem)] text-[var(--text-secondary,#646970)] transition-colors hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:right-3 sm:top-3 print:hidden"
             disabled={closeDisabled}
           >
             <X aria-hidden="true" size={18} />

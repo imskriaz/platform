@@ -13,7 +13,8 @@ test('keeps upload review in the modal and makes image editing optional', () => 
 });
 
 test('offers upload and Media Library in one compact asset picker', () => {
-  assert.match(source, /max-w-\[1480px\] rounded-md/u);
+  assert.match(source, /max-w-\[1480px\]/u);
+  assert.doesNotMatch(source.match(/className="asset-picker-dialog[^"]*"/u)?.[0] ?? '', /\brounded-/u);
   assert.match(source, /h-\[calc\(100dvh-1rem\)\] max-h-\[760px\]/u);
   assert.match(source, /__\('Choose'\).*kind === 'media'.*__\('source'\)/u);
   assert.match(source, /kind === 'media' \? libraryKind : kind/u);

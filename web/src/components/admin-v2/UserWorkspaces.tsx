@@ -13,7 +13,7 @@ import {
 import { Button, ErrorState } from '@platform/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
-import { formatMediumDate } from '@/lib/dateFormat';
+import { formatMediumDate } from '@platform/ui/date-format';
 import { buildNetworkUserCSV, buildPlatformUserCSV } from '../../lib/userCSV';
 import {
   AdminListBottomControls,
@@ -394,7 +394,7 @@ function UserBulkActions({
         )}
       </select>
       <Button
-        className="h-11 rounded-none px-3 sm:h-9"
+        className="h-11 px-3 sm:h-9"
         disabled={!action || selectedCount === 0 || pending}
         type="button"
         variant="outline"

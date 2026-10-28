@@ -24,6 +24,19 @@ test('condition and impact parsing preserves exact numeric values', () => {
 });
 
 test('provides the compact shared builder and modal settings contract', () => {
+  assert.match(source, /from '@radix-ui\/themes'/u);
+  assert.match(source, /<Theme asChild><Box minHeight="0">/u);
+  assert.doesNotMatch(source, /from '\.\/(?:primitives|tabs|dialog)'|--site-(?:field|control|card)-(?:height|radius)|\bmin-h-/u);
+  assert.match(source, /<Select.Root/u);
+  for (const owner of ['paletteDialogFocus', 'settingsDialogFocus']) {
+    assert.ok(source.includes(`onOpenAutoFocus={(event) => ${owner}.current!.open(event)}`));
+    assert.ok(source.includes(`onCloseAutoFocus={(event) => ${owner}.current!.close(event, undefined, true)}`));
+  }
+  assert.match(source, /onValueChange=\{\(selectedValue\)/u);
+  assert.match(source, /forceMount hidden=\{activePageKey !== group\.key\}/u);
+  assert.match(source, /activePageKey === group\.key && <PreviewGroup/u);
+  assert.match(source, /forceMount hidden=\{tab !== item\.key\}/u);
+  assert.match(source, /tab === item\.key && <>/u);
   for (const label of ['General', 'Display', 'Input', 'Suggestions', 'Conditions']) {
     assert.match(source, new RegExp(`label: '${label}'`));
   }
@@ -87,7 +100,7 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /data-layout-grid/);
   assert.match(source, /data-field-key=\{field\.key\}/);
   assert.doesNotMatch(source, /Make \$\{field\.general\.label\} (narrower|wider)/);
-  assert.match(source, /selection\.key === field\.key && <FieldResizeHandle/);
+  assert.match(source, /<FieldResizeHandle field=\{field\}/);
   assert.match(source, /translate\('Duplicate \{label\}'\)\.replace\('\{label\}', field\.general\.label\)/);
   assert.match(source, /translate\('Settings for \{label\}'\)\.replace\('\{label\}', field\.general\.label\)/);
   assert.match(source, /translate\('Delete \{label\}'\)\.replace\('\{label\}', field\.general\.label\)/);
@@ -194,8 +207,8 @@ test('move controls stay keyboard reachable and keep inherited schemas structura
   assert.match(html, /aria-describedby="move-hint"/u);
   const targets = elementTree(PreviewGroup(props)).filter((node) => node.type === 'button');
   for (const target of targets) {
-    assert.match(target.props.className, /min-h-11/u);
-    assert.doesNotMatch(target.props.className, /sm:(?:min-h|h)-(?:8|9|10)\b/u);
+    assert.equal(target.props.type, 'button');
+    assert.doesNotMatch(target.props.className ?? '', /(?:^|\s)(?:min-h|h|min-w|w)-(?!0\b)\d/u, 'Themes owns control geometry; min-w-0 only allows layout shrinking.');
   }
   assert.doesNotMatch(html, /translated:Authored/u);
   const inherited = renderToStaticMarkup(React.createElement(PreviewGroup, { ...props, structuralEditing: false }));
@@ -203,7 +216,7 @@ test('move controls stay keyboard reachable and keep inherited schemas structura
   assert.match(inherited, /translated:Settings for Authored field/u);
 });
 
-test('field previews open the existing settings contract through a native button without nested inputs', () => {
+test('readonly Themes field previews have a separate accessible settings button without nested inputs', () => {
   const translate = (message: string) => `translated:${message}`;
   const PreviewGroup = previewGroupHelpers(translate, previewHelpers(translate).FieldPreviewControl);
   const page = addPage({ ...createFieldSchemaDocument({ context_key: 'form', schema_key: 'direct-edit' }), revision: 'r'.repeat(43) });
@@ -221,12 +234,16 @@ test('field previews open the existing settings contract through a native button
     assert.ok(preview);
     assert.equal(preview.props.type, 'button');
     assert.equal(preview.props.tabIndex, undefined, 'A native button keeps its standard keyboard activation.');
-    assert.match(preview.props.className, /min-h-11/u);
+    assert.doesNotMatch(preview.props.className, /min-h-|rounded-|bg-|border-/u);
     const html = renderToStaticMarkup(preview);
     assert.equal((html.match(/<button\b/gu) ?? []).length, 1);
     assert.doesNotMatch(html, /<(?:input|textarea|select|a)\b/u);
     assert.match(html, /Authored month/u);
-    assert.match(html, /translated:Month/u);
+    const controls = renderToStaticMarkup(React.createElement(previewHelpers(translate).FieldPreviewControl, { field: group.fields[0]! }));
+    assert.match(controls, /type="month"/u);
+    assert.match(controls, /readonly=""/iu);
+    assert.match(controls, /translated:Month/u);
+    assert.ok(nodes.some(node => node.props.inert === true), 'Preview fields cannot intercept authoring actions or submit a response.');
     const card = nodes.find((node) => node.props['data-field-key'] === added.fieldKey);
     assert.ok(card);
     card.props.onFocusCapture();
@@ -239,7 +256,7 @@ test('field previews open the existing settings contract through a native button
   assert.equal(JSON.stringify(group), before, 'Opening settings does not alter the schema.');
 });
 
-test('field actions use one contextual row after the edit target with full touch targets', () => {
+test('field actions float beside their own preview without changing idle layout or trapping pointer input', () => {
   const Resize = resizeHandleHelpers();
   const PreviewGroup = previewGroupHelpers((message) => message, undefined, Resize);
   const page = addPage({ ...createFieldSchemaDocument({ context_key: 'form', schema_key: 'contextual-actions' }), revision: 'r'.repeat(43) });
@@ -248,18 +265,33 @@ test('field actions use one contextual row after the edit target with full touch
   const props = { group, isPage: true, structuralEditing: true, moveHintId: 'move-hint' };
   const idle = elementTree(PreviewGroup(props));
   const active = elementTree(PreviewGroup({ ...props, selection: { kind: 'field', key: added.fieldKey } }));
-  const actionRow = (nodes: TestElement[]) => nodes.find((node) => node.type === 'div' && elementTree(node.props.children).some((child) => child.props['data-field-drag-handle'] === added.fieldKey) && node.props.className?.includes('justify-end'));
+  const actionRow = (nodes: TestElement[]) => nodes.find((node) => node.props['data-field-actions'] === added.fieldKey);
   const idleRow = actionRow(idle);
   const activeRow = actionRow(active);
   assert.ok(idleRow);
   assert.ok(activeRow);
-  assert.match(idleRow.props.className, /hidden group-hover:flex group-focus-within:flex/u);
-  assert.doesNotMatch(activeRow.props.className, /hidden/u);
-  assert.ok(idle.findIndex((node) => node.props['aria-label'] === 'Settings for Name') < idle.indexOf(idleRow), 'Revealing actions below the preview cannot cover the pointer activation.');
+  assert.equal(activeRow.props.className, idleRow.props.className, 'A saved selection cannot leave desktop controls visible after hover and focus leave.');
+  assert.match(idleRow.props.className, /pointer-events-none absolute end-0 top-full/u);
+  assert.match(idleRow.props.className, /group-hover\/field-card:pointer-events-auto group-hover\/field-card:opacity-100/u);
+  assert.match(idleRow.props.className, /group-focus-within\/field-card:pointer-events-auto group-focus-within\/field-card:opacity-100/u);
+  assert.match(idleRow.props.className, /\[@media\(pointer:coarse\)\]:group-data-\[selected\]\/field-card:opacity-100/u);
+  assert.doesNotMatch(idleRow.props.className, /\bhidden\b/u, 'Native keyboard targets remain reachable and reveal the parent through focus-within.');
+  const card = idle.find((node) => node.props['data-field-key'] === added.fieldKey);
+  assert.ok(card);
+  assert.match(card.props.className, /group\/field-card relative/u);
+  assert.doesNotMatch(card.props.className, /overflow-hidden/u, 'Floating controls cannot be clipped by their field.');
+  assert.equal(card.props['data-selected'], undefined);
+  assert.equal(active.find((node) => node.props['data-field-key'] === added.fieldKey)!.props['data-selected'], true);
+  const settings = idle.find((node) => node.props['data-field-settings'] === added.fieldKey);
+  assert.ok(settings);
+  assert.match(settings.props.className, /pointer-events-none absolute end-0 top-0/u);
+  assert.match(settings.props.className, /group-focus-within\/field-card:opacity-100/u);
+  assert.ok(idle.findIndex((node) => node.props['aria-label'] === 'Settings for Name') < idle.indexOf(idleRow), 'Floating actions follow the existing edit target in keyboard order.');
   const actions = elementTree(activeRow.props.children).filter((node) => node.type === 'button');
   assert.equal(actions.length, 3);
   const resize = elementTree(activeRow.props.children).find((node) => node.type === Resize);
-  assert.ok(resize, 'The selected resize slider belongs inside the contextual action row.');
+  assert.ok(resize, 'The resize slider belongs inside the floating action group.');
+  assert.ok(elementTree(idleRow.props.children).find((node) => node.type === Resize), 'Hover can expose resizing before the field has been selected.');
   const slider = Resize(resize.props);
   assert.equal(slider.props.role, 'slider');
   assert.equal(slider.props['aria-orientation'], 'horizontal');
@@ -269,8 +301,7 @@ test('field actions use one contextual row after the edit target with full touch
   assert.ok(actionTree.findIndex((node) => node.type === Resize) > actionTree.findIndex((node) => node.props['aria-label'] === 'Delete Name'));
   assert.doesNotMatch(slider.props.className, /absolute|translate-/u);
   for (const action of [...actions, slider]) {
-    assert.match(action.props.className, /min-h-11 min-w-11/u);
-    assert.doesNotMatch(action.props.className, /min-h-0|min-w-0/u);
+    assert.doesNotMatch(action.props.className ?? '', /min-h-|min-w-|rounded-|bg-|border-/u, 'Themes owns the action control appearance.');
   }
   assert.equal(elementTree(PreviewGroup({ ...props, structuralEditing: false, selection: { kind: 'field', key: added.fieldKey } })).filter((node) => node.type === Resize).length, 0);
   assert.doesNotMatch(source, /px-2 pb-2 pt-12/u);
@@ -300,7 +331,7 @@ test('keyboard notices remain visible while pointer announcements keep drop geom
     assert.equal(notice.props['aria-live'], 'polite');
     assert.equal(notice.props['aria-atomic'], 'true');
     assert.doesNotMatch(notice.props.className, /sr-only|sticky|absolute|fixed|\bh-0\b/u);
-    assert.match(notice.props.className, /\bp-2\b/u);
+    assert.equal(notice.props.className, '', 'Keyboard announcements use the surrounding default typography.');
     assert.match(renderToStaticMarkup(notice), /Name: Page 1, position 2 of 3\./u);
   }
   for (const active of [[undefined, {}, undefined, undefined], [undefined, undefined, 'field', undefined],
@@ -326,11 +357,13 @@ test('inline resizing uses the owning grid and preserves pointer completion, can
   const width = () => schema.groups[0]!.fields[0]!.general.width;
   const render = () => Resize({ field: schema.groups[0]!.fields[0]!, onChange: (next: FieldDefinition['general']['width']) => { schema = updateField(schema, added.fieldKey, (field) => ({ ...field, general: { ...field.general, width: next } })); } });
   const captured = new Set<number>();
+  let focused = 0;
   let captureFails = false;
   const geometry: string[] = [];
   const grid = { getBoundingClientRect: () => ({ width: 1200 }) };
   const card = { closest: (selector: string) => { geometry.push(selector); return grid; }, getBoundingClientRect: () => ({ width: 600 }) };
   const control = {
+    focus: () => { focused++; },
     closest: (selector: string) => { geometry.push(selector); return card; },
     setPointerCapture: (id: number) => { if (captureFails) throw new Error('Detached pointer'); captured.add(id); },
     hasPointerCapture: (id: number) => captured.has(id),
@@ -347,6 +380,7 @@ test('inline resizing uses the owning grid and preserves pointer completion, can
   assert.equal(resize.props.children.props['aria-hidden'], 'true');
 
   render().props.onPointerDown(pointer(100));
+  assert.equal(focused, 1, 'Pointer resizing keeps focus-within active while the pointer leaves the floating toolbar.');
   render().props.onPointerMove(pointer(400, 2));
   assert.equal(width(), 6, 'A different pointer cannot resize the field.');
   render().props.onPointerMove(pointer(300));
@@ -456,7 +490,7 @@ test('sentinel translation reaches enum labels and previews without translating 
   const month = addFieldPreset(page.schema, page.groupKey, 'month', 'Authored month', 'month');
   const monthHtml = renderToStaticMarkup(React.createElement(helpers.FieldPreviewControl, { field: month.schema.groups[0]!.fields[0]! }));
   assert.match(monthHtml, /translated:Month/u);
-  assert.doesNotMatch(monthHtml, /<(?:input|button|select|textarea)\b/u);
+  assert.match(monthHtml, /<input[^>]*type="month"[^>]*readonly=""/iu);
 });
 
 test('month default editor uses the canonical native bounds and preserves month strings', () => {
@@ -490,7 +524,8 @@ function previewHelpers(translate: (message: string) => string): {
   const moduleSource = `${declarations.map((node) => node.getText(file)).join('\n')}\nreturn { staticLabel, FieldPreviewControl };`;
   const javascript = ts.transpileModule(moduleSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
   const icon = () => React.createElement('svg');
-  return new Function('React', 'useFieldTranslation', 'Search', 'ChevronDown', 'FileUp', 'EyeOff', 'CalendarDays', javascript)(React, () => translate, icon, icon, icon, icon, icon);
+  const Input = ({ children, ...props }: React.InputHTMLAttributes<HTMLInputElement>) => React.createElement('div', null, children, React.createElement('input', props));
+  return new Function('React', 'useFieldTranslation', 'Search', 'FileUp', 'EyeOff', 'Input', 'Textarea', 'Select', 'RadioGroup', 'Switch', 'Checkbox', 'Text', 'Flex', 'TextField', 'Button', javascript)(React, () => translate, icon, icon, icon, Input, 'textarea', { Root: 'div', Trigger: 'button', Content: 'div', Item: 'div' }, { Root: 'div', Item: 'div' }, 'button', 'button', 'label', 'div', { Slot: 'span' }, 'button');
 }
 
 type TestElement = React.ReactElement<Record<string, any>>;
@@ -505,7 +540,7 @@ function previewGroupHelpers(translate: (message: string) => string, FieldPrevie
   assert.ok(declaration);
   const javascript = ts.transpileModule(`${declaration.getText(file)}\nreturn PreviewGroup;`, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
   const icon = () => React.createElement('svg');
-  return new Function('React', 'useFieldTranslation', 'GripVertical', 'Grid2X2', 'Settings2', 'Copy', 'Trash2', 'Plus', 'FieldPreviewControl', 'FieldResizeHandle', javascript)(React, () => translate, icon, icon, icon, icon, icon, icon, FieldPreviewControl, FieldResizeHandle);
+  return new Function('React', 'useFieldTranslation', 'GripVertical', 'Grid2X2', 'Settings2', 'Copy', 'Trash2', 'Plus', 'FieldPreviewControl', 'FieldResizeHandle', 'Button', 'ThemeIconButton', 'Card', 'Flex', javascript)(React, () => translate, icon, icon, icon, icon, icon, icon, FieldPreviewControl, FieldResizeHandle, 'button', 'button', 'div', 'div');
 }
 
 function resizeHandleHelpers() {
@@ -514,7 +549,7 @@ function resizeHandleHelpers() {
   assert.ok(declaration);
   const javascript = ts.transpileModule(`${declaration.getText(file)}\nreturn FieldResizeHandle;`, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
   const drag = { current: null };
-  return new Function('React', 'useFieldTranslation', 'useRef', 'fieldWidths', 'fieldWidthAfterDrag', 'MoveHorizontal', javascript)(React, () => (message: string) => message, () => drag, fieldWidths, fieldWidthAfterDrag, 'svg');
+  return new Function('React', 'useFieldTranslation', 'useRef', 'fieldWidths', 'fieldWidthAfterDrag', 'MoveHorizontal', 'ThemeIconButton', javascript)(React, () => (message: string) => message, () => drag, fieldWidths, fieldWidthAfterDrag, 'svg', 'button');
 }
 
 type AudienceRule = {

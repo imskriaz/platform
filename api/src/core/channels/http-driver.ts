@@ -5,6 +5,8 @@ import {
   type DriverResult,
   type DriverSendContext,
   type NotificationChannelDriver,
+  type NotificationProviderHttp,
+  notificationWireAttachments,
 } from '@platform/notification-contracts';
 import { NotificationEncryptionKeyUnavailableError } from './errors.ts';
 import { resolve4, resolve6 } from 'node:dns/promises';
@@ -84,6 +86,7 @@ export class HttpJsonNotificationDriver implements NotificationChannelDriver {
         ...(message.subject === undefined ? {} : { subject: message.subject }),
         ...(message.actionPath === undefined ? {} : { action_path: message.actionPath }),
         body: message.body,
+        ...(message.attachments?.length ? { attachments: notificationWireAttachments(message, (content) => Buffer.from(content).toString('base64')) } : {}),
       });
       const signal = AbortSignal.any([context.signal, AbortSignal.timeout(configuration.timeout)]);
       response = responseAdapter(await this.outbound.request(configuration.endpoint, {
@@ -115,6 +118,14 @@ export class HttpJsonNotificationDriver implements NotificationChannelDriver {
       response.status === 408 || response.status === 429 || response.status >= 500,
     );
   }
+}
+
+/** Plugins use the same origin, DNS pinning, deadline and bulkhead authority. */
+export function notificationProviderHttp(environment: NodeJS.ProcessEnv = process.env): NotificationProviderHttp {
+  const outbound = new OutboundHttpClient({ timeoutMs: 5_000, fetchImpl: (input, init) => pinnedFetch(input, init, { resolve4, resolve6 }) });
+  return Object.freeze({ request(endpoint: string, init: RequestInit) {
+    return outbound.request(notificationEndpointURL(endpoint, environment), { ...init, redirect: 'error' });
+  } });
 }
 
 async function discardBody(response: Response): Promise<void> {

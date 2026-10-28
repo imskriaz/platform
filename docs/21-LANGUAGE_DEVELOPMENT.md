@@ -89,6 +89,11 @@ Core loads bounded UTF-8 MO data and never imports Language code. Exact locale m
 
 Lifecycle is scoped at Platform, Network, and Site, with Platform rows acting as availability gates. New Site creation activates the selected compiled Language and any inactive dependencies at that Site's narrow scope in the creation transaction; it never widens Network or Platform state. Later Site settings writes take the shared lifecycle hierarchy locks and accept `primary_locale` only when its compiled Language graph is effectively active in that same transaction. Language state mutation takes the matching exclusive locks and rejects a change that would make any affected Site's primary locale unavailable. Removing a Site override remains valid when an enabled inherited state still applies. To disable a primary Language or one of its dependencies, select another active primary language first.
 
+Site language directories are saved in Site settings and immediately projected by
+the public active-language registry. Only text directory rows for the current Site
+are publicly readable; private settings, other scopes and all writes retain their
+existing authorization and RLS boundaries.
+
 ## Editable resource translations
 
 Catalogs translate application interface strings. They do not store translated Posts, Pages, terms, settings, widgets, or Plugin records. The owning resource needs one stable translation identity and must preserve its authorization, tenancy, RLS, revision, and publish rules.

@@ -23,10 +23,10 @@ import {
 import type { PageBuilderInsertion } from '@platform/ui/page-builder';
 import { isSafeThemeUrl } from '@platform/ui/theme-url';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PageFormPicker } from '@/features/forms/PageFormPicker';
+import { PageFormPicker } from '@platform/forms/browser/PageFormPicker';
 import { useAdminTranslations } from './adminLocalization';
 import { BlockPatternLibrary } from './BlockPatternLibrary';
-import { useAdminForm } from '@/features/forms/hooks';
+import { useAdminForm } from '@platform/forms/browser/hooks';
 
 export type BlockResourcePickerProps = Readonly<{
   baselineBlockTree: BlockTree;

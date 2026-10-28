@@ -25,7 +25,7 @@ test('builds deterministic Theme and Language release archives from declared ass
     const bangla = await resolveWorkspaceExtension('language', 'bangla', root);
     const language = await buildLanguageReleaseArtifact({ packageRoot: bangla, outputPath: path.join(directory, 'language.zip') });
     const languageEntries = await zipEntries(await readFile(language.outputPath));
-    assert.deepEqual(languageEntries.sort(), ['manifest.json', 'platform-bn.mo', 'platform-bn.po', 'platform.pot', 'text-analysis-bn.mo', 'text-analysis-bn.po', 'text-analysis.pot']);
+    assert.deepEqual(languageEntries.sort(), ['forms-bn.mo', 'forms-bn.po', 'forms.pot', 'manifest.json', 'platform-bn.mo', 'platform-bn.po', 'platform.pot', 'text-analysis-bn.mo', 'text-analysis-bn.po', 'text-analysis.pot']);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

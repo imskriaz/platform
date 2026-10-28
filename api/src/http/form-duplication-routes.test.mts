@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createFormCreationCommandKey } from '@platform/api-client/form-creation-command';
 import { routeAdminOperation } from './admin-routes.ts';
 import { isAdminOperation } from './router.ts';
-import { FormCreationCapacityError,FormCreationConflictError,FormNotFoundError,FormsForbiddenError } from '../plugins/forms/errors.ts';
+import { FormCreationCapacityError,FormCreationConflictError,FormNotFoundError,FormsForbiddenError } from '@platform/forms/server/errors';
 
 test('duplication HTTP requires authentication, routes strict bounded input and preserves recovery status',async()=>{
   const tenant={network_id:'1',network_name:'Network',site_id:'2',site_name:'Site',url:'http://localhost',scope:'site',status:'public',origin:'http://localhost',path_prefix:'/',site_icon_url:null} as Parameters<typeof routeAdminOperation>[2];

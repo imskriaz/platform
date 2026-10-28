@@ -13,17 +13,21 @@ const primary = { origin: 'https://tenant.test', path_prefix: '/community', url:
   network_name: 'Network', site_name: 'First active Site', status: 'private', theme_key: 'test', icon_url: null };
 const publicSite = { ...primary, origin: 'https://public.test', path_prefix: '/', url: 'https://public.test',
   canonical_url: 'https://public.test', site_id: '30', site_name: 'Public Site', status: 'public' };
-const alias = { ...publicSite, origin: 'http://alias.test:4200', url: 'http://alias.test:4200', address_type: 'alias' };
+const alias = { ...publicSite, origin: 'https://alias.test:4200', url: 'https://alias.test:4200', address_type: 'alias' };
 const redirect = { ...publicSite, origin: 'https://old.test', url: 'https://old.test', address_type: 'redirect' };
 const rows = [publicSite, alias, redirect, primary];
 
 function resolver(environment) {
   return new TenantResolver({ query: async (_sql, values) => {
-    const matching = values.length ? rows.filter((row) => row.origin === values[0]
+    const multisite = values.length === 2;
+    const matching = multisite ? rows.filter((row) => row.origin === values[0]
       && (row.path_prefix === '/' || values[1] === row.path_prefix || values[1].startsWith(row.path_prefix + '/')))
       : rows.filter((row) => row.address_type === 'primary');
-    matching.sort((left, right) => values.length && left.path_prefix.length !== right.path_prefix.length
-      ? right.path_prefix.length - left.path_prefix.length : Number(BigInt(left.site_id) - BigInt(right.site_id)));
+    matching.sort((left, right) => multisite && left.path_prefix.length !== right.path_prefix.length
+      ? right.path_prefix.length - left.path_prefix.length
+      : !multisite && values.length && (left.canonical_url === values[0]) !== (right.canonical_url === values[0])
+        ? Number(right.canonical_url === values[0]) - Number(left.canonical_url === values[0])
+        : Number(BigInt(left.site_id) - BigInt(right.site_id)));
     return { rows: matching.slice(0, 1) };
   } }, environment);
 }
@@ -50,6 +54,17 @@ test('single-site smoke uses the first primary identity for every configured and
   assert.ok(cases.every((site) => site.expected.site_id === '20' && site.expected.address_type === 'primary'));
   assert.ok(cases.every((site) => site.expected.url === primary.canonical_url && site.expected.route_url === site.origin));
   assert.equal(cases.find((site) => site.kind === 'listener').expected.site_name, primary.site_name);
+});
+
+test('smoke resolves a registered Platform primary before the first unrelated Site', async () => {
+  for (const multisite of ['true', 'false']) {
+    const environment = { MULTISITE: multisite, PLATFORM_URL: publicSite.canonical_url, WEB_PORT: '4200' };
+    const cases = await createSmokeCases(rows, environment, resolver(environment));
+    const central = cases.filter((site) => site.origin === publicSite.origin);
+    assert.ok(central.length > 0);
+    assert.ok(central.every((site) => site.expected.site_id === publicSite.site_id));
+    if (multisite === 'false') assert.ok(cases.every((site) => site.expected.site_id === publicSite.site_id));
+  }
 });
 
 test('smoke rejects missing or excessive inventories and changed canonical identity instead of accepting only status', async () => {

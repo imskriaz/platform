@@ -77,8 +77,9 @@ import {
   ProfileFieldRevisionConflictError,
   ProfileInactiveError,
 } from '../plugins/profile/index.ts';
-import { InvalidFieldSubmissionError } from '@platform/field';
-import { FormAttachmentNotFoundError, FormAttachmentUnavailableError, FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormTemplateConflictError, FormTemplateCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '../plugins/forms/index.ts';
+import { InvalidFieldSourceError, InvalidFieldSubmissionError } from '@platform/field';
+import { FormAttachmentNotFoundError, FormAttachmentUnavailableError, FormNotFoundError, FormRevisionConflictError, FormCreationConflictError, FormCreationCapacityError, FormTemplateConflictError, FormTemplateCapacityError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError, FormSubmissionNotFoundError } from '@platform/forms';
+import { FormExportCapacityError } from '@platform/forms/server/export';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError,
   BlockPatternConflictError, BlockPatternNotFoundError, BlockPatternReferencedError, BlockPatternCapacityError, InvalidBlockPatternError,
   BlockNoteConflictError, BlockNoteNotFoundError, BlockNoteCapacityError, InvalidBlockNoteError } from '../core/blocks/index.ts';
@@ -130,6 +131,7 @@ import {
 } from '../core/post-type/index.ts';
 
 type AdminOperation =
+  | 'queryAdminFormFieldSource' | 'queryAdminPostFieldSource' | 'exportAdminFormSubmissions'
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
   | 'getSitePermalinkSettings' | 'updateSitePermalinkSettings'
   | 'getNetworkSettings' | 'updateNetworkSettings'
@@ -196,7 +198,7 @@ export async function routeAdminOperation(
         return jsonResponse(adminEnvironment({
           tenant,
           user: principal,
-          platformUrl: principal.platform_admin ? (process.env.PLATFORM_URL ?? null) : null,
+          platformUrl: principal.platform_admin ? (tenant.platform_site ? tenant.url : (process.env.PLATFORM_URL ?? null)) : null,
           siteAdmin: await runtime.authorization.allowed(actor, siteScope(tenant), 'core.settings', 'view', principalTransactionContext(tenant, principal)),
         }));
       case 'getSiteSettings':
@@ -479,8 +481,17 @@ export async function routeAdminOperation(
           tenant,
           formsActor(principal),
           pathParameters.formId ?? '',
-          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'spam_protection', 'schema', 'opens_at', 'closes_at', 'response_limit', 'retention_days'], 1_000_000),
+          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'save_and_continue', 'confirmation_message', 'confirmation', 'confirmations', 'notifications', 'webhooks', 'spam_protection', 'schema', 'opens_at', 'closes_at', 'response_limit', 'retention_days'], 1_000_000),
         ));
+      case 'queryAdminFormFieldSource': {
+        assertNoQuery(request);
+        const input = await readBody<{schema: unknown; query: import('@platform/field').FieldSourceQueryInput}>(request, ['schema', 'query'], 1_000_000);
+        return jsonResponse(await runtime.forms.previewSource(tenant, formsActor(principal), pathParameters.formId ?? '', input, request.signal));
+      }
+      case 'exportAdminFormSubmissions': {
+        const query = readKnownQuery(request, ['search']);
+        return jsonResponse(await runtime.forms.exportSubmissions(tenant, formsActor(principal), pathParameters.formId ?? '', query.has('search') ? boundedSearch(query) : undefined, request.signal));
+      }
       case 'listAdminFormSubmissions':
         return jsonResponse(await runtime.forms.listSubmissions(
           tenant,
@@ -621,6 +632,11 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         const input = await readBody<UpdatePostFieldSchemaInput>(request, ['revision', 'groups']);
         return jsonResponse(await runtime.sitePostTypes.replaceFieldSchema(tenant, actor, pathParameters.postType ?? '', input.revision, input.groups));
+      }
+      case 'queryAdminPostFieldSource': {
+        assertNoQuery(request);
+        const input = await readBody<import('@platform/field').FieldSourceQueryInput>(request, ['revision', 'field_key', 'purpose', 'search', 'selected', 'occurrence_path', 'answers'], 300_000);
+        return jsonResponse(await runtime.postFieldValues.source(tenant, actor, pathParameters.postId ?? '', input, request.signal));
       }
       case 'getAdminPostFields':
         assertNoQuery(request);
@@ -922,6 +938,7 @@ export async function routeAdminOperation(
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
     }
   } catch (error) {
+    if (error instanceof FormExportCapacityError) return apiError(413, 'form_export_capacity', 'Narrow the search before exporting these responses.');
     const sharedError = requestErrorResponse(error);
     if (sharedError) return sharedError;
     if (error instanceof InheritedBlockPatternReferenceError) {
@@ -987,6 +1004,7 @@ export async function routeAdminOperation(
     if (error instanceof FormsForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof InvalidFormInputError) return apiError(400, 'invalid_request', 'Check the form settings and try again.');
     if (error instanceof InvalidFieldSubmissionError) return apiError(400, 'unsupported_form_fields', 'Review the form fields before publishing.');
+    if (error instanceof InvalidFieldSourceError) return apiError(422, 'field_source_unavailable', 'This field source changed or is unavailable. Review its settings or retry.');
     if (error instanceof FormRevisionConflictError) return apiError(409, 'form_conflict', 'This form changed. Refresh and try again.');
     if (error instanceof FormCreationConflictError) return apiError(409,'form_creation_conflict','This form creation command expired or conflicts with an accepted command.');
     if (error instanceof FormCreationCapacityError) return apiError(429,'form_creation_capacity','Too many recent form creations. Wait for command expiry before starting another form.');

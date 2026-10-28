@@ -3,12 +3,40 @@ import test, { type TestContext } from 'node:test';
 import Fastify from 'fastify';
 import { io as connect, Manager } from 'socket.io-client';
 import { liveConfiguration } from './configuration.ts';
-import { attachLive } from './live.ts';
+import { attachLive, authorizeLive } from './live.ts';
 import type { InternalLiveChange, LiveInvalidation } from '@platform/extensions/live-events';
 import type { LiveContentTargetResolver } from '@platform/api';
 
 type TestEmitter = { once(event: string, listener: (...args: unknown[]) => void): unknown;
   off(event: string, listener: (...args: unknown[]) => void): unknown };
+
+test('live authorization binds the session to its resolved tenant even across an ABA remap', async () => {
+  const request = new Request('http://example.test/community', { headers: { host: 'example.test' } });
+  for (const [networkId, siteId] of [['1', '3'], ['9', '2'], ['', '']]) {
+    let resolutions = 0;
+    await assert.rejects(() => authorizeLive(request, async (value) => {
+      if (new URL(value.url).pathname.endsWith('/info')) {
+        resolutions += 1;
+        return Response.json({ network_id: '1', site_id: '2' });
+      }
+      return Response.json({ authenticated: true, user: { id: '7' } }, { headers: {
+        'X-Platform-Network-Id': networkId!, 'X-Platform-Site-Id': siteId!,
+      } });
+    }), /Live access denied/u);
+    assert.equal(resolutions, 1);
+  }
+});
+
+test('live authorization cancels denied API bodies before any further authentication work', async () => {
+  let cancelled = false;
+  let calls = 0;
+  await assert.rejects(() => authorizeLive(new Request('http://example.test/'), async () => {
+    calls += 1;
+    return new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 421 });
+  }), /Live access denied/u);
+  assert.equal(cancelled, true);
+  assert.equal(calls, 1);
+});
 function once(emitter: TestEmitter, event: 'invalidate'): Promise<[LiveInvalidation]>;
 function once(emitter: TestEmitter, event: string): Promise<unknown[]>;
 function once(emitter: TestEmitter, event: string): Promise<unknown[]> {
@@ -36,7 +64,9 @@ async function liveFixture(t: TestContext) {
   t.after(async () => { for (const client of clients) client.disconnect(); await app.close(); });
   attachLive(app, async (request) => new URL(request.url).pathname === '/api/v1/info'
     ? Response.json({ network_id: '1', site_id: '2' })
-    : Response.json({ authenticated: true, user: { id: '7' } }), {
+    : Response.json({ authenticated: true, user: { id: '7' } }, {
+      headers: { 'X-Platform-Network-Id': '1', 'X-Platform-Site-Id': '2' },
+    }), {
     trustedProxies: [], listenerFactory: (change, status) => {
       announce = change; state = status;
       return { start: () => status(true), stop: async () => status(false) };
@@ -127,7 +157,9 @@ test('rejects control and backslash Site paths before authentication and release
   const live = attachLive(app, async (request) => {
     authenticated += 1;
     return Response.json(new URL(request.url).pathname.endsWith('/info')
-      ? { network_id: '1', site_id: '2' } : { authenticated: true, user: { id: '7' } });
+      ? { network_id: '1', site_id: '2' } : { authenticated: true, user: { id: '7' } }, {
+      headers: { 'X-Platform-Network-Id': '1', 'X-Platform-Site-Id': '2' },
+    });
   }, { trustedProxies: [], configuration: liveConfiguration({ LIVE_MAX_CONNECTIONS: '1' }),
     listenerFactory: (_change, state) => ({ start: () => state(true), stop: async () => state(false) }) });
   const url = await app.listen({ host: '127.0.0.1', port: 0 });
@@ -163,7 +195,9 @@ test('idle unauthenticated websocket handshakes consume capacity and expire', { 
   attachLive(app, async (request) => {
     authenticated += 1;
     return Response.json(new URL(request.url).pathname.endsWith('/info')
-      ? { network_id: '1', site_id: '2' } : { authenticated: true, user: { id: '7' } });
+      ? { network_id: '1', site_id: '2' } : { authenticated: true, user: { id: '7' } }, {
+      headers: { 'X-Platform-Network-Id': '1', 'X-Platform-Site-Id': '2' },
+    });
   }, { trustedProxies: [], configuration: liveConfiguration({ LIVE_MAX_CONNECTIONS: '1', LIVE_HANDSHAKE_TIMEOUT_MS: '1000' }),
     listenerFactory: (_change, state) => ({ start: () => state(true), stop: async () => state(false) }) });
   const url = await app.listen({ host: '127.0.0.1', port: 0 });
@@ -191,7 +225,9 @@ test('source changes coalesce in one connected-scope batch, while outbound hints
     const foreign = request.headers.get('cookie')?.includes('foreign');
     return Response.json(new URL(request.url).pathname.endsWith('/info')
       ? { network_id: foreign ? '9' : '4', site_id: foreign ? '10' : '5' }
-      : { authenticated: true, user: { id: foreign ? '8' : '7' } });
+      : { authenticated: true, user: { id: foreign ? '8' : '7' } }, {
+      headers: { 'X-Platform-Network-Id': foreign ? '9' : '4', 'X-Platform-Site-Id': foreign ? '10' : '5' },
+    });
   }, { trustedProxies: [], contentTargets: async (sources, scopes, signal) => {
     lookups += 1; signal.throwIfAborted();
     assert.deepEqual(sources, [{ networkId: '1', siteId: '2', postId: '3' }]);
@@ -218,7 +254,9 @@ test('content capacity and dependency failures disconnect for resync instead of 
   const app = Fastify(); let announce: (event: InternalLiveChange) => void = () => {};
   let lookups = 0; let failing = true;
   attachLive(app, async (request) => Response.json(new URL(request.url).pathname.endsWith('/info')
-    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }), {
+    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }, {
+    headers: { 'X-Platform-Network-Id': '4', 'X-Platform-Site-Id': '5' },
+  }), {
     trustedProxies: [], configuration: liveConfiguration({ LIVE_CONTENT_SOURCES: '1' }),
     contentTargets: async (_sources, scopes) => { lookups += 1; if (failing) throw new Error('storage unavailable'); return scopes; },
     listenerFactory: (change, state) => { announce = change; return { start: () => state(true), stop: async () => state(false) }; },
@@ -254,7 +292,9 @@ test('a timed-out lookup holds admission through actual settlement and cannot pu
     return scopes;
   };
   attachLive(app, async (request) => Response.json(new URL(request.url).pathname.endsWith('/info')
-    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }), {
+    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }, {
+    headers: { 'X-Platform-Network-Id': '4', 'X-Platform-Site-Id': '5' },
+  }), {
     trustedProxies: [], configuration: liveConfiguration({ LIVE_CONTENT_TIMEOUT_MS: '1000' }), contentTargets: resolver,
     listenerFactory: (change, state) => { announce = change; return { start: () => state(true), stop: async () => state(false) }; },
   });
@@ -282,7 +322,9 @@ test('listener loss and shutdown revoke pending content work and never deliver i
   let release: () => void = () => {}; const captured: { signal?: AbortSignal } = {};
   const firstStarted = new Promise<void>((resolve) => { started = resolve; });
   attachLive(app, async (request) => Response.json(new URL(request.url).pathname.endsWith('/info')
-    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }), {
+    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }, {
+    headers: { 'X-Platform-Network-Id': '4', 'X-Platform-Site-Id': '5' },
+  }), {
     trustedProxies: [], contentTargets: async (_sources, scopes, activeSignal) => {
       captured.signal = activeSignal; started(); await new Promise<void>((resolve) => { release = resolve; }); return scopes;
     }, listenerFactory: (change, status) => { announce = change; state = status; return { start: () => status(true), stop: async () => status(false) }; },
@@ -305,7 +347,9 @@ test('a malformed target projection cannot escape connected scopes or override t
   const app = Fastify(); let announce: (event: InternalLiveChange) => void = () => {};
   let mode = 'foreign';
   attachLive(app, async (request) => Response.json(new URL(request.url).pathname.endsWith('/info')
-    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }), {
+    ? { network_id: '4', site_id: '5' } : { authenticated: true, user: { id: '7' } }, {
+    headers: { 'X-Platform-Network-Id': '4', 'X-Platform-Site-Id': '5' },
+  }), {
     trustedProxies: [], contentTargets: async (_sources, scopes) => mode === 'foreign'
       ? [{ networkId: '9', siteId: '10' }] : [{ ...scopes[0]!, topic: 'extensions' }],
     listenerFactory: (change, state) => { announce = change; return { start: () => state(true), stop: async () => state(false) }; },
@@ -320,5 +364,47 @@ test('a malformed target projection cannot escape connected scopes or override t
     const denied = once(client, 'disconnect');
     announce({ topic: 'content-source', networkId: '1', siteId: '2', postId: '3' }); await denied;
     assert.equal(hints, 0); client.off('invalidate', record);
+  }
+});
+
+test('pending live handshakes reject authorization changes and reconnect from a fresh epoch', { timeout: 30_000 }, async (t) => {
+  for (const change of ['topology', 'scope', 'authorization', 'broker-recovery'] as const) {
+    await t.test(change, { timeout: 7_000 }, async (t) => {
+      const app = Fastify();
+      let announce: (event: InternalLiveChange) => void = () => {};
+      let state: (ready: boolean) => void = () => {};
+      let started!: () => void; let release!: () => void;
+      const sessionStarted = new Promise<void>((resolve) => { started = resolve; });
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const clients: ReturnType<typeof connect>[] = [];
+      t.after(async () => { release(); for (const client of clients) client.disconnect(); await app.close(); });
+      attachLive(app, async (request) => {
+        if (new URL(request.url).pathname.endsWith('/info')) return Response.json({ network_id: '1', site_id: '2' });
+        started(); await gate;
+        return Response.json({ authenticated: true, user: { id: '7' } }, {
+          headers: { 'X-Platform-Network-Id': '1', 'X-Platform-Site-Id': '2' },
+        });
+      }, { trustedProxies: [], listenerFactory: (change, status) => {
+        announce = change; state = status;
+        return { start: () => status(true), stop: async () => status(false) };
+      } });
+      const url = await app.listen({ host: '127.0.0.1', port: 0 });
+      const client = connect(url, { path: '/live', transports: ['websocket'], autoConnect: false, reconnection: false,
+        extraHeaders: { Origin: url, Cookie: 'platform_session=opaque' }, auth: { sitePath: '/members' } });
+      clients.push(client);
+      const denied = once(client, 'connect_error'); client.connect(); await sessionStarted;
+      if (change === 'topology') announce({ topic: 'topology' });
+      else if (change === 'scope') announce({ topic: 'scope', networkId: '1', siteId: '2' });
+      else if (change === 'authorization') announce({ topic: 'authorization', userId: '7' });
+      else { state(false); state(true); }
+      release(); await denied;
+      assert.equal(client.connected, false);
+      client.disconnect();
+      const fresh = connect(url, { path: '/live', transports: ['websocket'], autoConnect: false, reconnection: false,
+        extraHeaders: { Origin: url, Cookie: 'platform_session=opaque' }, auth: { sitePath: '/members' } });
+      clients.push(fresh);
+      const ready = once(fresh, 'invalidate'); fresh.connect();
+      assert.equal((await ready)[0].reason, 'resync');
+    });
   }
 });

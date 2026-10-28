@@ -120,7 +120,7 @@ export function BlockAuthoringNotes({ postId, clientId, disabled = false }: { po
     {notice && <p role="alert">{notice}</p>}
     {(ownRecovery || query.isError || notice) && <Button type="button" disabled={frozen} onClick={() => void reload()}>{__('Reload notes')}</Button>}
     {ownRecovery?.mode === 'missing' && <><p role="alert">{__('This note or thread is no longer available. Your text is kept.')}</p><Button type="button" disabled={frozen || !draft.body.trim() || Array.from(draft.body).length > 2000} onClick={() => void perform({ kind: 'create', draft: { owner, body: draft.body, reply: null, command: createPostCommandKey() } })}>{__('Save as a new note')}</Button></>}
-    {rows.map(note => <article key={note.id} className="grid gap-2 rounded border p-3" aria-label={note.reply_to ? __('Note reply') : __('Authoring note')}>
+    {rows.map(note => <article key={note.id} className="grid gap-2 rounded-[var(--site-card-radius)] border border-[var(--border)] p-3" aria-label={note.reply_to ? __('Note reply') : __('Authoring note')}>
       <p className="text-sm font-medium">{note.author_display_name}</p>
       <p className="whitespace-pre-wrap break-words">{note.body}</p>
       {note.resolved && <p role="status">{__('Resolved')}</p>}

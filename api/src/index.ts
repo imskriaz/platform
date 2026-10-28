@@ -12,6 +12,7 @@ export {
   tenantResolver,
   type TenantContext,
 } from './core/tenancy/resolver.ts';
+export { activeSiteHost } from './core/tenancy/host-admission.ts';
 export {
   hasNonURLASCII,
   MAX_SITE_URL_LENGTH,

@@ -13,7 +13,8 @@ import { DatabaseDataGrid } from "./DatabaseDataGrid";
 import { AdminListPagination } from "./AdminList";
 import { useAdminTranslations } from "./adminLocalization";
 
-type TableTab = "rows" | "columns" | "indexes" | "constraints" | "policies";
+const TABLE_TABS = ["rows", "columns", "indexes", "constraints", "policies"] as const;
+type TableTab = typeof TABLE_TABS[number];
 
 const DEFAULT_PAGE_SIZE = 100;
 const PAGE_SIZES = [25, 50, 100, 250, 500];
@@ -54,7 +55,7 @@ export function DatabaseWorkspace() {
   if (!canInspect) {
     return (
       <WorkspaceState>
-        <div className="max-w-lg rounded-lg border border-[var(--warning-border)] bg-[var(--warning-surface)] p-5 text-sm text-[var(--warning)]" role="status">
+        <div className="max-w-lg rounded-[var(--site-card-radius)] border border-[var(--warning-border)] bg-[var(--warning-surface)] p-5 text-sm text-[var(--warning)]" role="status">
           <p className="font-semibold">{__('Platform database access is required.')}</p>
           <p className="mt-1 text-[var(--warning)]">{__('Only Platform administrators can inspect operational database diagnostics.')}</p>
         </div>
@@ -73,7 +74,7 @@ export function DatabaseWorkspace() {
   };
 
   return (
-    <main id="admin-main" tabIndex={-1} className="flex min-h-full flex-col bg-[var(--surface)] lg:h-full lg:min-h-0">
+    <main id="admin-main" tabIndex={-1} className="admin-database-screen flex min-h-full flex-col bg-[var(--surface)] lg:h-full lg:min-h-0">
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-3 border-b border-[var(--border)] px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Database size={18} className="shrink-0 text-[var(--link)]" aria-hidden="true" />
@@ -86,7 +87,7 @@ export function DatabaseWorkspace() {
           type="button"
           onClick={() => report.refetch()}
           disabled={report.isFetching}
-          className="ml-auto grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-50 sm:h-9 sm:w-9"
+          className="ml-auto grid h-11 w-11 place-items-center rounded-[var(--site-control-radius)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-50 sm:h-9 sm:w-9"
           aria-label={__('Refresh database diagnostics')}
         >
           <RefreshCw size={15} className={cn(report.isFetching && "animate-spin")} aria-hidden="true" />
@@ -101,7 +102,7 @@ export function DatabaseWorkspace() {
 
       <div className="flex items-start gap-2 border-b border-[var(--border)] bg-[var(--accent-subtle)] px-3 py-2 text-xs text-[var(--link)] sm:px-4" role="note">
         <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[var(--link)]" aria-hidden="true" />
-        <p>{__('Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results.')}</p>
+        <p>{__('Counts and row-level security cover tables readable by the runtime role. Protected values are redacted from table results.')}</p>
       </div>
 
       <div className="grid shrink-0 md:min-h-0 md:flex-1 md:shrink md:grid-cols-[244px_minmax(0,1fr)]">
@@ -118,7 +119,7 @@ export function DatabaseWorkspace() {
                 onChange={(event) => setTableSearch(event.target.value)}
                 placeholder={__('Find a table…')}
                 aria-label={__('Find a table')}
-                className="h-11 w-full rounded-md border border-[var(--border)] bg-[var(--admin-theme-surface-topbar)] pl-8 pr-11 text-sm text-[var(--admin-theme-text-inverse)] outline-none placeholder:text-[var(--text-secondary)] focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--focus)] sm:h-9 sm:text-xs"
+                className="h-11 w-full rounded-[var(--site-control-radius)] border border-[var(--border)] bg-[var(--admin-theme-surface-topbar)] pl-8 pr-11 text-sm text-[var(--admin-theme-text-inverse)] outline-none placeholder:text-[var(--text-secondary)] focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--focus)] sm:h-9 sm:text-xs"
               />
               {tableSearch && (
                 <button
@@ -139,7 +140,7 @@ export function DatabaseWorkspace() {
                 type="button"
                 onClick={() => selectTable(item.table_name)}
                 className={cn(
-                  "flex h-11 w-full items-center justify-between rounded-md px-2.5 text-left font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] md:h-9",
+                  "flex h-11 w-full items-center justify-between rounded-[var(--site-control-radius)] px-2.5 text-left font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] md:h-9",
                   selectedTable === item.table_name ? "bg-[var(--accent-strong)] text-[var(--admin-theme-text-inverse)]" : "text-[var(--text-muted)] hover:bg-[var(--admin-theme-surface-topbar)]",
                 )}
                 aria-current={selectedTable === item.table_name ? "true" : undefined}
@@ -177,7 +178,7 @@ function WorkspaceState({ children }: { children: ReactNode }) {
 function StatusCard({ label, value, healthy }: { label: string; value: string; healthy?: boolean }) {
   const __ = useAdminTranslations();
   return (
-    <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+    <div className="rounded-[var(--site-card-radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
       <p className="text-xs font-medium text-[var(--text-secondary)]">{__(label)}</p>
       <p className={cn("mt-0.5 text-sm font-semibold text-[var(--text-primary)]", healthy === false && "text-[var(--warning)]")}>{value}</p>
     </div>
@@ -207,7 +208,7 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
           {table.data && <span className="hidden text-xs text-[var(--text-secondary)] lg:inline">{__('{count} rows', { count: formatCount(total) })}</span>}
         </div>
         <TabsList aria-label={__('Table diagnostics')} className="self-stretch border-0 bg-transparent">
-          {(["rows", "columns", "indexes", "constraints", "policies"] as const).map((tab) => (
+          {TABLE_TABS.map((tab) => (
             <TabsTrigger
               key={tab}
               value={tab}
@@ -221,7 +222,7 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
           type="button"
           onClick={() => table.refetch()}
           disabled={!selectedTable || table.isFetching}
-          className="ml-auto grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-40 sm:h-9 sm:w-9"
+          className="ml-auto grid h-11 w-11 place-items-center rounded-[var(--site-control-radius)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-40 sm:h-9 sm:w-9"
           aria-label={selectedTable ? __('Refresh {table}', { table: selectedTable }) : __('Refresh selected table')}
         >
           <RefreshCw size={14} className={cn(table.isFetching && "animate-spin")} aria-hidden="true" />
@@ -235,7 +236,7 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
             id="database-page-size"
             value={pageSize}
             onChange={(event) => setPageSize(Number(event.target.value))}
-            className="h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-xs focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] sm:h-9"
+            className="h-11 rounded-[var(--site-control-radius)] border border-[var(--border)] bg-[var(--surface)] px-2 text-xs focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--focus)] sm:h-9"
           >
             {PAGE_SIZES.map((size) => <option key={size} value={size}>{__('{count} per page', { count: size })}</option>)}
           </select>
@@ -250,7 +251,8 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
         </div>
       )}
 
-      <TabsContent value={tableTab} className="min-h-0 flex-1 p-3 sm:p-4">
+      {TABLE_TABS.map((tab) => <TabsContent key={tab} value={tab} className="min-h-0 flex-1 p-3 sm:p-4">
+        {tableTab === tab && <>
         {!selectedTable ? (
           <div className="grid h-full min-h-64 place-items-center text-sm text-[var(--text-secondary)]">{__('Select a table to inspect it.')}</div>
         ) : table.isLoading ? (
@@ -260,7 +262,8 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
         ) : (
           <TableTabContent tab={tableTab} table={table.data} />
         )}
-      </TabsContent>
+        </>}
+      </TabsContent>)}
       </Tabs>
     </section>
   );

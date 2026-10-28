@@ -1,4 +1,4 @@
-import { EmbeddedForm } from '@/features/forms/EmbeddedForm';
+import { EmbeddedForm } from '@platform/forms/browser/EmbeddedForm';
 
 import { useParams } from 'react-router';
 

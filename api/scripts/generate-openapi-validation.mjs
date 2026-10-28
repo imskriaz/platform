@@ -12,6 +12,8 @@ export const validationOperationIds = Object.freeze([
   'listAdminTerms', 'getAdminTerm', 'createAdminTerm', 'updateAdminTerm', 'deleteAdminTerm',
 ]);
 export const validationSchemaNames = Object.freeze(['ApiInfo', 'AdminAsset', 'SiteDesignSystem', 'SiteNavigationPlacement', 'SiteWidgetPlacement', 'SiteThemeLayout']);
+export const authValidationSelection = Object.freeze({ operationIds: Object.freeze(['getAuthSession', 'getAdminEnvironment']),
+  schemaNames: Object.freeze(['AuthSession', 'AdminEnvironment']) });
 export const blockValidationOperationIds = Object.freeze(['previewAdminPostBlocks']);
 export const patternValidationOperationIds = Object.freeze([
   'listAdminBlockPatterns', 'getAdminBlockPattern', 'createAdminBlockPattern',
@@ -178,7 +180,7 @@ export async function generateValidationArtifact(document, selection) {
   const ajv = new Ajv2020({ strict: true, allErrors: false, ownProperties: true, coerceTypes: false, useDefaults: false, removeAdditional: false, inlineRefs: false, messages: false, code: { source: true, esm: true }, validateFormats: true });
   // Evaluation bookkeeping is needed only for contracts that declare these keywords.
   if (!/"unevaluated(?:Properties|Items)"\s*:/u.test(JSON.stringify({ definitions, schemas }))) ajv.opts.unevaluated = false;
-  addFormats(ajv, ['date-time', 'uri', 'uuid']);
+  addFormats(ajv, ['date-time', 'uri', 'uuid', 'email']);
   ajv.addSchema({ $id: 'urn:platform:validation', $defs: { ...definitions, ...schemas } });
   const exports = Object.fromEntries(Object.keys(schemas).map((name) => [name, `urn:platform:validation#/$defs/${name}`]));
   // The public diagnostic contract consumes only keyword/path; omit unused Ajv schema text.
@@ -221,7 +223,7 @@ async function generate(check) {
   const source = await readValidationSource(sourcePath);
   const family = workerData?.family ?? 'core';
   const filename = family === 'core' ? targetPath : path.join(path.dirname(targetPath), `${family}-validators.ts`);
-  const selection = family === 'post' ? {operationIds: [], schemaNames: ['Post']} : family === 'post-fields' ? {operationIds: [], schemaNames: ['PostFieldValues']} : family === 'posts' ? postListValidationSelection : family === 'block' ? blockValidationSelection
+  const selection = family === 'auth' ? authValidationSelection : family === 'post' ? {operationIds: [], schemaNames: ['Post']} : family === 'post-fields' ? {operationIds: [], schemaNames: ['PostFieldValues']} : family === 'posts' ? postListValidationSelection : family === 'block' ? blockValidationSelection
     : family === 'pattern' ? patternValidationSelection : family === 'note' ? noteValidationSelection : undefined;
   const artifact = await generateValidationArtifact(load(source), selection);
   if (check) {
@@ -237,7 +239,7 @@ async function generate(check) {
 
 if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   if (isMainThread) {
-    for (const family of ['core', 'post', 'post-fields', 'posts', 'block', 'pattern', 'note']) await new Promise((resolve, reject) => {
+    for (const family of ['core', 'auth', 'post', 'post-fields', 'posts', 'block', 'pattern', 'note']) await new Promise((resolve, reject) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: { check: process.argv.includes('--check'), family }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
     const timer = setTimeout(() => { void worker.terminate(); console.error('OpenAPI validation generation exceeded 15 seconds.'); process.exitCode = 1; }, 15_000);
     worker.once('error', (error) => { console.error(error.message); process.exitCode = 1; });

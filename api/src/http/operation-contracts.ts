@@ -1,3 +1,7 @@
+export const queryAdminFormFieldSourceOperation = Object.freeze({ operationId: 'queryAdminFormFieldSource', method: 'POST', path: '/admin/forms/{formId}/field-sources' } satisfies OperationContract);
+export const queryFormFieldSourceOperation = Object.freeze({ operationId: 'queryFormFieldSource', method: 'POST', path: '/forms/{formId}/field-sources' } satisfies OperationContract);
+export const queryMyProfileFieldSourceOperation = Object.freeze({ operationId: 'queryMyProfileFieldSource', method: 'POST', path: '/members/me/fields/sources' } satisfies OperationContract);
+export const queryAdminPostFieldSourceOperation = Object.freeze({ operationId: 'queryAdminPostFieldSource', method: 'POST', path: '/admin/posts/{postId}/fields/sources' } satisfies OperationContract);
 import type { ApiOperationId } from '@platform/api-client';
 
 export type ApiMethod = 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
@@ -201,6 +205,8 @@ export const getPublishedFormOperation = Object.freeze({ operationId: 'getPublis
 export const submitFormOperation = Object.freeze({ operationId: 'submitForm', method: 'POST', path: '/forms/{formId}/submissions' } satisfies OperationContract);
 export const getFormReceiptOperation = Object.freeze({ operationId: 'getFormReceipt', method: 'GET', path: '/forms/{formId}/receipts/{submissionKey}' } satisfies OperationContract);
 export const saveFormDraftOperation = Object.freeze({ operationId: 'saveFormDraft', method: 'POST', path: '/forms/{formId}/draft' } satisfies OperationContract);
+export const deleteOwnFormDraftOperation = Object.freeze({ operationId: 'deleteOwnFormDraft', method: 'DELETE', path: '/forms/{formId}/draft' } satisfies OperationContract);
+export const exportAdminFormSubmissionsOperation = Object.freeze({ operationId: 'exportAdminFormSubmissions', method: 'GET', path: '/admin/forms/{formId}/submissions/export' } satisfies OperationContract);
 export const getFormDraftOperation = Object.freeze({ operationId: 'getFormDraft', method: 'GET', path: '/forms/{formId}/draft' } satisfies OperationContract);
 export const listAdminFormsOperation = Object.freeze({ operationId: 'listAdminForms', method: 'GET', path: '/admin/forms' } satisfies OperationContract);
 export const createAdminFormOperation = Object.freeze({ operationId: 'createAdminForm', method: 'POST', path: '/admin/forms' } satisfies OperationContract);
@@ -418,6 +424,12 @@ export const implementedOperationContracts = Object.freeze([
   submitFormOperation,
   saveFormDraftOperation,
   getFormDraftOperation,
+  queryAdminFormFieldSourceOperation,
+  queryFormFieldSourceOperation,
+  queryMyProfileFieldSourceOperation,
+  queryAdminPostFieldSourceOperation,
+  deleteOwnFormDraftOperation,
+  exportAdminFormSubmissionsOperation,
   getFormReceiptOperation,
   listAdminFormsOperation,
   createAdminFormOperation,

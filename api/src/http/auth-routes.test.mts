@@ -8,6 +8,7 @@ import type {
 } from '@platform/api-client';
 import { routeAuthenticationOperation } from './auth-routes.ts';
 import { closeDatabasePool } from '../database/pool.ts';
+import { PasswordAttemptLimiter } from '../core/auth/rate-limit.ts';
 
 after(closeDatabasePool);
 
@@ -51,6 +52,23 @@ const authenticationServiceMethods = {
   session: async (): Promise<AuthSession> => ({ authenticated: false }),
   logout: async (): Promise<void> => undefined,
 };
+
+test('session responses bind their scope to the exact tenant used for authentication', async () => {
+  for (const authenticated of [false, true]) {
+    const response = await routeAuthenticationOperation('getAuthSession',
+      new Request('http://127.0.0.1/api/v1/auth/session', {
+        headers: { 'X-Platform-Network-Id': '99', 'X-Platform-Site-Id': '999' },
+      }), tenant, false, { ...authenticationServiceMethods, session: async (resolved) => {
+        assert.equal(resolved, tenant);
+        return { authenticated, ...(authenticated ? { user } : {}) };
+      } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('X-Platform-Network-Id'), tenant.network_id);
+    assert.equal(response.headers.get('X-Platform-Site-Id'), tenant.site_id);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal((await response.json()).authenticated, authenticated);
+  }
+});
 
 test('reports provider-neutral tenant sign-in method availability without identity input', async () => {
   let calls = 0;
@@ -177,6 +195,7 @@ test('OTP requests preserve email and phone identity contracts', async () => {
 });
 
 test('password verification accepts email and phone identities for web and mobile clients', async () => {
+  const limiter = new PasswordAttemptLimiter();
   const received: PasswordVerifyInput[] = [];
   const service = {
     ...authenticationServiceMethods,
@@ -211,6 +230,7 @@ test('password verification accepts email and phone identities for web and mobil
       tenant,
       false,
       service,
+      limiter,
     );
     const body = await response.json();
     assert.equal(response.status, 200);

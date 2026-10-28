@@ -101,7 +101,7 @@ export function LanguageManagementDialog({ language, scopeType, siteID, primaryL
     onClose();
   };
   const selectTab = (next: string) => {
-    if (next !== 'settings' && next !== 'editor') return;
+    if (settingsPending || (next !== 'settings' && next !== 'editor')) return;
     if (settingsDirty && !window.confirm(discardMessage)) return;
     setTab(next);
   };
@@ -118,8 +118,8 @@ export function LanguageManagementDialog({ language, scopeType, siteID, primaryL
             <DialogTitle><span className="mr-2" aria-hidden="true">{language.flag_emoji}</span>{language.name} <span className="text-sm font-normal text-[var(--text-secondary)]">({language.locale})</span></DialogTitle>
             <DialogDescription>{scopeType === 'site' && language.effective_state === 'enabled' ? __('Configure this language’s public address and primary status.') : __('Language Settings')}</DialogDescription>
             <TabsList className="mt-3" aria-label={__('Language settings sections')}>
-              <TabsTrigger value="settings">{__('Settings')}</TabsTrigger>
-              {canTranslate && <TabsTrigger value="editor">{__('Translate')}</TabsTrigger>}
+              <TabsTrigger value="settings" disabled={settingsPending}>{__('Settings')}</TabsTrigger>
+              {canTranslate && <TabsTrigger value="editor" disabled={settingsPending}>{__('Translate')}</TabsTrigger>}
             </TabsList>
           </DialogHeader>
           <DialogBody className="bg-[var(--surface-2)]">
@@ -245,15 +245,13 @@ export function LanguageSettingsWorkspace() {
     <LanguageShell>
       {update.isSuccess && !dirty && <Notice tone="success">{__('Settings saved.')}</Notice>}
       {update.error && <Notice tone="error">{__(languageSettingsError(update.error))}</Notice>}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-strong)]">
-        <div role="tablist" aria-label={__('Language settings sections')} className="flex gap-1">
-          <Tab active={tab === 'general'} onClick={() => setTab('general')}>{__('General')}</Tab>
-          <Tab active={tab === 'languages'} onClick={() => setTab('languages')}>{__('Languages')}</Tab>
-        </div>
-      </div>
-
-      {tab === 'general' ? (
-        <GeneralLanguageSettings
+      <Tabs value={tab} onValueChange={(next) => setTab(next as 'general' | 'languages')}>
+        <TabsList aria-label={__('Language settings sections')} className="mb-4">
+          <TabsTrigger value="general">{__('General')}</TabsTrigger>
+          <TabsTrigger value="languages">{__('Languages')}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="general">
+        {tab === 'general' && <GeneralLanguageSettings
           draft={draft}
           languages={languages}
           activeLanguages={activeLanguages.data ?? []}
@@ -265,10 +263,12 @@ export function LanguageSettingsWorkspace() {
             update.reset();
           }}
           onSave={() => save()}
-        />
-      ) : (
-        <LanguageList languages={activeLanguages.data ?? []} primaryLocale={draft.primary_locale} onSelect={setSelected} />
-      )}
+        />}
+        </TabsContent>
+        <TabsContent value="languages">
+          {tab === 'languages' && <LanguageList languages={activeLanguages.data ?? []} primaryLocale={draft.primary_locale} onSelect={setSelected} />}
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(undefined)}>
         {selected && <LanguageConfigDialog language={selected} languages={activeLanguages.data ?? []} draft={draft} primaryLocale={draft.primary_locale} pending={update.isPending} onClose={() => setSelected(undefined)} onSave={(next) => { save(next); setSelected(undefined); }} />}
@@ -335,7 +335,7 @@ function GeneralLanguageSettings({ draft, languages, activeLanguages, pending, d
         </fieldset>
       </div>
       <div className="col-span-12 flex items-center gap-3 border-t border-[var(--border)] pt-3">
-        <Button type="submit" size="sm" className="h-10 rounded-[2px]" disabled={!dirty || pending}>{__(pending ? 'Saving…' : 'Save Changes')}</Button>
+        <Button type="submit" size="sm" className="h-10" disabled={!dirty || pending}>{__(pending ? 'Saving…' : 'Save Changes')}</Button>
         {dirty && !pending && <button type="button" className="min-h-9 px-2 text-[var(--link)] hover:underline" onClick={onDiscard}>{__('Discard changes')}</button>}
       </div>
     </form>
@@ -407,7 +407,6 @@ function LanguageShell({ children }: { children: React.ReactNode }) {
   return <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5"><AdminScreenMeta help="Choose the primary language and the public address directory for each additional language." /><AdminPageHeader title="Settings" /><SiteSettingsTabs value="language" />{children}</main>;
 }
 
-function Tab({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) { return <button type="button" role="tab" aria-selected={active} className={`border-b-2 px-3 py-2 text-[13px] ${active ? 'border-[var(--teal-600)] font-semibold text-[var(--link)]' : 'border-transparent text-[var(--text-secondary)]'}`} onClick={onClick}>{children}</button>; }
 function Notice({ children, tone }: { children: React.ReactNode; tone: 'success' | 'error' }) { return <p className={`mb-3 border-l-4 px-3 py-2 text-[13px] ${tone === 'success' ? 'border-[var(--success-border)] bg-[var(--success-surface)] text-[var(--success)]' : 'border-[var(--danger-border)] bg-[var(--danger-surface)] text-[var(--danger)]'}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</p>; }
 function ErrorOrLoading({ error, onRetry }: { error: Error | null; onRetry: () => void }) { const __ = useAdminTranslations(); return error ? <ErrorState title={__('Language Settings unavailable')} onRetry={onRetry} /> : <p className="py-6 text-sm text-[var(--text-secondary)]">{__('Loading Language Settings…')}</p>; }
 

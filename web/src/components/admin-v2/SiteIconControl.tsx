@@ -50,7 +50,7 @@ export function SiteIconControl({
           <button
             ref={triggerRef}
             aria-label={__(iconAssetID ? 'Change Site Icon' : 'Choose Site Icon')}
-            className="group relative aspect-square w-full max-w-24 overflow-hidden border border-[var(--border-strong)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group relative aspect-square w-full max-w-24 overflow-hidden rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={() => setPickerOpen(true)}
@@ -64,16 +64,16 @@ export function SiteIconControl({
           settingsURL ? (
             <a
               aria-label={__('Settings')}
-              className="block aspect-square w-full max-w-24 border border-[var(--border-strong)] bg-[var(--surface)] transition-colors hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
+              className="block aspect-square w-full max-w-24 overflow-hidden rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] transition-colors hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2"
               href={settingsURL}
             >
               {preview}
             </a>
-          ) : <span className="aspect-square w-full max-w-24 border border-[var(--border-strong)] bg-[var(--surface)]">{preview}</span>
+          ) : <span className="aspect-square w-full max-w-24 overflow-hidden rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)]">{preview}</span>
         )}
         {editable && iconAssetID && (
           <button
-            className="min-h-9 w-fit text-xs text-[var(--danger)] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-11 min-w-11 w-fit rounded-[var(--site-control-radius)] text-xs text-[var(--danger)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={() => {

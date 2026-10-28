@@ -1,48 +1,51 @@
-# Forms package extraction
+# Forms package boundary
 
-Extract form management into an independently packaged Forms Plugin. Keep the
-shared JSON builder, validation, rendering and reusable field types in Core.
-Payments remain separate. [Forms](29-FORM_BUILDER_PLAN.md) owns capabilities;
-[Core/shared packages](27-CORE_AND_SHARED_PACKAGES.md) owns placement.
+`plugins/forms` is the trusted compiled workspace package `@platform/forms`.
+[Forms](29-FORM_BUILDER_PLAN.md) owns capability scope and acceptance;
+[package boundaries](27-CORE_AND_SHARED_PACKAGES.md) owns placement.
+Source extraction does not establish runtime or release acceptance.
 
-## Boundary
-
-| Owner | Required responsibility |
+| Owner | Current authority |
 | --- | --- |
-| Core | Field/page/container/order/condition/repeat/width model, shared `FieldSchemaBuilder`, renderer, normalized values, signature and geolocation/address field types, reusable merge-tag/provider/feed primitives. |
-| Forms package | Records/revisions, schema persistence, management routes/screens, settings, confirmations, notifications, entries, templates, preview/publish/archive, retention, private attachment metadata and Form-specific hooks/adapters. |
-| Other packages | Payment state/providers/webhooks/reconciliation; account registration/OTP; CRM/email/SMS adapters; surveys/quizzes/polls/conversational policy. Provider credentials and geolocation/account policy remain with their consuming package. |
+| Core | Canonical field/page/container/order/condition/repeat/width JSON, shared builder/renderer/validation, masks, locks and bounded source primitives. Reusable signature/geolocation/address fields belong here; provider policy stays with consumers. Shared consumers never import Forms business modules. |
+| Forms | `src/server` owns definitions/revisions, persistence, settings, confirmations, progress, submissions/Entries/export, templates, private attachment metadata, retention and Form hooks. `src/browser` owns its screens and respondent flows. |
+| API host | `api/src/core/forms-runtime.ts` composes trusted authorization, activation, fields, locks and delivery. HTTP dispatch, OpenAPI/generated clients, `api/db/migrations` and database fixtures remain host-owned. No parallel schema or storage ledger. |
+| Web host | App routes and `web/src/features/FormsHost.tsx` supply the existing router, Site links, localization, navigation guards and admin components through one typed `FormsHostProvider`. The Forms catalog falls back to the host catalog. |
+| Other Plugins | Payments, account registration/OTP, provider credentials, CRM/SMS/email adapters and survey/quiz/poll policy retain their own lifecycles. Guarded capabilities and required add-on gates remain in the Forms guide; `registration-v1` is intake only. |
 
-Reuse Core tenancy, authorization, OpenAPI, idempotency, tasks/outbox, storage and
-translations. Shared field consumers must not import Forms persistence or routes.
-Gravity Forms/Gravity Perks provide capability references, not a second schema.
+Passwords, moderation and a distinct Don't Save policy remain unsupported;
+redaction does not implement Don't Save. Credentials/OTP never become answers.
 
-The shared builder uses one header, content-driven canvas, inline searchable
-insertion dialog, stable settings URLs and keyboard/native drag operations.
-No permanent field-picker column. Selected fields use the current single inline
-44px Resize slider; do not restore obsolete edge/corner handles.
+## Public contracts
 
-## Extraction gates
+- Server: `@platform/forms`, `/registration` and `/server/*`; browser components:
+  `/browser/*`, with explicit `/browser/{host,api,hooks,model,types}` entries.
+- Forms consumes published `@platform/api` subpaths for tenancy, transactions,
+  hooks, activation, roles, tasks, private storage and notifications. Browser code
+  uses public Core/UI/client packages and host injection, without private Web imports.
+- Generic answer conversion, CSV/date utilities and source controls belong to
+  Core. Profile/Post reuse them without importing Forms persistence or screens.
+- Package unit/browser tests stay with Forms; host/database/migration tests live
+  in `api/src/integration/forms`. `tools/forms-package-boundary.test.mjs` enforces
+  import direction and removal of the old implementation trees.
 
-1. Inspect current sources: Forms implementation remains under
-   `api/src/plugins/forms` and `web/src/features/forms`; reuse its existing
-   confirmations, drafts/receipts, attachments, templates and Entries behavior.
-   Source presence and old receipts do not accept package extraction.
-2. Define the manifest, public exports, dependency direction, API/client entry,
-   route/registration ownership and migration ownership. Add an import boundary
-   check preventing Core from importing Forms business modules.
-3. Re-home through approved Plugin packaging without changing the canonical JSON
-   contract or duplicating storage. Preserve every caller, generated contract,
-   translation and lifecycle handler. Reconcile missing Gravity-style capabilities
-   through the [completion sequence](29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence).
-4. Prove Forms plus Profile/Post/Registration consumers author and render the same
-   definition through public Core APIs. Every visible control must validate,
-   save/reload and produce its effect. Passwords/OTP never become ordinary answers.
-5. Finish the applicable recovery matrix before tests; then focused package/Core
-   checks, full workspace/types/lint/build, contracts/migrations/RLS/query plans,
-   resource/security and four-viewport rendered functional acceptance. Follow
-   [engineering rules](28-ENGINEERING_RULES.md) for source freeze, isolated build,
-   save/reload, moves/resize/dialogs, keyboard, Entries and failure recovery.
-6. Update package manifests, generated contracts and owning guides together;
-   record only current tasks in pending and compact verified results in PROJECT_LOG.
-   Commit/push the coherent extraction only after its required gates pass.
+## Distribution limit
+
+The canonical manifest declares `serverEntry: "server.mjs"` as its artifact
+target. The Marketplace builder uses an explicit entry file, defaulting to
+`src/registration.ts`; it does not infer package exports. Forms currently exposes
+a trusted service-registration factory, rather than an isolated worker descriptor.
+The current installed SDK cannot host its arbitrary relational queries and HTTP
+services. This workspace extraction therefore does not establish an independently
+installable Forms Marketplace release. Preserve the existing JSON/API and database
+authorities when addressing that separate execution boundary.
+
+## Acceptance requirements
+
+Combined acceptance remains required on the final revision: package boundaries,
+full workspace/contracts/catalogs/build, migration/upgrade/RLS/query plans,
+resource/security/recovery, real configured delivery, and four-viewport rendered
+Forms/Profile/Post journeys with save/reload and cleanup. Follow the
+[Forms completion sequence](29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence)
+and [engineering rules](28-ENGINEERING_RULES.md); current ownership and unpassed
+gates belong only in `pending_log.md`.

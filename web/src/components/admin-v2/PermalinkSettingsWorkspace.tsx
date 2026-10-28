@@ -131,7 +131,7 @@ export function PermalinkSettingsWorkspace() {
         <p className="col-span-12 break-all text-[12px] text-[var(--text-secondary)] sm:col-span-6">{__('Tag example:')} <code className="text-[var(--link)]">{`${siteURL}/${draft.tag_base || 'tag'}/featured/`}</code></p>
 
         <div className="col-span-12 mt-2 flex items-center gap-3 border-t border-[var(--border)] pt-4">
-          <Button type="submit" size="sm" className="h-11 rounded-[2px] sm:h-10" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
+          <Button type="submit" size="sm" className="h-11 sm:h-10" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
           {dirty && !update.isPending && (
             <button type="button" className="min-h-9 px-2 text-[var(--link)] hover:underline" onClick={() => { setDraft(settings.data); update.reset(); }}>{__('Discard changes')}</button>
           )}

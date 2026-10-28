@@ -11,6 +11,7 @@ import {
   recoverFieldSubmission,
   fieldSubmissionProvenance,
   fieldSubmissionLimits,
+  fieldValueLockIdentity,
 } from './submission.ts';
 
 function field(
@@ -74,6 +75,91 @@ function issues(error: unknown) {
 function answer(fieldKey: string, value: unknown, occurrencePath: string[] = []) {
   return { field_key: fieldKey, occurrence_path: occurrencePath, value };
 }
+
+test('masks enforce conditional settings and normalize pasted answers on the server', () => {
+  const code = field('name', { input: { ...field('name').input, mask: 'AA-999' } });
+  assert.equal(processFieldSubmission(schema([code]), [answer('name', 'AB123')])[0]?.value, 'AB-123');
+  assert.throws(() => processFieldSubmission(schema([code]), [answer('name', 'AB12')]));
+  const conditional = field('name', { conditions: [{ key: 'mask', match: 'all', rules: [{ field_key: 'trigger', operator: 'is_not_empty' }], impacts: [{ setting: 'input.mask', value: '99-99' }] }] });
+  assert.equal(processFieldSubmission(schema([conditional, field('trigger')]), [answer('name', '1234'), answer('trigger', 'yes')])[0]?.value, '12-34');
+  assert.throws(() => processFieldSubmission(schema([conditional, field('trigger')]), [answer('name', 'oops'), answer('trigger', 'yes')]));
+  const amount = createFieldDefinition({ key: 'amount', label: 'Amount', field_type: 'number', input: { mask: 'percentage' } });
+  assert.throws(() => processFieldSubmission(schema([amount]), [answer('amount', '100.01')]));
+});
+
+test('active unsupported conditional policies fail publication and direct writes until disabled', () => {
+  for (const setting of ['input.password', 'input.moderation'] as const) {
+    const name = field('name', { conditions: [{ key: 'policy', match: 'all', rules: [{ field_key: 'name', operator: 'is_empty' }], impacts: [{ setting, value: true }] }] });
+    assert.equal(fieldSubmissionSchemaIssues(schema([name]))[0]?.code, 'unsupported_field');
+    assert.throws(() => processFieldSubmission(schema([name]), []));
+    name.conditions[0]!.enabled = false;
+    assert.deepEqual(fieldSubmissionSchemaIssues(schema([name])), []);
+  }
+});
+
+test('first-save locks preserve omitted and identical values but reject changes and deletion', () => {
+  const name = field('name', { input: { ...field('name').input, edit_lock: 'after_first_save' } });
+  const previous = { field_id: '11', field_key: 'name', occurrence_path: [], value_kind: 'text' as const, value: 'Kept' };
+  const persisted = { now: 2_000, first_saved: { [fieldValueLockIdentity('11', [])]: 1_000 }, answers: [previous] };
+  const options = { capabilities: { edit_locks: true as const }, persisted };
+  assert.deepEqual(processFieldSubmission(schema([name]), [], options), [previous]);
+  assert.deepEqual(processFieldSubmission(schema([name]), [answer('name', 'Kept')], options), [previous]);
+  for (const value of ['Changed', '', null]) assert.throws(() => processFieldSubmission(schema([name]), [answer('name', value)], options), (error) => issues(error).some((issue) => issue.code === 'read_only_field'));
+  assert.throws(() => processFieldSubmission(schema([name]), [answer('name', 'Kept')], { capabilities: { edit_locks: true } }));
+  assert.doesNotThrow(() => assertFieldSubmissionSchemaSupported(schema([name]), { capabilities: { edit_locks: true } }));
+});
+
+test('timed locks use the server boundary and tombstones cannot reset after clearing', () => {
+  const name = field('name', { input: { ...field('name').input, edit_lock: 'timed', edit_lock_seconds: 1 } });
+  const first_saved = { [fieldValueLockIdentity('11', [])]: 1_000 };
+  const options = { capabilities: { edit_locks: true as const }, persisted: { now: 1_999, first_saved, answers: [] } };
+  assert.equal(processFieldSubmission(schema([name]), [answer('name', 'Editable')], options)[0]?.value, 'Editable');
+  options.persisted.now = 2_000;
+  assert.throws(() => processFieldSubmission(schema([name]), [answer('name', 'Resurrected')], options));
+  assert.deepEqual(processFieldSubmission(schema([name]), [], options), []);
+});
+
+test('independent repeated locks keep saved occurrences while allowing a new occurrence', () => {
+  const first = '123e4567-e89b-12d3-a456-426614174000'; const second = '123e4567-e89b-12d3-a456-426614174001';
+  const name = field('name', { repeat: { minimum_items: 0, initial_items: 1, maximum_items: 3 }, input: { ...field('name').input, edit_lock: 'after_first_save' } });
+  const previous = { field_id: '11', field_key: 'name', occurrence_path: [first], value_kind: 'text' as const, value: 'First' };
+  const options = { capabilities: { edit_locks: true as const }, persisted: { now: 2_000, first_saved: { [fieldValueLockIdentity('11', [first])]: 1_000 }, answers: [previous] } };
+  const values = processFieldSubmission(schema([name]), [answer('name', 'Second', [second])], options);
+  assert.equal(values.length, 2); assert.ok(values.some((value) => value.value === 'First')); assert.ok(values.some((value) => value.value === 'Second'));
+  assert.throws(() => processFieldSubmission(schema([name]), [answer('name', 'Changed', [first])], options));
+});
+
+test('declared provider capabilities permit publication but never unresolved response values', () => {
+  const name = createFieldDefinition({ key: 'name', label: 'Name', field_type: 'select', options: { type: 'query', provider_key: 'core.content', query: { resource: 'posts', label_field: 'label', value_field: 'value' } } });
+  const capabilities = { dynamic_sources: true as const, suggestions: true as const };
+  assert.deepEqual(fieldSubmissionSchemaIssues(schema([name]), { capabilities }), []);
+  assert.throws(() => processFieldSubmission(schema([name]), [answer('name', '1')], { capabilities }));
+});
+
+test('delegate defaults evaluate chains deterministically and reject cycles or inaccessible sources', () => {
+  const source = field('source', { default: { type: 'custom', value: 'Seed' } });
+  const middle = field('middle', { default: { type: 'delegate', delegate_field_key: 'source' } });
+  const last = field('last', { default: { type: 'delegate', delegate_field_key: 'middle' } });
+  const result = processFieldSubmission(schema([last, middle, source]), []);
+  assert.deepEqual(result.map((answer) => answer.value), ['Seed', 'Seed', 'Seed']);
+  source.default = { type: 'delegate', delegate_field_key: 'last' };
+  assert.throws(() => processFieldSubmission(schema([last, middle, source]), []));
+  source.default = { type: 'custom', value: 'Private' }; source.input.redact = true;
+  assert.deepEqual(processFieldSubmission(schema([middle, source]), []), []);
+});
+
+test('delegate defaults stay within each repeated group and never invent an occurrence', () => {
+  const first = '123e4567-e89b-12d3-a456-426614174000'; const second = '123e4567-e89b-12d3-a456-426614174001';
+  const source = field('source'); const target = field('target', { default: { type: 'delegate', delegate_field_key: 'source' } });
+  const definition = schema([]);
+  definition.groups[0]!.groups.push({ key: 'rows', label: 'Rows', description: '', sort_order: 0, repeat: { minimum_items: 0, initial_items: 1, maximum_items: 3 }, groups: [], fields: [target, source] });
+  const result = processFieldSubmission(definition, [answer('source', 'First', [first]), answer('source', 'Second', [second])]);
+  assert.deepEqual(result.filter((value) => value.field_key === 'target').map((value) => value.value), ['First', 'Second']);
+  assert.deepEqual(processFieldSubmission(definition, []), []);
+  const outside = field('outside', { default: { type: 'delegate', delegate_field_key: 'source' } });
+  definition.groups[0]!.fields.push(outside);
+  assert.equal(fieldSubmissionSchemaIssues(definition).some((issue) => issue.field_key === 'outside'), true);
+});
 
 test('retained disabled sources and conditions do not block or alter submissions', () => {
   const name = field('name', {

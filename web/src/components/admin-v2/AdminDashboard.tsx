@@ -63,7 +63,7 @@ export function AdminDashboard() {
           <div className="grid min-w-0 gap-4 xl:grid-cols-2">
             <section className="grid min-w-0 gap-3 border border-[var(--border-strong)] bg-[var(--surface)] p-4 shadow-sm" aria-labelledby="workspace-enable-title">
               <div className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--surface-2)] text-[var(--link)]"><Link2 size={17} aria-hidden="true" /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-[var(--site-control-radius)] bg-[var(--surface-2)] text-[var(--link)]"><Link2 size={17} aria-hidden="true" /></span>
                 <div className="min-w-0">
                   <h2 id="workspace-enable-title" className="text-sm font-semibold text-[var(--text-primary)]">{__('Enable workspace (Experimental)')}</h2>
                   <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('Use the shared dashboard workspace for coordinated administration.')}</p>
@@ -77,7 +77,7 @@ export function AdminDashboard() {
 
             <section className="grid min-w-0 gap-3 border border-[var(--border-strong)] bg-[var(--surface)] p-4 shadow-sm" aria-labelledby="workspace-title">
               <div className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--surface-2)] text-[var(--link)]"><Radio size={17} aria-hidden="true" /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-[var(--site-control-radius)] bg-[var(--surface-2)] text-[var(--link)]"><Radio size={17} aria-hidden="true" /></span>
                 <div className="min-w-0">
                   <h2 id="workspace-title" className="text-sm font-semibold text-[var(--text-primary)]">{__('Workspace connection')}</h2>
                   <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('Live updates reconnect when you return online.')}</p>

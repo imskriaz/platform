@@ -100,7 +100,9 @@ test('private session failures are visible and retry reads protected assets only
   globalThis.fetch = async (url) => {
     const path = String(url); paths.push(path);
     if (path === '/api/v1/info') return Response.json({ site_id: '1', status: 'private', theme_key: 'community' });
-    if (path === '/api/v1/auth/session') return Response.json({ authenticated });
+    if (path === '/api/v1/auth/session') return Response.json({ authenticated, ...(authenticated ? {
+      user: { id: '1', email: 'member@example.test', display_name: 'Member', platform_admin: false, network_member: true },
+    } : {}) });
     assert.equal(path, '/api/v1/theme-assets');
     assert.equal(authenticated, true);
     return Response.json(assets);

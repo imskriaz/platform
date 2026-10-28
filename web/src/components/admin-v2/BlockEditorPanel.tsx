@@ -59,7 +59,7 @@ import { localizeAdminSchema, useAdminLocale, useAdminTranslations } from './adm
 import { useOwnerCatalogs } from '@/extensions/owner-localization';
 import { createInstalledBlockTheme, installedBlockDefaults, unavailableBlockNotice, unavailableBlockRenderer } from '@/extensions/installed-blocks';
 import { validateBlockStyleSupports } from '@platform/extensions';
-import { PageFormPicker } from '@/features/forms/PageFormPicker';
+import { PageFormPicker } from '@platform/forms/browser/PageFormPicker';
 import { RichContentEditor } from './RichContentEditor';
 import { BlockPatternLibrary } from './BlockPatternLibrary';
 import { BlockAuthoringNotes } from './BlockAuthoringNotes';
@@ -478,13 +478,13 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
 
   if (!postId) {
     return (
-      <div className="grid min-h-44 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-5 text-center">
+      <div className="grid min-h-44 place-items-center rounded-[var(--site-card-radius)] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)] p-5 text-center">
         <div className="w-full max-w-prose">
           {draftFields}
           <h3 className="font-semibold">{__('Start the block canvas')}</h3>
           <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">{__('Create a draft to start adding text, images, and other blocks.')}</p>
           {validationError && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{validationError}</p>}
-          <Button type="button" size="sm" className="mt-3 rounded-none" disabled={creating || disabled} onClick={createDraft}>{__(creating ? 'Creating draft…' : 'Create draft and start')}</Button>
+          <Button type="button" size="sm" className="mt-3" disabled={creating || disabled} onClick={createDraft}>{__(creating ? 'Creating draft…' : 'Create draft and start')}</Button>
         </div>
       </div>
     );
@@ -569,9 +569,9 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
           <p className="mt-1 text-[var(--text-secondary)]">{__('Compare the latest revision before replacing your local draft. Nothing has been overwritten.')}</p>
           {latestConflict && <p className="mt-2">{__('Local blocks')}: {currentTree.blocks.length} · {__('Latest blocks')}: {latestConflict.blocks.length}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="rounded-none" onClick={() => void compareLatest()}>{__('Compare latest')}</Button>
-            <Button type="button" size="sm" variant="outline" className="rounded-none" onClick={() => void reloadLatest()}>{__('Reload latest')}</Button>
-            <Button type="button" size="sm" variant="ghost" className="rounded-none" onClick={() => void reloadLatest()}>{__('Discard local draft')}</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => void compareLatest()}>{__('Compare latest')}</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => void reloadLatest()}>{__('Reload latest')}</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => void reloadLatest()}>{__('Discard local draft')}</Button>
           </div>
         </div>
       )}

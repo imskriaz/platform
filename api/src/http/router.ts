@@ -133,7 +133,7 @@ async function routeRequest(
   if (resolved.tenant.address_type === 'redirect') {
     const destination = new URL(resolved.tenant.url);
     const source = new URL(request.url);
-    destination.pathname = source.pathname;
+    destination.pathname = destination.pathname.replace(/\/$/u, '') + source.pathname;
     destination.search = source.search;
     return new Response(null, { status: 307, headers: { Location: destination.href, 'Cache-Control': 'no-store' } });
   }
@@ -268,6 +268,8 @@ export function isMarketplaceOperation(operationId: string): boolean {
 
 export function isAdminOperation(operationId: string): boolean {
   return isAdminBlockAuthoringOperation(operationId)
+    || operationId.startsWith('queryAdmin')
+    || operationId.startsWith('exportAdmin')
     || operationId.startsWith('getAdmin')
     || operationId.startsWith('listAdmin')
     || operationId.startsWith('listPlatform')
@@ -335,6 +337,9 @@ function isPublicOperation(operationId: string): operationId is
   | 'submitForm'
   | 'saveFormDraft'
   | 'getFormDraft'
+  | 'deleteOwnFormDraft'
+  | 'queryFormFieldSource'
+  | 'queryMyProfileFieldSource'
   | 'getFormReceipt'
   | 'updateNotificationState'
   | 'markAllNotificationsRead' {
@@ -372,6 +377,9 @@ function isPublicOperation(operationId: string): operationId is
     'submitForm',
     'saveFormDraft',
     'getFormDraft',
+    'deleteOwnFormDraft',
+    'queryFormFieldSource',
+    'queryMyProfileFieldSource',
     'getFormReceipt',
     'updateNotificationState',
     'markAllNotificationsRead',

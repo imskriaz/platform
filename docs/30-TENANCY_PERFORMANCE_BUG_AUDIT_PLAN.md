@@ -15,12 +15,22 @@ work remains tracked in [pending](../pending_log.md).
 | Field lists | Shared explicit projection/count predicate; check scope/status/order/form-root exclusion against actual indexes. |
 | Membership lists | Measure full-set count/materialization versus bounded paging. Changing count/keyset semantics requires OpenAPI revision, not a hidden repository change. |
 | Request context | Resolver establishes trusted request-scoped actor/Network/Site/generation; reject missing/stale/inconsistent scope before transaction. Repositories cannot authorize free client IDs. |
+| Site writes and task isolation | Forced RLS permits own-Site writes, owning Network administration and Platform authority. Site task/attempt readers cannot inspect sibling payloads; producers bind the exact nullable Network/Site context. Workers retain their dedicated authority. |
+| Browser and live scope | A document owns one tenant and actor/permission scope. Navigation revalidates tenant/session and permissions before cached reads. Each navigation observes its shared queries: canceling it detaches only that consumer; the last consumer cancels the read. Changed scope cancels and clears queries before a fresh document; retired or canceled routes cannot publish late locale/cache results. Session response headers bind live admission to the exact resolved Network/Site used for authentication; topology/authorization changes invalidate pending admissions. |
 | Mutation hooks | Preserve typed bounded lifecycle/context, rollback and durable post-commit retry ownership. Audit actual `beforeValidate`, `beforeCommit`, `afterCommit`, `onFailure` contracts before adding/changing a runner. Post-commit hooks never authorize writes. |
 
 Core owns reusable tenancy/lifecycle; Plugins own business behavior. OpenAPI,
 clients, services/hooks, migrations and all affected consumers change together.
 No new API, tenant-specific exception, compatibility alias, unbounded queue or
 cache without measured need and invalidation/expiry ownership.
+
+Routing compares literal path segments, including underscores, and chooses the
+longest matching prefix. The resolver admits at most 1,024 distinct in-flight
+lookups, coalesces duplicates and releases capacity on settlement; capacity and
+database failures return unavailable rather than falling back to another tenant.
+Redirect APIs retain the canonical Site prefix and the operation path/query.
+Transaction admission snapshots identity/lifetime before pool waits and accepts
+only boolean authority flags. URL authoring must satisfy the migrated URL grammar.
 
 ## Delivery order and gates
 

@@ -145,7 +145,7 @@ test('shares selection, media, status, alignment, and view-specific cell contrac
   assert.match(source, /export type AdminListSelection<Item>/);
   assert.match(source, /createSelectionColumn\(items, getRowKey, selection, __\)/);
   assert.match(source, /isDisabled\?: \(item: Item\) => boolean/);
-  assert.match(source, /inputRef\.current\.indeterminate = indeterminate/);
+  assert.match(source, /checked=\{indeterminate \? 'indeterminate' : checked\}/);
   assert.doesNotMatch(source, /<span className="sr-only">\{label\}<\/span>/);
   assert.match(source, /renderList\?: \(item: Item\) => React\.ReactNode/);
   assert.match(source, /headerAddon\?: React\.ReactNode/);
@@ -208,8 +208,9 @@ test('provides familiar Compact and Extended modes through Screen Options', asyn
   assert.match(source, /export function useAdminListView\b/);
   assert.match(source, /export function AdminListViewOptions\b/);
   assert.match(source, /<legend>\{__\('View mode'\)\}<\/legend>/);
-  assert.match(source, /type="radio"[\s\S]*value="compact"[\s\S]*__\('Compact view'\)/);
-  assert.match(source, /type="radio"[\s\S]*value="extended"[\s\S]*__\('Extended view'\)/);
+  assert.match(source, /RadioGroup\.Root/);
+  assert.match(source, /<RadioGroup\.Item value="compact" \/>\{__\('Compact view'\)\}/);
+  assert.match(source, /<RadioGroup\.Item value="extended" \/>\{__\('Extended view'\)\}/);
   assert.doesNotMatch(source, /AdminListViewSwitcher/);
   assert.doesNotMatch(source, /Table2|<List/);
   assert.match(source, /extensions\?: React\.ReactNode/);
@@ -222,7 +223,7 @@ test('provides familiar Compact and Extended modes through Screen Options', asyn
 test('renders list modes compactly and reserves spreadsheet styling for grids', async () => {
   const styles = await readFile(stylesURL, 'utf8');
 
-  assert.match(styles, /data-view='compact'[\s\S]*data-view='extended'[\s\S]*height: 44px/);
+  assert.match(styles, /data-view='compact'[\s\S]*data-view='extended'[\s\S]*height: 36px/);
   assert.match(styles, /admin-list-table\[data-view='grid'\] :is\(th, td\)[\s\S]*border: 1px solid var\(--border-strong\)/);
   assert.match(styles, /admin-list-table\[data-view='grid'\] :is\(th, td\)\.hidden[\s\S]*display: table-cell !important/);
   assert.match(styles, /admin-list-table\[data-view='grid'\] tbody[\s\S]*height: 36px/);
@@ -299,7 +300,7 @@ test('keeps shared list controls accessible and compact on desktop', async () =>
   ]);
 
   assert.match(source, /role="search"/);
-  assert.match(source, /sm:sr-only/);
+  assert.match(source, /sr-only" htmlFor=\{inputId\}/);
   assert.match(source, /aria-live="polite"/);
   assert.match(source, /aria-label=\{`\$\{__\(label\)\} \$\{__\('pagination'\)\}`\}/);
   assert.match(source, /safeLimit = Number\.isFinite\(limit\)/);
@@ -309,7 +310,11 @@ test('keeps shared list controls accessible and compact on desktop', async () =>
   assert.match(source, /slug \|\| 'items'/);
   assert.match(styles, /data-view='compact'[\s\S]*data-column-kind='actions'[\s\S]*grid-column: 1 \/ -1/);
   assert.match(styles, /admin-list-pagination[\s\S]*flex-wrap: wrap/);
-  assert.match(source, /sm:h-8/);
+  const search = renderToStaticMarkup(createElement(AdminListSearch, { label: 'Categories', value: '', onChange() {}, onSearch() {} }));
+  assert.match(search, /rt-TextFieldRoot/u);
+  assert.match(search, /rt-BaseButton/u);
+  assert.doesNotMatch(search, /rounded-none|sm:h-8/u);
+  assert.match(search, /<label class="sr-only" for="admin-list-search-categories">/u);
   assert.match(source, /sm:min-h-8/);
 });
 

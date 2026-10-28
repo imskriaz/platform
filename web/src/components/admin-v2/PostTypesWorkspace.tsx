@@ -67,7 +67,7 @@ export function PostTypesWorkspace() {
 
   return <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
     <AdminScreenMeta help="Manage the effective content types for this Site. Site settings can override Core and Plugin defaults without changing their code registrations." />
-    <AdminPageHeader title="Post Types" action={<Button size="sm" className="rounded-[2px]" onClick={addType}><Plus className="size-4" aria-hidden="true" />Add Post Type</Button>} />
+    <AdminPageHeader title="Post Types" action={<Button size="sm" onClick={addType}><Plus className="size-4" aria-hidden="true" />Add Post Type</Button>} />
     {query.error ? <ErrorState title="Post Types unavailable" onRetry={() => query.refetch()} /> : query.isLoading ? (
       <p className="py-6 text-sm text-[var(--text-secondary)]" aria-live="polite">Loading Post Types…</p>
     ) : <div className="grid min-h-[36rem] border border-[var(--border)] bg-[var(--surface)] lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -118,7 +118,7 @@ function PostTypeEditor({ configuration, creating, dirty, pending, error, succes
         <Control label="Post Type Name"><Input value={definition.labels.name} maxLength={120} onChange={(event) => changeDefinition({ labels: updatePrimaryLabel(definition.labels, 'name', event.target.value) })} /></Control>
         <Control label="Singular Name"><Input value={definition.labels.singular_name} maxLength={120} onChange={(event) => { const singular = event.target.value; const generatedKey = creating && !definition.key ? slugKey(singular) : definition.key; changeDefinition({ labels: updatePrimaryLabel(definition.labels, 'singular_name', singular), key: generatedKey, rest_base: definition.rest_base || generatedKey }); }} /></Control>
         <Control label="Key"><Input value={definition.key} disabled={!creating} maxLength={60} onChange={(event) => changeDefinition(keyIdentity(definition, event.target.value))} /></Control>
-        <Control label="Description" wide><textarea className="min-h-20 w-full border border-[var(--border-strong)] bg-[var(--surface)] p-2 outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={4000} value={definition.description ?? ''} onChange={(event) => changeDefinition({ description: event.target.value })} /></Control>
+        <Control label="Description" wide><textarea className="min-h-20 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] p-2 outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={4000} value={definition.description ?? ''} onChange={(event) => changeDefinition({ description: event.target.value })} /></Control>
         <details className="col-span-12 border-t border-[var(--border)] pt-2">
           <summary className="min-h-9 cursor-pointer py-2 font-medium">Advanced Labels</summary>
           <div className="grid grid-cols-12 gap-3 pt-2">
@@ -177,8 +177,8 @@ function PostTypeEditor({ configuration, creating, dirty, pending, error, succes
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
       <div><h2 className="text-base font-semibold text-[var(--text-primary)]">{creating ? 'New Post Type' : definition.labels.name}</h2><p className="text-xs text-[var(--text-secondary)]">{configuration.source === 'site' ? 'Owned by this Site' : configuration.overridden ? `Overrides ${definition.owner}` : `Registered by ${definition.owner}`}</p></div>
       <div className="flex flex-wrap gap-2">
-        {!creating && configuration.revision && <Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={pending} onClick={() => setConfirmReset(true)}>{configuration.source === 'site' ? <Trash2 className="size-4" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}{configuration.source === 'site' ? 'Delete Post Type' : 'Use code defaults'}</Button>}
-        <Button type="button" size="sm" className="rounded-[2px]" disabled={pending || !dirty || !validIdentity(definition)} onClick={onSave}><Save className="size-4" aria-hidden="true" />{pending ? 'Saving…' : 'Save Post Type'}</Button>
+        {!creating && configuration.revision && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmReset(true)}>{configuration.source === 'site' ? <Trash2 className="size-4" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}{configuration.source === 'site' ? 'Delete Post Type' : 'Use code defaults'}</Button>}
+        <Button type="button" size="sm" disabled={pending || !dirty || !validIdentity(definition)} onClick={onSave}><Save className="size-4" aria-hidden="true" />{pending ? 'Saving…' : 'Save Post Type'}</Button>
       </div>
     </div>
     {error && <p role="alert" className="mb-3 border-l-4 border-[var(--destructive)] bg-[var(--surface-2)] px-3 py-2 text-[13px] text-[var(--text-primary)]">{error instanceof ApiError && error.status === 409 ? 'This Post Type changed elsewhere. Reload and try again.' : 'The Post Type could not be saved. Check its values and try again.'}</p>}

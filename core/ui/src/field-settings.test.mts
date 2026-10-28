@@ -22,9 +22,11 @@ function component(name: string, dependencies: Record<string, unknown> = {}) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
   }).outputText;
   const scope = {
-    React, useId: React.useId, useFieldTranslation: () => (message: string) => message,
-    controlClass: '', Check: 'check-control', Control: 'label', Input: 'input',
-    Button: 'button', SettingsSection: 'settings-section', ValueSourceEditor: 'value-source',
+    React, useId: () => 'settings-id', useState: (initial: unknown) => [initial, () => {}], useFieldTranslation: () => (message: string) => message,
+    Check: 'check-control', Control: 'label', Input: 'input', Textarea: 'textarea',
+    Select: { Root: 'select-root', Trigger: 'select-trigger', Content: 'select-content', Item: 'option' },
+    Text: 'label', Flex: 'div', Box: 'div', Checkbox: 'button', ThemeIconButton: 'button',
+    Button: 'button', ArrowUp: 'svg', ArrowDown: 'svg', Trash2: 'svg', SettingsSection: 'settings-section', ValueSourceEditor: 'value-source',
     DefaultValueEditor: 'default-value', QuerySourceEditor: 'query-source',
     AccordionItem: 'accordion-item', AccordionTrigger: 'accordion-trigger', AccordionContent: 'accordion-content',
     EntriesEditor: 'entries-editor', ConditionEditor: 'condition-editor', fieldSchemaLimits, staticLabel: (value: string) => value,
@@ -44,6 +46,10 @@ function find(node: React.ReactNode, predicate: (element: Element) => boolean): 
   return element;
 }
 
+function select(node: React.ReactNode, id: string): Element {
+  return find(node, item => item.type === 'select-root' && tree(item.props.children).some(child => child.props.id === id));
+}
+
 test('disabling a section hides dependent controls and retains its enable control and hint', () => {
   const Section = component('SettingsSection');
   const props = { label: 'Enable conditions', enabled: false, hint: 'Saved rules are kept.', onEnabledChange() {}, children: React.createElement('input', { 'aria-label': 'Matching value' }) };
@@ -57,6 +63,15 @@ test('disabling a section hides dependent controls and retains its enable contro
   assert.match(titled, /<h3[^>]*>Query source<\/h3>/u);
 });
 
+test('compact settings retain explicit labels, hints and their owning native controls', () => {
+  const Control = component('Control');
+  const html = renderToStaticMarkup(React.createElement(Control, { label: 'Long translated setting label', htmlFor: 'compact-setting', hint: 'Saved with the field.' },
+    React.createElement('input', { id: 'compact-setting', defaultValue: 'Saved value' })));
+  assert.match(html, /<label[^>]*for="compact-setting"[^>]*>Long translated setting label<\/label>/u);
+  assert.match(html, /<input[^>]*id="compact-setting"/u);
+  assert.match(html, /Saved with the field\./u);
+});
+
 test('retained source settings remain reachable and clearing an optional provider does not poison an entries source', () => {
   const Query = component('QuerySourceEditor');
   const Editor = component('ValueSourceEditor');
@@ -65,8 +80,8 @@ test('retained source settings remain reachable and clearing an optional provide
   const query = Query({ value: current, prefix: 'source', onChange });
   find(query, node => node.props.id === 'source-provider').props.onChange({ target: { value: '' } });
   assert.equal(current.provider_key, undefined);
-  find(Editor({ value: current, prefix: 'source', onChange }), node => node.props.id === 'source-type').props.onChange({ target: { value: 'entries' } });
-  assert.ok(find(Editor({ value: current, onChange }), node => node.type === 'accordion-item'));
+  select(Editor({ value: current, prefix: 'source', onChange }), 'source-type').props.onValueChange('entries');
+  assert.ok(find(Editor({ value: current, onChange }), node => node.props.children === 'Saved source settings'));
   assert.ok(find(Editor({ value: current, onChange }), node => node.type === 'query-source'));
   const document = createFieldSchemaDocument({ context_key: 'form', schema_key: 'retained-source' });
   const page = addPage({ ...document, revision: 'A'.repeat(43) });
@@ -92,6 +107,21 @@ test('default and option enable switches preserve independent source configurati
   assert.equal(original.default?.enabled, undefined);
 });
 
+test('saved source disclosure toggles its named region without changing retained configuration', () => {
+  let open = false;
+  const Editor = component('ValueSourceEditor', { useState: () => [open, (next: (current: boolean) => boolean) => { open = next(open); }] });
+  const value = { type: 'entries', entries: [{ value: 'a', label: 'A' }], provider_key: 'members', query: { resource: 'members', label_field: 'label', value_field: 'value' } };
+  const render = () => Editor({ value, onChange() { assert.fail('Showing saved settings cannot change a source.'); } });
+  const trigger = () => find(render(), node => node.props.children === 'Saved source settings');
+  assert.equal(trigger().props['aria-expanded'], false);
+  assert.equal(find(render(), node => node.props.id === trigger().props['aria-controls']).props.hidden, true);
+  trigger().props.onClick();
+  assert.equal(trigger().props['aria-expanded'], true);
+  assert.equal(find(render(), node => node.props.id === trigger().props['aria-controls']).props.hidden, false);
+  trigger().props.onClick();
+  assert.equal(trigger().props['aria-expanded'], false);
+});
+
 test('source type selection retains entries and provider settings and initializes a valid delegate target', () => {
   const Editor = component('ValueSourceEditor');
   const self = field();
@@ -99,9 +129,9 @@ test('source type selection retains entries and provider settings and initialize
   const original = { type: 'entries', enabled: false, entries: [{ value: 'a', label: 'A' }], provider_key: 'members' };
   let next: any;
   const props = { value: original, fields: [self, other], excludeFieldKey: self.key, prefix: 'option-source', onChange(value: unknown) { next = value; } };
-  find(Editor(props), (node) => node.props.id === 'option-source-type').props.onChange({ target: { value: 'delegate' } });
+  select(Editor(props), 'option-source-type').props.onValueChange('delegate');
   assert.deepEqual(next, { ...original, type: 'delegate', delegate_field_key: 'department' });
-  find(Editor({ ...props, value: next }), (node) => node.props.id === 'option-source-type').props.onChange({ target: { value: 'entries' } });
+  select(Editor({ ...props, value: next }), 'option-source-type').props.onValueChange('entries');
   assert.deepEqual(next.entries, original.entries);
   assert.equal(next.enabled, false);
   assert.equal(original.type, 'entries');
@@ -113,11 +143,11 @@ test('delegate picker excludes itself and displays a missing saved reference unt
   const other = { ...field(), key: 'department', general: { ...self.general, label: 'Department' } };
   let next: any;
   const props = { value: { type: 'delegate', delegate_field_key: 'removed_field' }, fields: [self, other], excludeFieldKey: self.key, onChange(value: unknown) { next = value; } };
-  const select = find(Editor(props), (node) => node.props.id === 'value-source-delegate-field');
-  const options = tree(select.props.children);
+  const picker = select(Editor(props), 'value-source-delegate-field');
+  const options = tree(picker.props.children).filter(node => node.type === 'option');
   assert.deepEqual(options.map((node) => node.props.value), ['removed_field', 'department']);
   assert.equal(options[0]!.props.disabled, true);
-  select.props.onChange({ target: { value: 'department' } });
+  picker.props.onValueChange('department');
   assert.equal(next.delegate_field_key, 'department');
   const empty = Editor({ ...props, fields: [self] });
   assert.equal(find(empty, (node) => node.type === 'option' && node.props.value === 'delegate').props.disabled, true);
@@ -130,10 +160,10 @@ test('suggestion and individual mapping switches retain saved maps while removal
   let current: FieldDefinition = { ...self, suggestions: { enabled: true, mode: 'auto_fill', source: { type: 'entries', entries: [] }, mappings: [{ source_field: 'name', target_field_key: 'department' }, { source_field: 'email', target_field_key: 'department' }] } };
   const original = structuredClone(current.suggestions);
   const render = () => Suggestions({ field: current, fields: [current, other], onChange: (next: FieldDefinition) => { current = next; } });
-  const target = find(render(), (node) => node.props.id === 'mapping-target-0');
-  assert.deepEqual(tree(target.props.children).map((node) => node.props.value), ['department']);
+  const target = select(render(), 'mapping-target-0');
+  assert.deepEqual(tree(target.props.children).filter(node => node.type === 'option').map((node) => node.props.value), ['department']);
   const stale = Suggestions({ field: { ...current, suggestions: { ...current.suggestions!, mappings: [{ source_field: 'name', target_field_key: 'removed_field' }] } }, fields: [current, other], onChange() {} });
-  const unavailable = tree(find(stale, (node) => node.props.id === 'mapping-target-0').props.children)[0]!;
+  const unavailable = tree(select(stale, 'mapping-target-0').props.children).find(node => node.type === 'option')!;
   assert.equal(unavailable.props.value, 'removed_field');
   assert.equal(unavailable.props.disabled, true);
   find(render(), (node) => node.props.label === 'Mapping 1').props.onEnabledChange(false);
@@ -176,8 +206,8 @@ test('entry editing preserves arbitrary labels, moves rows, removes choices and 
   const original = [{ value: 'option_2', label: 'Engineering | Research' }, { value: 'custom', label: 'Support' }];
   let entries = structuredClone(original);
   const render = () => Editor({ entries, prefix: 'option-source', onChange(next: typeof entries) { entries = next; } });
-  const up = tree(render()).filter((node) => node.props.children === 'Move up');
-  const down = tree(render()).filter((node) => node.props.children === 'Move down');
+  const up = tree(render()).filter((node) => node.props['aria-label'] === 'Move up');
+  const down = tree(render()).filter((node) => node.props['aria-label'] === 'Move down');
   assert.equal(up[0]!.props.disabled, true);
   assert.equal(down[1]!.props.disabled, true);
   down[0]!.props.onClick();
@@ -186,7 +216,7 @@ test('entry editing preserves arbitrary labels, moves rows, removes choices and 
   assert.equal(entries[1]!.label, 'Engineering | Research\nTeam');
   find(render(), (node) => node.props.children === 'Add another option').props.onClick();
   assert.equal(entries[2]!.value, 'option_1');
-  find(render(), (node) => node.props.children === 'Remove option').props.onClick();
+  find(render(), (node) => node.props['aria-label'] === 'Remove option').props.onClick();
   assert.deepEqual(entries.map((entry) => entry.value), ['option_2', 'option_1']);
   find(render(), (node) => node.props.children === 'Add another option').props.onClick();
   assert.equal(entries[2]!.value, 'option_3');

@@ -39,7 +39,7 @@ test('runs the public list under resolved tenant RLS context with bounded determ
   );
 
   assert.equal(calls.length, 1);
-  assert.equal(calls[0]?.name, 'platform-published-posts-v3');
+  assert.equal(calls[0]?.name, 'platform-published-posts-v4');
   assert.match(calls[0]?.text ?? '', /post\.template_key/u);
   assert.match(calls[0]?.text ?? '', /effective_published_site_posts/u);
   assert.match(calls[0]?.text ?? '', /ORDER BY COALESCE\(published_at, created_at\) DESC,id DESC/u);
@@ -77,4 +77,30 @@ test('rejects an unsafe PostgreSQL count instead of losing precision', async () 
     ),
     /supported range/u,
   );
+});
+
+test('reference SQL projects four scalar fields and shares the public visibility, locale and filter authority', async () => {
+  const calls: { name?: string; text: string; values: unknown[] }[] = [];
+  const client = { query: async (query: typeof calls[number]) => {
+    calls.push(query);
+    return { rows: query.name === 'platform-published-references-v1'
+      ? [{ id: '42', title: 'Title', slug: 'title', post_type: 'page' }]
+      : [{ total: '0', permalink_structure: '', id: null }] };
+  } } as unknown as PoolClient;
+  const repository = new PublishedPostRepository(async (context, operation) => {
+    assert.deepEqual(context, { networkId: tenant.network_id, siteId: tenant.site_id }); return operation(client);
+  });
+  const input = { limit: 200, post_id: '42', search: 'body words', locale: 'bn' };
+  const references = await repository.listPublishedReferences(tenant, input, ['page']);
+  await repository.listPublished(tenant, { ...input, offset: 0 }, ['page']);
+  assert.deepEqual(references, [{ id: '42', title: 'Title', slug: 'title', post_type: 'page' }]);
+  const query = calls[0]!; const full = calls[1]!;
+  assert.deepEqual(query.values, full.values);
+  assert.match(query.text, /SELECT id,title,slug,post_type FROM locale_posts/u);
+  const projection = query.text.slice(query.text.indexOf('SELECT DISTINCT ON'), query.text.indexOf('FROM effective_posts'));
+  assert.doesNotMatch(projection, /body_markdown|excerpt|term_relationship|author_slug|template_key/u);
+  const commonFilter = full.text.slice(full.text.indexOf('FROM effective_posts'), full.text.indexOf('          visible_count AS')).trim().replace(/,$/u, '');
+  assert.ok(query.text.includes(commonFilter));
+  assert.match(query.text, /COALESCE\(post\.body_markdown, ''\)/u, 'Reference search preserves full public-content search semantics inside PostgreSQL.');
+  assert.doesNotMatch(query.text, /visible_count|archive_context|permalink_structure/u);
 });

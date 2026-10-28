@@ -131,7 +131,7 @@ export function PostFieldSchemaEditor({ postType, schemaLabel, onEditingStateCha
       </div>
       <div className="flex flex-wrap gap-2">
         {(stale || fields.error || !received || error) && <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={Boolean(pending)} onClick={reload}>{pending === 'reload' ? translate('Reloading…') : translate('Reload fields')}</Button>}
-        <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-[2px]" disabled={!dirty || blocked || stale} onClick={publish}>
+        <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={!dirty || blocked || stale} onClick={publish}>
           <Save className="size-4" aria-hidden="true" />{pending === 'publish' ? translate('Publishing…') : translate('Publish Fields')}
         </Button>
       </div>

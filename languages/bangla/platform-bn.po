@@ -6506,3 +6506,90 @@ msgstr "সংরক্ষিত উৎস সেটিংস"
 
 msgid "Check required sources, saved source settings, values, and missing or circular field references."
 msgstr "প্রয়োজনীয় উৎস, সংরক্ষিত উৎস সেটিংস, মান এবং অনুপস্থিত বা চক্রাকার ফিল্ড রেফারেন্স পরীক্ষা করুন।"
+
+msgid "Use 9 for digits, A for letters, * for letters or digits; escape literals with a backslash. Presets: currency, percentage, time."
+msgstr "অঙ্কের জন্য 9, অক্ষরের জন্য A, অক্ষর বা অঙ্কের জন্য * ব্যবহার করুন; আক্ষরিক চিহ্নের আগে ব্যাকস্ল্যাশ দিন। প্রিসেট: currency, percentage, time।"
+
+msgid "Use published content"
+msgstr "প্রকাশিত কনটেন্ট ব্যবহার করুন"
+
+msgid "Published content supports title search and an optional exact id filter. Results use current public access; unavailable selections must be replaced."
+msgstr "প্রকাশিত কনটেন্ট শিরোনাম দিয়ে খোঁজা যায় এবং নির্দিষ্ট আইডি দিয়ে ছাঁকা যায়। ফলাফলে বর্তমান সর্বজনীন প্রবেশাধিকার প্রযোজ্য; অনুপলব্ধ নির্বাচন বদলাতে হবে।"
+
+msgid "Search suggestions"
+msgstr "পরামর্শ খুঁজুন"
+
+msgid "Choose a suggestion"
+msgstr "একটি পরামর্শ বেছে নিন"
+
+msgid "Loading choices…"
+msgstr "বিকল্প লোড হচ্ছে…"
+
+msgid "Choices are unavailable. Your values are kept."
+msgstr "বিকল্পগুলো পাওয়া যাচ্ছে না। আপনার মানগুলো রাখা হয়েছে।"
+
+msgid "The default is unavailable."
+msgstr "ডিফল্ট মান পাওয়া যাচ্ছে না।"
+
+msgid "Platform identity"
+msgstr "প্ল্যাটফর্মের পরিচয়"
+
+msgid "Open Platform Sites"
+msgstr "প্ল্যাটফর্মের সাইটগুলো খুলুন"
+
+msgid "Edit the primary Platform Site to change its name or domain. The change is validated, saved with the Site, and used by routing and administration."
+msgstr "নাম বা ডোমেইন বদলাতে প্ল্যাটফর্মের প্রধান সাইট সম্পাদনা করুন। পরিবর্তনটি যাচাই করে সাইটের সঙ্গে সংরক্ষণ করা হয় এবং রাউটিং ও প্রশাসনে ব্যবহার করা হয়।"
+
+msgid "Platform identity is managed from the primary Site in Platform → Sites. The saved address is shared by routing and administration navigation."
+msgstr "প্ল্যাটফর্ম → সাইটসমূহ থেকে প্রধান সাইটের মাধ্যমে প্ল্যাটফর্মের পরিচয় পরিচালনা করা হয়। সংরক্ষিত ঠিকানা রাউটিং ও প্রশাসনিক নেভিগেশনে ব্যবহার করা হয়।"
+
+msgid "Updates that need your attention."
+msgstr "আপনার মনোযোগ প্রয়োজন এমন আপডেট।"
+
+msgid "Mark all as read"
+msgstr "সবগুলো পঠিত হিসেবে চিহ্নিত করুন"
+
+msgid "Notification filters"
+msgstr "বিজ্ঞপ্তির ফিল্টার"
+
+msgid "Unread"
+msgstr "অপঠিত"
+
+msgid "Notification pages"
+msgstr "বিজ্ঞপ্তির পৃষ্ঠা"
+
+msgid "No archived notifications."
+msgstr "সংরক্ষিত কোনো বিজ্ঞপ্তি নেই।"
+
+msgid "No unread notifications."
+msgstr "কোনো অপঠিত বিজ্ঞপ্তি নেই।"
+
+msgid "Notifications you archive will appear here."
+msgstr "আপনার সংরক্ষিত বিজ্ঞপ্তিগুলো এখানে দেখা যাবে।"
+
+msgid "You have read every notification."
+msgstr "আপনি সব বিজ্ঞপ্তি পড়েছেন।"
+
+msgid "Recently"
+msgstr "সম্প্রতি"
+
+msgid "Just now"
+msgstr "এইমাত্র"
+
+msgid "{count}m ago"
+msgstr "{count} মিনিট আগে"
+
+msgid "{count}h ago"
+msgstr "{count} ঘণ্টা আগে"
+
+msgid "{count}d ago"
+msgstr "{count} দিন আগে"
+
+msgid "Appearance: {mode}. Switch to {next}"
+msgstr "দেখানোর ধরন: {mode}। {next} মোডে পরিবর্তন করুন"
+
+msgid "Appearance: {mode}"
+msgstr "দেখানোর ধরন: {mode}"
+
+msgid "Counts and row-level security cover tables readable by the runtime role. Protected values are redacted from table results."
+msgstr "সংখ্যা ও সারির নিরাপত্তার হিসাব রানটাইমের পড়ার অনুমতি থাকা টেবিলগুলোকে অন্তর্ভুক্ত করে। টেবিলের ফলাফলে সুরক্ষিত মান গোপন রাখা হয়।"

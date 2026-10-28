@@ -1,6 +1,8 @@
 import { registerHooks } from 'node:module';
+import assert from 'node:assert/strict';
 import { writeSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
+import type { NotificationSourceResolver } from '@platform/notification-contracts';
 import { writeNotificationWorkerHeartbeat, removeOwnedNotificationWorkerHeartbeat } from '../core/platform/notification-worker-health.ts';
 import { TaskHandlerUnresponsiveError } from '../core/tasks/worker.ts';
 
@@ -43,6 +45,12 @@ class Registry {
   seal() {}
 }
 class Service {
+  registerSourceResolver(owner: string, resolver: NotificationSourceResolver) {
+    assert.equal(owner, 'forms');
+    assert.equal(typeof resolver.assertActive, 'function');
+    assert.equal(typeof resolver.resolveAttachments, 'function');
+    emit('forms.resolver.registered');
+  }
   allowed() { return Promise.resolve(true); }
   task() { return {}; }
   definitions() { return []; }
@@ -108,6 +116,9 @@ const mocks = {
   },
   writeNotificationWorkerHeartbeat: (environment: NodeJS.ProcessEnv) => {
     if (scenario === 'heartbeat-failure') throw new Error('fixture:heartbeat.write');
+    if (scenario === 'runtime-heartbeat-failure' && batches > 0) {
+      throw new Error('private heartbeat secret', { cause: { code: '08006' } });
+    }
     writeNotificationWorkerHeartbeat(environment); emit('heartbeat.written');
   },
   removeOwnedNotificationWorkerHeartbeat: (environment: NodeJS.ProcessEnv) => {
@@ -152,10 +163,10 @@ const exportsByImport: Record<string, string[]> = {
   '../core/roles/index.ts': ['RoleCapabilityRegistry', 'RoleAuthorizationService', 'PostgreSQLRolePolicyStore'],
   '../core/channels/connection-tasks.ts': ['ManagedConnectionTaskService'],
   '../core/channels/connection-task-configuration.ts': ['CONNECTION_TASK_QUEUE'],
-  '../plugins/forms/draft-maintenance.ts': ['formDraftCleanupSchedule', 'formDraftCleanupTask'],
-  '../plugins/forms/creation-maintenance.ts': ['formCreationCleanupSchedule', 'formCreationCleanupTask'],
-  '../plugins/forms/retention-maintenance.ts': ['formSubmissionRetentionSchedule', 'formSubmissionRetentionTask'],
-  '../plugins/forms/attachment-maintenance.ts': ['formAttachmentRecoveryTask'],
+  '@platform/forms/server/draft-maintenance': ['formDraftCleanupSchedule', 'formDraftCleanupTask'],
+  '@platform/forms/server/creation-maintenance': ['formCreationCleanupSchedule', 'formCreationCleanupTask'],
+  '@platform/forms/server/retention-maintenance': ['formSubmissionRetentionSchedule', 'formSubmissionRetentionTask'],
+  '@platform/forms/server/attachment-maintenance': ['formAttachmentRecoveryTask'],
 };
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {

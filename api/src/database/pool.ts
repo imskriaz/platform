@@ -80,6 +80,12 @@ export function assertTransactionContext(context: TransactionContext): void {
   if (context.isolation !== undefined && context.isolation !== 'repeatable-read') {
     throw new TypeError('Transaction isolation is invalid');
   }
+  for (const name of ['platformAdmin', 'networkAdmin', 'siteAdmin', 'authentication',
+    'notificationDelivery', 'notificationWorker', 'taskProducer', 'taskWorker', 'taskScheduler'] as const) {
+    if (context[name] !== undefined && typeof context[name] !== 'boolean') {
+      throw new TypeError(`${name} must be a boolean`);
+    }
+  }
   for (const [name, value] of [
     ['networkId', context.networkId],
     ['siteId', context.siteId],
@@ -100,6 +106,8 @@ async function runTransaction<T>(
   readOnly: boolean,
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
+  // Pool waits must not let a caller replace the admitted identity or lifetime.
+  context = { ...context };
   assertTransactionContext(context);
   assertTransactionActive(context);
   const client = await databasePool().connect();

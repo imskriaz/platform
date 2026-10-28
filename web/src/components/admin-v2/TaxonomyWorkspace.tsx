@@ -177,7 +177,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       <label className="sr-only" htmlFor={`${taxonomy}-bulk-action`}>{__('Bulk actions')}</label>
       <select
         id={`${taxonomy}-bulk-action`}
-        className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8"
+        className="h-11 min-w-40 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-8"
         value={bulkAction}
         disabled={pending || !localeAvailable}
         onChange={(event) => setBulkAction(event.target.value)}
@@ -185,7 +185,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
         <option value="">{__('Bulk actions')}</option>
         <option value="delete">{__('Delete')}</option>
       </select>
-      <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={bulkAction !== 'delete' || selected.length === 0 || pending} onClick={applyBulkAction}>{__('Apply')}</Button>
+      <Button type="button" size="sm" variant="outline" disabled={bulkAction !== 'delete' || selected.length === 0 || pending} onClick={applyBulkAction}>{__('Apply')}</Button>
     </div>
   );
 
@@ -303,18 +303,18 @@ function TermForm({
       <div className="space-y-4">
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-name">
           {__('Name')}
-          <Input id="term-name" className="rounded-none bg-[var(--surface)] font-normal" maxLength={adminTermFieldLimits.name * 2} required disabled={disabled || pending} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
+          <Input id="term-name" className="bg-[var(--surface)] font-normal" maxLength={adminTermFieldLimits.name * 2} required disabled={disabled || pending} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The name is how it appears on your Site.')}</span>
         </label>
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-slug">
           {__('Slug')}
-          <Input id="term-slug" className="rounded-none bg-[var(--surface)] font-mono font-normal" maxLength={adminTermFieldLimits.slug} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" disabled={disabled || pending} value={draft.slug} onChange={(event) => onChange({ ...draft, slug: termSlug(event.target.value) })} />
+          <Input id="term-slug" className="bg-[var(--surface)] font-mono font-normal" maxLength={adminTermFieldLimits.slug} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" disabled={disabled || pending} value={draft.slug} onChange={(event) => onChange({ ...draft, slug: termSlug(event.target.value) })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The slug is the URL-friendly version of the name.')}</span>
         </label>
         {taxonomy === 'category' && (
           <div className="grid min-w-0 gap-1 text-[13px] font-semibold">
             <label htmlFor="term-parent">{__('Parent Category')}</label>
-            <NativeSelect id="term-parent" className="rounded-none font-normal" disabled={disabled || pending || parents.loading} value={draft.parentTermID} onChange={(event) => {
+            <NativeSelect id="term-parent" className="font-normal" disabled={disabled || pending || parents.loading} value={draft.parentTermID} onChange={(event) => {
               const selected = parents.items.find(term => term.id === event.target.value); if (selected) parents.remember(selected);
               onChange({ ...draft, parentTermID: event.target.value });
             }}>
@@ -328,12 +328,12 @@ function TermForm({
         )}
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-description">
           {__('Description')}
-          <Textarea id="term-description" className="min-h-28 rounded-none font-normal" disabled={disabled || pending} maxLength={adminTermFieldLimits.description * 2} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+          <Textarea id="term-description" className="min-h-28 font-normal" disabled={disabled || pending} maxLength={adminTermFieldLimits.description * 2} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The description is optional and may be shown by the active theme.')}</span>
         </label>
         <div className="flex items-center gap-2">
-          <Button type="button" className="rounded-none" disabled={disabled || pending || !draft.name.trim()} onClick={onSave}>{__(editing ? 'Update {item}' : 'Add {item}', { item: __(singular) })}</Button>
-          {editing && <Button type="button" variant="outline" className="rounded-none" disabled={pending} onClick={onCancel}>{__('Cancel')}</Button>}
+          <Button type="button" disabled={disabled || pending || !draft.name.trim()} onClick={onSave}>{__(editing ? 'Update {item}' : 'Add {item}', { item: __(singular) })}</Button>
+          {editing && <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>{__('Cancel')}</Button>}
         </div>
       </div>
     </section>

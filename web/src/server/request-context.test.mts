@@ -5,7 +5,9 @@ import { boundedJson, resolveWebContext, internalApiRequest } from './request-co
 const site = { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site',
   url: 'https://example.test/community', route_url: 'https://example.test/community', address_type: 'primary', status: 'public', theme_key: 'community', primary_locale: 'bn', search_engine_visibility: false };
 const request = (path: string) => new Request(`https://example.test/community${path}`, { headers: { host: 'example.test', cookie: 'platform_session=opaque' } });
-const json = (value: unknown, status = 200) => Response.json(value, { status });
+const json = (value: unknown, status = 200) => Response.json(value, { status, headers: {
+  'X-Platform-Network-Id': site.network_id, 'X-Platform-Site-Id': site.site_id,
+} });
 
 test('redirect addresses preserve the application path and query while targeting the primary URL', async () => {
   const result = await resolveWebContext(new Request('https://old.example.test/old/admin?section=address', { headers: { host: 'old.example.test' } }), async () => json({ ...site, route_url: 'https://old.example.test/old', address_type: 'redirect' }), 65536);
@@ -51,6 +53,18 @@ test('redirects private pages to scoped login and preserves query; denied admin 
   const admin = await resolveWebContext(request('/admin/platform'), async (value) => new URL(value.url).pathname === '/api/v1/info' ? json(site) : json({}, 403), 65536);
   assert.ok(!(admin instanceof Response));
   assert.equal(admin.denied, true);
+});
+
+test('a private page denies a session resolved against a different or missing tenant', async () => {
+  const scopes: HeadersInit[] = [{ 'X-Platform-Network-Id': '9', 'X-Platform-Site-Id': site.site_id },
+    { 'X-Platform-Network-Id': site.network_id, 'X-Platform-Site-Id': '9' }, {}];
+  for (const headers of scopes) {
+    const result = await resolveWebContext(request('/members'), async (value) =>
+      new URL(value.url).pathname.endsWith('/info') ? json({ ...site, status: 'private' })
+        : Response.json({ authenticated: true }, { headers }), 65536);
+    assert.ok(result instanceof Response);
+    assert.equal(result.status, 503);
+  }
 });
 
 test('fails closed for unavailable, malformed, and oversized context responses', async () => {

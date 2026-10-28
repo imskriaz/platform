@@ -6,7 +6,7 @@ import test from 'node:test';
 import { load } from 'js-yaml';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { generateValidationArtifact, operationValidationSchemas, readValidationSource, MAX_VALIDATOR_ARTIFACT_BYTES, MAX_SCHEMA_SOURCE_BYTES } from './generate-openapi-validation.mjs';
+import { authValidationSelection, generateValidationArtifact, operationValidationSchemas, readValidationSource, MAX_VALIDATOR_ARTIFACT_BYTES, MAX_SCHEMA_SOURCE_BYTES } from './generate-openapi-validation.mjs';
 
 const document = load(await readValidationSource(new URL('../openapi/openapi.yaml', import.meta.url)));
 
@@ -20,6 +20,17 @@ test('OpenAPI-derived standalone browser validators are deterministic, bounded a
   assert.equal(schemas.createAdminTerm_request.properties.body.$ref, '#/$defs/CreateAdminTerm');
   assert.equal(componentSchemas.ApiInfo, 'schema_ApiInfo');
   assert.equal(schemas.schema_ApiInfo.$ref, '#/$defs/ApiInfo');
+});
+
+test('session and admin authority validators remain deterministic and bounded in their owning artifact', async () => {
+  const artifact = await generateValidationArtifact(document, authValidationSelection);
+  assert.equal(artifact, await readFile(new URL('../../core/api-client/src/generated/auth-validators.ts', import.meta.url), 'utf8'));
+  assert.ok(Buffer.byteLength(artifact) <= MAX_VALIDATOR_ARTIFACT_BYTES);
+  const { operations, componentSchemas } = operationValidationSchemas(document, authValidationSelection);
+  assert.equal(operations.getAuthSession.responses['200'], 'response_AuthSession');
+  assert.equal(operations.getAdminEnvironment.responses['200'], 'response_AdminEnvironment');
+  assert.equal(componentSchemas.AuthSession, 'schema_AuthSession');
+  assert.equal(componentSchemas.AdminEnvironment, 'schema_AdminEnvironment');
 });
 
 test('generation rejects unknown keywords, missing references, nullable and missing family operations', async () => {

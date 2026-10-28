@@ -18,9 +18,10 @@ Contracts have one authority; detailed completed history stays in Git.
 | Authoring extensions | [Plugins](19-PLUGIN_DEVELOPMENT.md), [Themes](20-THEME_DEVELOPMENT.md), [Languages](21-LANGUAGE_DEVELOPMENT.md) |
 | Extension compliance | [Compliance audit](22-EXTENSION_COMPLIANCE_AUDIT.md) |
 | UI composition and acceptance | [UI rules](15-UI_EXPERIENCE_RULESET.md), [UI audit](18-UI_AUDIT.md), [Admin acceptance](31-ADMIN_UI_ACCEPTANCE.md) |
+| Admin UI control inventory | [Admin UI inventory](37-ADMIN_UI_INVENTORY.md) |
 | Site settings | [Settings parity](16-SITE_SETTINGS_PARITY.md) |
 | Pages, blocks and Theme authoring | [Block editor](17-BLOCK_EDITOR_PROJECT.md) |
-| Forms and required Core delivery | [Forms plan](29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence) |
+| Forms and required Core delivery | [Forms plan](29-FORM_BUILDER_PLAN.md#forms-and-core-completion-sequence); [UI polish plan](36-FORM_BUILDER_UI_POLISH_PLAN.md) |
 | Forms package extraction context | [Handover](FORM_PACKAGE_HANDOVER.md); contracts remain in package/Forms guides |
 | Shared builder and library decisions | [Builder plan](34-BUILDER_LIBRARY_EVALUATION_PLAN.md) |
 | Tenancy, queries and recovery | [Tenancy/performance audit](30-TENANCY_PERFORMANCE_BUG_AUDIT_PLAN.md) |

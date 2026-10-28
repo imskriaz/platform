@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import * as React from 'react';
+import ts from 'typescript';
 
 const editor = await readFile(new URL('./UserEditorWorkspaces.tsx', import.meta.url), 'utf8');
 const list = await readFile(new URL('./UserWorkspaces.tsx', import.meta.url), 'utf8');
@@ -36,4 +38,28 @@ test('keeps Site access compact and uses the user-level save action', () => {
   assert.doesNotMatch(editor, />Update Membership<\/Button>/);
   assert.match(editor, /<div className="min-w-0"><AdminFormControl field=\{userEditorFields\.role\}/);
   assert.match(editor, /<div className="min-w-0"><AdminFormControl field=\{userEditorFields\.membership_status\}/);
+});
+
+
+test('access scope buttons expose the selected filter and invoke the existing scope change', () => {
+  const file = ts.createSourceFile('UserEditorWorkspaces.tsx', editor, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const declaration = file.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'TabBar');
+  assert.ok(declaration);
+  const javascript = ts.transpileModule(`${declaration.getText(file)}\nreturn TabBar;`, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
+  const TabBar = new Function('React', 'Button', javascript)(React, 'button');
+  for (const value of ['networks', 'sites']) {
+    const changes: string[] = [];
+    const group = TabBar({ value, onChange: (next: string) => changes.push(next) });
+    assert.equal(group.props.role, 'group');
+    assert.equal(group.props['aria-label'], 'User access scope');
+    const buttons = React.Children.toArray(group.props.children) as React.ReactElement<{ type: string; 'aria-pressed': boolean; onClick: () => void }>[];
+    assert.equal(buttons.length, 2);
+    for (const [index, scope] of ['networks', 'sites'].entries()) {
+      const button = buttons[index]!;
+      assert.equal(button.props.type, 'button');
+      assert.equal(button.props['aria-pressed'], value === scope);
+      button.props.onClick();
+      assert.equal(changes.at(-1), scope);
+    }
+  }
 });

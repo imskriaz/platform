@@ -10,7 +10,20 @@
     "./database": "./src/database/pool.ts",
     "./database/orm": "./src/database/orm.ts",
     "./tenancy": "./src/core/tenancy/resolver.ts",
-    "./http": "./src/http/response.ts"
+    "./http": "./src/http/response.ts",
+    "./hooks": "./src/core/extensions/hooks.ts",
+    "./core-hooks": "./src/core/extensions/core-hooks.ts",
+    "./plugin-types": "./src/core/plugins/types.ts",
+    "./roles/types": "./src/core/roles/types.ts",
+    "./tasks/types": "./src/core/tasks/types.ts",
+    "./tasks/worker": "./src/core/tasks/worker.ts",
+    "./storage": "./src/core/admin-assets-network/assets.ts",
+    "./storage/recovery": "./src/core/admin-assets-network/asset-recovery.ts",
+    "./storage/types": "./src/core/admin-assets-network/types.ts",
+    "./notifications/service": "./src/core/channels/service.ts",
+    "./notifications/types": "./src/core/channels/types.ts",
+    "./notifications/validation": "./src/core/channels/validation.ts",
+    "./plugins/activation": "./src/core/plugins/activation.ts"
   },
   "scripts": {
     "worker:notifications": "node src/workers/notification-delivery-worker.ts",
@@ -31,8 +44,9 @@
   },
   "dependencies": {
     "@platform/api-client": "workspace:*",
-    "@platform/field": "workspace:*",
     "@platform/extensions": "workspace:*",
+    "@platform/field": "workspace:*",
+    "@platform/forms": "workspace:*",
     "@platform/i18n": "workspace:*",
     "@platform/language-bangla": "workspace:*",
     "@platform/language-english": "workspace:*",

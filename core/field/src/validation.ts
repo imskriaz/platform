@@ -23,6 +23,7 @@ import {
 } from './types.ts';
 import { flattenFields, isFieldContractCompatible } from './schema.ts';
 import { validMonthDefault } from './month.ts';
+import { fieldSourceLimits } from './sources.ts';
 
 const limits = Object.freeze({
   bytes: 1_000_000,
@@ -32,7 +33,7 @@ const limits = Object.freeze({
   conditions: 20,
   rules: 20,
   impacts: 20,
-  entries: 500,
+  entries: fieldSourceLimits.staticResults,
   filters: 20,
   mappings: 50,
   visibility: 50,
@@ -44,6 +45,12 @@ const keyPattern = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 const revisionPattern = /^[A-Za-z0-9_-]{43}$/u;
 
 export class InvalidFieldSchemaError extends Error {}
+
+/** Intrinsic field validation; owning schemas validate cross-field references. */
+export function validateRuntimeFieldDefinition(value: unknown): FieldDefinition {
+  assertPayloadSize(value);
+  return validateField(value, new Set());
+}
 
 export function validateFieldSchemaDefinition(
   value: unknown,

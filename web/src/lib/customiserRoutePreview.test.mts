@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, onlineManager } from '@tanstack/react-query';
 import { ApiError, queryKeys, type ApiInfo, type SitePresentation, type PublishedPostPage } from '@platform/api-client';
 import { redirect } from 'react-router';
 import { normalizeSiteBasePath, sitePathHref } from './sitePath.ts';
@@ -13,6 +13,7 @@ import { projectCustomiserPresentation, publicCustomiserPage } from './customise
 import { emptyThemeLayout } from '@platform/extensions/theme-layout';
 import { testSiteDesignSystem } from '../../../api/src/testing/site-design-system.mts';
 import type { CustomiserPreview } from './customiserPreview.ts';
+import { applicationSessionIdentity, applicationTenantIdentity, isApplicationQueryClientRetired, retireApplicationQueryClient } from './applicationBootstrap.ts';
 
 async function fixture() {
   const preview: CustomiserPreview = { kind: 'platform.customiser.preview', version: 2, channel: '11111111-1111-4111-8111-111111111111', site_id: '4', site_name: 'Draft',
@@ -31,9 +32,17 @@ async function fixture() {
     ['/api/v1/posts?limit=1&offset=0&post_id=11', page('11')], ['/api/v1/posts?limit=1&offset=0&post_id=12', page('12')],
     ['/api/v1/posts/12/blocks', { post_id: '12', blocks: [], revision: 'a'.repeat(43), content_mode: 'blocks' }],
   ]);
+  let beforeRead: (path: string, signal: AbortSignal | undefined) => Promise<void> = async () => {};
   const dependencies: Record<string, unknown> = {
-    '@platform/api-client': { ApiError, queryKeys, ApiClient: class { async request(path: string) {
+    '@tanstack/react-query': { QueryObserver },
+    '@platform/api-client': { ApiError, queryKeys, ApiClient: class {
+      constructor(private options: { transport?: typeof fetch }) {}
+      async request(path: string, options?: RequestInit) {
       calls.push(path);
+      options?.signal?.throwIfAborted();
+      await beforeRead(path, options?.signal ?? undefined);
+      options?.signal?.throwIfAborted();
+      if (path === '/api/v1/auth/session') await this.options.transport?.('https://site.test' + path);
       if (responses.has(path)) return responses.get(path);
       if (path.startsWith('/api/v1/posts?')) return { items: [], page: { limit: 10, offset: 0, total: 0 } };
       throw new ApiError(404, 'not_found', 'Missing');
@@ -43,20 +52,65 @@ async function fixture() {
     '../extensions/setting-editor.ts': {}, '@platform/extensions': {}, '@platform/api-client/validation': { validateContractSchema() {} },
     './useCustomiserPreview': { getCustomiserPreview: (siteID: string) => current?.site_id === siteID ? current : null },
     './customiserPresentation': { projectCustomiserPresentation, publicCustomiserPage },
+    './applicationBootstrap.ts': { applicationSessionIdentity, applicationTenantIdentity, isApplicationQueryClientRetired, retireApplicationQueryClient },
   };
   const code = ts.transpileModule(await readFile(new URL('./routeData.ts', import.meta.url), 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const loaded = { exports: {} as typeof import('./routeData.ts') };
   vm.runInNewContext(`(function(require,module,exports){${code}\n})`, { Request, Response, Headers, URL, URLSearchParams, AbortSignal,
-    navigator: { languages: ['en'] }, window: { location: { replace() { assert.fail('Same tenant must not leave the preview'); } } } })(
+    navigator: { languages: ['en'] }, fetch: async () => Response.json({ authenticated: false }, { headers: { 'X-Platform-Network-Id': info.network_id, 'X-Platform-Site-Id': info.site_id } }),
+    window: { location: { replace() { assert.fail('Same tenant must not leave the preview'); } } } })(
     (name: string) => dependencies[name] ?? assert.fail(name), loaded, loaded.exports);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const bootstrap = { siteBasePath: '/', initialSite: info };
   return { preview, calls, responses, client, info,
     setCurrent(value: CustomiserPreview | null) { current = value; },
-    load: (path: string) => loaded.exports.loadApplicationRoute(new Request(`https://site.test${path}`), '*', bootstrap, client) };
+    beforeRead(value: typeof beforeRead) { beforeRead = value; },
+    load: (path: string, signal?: AbortSignal) => loaded.exports.loadApplicationRoute(new Request(`https://site.test${path}`, { signal }), '*', bootstrap, client) };
 }
+
+test('cancelled fresh preview reads abort their transport and preserve previously cached Pages', { timeout: 10000 }, async () => {
+  const f = await fixture(); const controller = new AbortController(); const reason = new Error('Preview navigation left');
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const query = 'limit=1&offset=0&post_id=12'; const key = [...queryKeys.posts, query];
+  const previous = f.responses.get('/api/v1/posts?' + query); let transportSignal: AbortSignal | undefined;
+  f.client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity } });
+  f.client.setQueryData(key, previous);
+  f.beforeRead(async (path, signal) => { if (path === '/api/v1/posts?' + query) { transportSignal = signal; entered.resolve(); await release.promise; } });
+  const route = assert.rejects(f.load('/page-12', controller.signal), error => error === reason);
+  try {
+    await entered.promise; controller.abort(reason); await route;
+    assert.equal(transportSignal?.aborted, true);
+    release.resolve(); await new Promise<void>(resolve => setImmediate(resolve));
+    assert.deepEqual(f.client.getQueryData(key), previous);
+    assert.equal(f.calls.includes('/api/v1/posts/12/blocks'), false);
+  } finally { controller.abort(reason); release.resolve(); await Promise.allSettled([route]); f.client.clear(); }
+});
+
+test('an abandoned offline preview refresh cannot resume or replace cached Pages on reconnect', { timeout: 10000 }, async () => {
+  const f = await fixture(); const controller = new AbortController(); const reason = new Error('Offline preview left');
+  const wasOnline = onlineManager.isOnline(); const key = [...queryKeys.posts, 'limit=1&offset=0&post_id=12'];
+  const paused = Promise.withResolvers<void>(); let unsubscribe = () => {}; let route: Promise<void> | undefined;
+  f.client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity } }); f.client.mount();
+  try {
+    onlineManager.setOnline(true); await f.load('/page-12');
+    const previous = f.client.getQueryData(key); f.calls.length = 0;
+    unsubscribe = f.client.getQueryCache().subscribe(event => {
+      if (JSON.stringify(event.query.queryKey) === JSON.stringify(key) && event.query.state.fetchStatus === 'paused') paused.resolve();
+    });
+    onlineManager.setOnline(false);
+    route = assert.rejects(f.load('/page-12', controller.signal), error => error === reason);
+    await paused.promise; controller.abort(reason); await route;
+    onlineManager.setOnline(true); await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(f.calls.some(path => path.includes('post_id=')), false);
+    assert.deepEqual(f.client.getQueryData(key), previous);
+    assert.equal(f.client.getQueryState(key)?.fetchStatus, 'idle');
+  } finally {
+    controller.abort(reason); unsubscribe(); onlineManager.setOnline(wasOnline); f.client.unmount();
+    await Promise.allSettled(route ? [route] : []); f.client.clear();
+  }
+});
 
 test('owned draft Posts and Privacy routes use only public selected Pages without overwriting saved presentation', async () => {
   const f = await fixture();

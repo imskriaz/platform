@@ -398,6 +398,12 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
+msgid "Appearance: {mode}"
+msgstr ""
+
+msgid "Appearance: {mode}. Switch to {next}"
+msgstr ""
+
 msgid "Apply"
 msgstr ""
 
@@ -827,6 +833,9 @@ msgstr ""
 msgid "Choices"
 msgstr ""
 
+msgid "Choices are unavailable. Your values are kept."
+msgstr ""
+
 msgid "Choose"
 msgstr ""
 
@@ -888,6 +897,9 @@ msgid "Choose a pattern"
 msgstr ""
 
 msgid "Choose a registered block from the inserter or import the existing Markdown body."
+msgstr ""
+
+msgid "Choose a suggestion"
 msgstr ""
 
 msgid "Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB."
@@ -1266,6 +1278,9 @@ msgid "Could not load this pattern. Reload the library and try again."
 msgstr ""
 
 msgid "Count"
+msgstr ""
+
+msgid "Counts and row-level security cover tables readable by the runtime role. Protected values are redacted from table results."
 msgstr ""
 
 msgid "Cover image"
@@ -1767,6 +1782,9 @@ msgid "Edit saved pattern"
 msgstr ""
 
 msgid "Edit selected text block"
+msgstr ""
+
+msgid "Edit the primary Platform Site to change its name or domain. The change is validated, saved with the Site, and used by routing and administration."
 msgstr ""
 
 msgid "Edit the settings this Network may override."
@@ -2438,6 +2456,9 @@ msgstr ""
 msgid "Joined"
 msgstr ""
 
+msgid "Just now"
+msgstr ""
+
 msgid "Justify"
 msgstr ""
 
@@ -2645,6 +2666,9 @@ msgstr ""
 msgid "Loading categories…"
 msgstr ""
 
+msgid "Loading choices…"
+msgstr ""
+
 msgid "Loading connections…"
 msgstr ""
 
@@ -2826,6 +2850,9 @@ msgid "Manual redaction"
 msgstr ""
 
 msgid "Mapping {number}"
+msgstr ""
+
+msgid "Mark all as read"
 msgstr ""
 
 msgid "Mark all read"
@@ -3185,6 +3212,9 @@ msgstr ""
 msgid "No alternate addresses."
 msgstr ""
 
+msgid "No archived notifications."
+msgstr ""
+
 msgid "No attempts recorded."
 msgstr ""
 
@@ -3308,6 +3338,9 @@ msgstr ""
 msgid "No tasks match this filter."
 msgstr ""
 
+msgid "No unread notifications."
+msgstr ""
+
 msgid "No users found"
 msgstr ""
 
@@ -3368,10 +3401,19 @@ msgstr ""
 msgid "Notification delivery"
 msgstr ""
 
+msgid "Notification filters"
+msgstr ""
+
+msgid "Notification pages"
+msgstr ""
+
 msgid "Notifications"
 msgstr ""
 
 msgid "Notifications could not load."
+msgstr ""
+
+msgid "Notifications you archive will appear here."
 msgstr ""
 
 msgid "Notifications, {count} unread"
@@ -3431,6 +3473,9 @@ msgid "Open Pages"
 msgstr ""
 
 msgid "Open Patterns to save the selected blocks."
+msgstr ""
+
+msgid "Open Platform Sites"
 msgstr ""
 
 msgid "Open Site"
@@ -3736,6 +3781,12 @@ msgstr ""
 msgid "Platform database access is required."
 msgstr ""
 
+msgid "Platform identity"
+msgstr ""
+
+msgid "Platform identity is managed from the primary Site in Platform → Sites. The saved address is shared by routing and administration navigation."
+msgstr ""
+
 msgid "Platform users"
 msgstr ""
 
@@ -4009,6 +4060,9 @@ msgstr ""
 msgid "Published"
 msgstr ""
 
+msgid "Published content supports title search and an optional exact id filter. Results use current public access; unavailable selections must be replaced."
+msgstr ""
+
 msgid "Published on"
 msgstr ""
 
@@ -4061,6 +4115,9 @@ msgid "Reading"
 msgstr ""
 
 msgid "Recent fields"
+msgstr ""
+
+msgid "Recently"
 msgstr ""
 
 msgid "Recipients"
@@ -4673,6 +4730,9 @@ msgid "Search responses"
 msgstr ""
 
 msgid "Search results for {query}"
+msgstr ""
+
+msgid "Search suggestions"
 msgstr ""
 
 msgid "Searchable multiselect"
@@ -5335,6 +5395,9 @@ msgstr ""
 msgid "The current Site Icon is also used as this Site’s favicon. A Network’s icon is derived from its root Site Icon. Change it from this Site’s Settings and Media Library."
 msgstr ""
 
+msgid "The default is unavailable."
+msgstr ""
+
 msgid "The description is optional and may be shown by the active theme."
 msgstr ""
 
@@ -5815,6 +5878,9 @@ msgstr ""
 msgid "Unpublished changes"
 msgstr ""
 
+msgid "Unread"
+msgstr ""
+
 msgid "Unread notification."
 msgstr ""
 
@@ -5858,6 +5924,9 @@ msgid "Update {item}"
 msgstr ""
 
 msgid "Updates may be delayed."
+msgstr ""
+
+msgid "Updates that need your attention."
 msgstr ""
 
 msgid "Updating…"
@@ -5908,6 +5977,9 @@ msgstr ""
 msgid "Usage"
 msgstr ""
 
+msgid "Use 9 for digits, A for letters, * for letters or digits; escape literals with a backslash. Presets: currency, percentage, time."
+msgstr ""
+
 msgid "Use a name of up to {count} characters without control characters."
 msgstr ""
 
@@ -5954,6 +6026,9 @@ msgid "Use inherited"
 msgstr ""
 
 msgid "Use inherited setting"
+msgstr ""
+
+msgid "Use published content"
 msgstr ""
 
 msgid "Use the exact HTTPS send endpoint without credentials or query parameters."
@@ -6128,6 +6203,9 @@ msgid "You are customising"
 msgstr ""
 
 msgid "You are offline. Your changes are kept here. Reconnect and save again."
+msgstr ""
+
+msgid "You have read every notification."
 msgstr ""
 
 msgid "Your Site administration access changed before these settings could be saved."
@@ -6431,6 +6509,15 @@ msgid "{count} rows"
 msgstr ""
 
 msgid "{count} selected"
+msgstr ""
+
+msgid "{count}d ago"
+msgstr ""
+
+msgid "{count}h ago"
+msgstr ""
+
+msgid "{count}m ago"
 msgstr ""
 
 msgid "{first}-{last} of {total}"

@@ -1,14 +1,16 @@
 import pg from 'pg';
-import { submissionSummaries } from '../src/plugins/forms/submission-summaries.ts';
+import { submissionSummaries } from '@platform/forms/server/submission-summaries';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL is required.');
+const platformURL = process.env.PLATFORM_URL;
+if (!platformURL) throw new Error('PLATFORM_URL is required for the query-plan authority check.');
 
 const checks = [
   {
     name: 'canonical tenant resolution',
     sql: `SELECT url,origin,path_prefix,network_id,site_id FROM active_site_resolution WHERE origin=$1 ORDER BY LENGTH(path_prefix) DESC LIMIT 16`,
-    values: ['https://new.platform.com'],
+    values: [platformURL],
   },
   {
     name: 'local alias tenant resolution',

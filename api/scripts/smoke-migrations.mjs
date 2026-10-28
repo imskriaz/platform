@@ -136,8 +136,8 @@ async function assertFormTemplateAdmission(client) {
 }
 
 async function assertConcurrentFormTemplateAdmission(client) {
-  const { PostgreSQLFormsRepository } = await import('../src/plugins/forms/repository.ts');
-  const { FormTemplateCapacityError, FormTemplateConflictError } = await import('../src/plugins/forms/errors.ts');
+  const { PostgreSQLFormsRepository } = await import('@platform/forms/server/repository');
+  const { FormTemplateCapacityError, FormTemplateConflictError } = await import('@platform/forms/server/errors');
   const schema = { context_key: 'form', schema_key: 'smoke-template', revision: 'A'.repeat(43), groups: [] };
   let site, owner;
   await client.query('BEGIN');

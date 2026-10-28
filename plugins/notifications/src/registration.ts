@@ -7,6 +7,6 @@ export const notificationsManifest = parsePluginManifest(manifestSource) as Plug
 
 export const registration = Object.freeze({
   registerNotificationDrivers(scope: NotificationDriverRegistrationScope): void {
-    scope.register(new NotificationsProviderDriver(scope.credentialVault));
+    scope.register(new NotificationsProviderDriver(scope.credentialVault, process.env, (input, init) => scope.providerHttp.request(String(input), init ?? {})));
   },
 });

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { compareNumericValues, fieldSubmissionLimits, type FieldDefinition, type FieldValue } from '@platform/field';
+import { compareNumericValues, fieldSubmissionLimits, fieldMaskInputMode, normalizeFieldMaskValue, type FieldDefinition, type FieldValue } from '@platform/field';
 import { useFieldTranslation } from './field-translation';
 import type { FormThemeAdapter } from './form-adapters';
 import type { ResolvedFormField } from './form-runtime';
@@ -46,16 +46,23 @@ function ScalarInputControl({
       data-input-mask={resolved.input.mask || undefined}
       disabled={disabled}
       id={controlId}
-      inputMode={inputMode(field)}
+      inputMode={fieldMaskInputMode(resolved.input.mask) ?? inputMode(field)}
       name={name}
       min={field.field_type === 'month' ? fieldSubmissionLimits.monthMinimum : undefined}
       max={field.field_type === 'month' ? fieldSubmissionLimits.monthMaximum : undefined}
+      step={field.field_type === 'number' && field.value_kind === 'decimal' ? 'any' : undefined}
       placeholder={resolved.general.placeholder || undefined}
       readOnly={resolved.readOnly}
       required={resolved.required}
       type={type}
       value={inputValue(resolved.value)}
-      onChange={(event) => onChange(readInputValue(event.currentTarget, field))}
+      onChange={(event) => {
+        const value = readInputValue(event.currentTarget, field);
+        if (resolved.input.mask && !['currency', 'percentage'].includes(resolved.input.mask) && typeof value === 'string' && value) {
+          try { onChange(normalizeFieldMaskValue(resolved.input.mask, value, false)); return; } catch { /* Preserve invalid input for correction and server validation. */ }
+        }
+        onChange(value);
+      }}
     />
   );
 }

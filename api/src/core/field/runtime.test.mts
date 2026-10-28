@@ -116,3 +116,37 @@ test('the condition master switch bypasses extension evaluation and retains indi
   assert.deepEqual(await runtime.evaluateConditions(field, {}, context), [{ setting: 'input.required', value: true }]);
   assert.equal(calls, 1);
 });
+
+test('malformed submitted values cannot become empty successful writes before hooks', async () => {
+  let calls = 0;
+  const runtime = new FieldRuntime(createCoreHooks([(scope) => scope.addFilter('core.field.values.before_validate', (values) => { calls++; return values; })]));
+  const context = { operation: 'test', contextKey: 'test', schemaKey: 'default' };
+  for (const input of [null, {}, 'values', [{ field_key: 'name', occurrence_path: [], value: 'ok', extra: true }], Array(501).fill({ field_key: 'name', occurrence_path: [], value: 'ok' })]) {
+    await assert.rejects(() => runtime.processSubmission(schema, input, context));
+  }
+  assert.equal(calls, 0);
+});
+
+test('source and auto-fill hooks cannot bypass result bounds or allowed targets', async () => {
+  const source = { type: 'query' as const, provider_key: 'core.content', query: { resource: 'posts', label_field: 'label', value_field: 'value', limit: 1 } };
+  const providers = new FieldSourceProviderRegistry([{ key: 'core.content', async resolve() { return [{ label: 'Safe', value: '1' }]; } }]);
+  const context = { operation: 'test', contextKey: 'test', schemaKey: 'default' };
+  for (const records of [[{ label: 'One' }, { label: 'Two' }], [{ nested: {} }], [{ label: 'x'.repeat(4_001) }]]) {
+    const runtime = new FieldRuntime(createCoreHooks([(scope) => scope.addFilter('core.field.source.records', () => records as never)]));
+    await assert.rejects(() => runtime.resolveSource(source, providers, context));
+  }
+  const configured = createFieldDefinition({ key: 'member', label: 'Member', suggestions: { enabled: true, mode: 'auto_fill', source, mappings: [{ source_field: 'label', target_field_key: 'name' }] } });
+  const runtime = new FieldRuntime(createCoreHooks([(scope) => scope.addFilter('core.field.autofill.resolve', () => ({ name: 'Safe', other: 'Unauthorized' }))]));
+  await assert.rejects(() => runtime.resolveAutoFill(configured, { label: 'Safe' }, new Set(['name']), context));
+});
+
+test('extension state/default outputs cannot expose hidden values or return malformed data', async () => {
+  const context = { operation: 'test', contextKey: 'test', schemaKey: 'default' };
+  const field = createFieldDefinition({ key: 'secret', label: 'Secret', input: { redact: true } });
+  const runtime = new FieldRuntime(createCoreHooks([(scope) => {
+    scope.addFilter('core.field.state.resolve', (state) => ({ ...state, visible: true, access: 'editable', value: 'Private' }));
+    scope.addFilter('core.field.default.resolve', () => ({ nested: 'Invalid' }) as never);
+  }]));
+  await assert.rejects(() => runtime.resolveState(field, { secret: 'Private' }, { roles: [] }, context));
+  await assert.rejects(() => runtime.resolveDefault(field, {}, [], context));
+});

@@ -77,7 +77,7 @@ function PlatformProfileFields() {
       queryError={!draft ? query.error : null}
       loading={!draft}
       onRetry={recovery.reload}
-      action={<Button size="sm" className="min-h-11 rounded-[2px]" disabled={!dirty || update.isPending || recovery.pending || conflict || Boolean(query.error)} onClick={() => setReviewOpen(true)}>{update.isPending ? 'Publishing…' : 'Review changes'}</Button>}
+      action={<Button size="sm" className="min-h-11" disabled={!dirty || update.isPending || recovery.pending || conflict || Boolean(query.error)} onClick={() => setReviewOpen(true)}>{update.isPending ? 'Publishing…' : 'Review changes'}</Button>}
     >
       {draft && <>
         <StatusNotice mutation={update} dirty={dirty} />
@@ -153,14 +153,14 @@ function NetworkProfileFields() {
       queryError={!source ? query.error : null}
       loading={!overrideDraft || !ownedDraft}
       onRetry={recovery.reload}
-      action={<Button size="sm" className="min-h-11 rounded-[2px]" disabled={!dirty || update.isPending || recovery.pending || conflict || Boolean(query.error)} onClick={() => setReviewOpen(true)}>{update.isPending ? 'Publishing…' : 'Review changes'}</Button>}
+      action={<Button size="sm" className="min-h-11" disabled={!dirty || update.isPending || recovery.pending || conflict || Boolean(query.error)} onClick={() => setReviewOpen(true)}>{update.isPending ? 'Publishing…' : 'Review changes'}</Button>}
     >
       {overrideDraft && ownedDraft && source && <>
         <ProfileFieldRecovery recovery={recovery} needed={conflict || Boolean(query.error)} disabled={update.isPending} />
         <fieldset disabled={recovery.pending || update.isPending} inert={recovery.pending || update.isPending} className="min-w-0">
         <div className="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-2 border-l-4 border-[var(--accent)] bg-[var(--surface-2)] px-3 py-2 text-[13px]">
           <span>{inherited ? 'Inherited fields currently use their parent settings.' : 'This Network has local overrides for inherited Profile fields.'}</span>
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-[2px]" disabled={inherited && !dirty} onClick={() => {
+          <Button type="button" size="sm" variant="ghost" className="min-h-11" disabled={inherited && !dirty} onClick={() => {
             if (recovery.busy.current || update.isPending) return;
             if (!conflict) update.reset();
             setOverrideDraft({

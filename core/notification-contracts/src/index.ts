@@ -25,7 +25,35 @@ export type DriverMessage = {
   subject?: string;
   body: string;
   actionPath?: string;
+  attachments?: readonly DriverAttachment[];
 };
+
+export const notificationAttachmentLimits = Object.freeze({ maximumCount: 10, maximumFileBytes: 10 * 1024 * 1024, maximumTotalBytes: 20 * 1024 * 1024 });
+export type DriverAttachment = Readonly<{ name: string; contentType: string; content: Uint8Array }>;
+export function validateNotificationAttachments(attachments: readonly DriverAttachment[], type: NotificationTransport): void {
+  if (!Array.isArray(attachments) || type !== 'mail' && attachments.length || attachments.length > notificationAttachmentLimits.maximumCount) throw new NotificationSendFailedError('The notification attachments are invalid.');
+  let total = 0;
+  for (const attachment of attachments) {
+    if (!attachment || !(attachment.content instanceof Uint8Array) || attachment.content.byteLength < 1 || attachment.content.byteLength > notificationAttachmentLimits.maximumFileBytes
+      || typeof attachment.name !== 'string' || !attachment.name || attachment.name.length > 255 || /[\\/\u0000-\u001f\u007f]/u.test(attachment.name)
+      || typeof attachment.contentType !== 'string' || attachment.contentType.length > 150 || !/^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/u.test(attachment.contentType)) throw new NotificationSendFailedError('The notification attachments are invalid.');
+    total += attachment.content.byteLength;
+    if (total > notificationAttachmentLimits.maximumTotalBytes) throw new NotificationSendFailedError('The notification attachments exceed the delivery budget.');
+  }
+}
+export function notificationWireAttachments(message: DriverMessage, encode: (content: Uint8Array) => string): readonly { name: string; content_type: string; content_base64: string }[] {
+  const attachments = message.attachments ?? [];
+  validateNotificationAttachments(attachments, message.type);
+  return attachments.map((attachment) => ({ name: attachment.name, content_type: attachment.contentType, content_base64: encode(attachment.content) }));
+}
+export type NotificationSourceReference = Readonly<{ owner: string; resourceId: string; eventId: string }>;
+export type NotificationAttachmentReference = Readonly<{ id: string }>;
+export type NotificationSourceScope = Readonly<{ networkId: string; siteId: string; signal: AbortSignal }>;
+/** Host adapters resolve private objects; durable messages contain identifiers only. */
+export interface NotificationSourceResolver {
+  assertActive(source: NotificationSourceReference, scope: NotificationSourceScope): Promise<void>;
+  resolveAttachments(source: NotificationSourceReference, references: readonly NotificationAttachmentReference[], scope: NotificationSourceScope): Promise<readonly DriverAttachment[]>;
+}
 
 export type DriverResult = { providerMessageId?: string };
 
@@ -49,8 +77,10 @@ export interface NotificationChannelDriver {
 export type NotificationDriverRegistrationScope = {
   readonly runTransaction: NotificationTransactionRunner;
   readonly credentialVault: PluginCredentialVault;
+  readonly providerHttp: NotificationProviderHttp;
   register(driver: NotificationChannelDriver): void;
 };
+export type NotificationProviderHttp = Readonly<{ request(endpoint: string, init: RequestInit): Promise<Response> }>;
 
 /** Metadata for a Marketplace Plugin contract published across the host boundary.
  *

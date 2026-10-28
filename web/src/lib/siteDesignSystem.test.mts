@@ -18,6 +18,7 @@ test('resolved Site styles publish separate inherited aliases for every semantic
   for (const [key, value] of tokens) assert.equal(style[`--platform${key.slice(1)}`], value, key);
   assert.equal(style['--platform-site-font-body'], 'system-ui, sans-serif');
   assert.equal(style['--platform-site-focus-width'], '2px');
+  assert.equal(style['--link'], 'var(--site-link)');
 });
 
 // Resolve the emitted fallback chain; browser acceptance checks computed CSS.

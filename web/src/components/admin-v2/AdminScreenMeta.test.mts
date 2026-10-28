@@ -10,9 +10,10 @@ test('keeps shared Screen Options and Help compact and accessible', async () => 
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /panel[\s\S]*-mx-4 -mt-4 mb-11[\s\S]*h-7 sm:h-0/);
-  assert.match(source, /panel \? '-bottom-8' : '-top-4 sm:-top-5'/);
-  assert.match(source, /sm:h-8 sm:min-h-8 sm:px-3 sm:text-xs/);
-  assert.match(source, /aria-controls=\{controls\}/);
+  assert.match(source, /panel \? '-bottom-11' : '-top-4 sm:-top-5'/);
+  assert.match(source, /<Button variant="ghost"/u);
+  assert.doesNotMatch(source, /sm:h-8|sm:min-h-8/u);
+  assert.match(source, /aria-controls=\{expanded \? controls : undefined\}/);
   assert.match(source, /aria-expanded=\{expanded\}/);
   assert.match(source, /event\.key === 'Escape'/);
 });
@@ -23,7 +24,9 @@ test('folds an expanded panel into the page like a familiar CMS', async () => {
   assert.match(source, /border-b border-\[var\(--border-strong\)\] bg-\[var\(--surface\)\]/);
   assert.match(source, /px-4 py-4[\s\S]*sm:px-5/);
   assert.match(source, /admin-help-panel/);
-  assert.match(source, /role="tab" aria-selected="true"/);
+  assert.match(source, /<h3 id=\{`\$\{panelId\}-overview`\}/u);
+  assert.match(source, /<section className="admin-help-topic" aria-labelledby=\{`\$\{panelId\}-overview`\}/u);
+  assert.doesNotMatch(source, /role="tab(?:list|panel)?"/u);
   assert.doesNotMatch(source, /shadow-md/);
 });
 

@@ -1,0 +1,50 @@
+{
+  "name": "@platform/forms",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/server/index.ts",
+    "./registration": "./src/server/register.ts",
+    "./server/*": "./src/server/*.ts",
+    "./browser/*": "./src/browser/*.tsx",
+    "./browser/host": "./src/browser/host.tsx",
+    "./browser/api": "./src/browser/api.ts",
+    "./browser/hooks": "./src/browser/hooks.ts",
+    "./browser/model": "./src/browser/model.ts",
+    "./browser/types": "./src/browser/types.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "node --import tsx --test --test-concurrency=1 src/server/*.test.mts src/browser/*.test.mts",
+    "lint": "eslint --config ../../web/eslint.config.mjs src/browser --cache --cache-location node_modules/.cache/eslint-forms"
+  },
+  "dependencies": {
+    "@platform/api-client": "workspace:*",
+    "@platform/extensions": "workspace:*",
+    "@platform/field": "workspace:*",
+    "@platform/notification-contracts": "workspace:*",
+    "@platform/ui": "workspace:*",
+    "@radix-ui/themes": "3.3.0",
+    "@tanstack/react-query": "^5.62.0",
+    "lucide-react": "^1.28.0",
+    "pg": "^8.23.0",
+    "react-router": "^8.4.0"
+  },
+  "peerDependencies": {
+    "@platform/api": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@platform/api": "workspace:*",
+    "@types/node": "24.13.3",
+    "@types/pg": "^8.23.1",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "tsx": "^4.23.15",
+    "typescript": "catalog:"
+  }
+}

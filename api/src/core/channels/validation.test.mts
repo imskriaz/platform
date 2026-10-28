@@ -3,6 +3,24 @@ import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { InvalidNotificationError } from './errors.ts';
 import { bindNotificationRecipientUser, normalizeNotification } from './validation.ts';
+import { validateNotificationAttachments, notificationAttachmentLimits, notificationWireAttachments, NotificationSendFailedError } from '@platform/notification-contracts';
+
+test('private source references are bounded, immutable-hashed and never accepted as ordinary delivery bytes', () => {
+  const base = { type: 'mail' as const, recipient: 'member@example.test', notificationType: 'forms.submission', subject: 'Response', body: 'Private',
+    deliveryMode: 'queued' as const, sensitive: true, source: { owner: 'forms', resourceId: '7', eventId: 'response-1' }, attachments: [{ id: 'attachment-1' }], idempotencyKey: 'private.1' };
+  const key = Buffer.alloc(32, 7);
+  const first = normalizeNotification(base, key);
+  assert.notEqual(first.requestHash, normalizeNotification({ ...base, attachments: [{ id: 'attachment-2' }] }, key).requestHash);
+  assert.notEqual(first.requestHash, normalizeNotification({ ...base, source: { ...base.source, eventId: 'response-2' } }, key).requestHash);
+  for (const changes of [{ source: undefined }, { sensitive: false }, { deliveryMode: 'sync' }, { type: 'sms', recipient: '+8801700000000' },
+    { attachments: [{ id: '../private' }] }, { attachments: [{ id: 'same' }, { id: 'same' }] }, { attachments: Array.from({ length: 11 }, (_, index) => ({ id: `a-${index}` })) },
+    { attachments: [{ id: 'valid', content: 'secret' }] }]) assert.throws(() => normalizeNotification({ ...base, ...changes } as never, key), InvalidNotificationError);
+  assert.equal(first.body, 'Sensitive notification content was redacted.');
+  const attachment = { name: 'নথি.txt', contentType: 'text/plain', content: Buffer.from('private') };
+  assert.deepEqual(notificationWireAttachments({ type: 'mail', to: 'a@example.test', body: '', idempotencyKey: 'a', attachments: [attachment] }, (bytes) => Buffer.from(bytes).toString('base64')),
+    [{ name: attachment.name, content_type: 'text/plain', content_base64: 'cHJpdmF0ZQ==' }]);
+  for (const candidate of [{ ...attachment, name: '../private.txt' }, { ...attachment, contentType: 'text/plain\r\nInjected: value' }, { ...attachment, content: new Uint8Array(notificationAttachmentLimits.maximumFileBytes + 1) }]) assert.throws(() => validateNotificationAttachments([candidate], 'mail'), NotificationSendFailedError);
+});
 
 test('normalizes mail addresses and hashes the complete immutable request', () => {
   const result = normalizeNotification({

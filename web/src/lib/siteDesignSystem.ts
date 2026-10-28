@@ -59,6 +59,7 @@ export function siteDesignSystemStyle(value: SiteDesignSystem | undefined): Site
     '--accent': 'var(--appearance-resolved-accent, var(--site-primary))',
     '--accent-strong': 'var(--site-primary)',
     '--accent-hover': 'var(--site-link)',
+    '--link': 'var(--site-link)',
     '--accent-subtle': 'color-mix(in srgb, var(--site-background) 82%, var(--site-primary) 18%)',
     '--focus': 'var(--site-focus)',
     '--on-accent': 'var(--site-on-primary)',

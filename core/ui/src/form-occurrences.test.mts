@@ -3,6 +3,7 @@ import test from 'node:test';
 import { processFieldSubmission, type FieldDefinition, type FieldSchemaDefinition } from '@platform/field';
 import {
   decodeFieldValueKey,
+  fieldValueAnswers,
   encodeFieldValueKey,
   fieldOccurrenceScope,
   groupOccurrenceScope,
@@ -135,3 +136,11 @@ function field(
     ...(repeat ? { repeat } : {}),
   };
 }
+
+test('field answer conversion preserves empty, false and repeated values and omits only undefined', () => {
+  assert.deepEqual(fieldValueAnswers({ empty: '', omitted: undefined, flag: false, [encodeFieldValueKey('choice', ['row'])]: ['বাংলা'] }), [
+    { field_key: 'empty', occurrence_path: [], value: '' },
+    { field_key: 'flag', occurrence_path: [], value: false },
+    { field_key: 'choice', occurrence_path: ['row'], value: ['বাংলা'] },
+  ]);
+});

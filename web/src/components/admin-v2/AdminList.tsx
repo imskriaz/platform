@@ -6,11 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ComponentPropsWithoutRef,
 } from 'react';
-import { Button, Input, cn } from '@platform/ui';
+import { Button, Checkbox, Input, cn } from '@platform/ui';
+import { RadioGroup } from '@radix-ui/themes';
 import { ArrowDown, ArrowUp, ArrowUpDown, ImageIcon } from 'lucide-react';
 import { useAdminTranslations } from './adminLocalization';
 
@@ -388,21 +388,13 @@ function AdminListSelectionCheckbox({
   label: string;
   onChange: (checked: boolean) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
-  }, [indeterminate]);
-
   return (
     <label className="admin-list-selection-control">
-      <input
-        ref={inputRef}
+      <Checkbox
         aria-label={label}
-        checked={checked}
-        className="size-4 accent-[var(--teal-600)]"
+        checked={indeterminate ? 'indeterminate' : checked}
+        className="size-4"
         disabled={disabled}
-        type="checkbox"
         onChange={(event) => onChange(event.target.checked)}
       />
     </label>
@@ -504,7 +496,7 @@ export function AdminListImage({
         size === 'sm' && 'size-8',
         size === 'md' && 'size-10',
         size === 'lg' && 'size-12',
-        shape === 'rounded' && 'rounded-md',
+        shape === 'rounded' && 'rounded-[var(--site-control-radius)]',
         shape === 'circle' && 'rounded-full',
       )}
       role={showsFallback && alt ? 'img' : undefined}
@@ -588,18 +580,18 @@ export function AdminListSearch({
         onSearch();
       }}
     >
-      <label className="w-full text-[13px] text-[var(--text-secondary)] sm:sr-only" htmlFor={inputId}>
+      <label className="sr-only" htmlFor={inputId}>
         {__('Search')} {translatedLabel}
       </label>
       <Input
         id={inputId}
-        className="h-11 min-w-0 flex-1 rounded-none sm:h-8 sm:w-44 sm:flex-none"
+        className="min-w-0 flex-1 sm:w-44 sm:flex-none"
         maxLength={maxLength}
         placeholder={`${__('Search')} ${translatedLabel}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      <Button className="h-11 rounded-none px-3 sm:h-8" type="submit" variant="outline">
+      <Button className="px-3" type="submit" variant="outline">
         {__('Search')} {translatedLabel}
       </Button>
     </form>
@@ -643,10 +635,10 @@ export function AdminListToolbar({
   const __ = useAdminTranslations();
   return (
     <div className="admin-list-toolbar mb-1.5 flex min-h-11 flex-wrap items-start justify-between gap-2 sm:min-h-8 sm:items-center">
-      <div className="min-w-0 max-w-full flex-1 [&>div]:min-w-0 [&>div]:max-w-full [&>div]:flex-wrap">
+      <div className="min-w-0 max-w-full flex-[1_1_auto] [&>div]:min-w-0 [&>div]:max-w-full [&>div]:flex-wrap">
         {actions ?? <span />}
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center gap-2">
         <p
           className="text-right text-xs text-[var(--text-secondary)]"
           aria-live="polite"
@@ -669,27 +661,34 @@ export function AdminListViewOptions() {
   return (
     <fieldset className="admin-screen-options-group">
       <legend>{__('View mode')}</legend>
-      <label>
-        <input
-          type="radio"
-          name="admin-list-view-mode"
-          value="compact"
-          checked={view === 'compact'}
-          onChange={() => setView('compact')}
-        />
-        {__('Compact view')}
-      </label>
-      <label>
-        <input
-          type="radio"
-          name="admin-list-view-mode"
-          value="extended"
-          checked={view === 'extended'}
-          onChange={() => setView('extended')}
-        />
-        {__('Extended view')}
-      </label>
+      <RadioGroup.Root
+        aria-label={__('View mode')}
+        value={view}
+        onValueChange={(next) => {
+          if (next === 'compact' || next === 'extended') setView(next);
+        }}
+      >
+        <label><RadioGroup.Item value="compact" />{__('Compact view')}</label>
+        <label><RadioGroup.Item value="extended" />{__('Extended view')}</label>
+      </RadioGroup.Root>
     </fieldset>
+  );
+}
+
+export function AdminListActionButton({
+  tone = 'default',
+  className,
+  type = 'button',
+  ...properties
+}: ComponentPropsWithoutRef<'button'> & { tone?: 'default' | 'danger' }) {
+  return (
+    <Button
+      {...properties}
+      type={type}
+      size="sm"
+      variant="link"
+      className={cn('min-h-5 min-w-0 p-0 text-xs', tone === 'danger' && 'text-[var(--danger)]', className)}
+    />
   );
 }
 
@@ -729,22 +728,26 @@ export function AdminListPagination({
       <span>
         {first}–{last} {__('of')} {safeTotal}
       </span>
-      <button
+      <Button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        size="sm"
+        variant="outline"
+        className="min-h-11 sm:min-h-8"
         disabled={disabled || safeOffset === 0}
         onClick={() => onOffsetChange(Math.max(0, safeOffset - safeLimit))}
       >
         {__('Previous')}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        size="sm"
+        variant="outline"
+        className="min-h-11 sm:min-h-8"
         disabled={disabled || safeOffset + safeLimit >= safeTotal || safeOffset + safeLimit > maximumOffset}
         onClick={() => onOffsetChange(safeOffset + safeLimit)}
       >
         {__('Next')}
-      </button>
+      </Button>
     </nav>
   );
 }
@@ -775,12 +778,12 @@ export function AdminListEmpty({
 }) {
   const __ = useAdminTranslations();
   return (
-    <div className="border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-4 py-5 text-center">
+    <div className="rounded-[var(--site-card-radius)] border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-4 text-center">
       <h2 className="text-sm font-semibold text-[var(--text-primary)]">{__(title)}</h2>
       <p className="mt-1 text-sm text-[var(--text-secondary)]">{__(description)}</p>
       {action && (
         <Button
-          className="mt-3 h-11 rounded-none sm:h-9"
+          className="mt-3"
           type="button"
           variant="outline"
           onClick={action.onClick}

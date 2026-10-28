@@ -119,11 +119,11 @@ export function SiteSettingsWorkspace() {
               )}
             </span>
             <div className="flex flex-wrap gap-2">
-              <Button ref={iconButtonRef} type="button" variant="outline" size="sm" className="h-10 rounded-[2px]" onClick={() => setIconPickerOpen(true)}>
+              <Button ref={iconButtonRef} type="button" variant="outline" size="sm" className="h-10" onClick={() => setIconPickerOpen(true)}>
                 {__(draft.icon_asset_id ? 'Change Site Icon' : 'Choose Site Icon')}
               </Button>
               {draft.icon_asset_id && (
-                <Button type="button" variant="outline" size="sm" className="h-10 rounded-[2px] text-[var(--danger)]" onClick={() => changeDraft(setDraft, draft, { icon_asset_id: null, icon_url: null }, update.reset)}>
+                <Button type="button" variant="outline" size="sm" className="h-10 text-[var(--danger)]" onClick={() => changeDraft(setDraft, draft, { icon_asset_id: null, icon_url: null }, update.reset)}>
                   {__('Remove Site Icon')}
                 </Button>
               )}
@@ -164,7 +164,7 @@ export function SiteSettingsWorkspace() {
         <AdminFormControl field={localizeAdminField(siteSettingsFields.week_starts_on, __)} options={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, index) => ({ label: __(day), value: String(index) }))} value={String(draft.behavior.week_starts_on)} onChange={(week_starts_on) => changeDraft(setDraft, draft, { behavior: { ...draft.behavior, week_starts_on: Number(week_starts_on) } }, update.reset)} />
 
         <div className="col-span-12 mt-2 flex items-center gap-3 border-t border-[var(--border)] pt-4">
-          <Button type="submit" size="sm" className="h-10 rounded-[2px]" disabled={!dirty || update.isPending}>
+          <Button type="submit" size="sm" className="h-10" disabled={!dirty || update.isPending}>
             {__(update.isPending ? 'Saving…' : 'Save Changes')}
           </Button>
           {dirty && !update.isPending && (

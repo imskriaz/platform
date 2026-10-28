@@ -7,6 +7,7 @@ import {
   createFieldDefinition,
   defaultValueForField,
   resolveFieldSourceRecords,
+  fieldSourceLimits,
 } from './index.ts';
 
 test('resolves only registered bounded providers', async () => {
@@ -100,4 +101,32 @@ test('switching a default source ignores retained settings belonging to other so
   assert.equal(defaultValueForField({ ...field, default: { ...retained, type: 'query' } }), undefined);
   assert.equal(defaultValueForField({ ...field, default: { ...retained, type: 'entries', entries: [] } }, {}, [{ id: 'Record' }]), undefined);
   assert.equal(defaultValueForField({ ...field, default: { ...retained, type: 'custom', value: undefined, entries: [] } }, {}, [{ id: 'Record' }]), undefined);
+});
+
+test('source trust boundaries reject malformed requests and aggregate expansion', async () => {
+  let calls = 0;
+  const source = { type: 'query' as const, provider_key: 'core.content', query: { resource: 'posts', label_field: 'label', value_field: 'value', limit: 2 } };
+  const registry = new FieldSourceProviderRegistry([{ key: 'core.content', async resolve() { calls++; return [{ label: 'Safe', value: '1' }]; } }]);
+  await assert.rejects(() => resolveFieldSourceRecords(source, registry, { search: 'x'.repeat(161) }), InvalidFieldSourceError);
+  await assert.rejects(() => resolveFieldSourceRecords({ ...source, query: { ...source.query, limit: -1 } }, registry), InvalidFieldSourceError);
+  assert.equal(calls, 0);
+  const large = new FieldSourceProviderRegistry([{ key: 'core.content', async resolve() { return Array.from({ length: 100 }, () => Object.fromEntries(Array.from({ length: 100 }, (_, index) => [`field${index}`, 'x'.repeat(100)]))); } }]);
+  await assert.rejects(() => resolveFieldSourceRecords({ ...source, query: { ...source.query, limit: 100 } }, large), InvalidFieldSourceError);
+  const controller = new AbortController(); controller.abort(new Error('cancelled'));
+  await assert.rejects(() => resolveFieldSourceRecords(source, registry, { signal: controller.signal }), /cancelled/u);
+  assert.equal(calls, 0);
+});
+
+test('static sources retain five hundred choices and apply bounded label searches', async () => {
+  const registry = new FieldSourceProviderRegistry([]);
+  const entries = Array.from({ length: fieldSourceLimits.staticResults }, (_, index) => ({ value: `option_${index}`, label: `Entry ${String(index).padStart(3, '0')}` }));
+  const source = { type: 'entries' as const, entries };
+  assert.equal((await resolveFieldSourceRecords(source, registry)).length, 500);
+  assert.deepEqual(await resolveFieldSourceRecords(source, registry, { search: 'ENTRY 499' }), [entries[499]]);
+  assert.deepEqual(await resolveFieldSourceRecords(source, registry, { search: 'missing' }), []);
+  await assert.rejects(() => resolveFieldSourceRecords(source, registry, { search: 'x'.repeat(fieldSourceLimits.search + 1) }), InvalidFieldSourceError);
+  await assert.rejects(() => resolveFieldSourceRecords({ ...source, entries: [...entries, { value: 'extra', label: 'Extra' }] }, registry), InvalidFieldSourceError);
+  await assert.rejects(() => resolveFieldSourceRecords({ type: 'entries', entries: entries.map((entry) => ({ ...entry, label: 'x'.repeat(1_000) })) }, registry), InvalidFieldSourceError);
+  assert.equal(fieldSourceLimits.results, 200);
+  assert.equal(fieldSourceLimits.bytes, 256 * 1024);
 });

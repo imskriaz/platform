@@ -5,14 +5,13 @@ import test from 'node:test';
 const tabs = await readFile(new URL('./tabs.tsx', import.meta.url), 'utf8');
 const accordion = await readFile(new URL('./accordion.tsx', import.meta.url), 'utf8');
 
-test('shared Tabs owns the complete accessible tab contract', () => {
+test('shared Tabs delegates interaction semantics to Radix and owns semantic presentation', () => {
   assert.match(tabs, /export function Tabs/);
-  assert.match(tabs, /role="tablist"/);
-  assert.match(tabs, /role="tab"/);
-  assert.match(tabs, /role="tabpanel"/);
-  assert.match(tabs, /ArrowRight/);
-  assert.match(tabs, /ArrowLeft/);
-  assert.match(tabs, /aria-controls/);
+  assert.match(tabs, /from '@radix-ui\/react-tabs'/);
+  for (const part of ['Root', 'List', 'Trigger', 'Content']) assert.match(tabs, new RegExp(`<TabsPrimitive\\.${part}\\b`, 'u'));
+  assert.doesNotMatch(tabs, /querySelectorAll|\.click\(\)|tabTriggerId|safeId/u);
+  assert.match(tabs, /data-\[state=active\]:border-\[var\(--link\)\]/u);
+  assert.match(tabs, /min-h-11 min-w-11/u);
   assert.match(tabs, /overflow-x-auto overflow-y-hidden/);
   assert.match(tabs, /focus-visible:ring-2 focus-visible:ring-inset/);
   assert.doesNotMatch(tabs, /-mb-px/);
@@ -34,14 +33,15 @@ test('shared Popover and block options scroll within the available collision bou
   assert.match(popover, /max-w-\[var\(--radix-popover-content-available-width,/u);
   assert.match(popover, /overflow-y-auto overscroll-contain/u);
   assert.match(builder, /\.platform-page-builder-options \{[^}]*max-height: min\(36rem, var\(--radix-popover-content-available-height,[^}]*overflow-y: auto; overscroll-behavior: contain/u);
+  assert.doesNotMatch(builder, /\.platform-page-builder-panel-button\s*\{[^}]*border-radius:\s*0\b/u);
 });
 
-test('filled Button and Badge variants keep strong surfaces separate from readable text accents', async () => {
+test('shared controls delegate treatment to Radix Themes instead of custom CVA skins', async () => {
   const primitives = await readFile(new URL('./primitives.tsx', import.meta.url), 'utf8');
-  assert.match(primitives, /bg-\[var\(--accent-strong,[^)]+\)\] text-\[var\(--on-accent/u);
-  assert.match(primitives, /bg-\[var\(--danger-strong,[^)]+\)\] text-\[var\(--on-danger/u);
-  assert.match(primitives, /hover:bg-\[var\(--accent-strong/u);
-  assert.match(primitives, /hover:bg-\[var\(--danger-strong/u);
-  assert.doesNotMatch(primitives, /bg-\[var\(--(?:accent|danger),/u);
-  assert.match(primitives, /link: 'text-\[var\(--link/u);
+  assert.match(primitives, /from '@radix-ui\/themes'/u);
+  for (const component of ['RadixButton', 'RadixCard', 'TextField', 'RadixTextArea', 'RadixCheckbox', 'RadixBadge']) {
+    assert.match(primitives, new RegExp(component, 'u'));
+  }
+  assert.doesNotMatch(primitives, /class-variance-authority|cva\(/u);
+  assert.match(primitives, /variant === 'destructive' \? 'red'/u);
 });

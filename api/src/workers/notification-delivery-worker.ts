@@ -34,10 +34,11 @@ import { workerStartupFailureCode } from '../core/platform/worker-startup-failur
 import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from '../core/roles/index.ts';
 import { ManagedConnectionTaskService } from '../core/channels/connection-tasks.ts';
 import { CONNECTION_TASK_QUEUE } from '../core/channels/connection-task-configuration.ts';
-import { formDraftCleanupSchedule, formDraftCleanupTask } from '../plugins/forms/draft-maintenance.ts';
-import { formCreationCleanupSchedule, formCreationCleanupTask } from '../plugins/forms/creation-maintenance.ts';
-import { formSubmissionRetentionSchedule, formSubmissionRetentionTask } from '../plugins/forms/retention-maintenance.ts';
-import { formAttachmentRecoveryTask } from '../plugins/forms/attachment-maintenance.ts';
+import { formDraftCleanupSchedule, formDraftCleanupTask } from '@platform/forms/server/draft-maintenance';
+import { formCreationCleanupSchedule, formCreationCleanupTask } from '@platform/forms/server/creation-maintenance';
+import { formSubmissionRetentionSchedule, formSubmissionRetentionTask } from '@platform/forms/server/retention-maintenance';
+import { formAttachmentRecoveryTask } from '@platform/forms/server/attachment-maintenance';
+import { createFormsDeliveryResolver } from '@platform/forms/server/attachments';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
 const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
@@ -124,6 +125,7 @@ export async function runNotificationDeliveryWorkerProcess(
       () => drivers,
       environment,
     );
+    delivery.registerSourceResolver('forms', createFormsDeliveryResolver(environment));
     operationId = 'pingWorkerDatabase';
     pool = databasePool();
     await pool.query('SELECT 1');
@@ -243,8 +245,8 @@ export async function runNotificationDeliveryWorkerProcess(
   } catch (error) {
     processFailure = error;
     stop(error);
-    diagnostics.record('error', 'worker_failed', { operationId, ...(!running ? {
-      startupFailureCode: workerStartupFailureCode(error), durationMs: performance.now() - startupStarted,
+    diagnostics.record('error', 'worker_failed', { operationId, startupFailureCode: workerStartupFailureCode(error), ...(!running ? {
+      durationMs: performance.now() - startupStarted,
     } : {}) });
     // Stop live uncooperative work before any asynchronous cleanup or lease
     // reclaim. The registered process supervisor terminates immediately.

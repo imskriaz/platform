@@ -16,6 +16,8 @@ export type PublicPostListInput = NormalizedPageInput & {
 };
 
 export type PublishedPost = PublishedPostPage['items'][number];
+export type PublishedPostReference = Pick<PublishedPost, 'id' | 'title' | 'slug' | 'post_type'>;
+export type PublicPostReferenceInput = Pick<PublicPostListInput, 'limit' | 'post_id' | 'locale' | 'search'>;
 
 export type PublishedPostRecord = {
   id: string;
@@ -54,6 +56,11 @@ export interface PostTypeCatalog {
 export type ActiveLanguageProvider = Pick<ActiveLanguagesService, 'list'>;
 
 export interface PublishedPostRepositoryContract {
+  listPublishedReferences(
+    tenant: TenantContext,
+    input: PublicPostReferenceInput,
+    publicPostTypes: readonly string[],
+  ): Promise<PublishedPostReference[]>;
   listPublished(
     tenant: TenantContext,
     input: PublicPostListInput,

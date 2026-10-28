@@ -14,4 +14,4 @@ export function buildNetworkCSV(rows: NetworkCSVRow[]): string {
     rows.map((row) => [row.name, row.domain, row.path, row.siteCount, row.memberCount]),
   );
 }
-import { buildCSV } from './csv.ts';
+import { buildCSV } from '@platform/ui/csv';

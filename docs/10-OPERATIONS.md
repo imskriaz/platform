@@ -33,11 +33,21 @@ External-directory examples retain originating checkout; after moving, set
 
 ## Routing and environment
 
-`PLATFORM_URL` identifies central admin and binds the first active primary Site
-without rewriting its identity/URL. `MULTISITE=true` resolves other origins through
-Sites/aliases; false/unset selects the same first Site without data changes.
-API routing refreshes without Node restart; changed dev canonical hostname needs
-restart for Vite Host validation.
+`PLATFORM_URL` bootstraps central admin by selecting an active primary root Site.
+Migration 117 stores that Site's ID as the platform identity; its current URL is
+then read from the Site row, so changing the Site in Platform → Sites keeps the
+same identity and updates routing/navigation together. If no saved identity is
+available, central admin uses the bootstrap URL and stable primary-Site fallback.
+`MULTISITE=true` resolves other origins through Sites/aliases; false/unset uses
+the same preferred Site without data changes.
+API routing and development host admission refresh without Node restart. Each
+development document/asset request and Vite websocket upgrade verifies its
+hostname against `active_site_resolution` (active Sites/Networks, primary URLs, aliases and
+redirects). Only concurrent lookups coalesce; no successful-host cache survives
+the lookup. Unknown hosts return 403 and database failure/capacity/timeout returns 503;
+localhost/IP development access retains Vite's defaults. No hostname allowlist or
+deployment-URL exception is needed.
+Vite HMR shares the monolith listener and retains Vite's websocket token check.
 
 Dotenv uses Node's native parser: regular file, ≤64KiB, valid UTF-8, stable read,
 no symlink. Process exports win. Launcher-issued `PLATFORM_ENV_REFRESH_KEYS`

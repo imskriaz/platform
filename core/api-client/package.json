@@ -16,7 +16,8 @@
     "./form-draft-policy": "./src/form-draft-policy.ts",
     "./form-attachment-policy": "./src/form-attachment-policy.ts",
     "./form-creation-command": "./src/form-creation-command.ts",
-    "./plugin-operation-command": "./src/plugin-operation-command.ts"
+    "./plugin-operation-command": "./src/plugin-operation-command.ts",
+    "./form-export-policy": "./src/form-export-policy.ts"
   },
   "scripts": {
     "test": "node --test src/*.test.mts",

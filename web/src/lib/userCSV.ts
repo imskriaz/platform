@@ -2,7 +2,7 @@ import type {
   NetworkAdminUserSummary,
   PlatformUserSummary,
 } from '@platform/api-client';
-import { buildCSV } from './csv.ts';
+import { buildCSV } from '@platform/ui/csv';
 
 const headers = ['Name', 'Email', 'Role', 'Networks', 'Status', 'Registered'];
 

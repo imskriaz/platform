@@ -6,7 +6,7 @@ import { createApplication, type Renderer } from './application.ts';
 import { webConfiguration } from './configuration.ts';
 import { pluginUiImportMap, productionBrowserAssets } from './browser-assets.ts';
 import { attachLive } from './live.ts';
-import { developmentAllowedHosts, developmentMiddleware } from './development-hosts.ts';
+import { developmentHostAdmission, developmentMiddleware, developmentUpgrades } from './development-hosts.ts';
 import { createRuntimeLifecycle, installRuntimeShutdownSignals } from './lifecycle.ts';
 
 export async function startWeb() {
@@ -22,6 +22,7 @@ export async function startWeb() {
   let ownsRuntime = false;
   let app: Awaited<ReturnType<typeof createApplication>> | undefined;
   let vite: import('vite').ViteDevServer | undefined;
+  let upgrades: ReturnType<typeof developmentUpgrades> | undefined;
   let watcher: NodeJS.Timeout | undefined;
   let commandRead: Promise<boolean> | undefined;
   const lifecycle = createRuntimeLifecycle({ timeoutMs: configuration.shutdownTimeoutMs,
@@ -29,7 +30,7 @@ export async function startWeb() {
     // Ordered acquisition: process resources, storage/Plugins, Vite, listener.
     dispose: [() => { unregisterFailure(); removeSignals(); if (ownsRuntime) closeApiDiagnostics(); }, () => ownsRuntime ? closeDatabasePool() : undefined,
       () => { if (ownsRuntime) stopResourceMonitoring(); }, () => ownsRuntime ? closeExtensionStorage() : undefined,
-      () => ownsRuntime ? stopMarketplacePluginProcesses() : undefined, () => vite?.close(),
+      () => ownsRuntime ? stopMarketplacePluginProcesses() : undefined, () => { upgrades?.close(); return vite?.close(); },
       () => app?.close(), async () => { if (watcher) clearInterval(watcher); await commandRead; }],
     initialize: async (signal) => {
   await validatePhysicalStorageRoots(process.env);
@@ -43,9 +44,6 @@ export async function startWeb() {
   let assetTags: string;
   let render: Renderer;
   if (development) {
-    const { createServer } = await import('vite');
-    vite = await createServer({ root: webRoot, server: { middlewareMode: true, allowedHosts: developmentAllowedHosts() }, appType: 'custom' });
-    signal.throwIfAborted();
     // The client entry imports these styles for hydration, but waiting for that
     // module leaves the SSR document unstyled for the first paint in dev. Keep
     // the server-rendered shell visually coherent while Vite loads the client.
@@ -65,14 +63,23 @@ export async function startWeb() {
     return routeApiRequest(request, parts, { diagnostics: app?.getDecorator<DiagnosticLogger>('platformDiagnostics') ?? diagnostics });
   };
   app = await createApplication({ configuration, dispatch, ready: applicationReady, render, assetTags,
-    ...(vite ? { transformHtml: (url: string, html: string) => vite!.transformIndexHtml(url, html + '<script type="module" src="/src/entry-client.tsx"></script>') } : {}),
+    ...(development ? { transformHtml: (url: string, html: string) => vite!.transformIndexHtml(url, html + '<script type="module" src="/src/entry-client.tsx"></script>') } : {}),
   });
   signal.throwIfAborted();
   attachLive(app, app.getDecorator<typeof dispatch>('platformApiDispatch'), { trustedProxies: configuration.trustedProxies });
-  if (vite) {
+  if (development) {
+    const allowHost = developmentHostAdmission(configuration.maxApiOperations);
+    upgrades = developmentUpgrades(allowHost, configuration.maxRequests, configuration.requestTimeoutMs);
+    app.server.on('upgrade', upgrades.handle);
+    app.addHook('preClose', async () => { upgrades!.close(); app!.server.removeListener('upgrade', upgrades!.handle); });
+    const { createServer } = await import('vite');
+    // Fresh database admission wraps HTTP and websocket entrypoints instead of Vite's frozen list.
+    vite = await createServer({ root: webRoot, server: { middlewareMode: true, allowedHosts: true,
+      ws: { server: upgrades.server } }, appType: 'custom' });
+    signal.throwIfAborted();
     const { default: middie } = await import('@fastify/middie');
     await app.register(middie);
-    app.use(developmentMiddleware(vite.middlewares));
+    app.use(developmentMiddleware(vite.middlewares, allowHost, configuration.requestTimeoutMs));
   } else {
     const { default: staticPlugin } = await import('@fastify/static');
     await app.register(staticPlugin, { root: path.join(buildRoot, 'client'), wildcard: false, index: false,

@@ -16,7 +16,7 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import type { AdminWorkspaceAccess } from '@/components/admin-v2/adminWorkspaceTypes';
-import { formatMediumDate } from '@/lib/dateFormat';
+import { formatMediumDate } from '@platform/ui/date-format';
 import { MEMBERSHIP_PAGE_SIZE, statusLabel } from './model';
 import {
   MembershipErrorState,

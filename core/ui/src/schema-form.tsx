@@ -1,9 +1,14 @@
 'use client';
 
+import { FieldSourceContext, FieldSourceControl, type ResolveFieldSource } from './field-source-control.tsx';
+import { applyFieldSourceValues } from './field-source-model.ts';
+import { createFieldSourceQueue } from './field-source-queue.ts';
+
 import * as React from 'react';
 import { FieldTranslationContext, formatFieldMessage, useFieldTranslation } from './field-translation';
 import {
   fieldConditionValueKinds,
+  resolveEffectiveFieldState,
   flattenFields,
   defaultValueForField,
   type FieldDefinition,
@@ -40,6 +45,7 @@ import {
 import {
   valuesForOccurrence,
   encodeFieldValueKey,
+  decodeFieldValueKey,
   fieldOccurrenceScope,
   groupOccurrenceScope,
   reconcileFormOccurrences,
@@ -59,6 +65,7 @@ const SiteFormThemeContext = React.createContext<SiteFormThemeContextValue>({
   adapter: publicFormAdapter,
   controls: coreFormControlRegistry,
 });
+const ReadOnlyFormValuesContext = React.createContext<readonly string[]>([]);
 
 export function SiteFormThemeProvider({
   adapter,
@@ -85,6 +92,9 @@ export type SchemaFormProps = {
   schema: FieldSchemaDefinition;
   inputBindings?: readonly FormInputBinding[];
   values: FieldValueMap;
+  readOnlyValues?: readonly string[];
+  resolveSource?: ResolveFieldSource;
+  sourceRevision?: string;
   actions?: React.ReactNode;
   audience?: FormAudience;
   controls?: FormControlRegistry;
@@ -160,6 +170,9 @@ function SchemaFormWithAdapter({
   inputBindings = [],
   translate,
   values,
+  readOnlyValues = [],
+  resolveSource,
+  sourceRevision = schema.revision,
 }: SchemaFormProps & { adapter: FormThemeAdapter; inheritedControls: FormControlRegistry }) {
   const parentTranslate = useFieldTranslation();
   const bindingSignature = JSON.stringify(inputBindings);
@@ -179,6 +192,27 @@ function SchemaFormWithAdapter({
     [controls, inheritedControls],
   );
   const effectiveValues = materializeDefaultValues(schema.groups, occurrences, values);
+  const sourceState = React.useRef({ schema, sourceRevision, effectiveValues, readOnlyValues, onValuesChange, disabled: disabled || pending, audience });
+  sourceState.current = { schema, sourceRevision, effectiveValues, readOnlyValues, onValuesChange, disabled: disabled || pending, audience };
+  const sourceResolver = React.useRef(resolveSource); sourceResolver.current = resolveSource;
+  const sourceQueue = React.useMemo(() => createFieldSourceQueue((input, signal) => {
+    if (!sourceResolver.current) return Promise.reject(new Error('The source is unavailable.'));
+    return sourceResolver.current(input, signal);
+  }), [schema, sourceRevision]);
+  const sourceContext = resolveSource ? {
+    schema, revision: sourceRevision, values: effectiveValues, resolve: sourceQueue,
+    apply(field: FieldDefinition, name: string, result: import('@platform/field').FieldSourceQueryResult, purpose: import('@platform/field').FieldSourcePurpose) {
+      const current = sourceState.current;
+      if (current.disabled || current.schema !== schema || current.sourceRevision !== result.revision || !current.onValuesChange) return false;
+      let declined = false;
+      const next = applyFieldSourceValues(current.schema, field, decodeFieldValueKey(name).occurrencePath, current.effectiveValues,
+        result, purpose, current.audience, current.readOnlyValues,
+        () => { const accepted = window.confirm((translate ?? parentTranslate)('Replace the existing values in these fields?')); declined = !accepted; return accepted; });
+      if (!next) return declined;
+      current.onValuesChange(next, name);
+      return true;
+    },
+  } : undefined;
   const unsupported = containsUnsupportedOccurrence(schema.groups, occurrences, effectiveValues, mode, audience, registry, conditionKinds);
   const visibleGroups = ordered(bindingProjection.groups).filter((group) => (
     groupHasVisibleOccurrence(group, [group.key], [], occurrences, effectiveValues, mode, audience, conditionKinds)
@@ -225,6 +259,7 @@ function SchemaFormWithAdapter({
   }
 
   function changeValue(valueKey: string, value: FieldValue) {
+    if (readOnlyValues.includes(valueKey)) return;
     onValuesChange?.({ ...effectiveValues, [valueKey]: value }, valueKey);
   }
 
@@ -248,6 +283,7 @@ function SchemaFormWithAdapter({
     focusTargetId: string,
   ) {
     const currentIds = occurrences[scopeKey] ?? [];
+    if (readOnlyValues.some((key) => decodeFieldValueKey(key).occurrencePath.includes(occurrenceId))) return;
     if (currentIds.length <= minimumItems) return;
     setOccurrences((current) => ({
       ...removeOccurrenceScopes(current, occurrenceId),
@@ -259,6 +295,8 @@ function SchemaFormWithAdapter({
 
   return (
     <FieldTranslationContext.Provider value={translate ?? parentTranslate}>
+    <ReadOnlyFormValuesContext.Provider value={readOnlyValues}>
+    <FieldSourceContext.Provider value={sourceContext}>
     <adapter.Root mode={mode} pending={pending} placement={placement} onSubmit={submit}>
       {!bindingProjection.valid && <p role="alert">{(translate ?? parentTranslate)('Some placed Form fields are unavailable. Update the Input blocks before submitting.')}</p>}
       {renderedGroups.map((group) => (
@@ -297,6 +335,8 @@ function SchemaFormWithAdapter({
         />
       ) : actions && <adapter.Actions>{actions}</adapter.Actions>}
     </adapter.Root>
+    </FieldSourceContext.Provider>
+    </ReadOnlyFormValuesContext.Provider>
     </FieldTranslationContext.Provider>
   );
 }
@@ -340,7 +380,7 @@ function FormPageNavigation({
       <adapter.Actions>
         {currentPageIndex > 0 && (
           <button
-            className="min-h-11 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-4 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] disabled:opacity-60"
+            className="min-h-11 rounded-[var(--site-control-radius)] border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-4 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={() => changePage(currentPageIndex - 1)}
@@ -348,7 +388,7 @@ function FormPageNavigation({
         )}
         {finalPage ? submitActions : (
           <button
-            className="min-h-11 rounded-md bg-[var(--form-focus,#0d9488)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="min-h-11 rounded-[var(--site-control-radius)] bg-[var(--form-focus,#0d9488)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             disabled={disabled}
             type="button"
             onClick={nextPage}
@@ -407,19 +447,20 @@ function FormGroup({
   onValueChange: (valueKey: string, value: FieldValue) => void;
 }) {
   const translate = useFieldTranslation();
+  const readOnlyValues = React.useContext(ReadOnlyFormValuesContext);
   if (group.repeat) {
     const scopeKey = groupOccurrenceScope(structurePath, occurrencePath);
     const occurrenceIds = occurrences[scopeKey] ?? [];
     const canAdd = mode === 'edit' && occurrenceIds.length < group.repeat.maximum_items;
     const canRemove = mode === 'edit' && occurrenceIds.length > group.repeat.minimum_items;
     return (
-      <section className="col-span-12 grid gap-3" data-repeat-group={group.key}>
+      <section className="col-span-full grid gap-3" data-repeat-group={group.key}>
         <div className="flex min-h-10 items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-[var(--form-heading,var(--text-primary,#0f172a))]">{group.label}</h3>
           {canAdd && (
             <button
               id={repeatAddButtonId(instanceId, scopeKey)}
-              className="min-h-11 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-3 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+              className="min-h-11 rounded-[var(--site-control-radius)] border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-3 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
               type="button"
               onClick={() => onAddOccurrence(scopeKey, group.repeat!.maximum_items)}
             >
@@ -428,12 +469,12 @@ function FormGroup({
           )}
         </div>
         {occurrenceIds.length === 0 ? (
-          <p className="rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
+          <p className="rounded-[var(--site-card-radius)] border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
             {formatFieldMessage(translate('No {label} added.'), { label: group.label })}
           </p>
         ) : occurrenceIds.map((occurrenceId, index) => (
           <div
-            className="grid gap-3 rounded-lg border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,var(--surface,#fff))] p-3"
+            className="grid gap-3 rounded-[var(--site-card-radius)] border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,var(--surface,#fff))] p-3"
             data-repeat-occurrence={occurrenceId}
             key={occurrenceId}
           >
@@ -444,8 +485,9 @@ function FormGroup({
               {canRemove && (
                 <button
                   aria-label={formatFieldMessage(translate('Remove {label} {number}'), { label: group.label, number: index + 1 })}
-                  className="min-h-11 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+                  className="min-h-11 rounded-[var(--site-control-radius)] px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
                   type="button"
+                  disabled={disabled || readOnlyValues.some((key) => decodeFieldValueKey(key).occurrencePath.includes(occurrenceId))}
                   onClick={() => onRemoveOccurrence(
                     scopeKey,
                     occurrenceId,
@@ -666,6 +708,7 @@ function RepeatField({
 }) {
   const translate = useFieldTranslation();
   const repeat = field.repeat;
+  const readOnlyValues = React.useContext(ReadOnlyFormValuesContext);
   if (!repeat) return null;
   const scopeKey = fieldOccurrenceScope(structurePath, occurrencePath);
   const occurrenceIds = occurrences[scopeKey] ?? [];
@@ -678,7 +721,7 @@ function RepeatField({
         {canAdd && (
           <button
             id={repeatAddButtonId(instanceId, scopeKey)}
-            className="min-h-11 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-3 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+            className="min-h-11 rounded-[var(--site-control-radius)] border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,var(--surface,#fff))] px-3 py-2 text-sm font-medium text-[var(--form-value,var(--text-primary,#0f172a))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
             type="button"
             onClick={() => onAddOccurrence(scopeKey, repeat.maximum_items)}
           >
@@ -687,7 +730,7 @@ function RepeatField({
         )}
       </div>
       {occurrenceIds.length === 0 ? (
-        <p className="col-span-12 rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
+        <p className="col-span-12 rounded-[var(--site-card-radius)] border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
           {formatFieldMessage(translate('No {label} added.'), { label: field.general.label })}
         </p>
       ) : occurrenceIds.map((occurrenceId, index) => {
@@ -715,8 +758,9 @@ function RepeatField({
               <div className="col-span-12 flex justify-end">
                 <button
                   aria-label={formatFieldMessage(translate('Remove {label} {number}'), { label: field.general.label, number: index + 1 })}
-                  className="min-h-11 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+                  className="min-h-11 rounded-[var(--site-control-radius)] px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
                   type="button"
+                  disabled={disabled || readOnlyValues.includes(valueKey)}
                   onClick={() => onRemoveOccurrence(
                     scopeKey,
                     occurrenceId,
@@ -813,6 +857,8 @@ function RenderedFormControl({
 }) {
   const translate = useFieldTranslation();
   const resolved = resolveFormField(field, values, mode, audience, kinds);
+  const readOnlyValues = React.useContext(ReadOnlyFormValuesContext);
+  if (readOnlyValues.includes(name)) { resolved.readOnly = true; resolved.required = false; }
   if (resolved.hidden) return null;
   const Renderer = controls[resolved.general.render_type];
   const controlId = `${instanceId}-field-${field.key}`;
@@ -859,19 +905,15 @@ function RenderedFormControl({
           {resolved.redacted ? translate('Redacted') : resolved.value === null || resolved.value === undefined ? translate('Not provided') : typeof resolved.value === 'boolean' ? translate(resolved.value ? 'Yes' : 'No') : displayFieldValue(resolved.value)}
         </adapter.ReadValue>
       ) : (
-        <Renderer
-          adapter={adapter}
-          controlId={controlId}
-          describedBy={describedBy}
-          disabled={disabled}
-          field={field}
-          invalid={messages.length > 0}
-          labelledBy={labelId}
-          name={name}
-          options={options}
-          resolved={resolved}
-          onChange={onChange}
-          onFilesChange={onFilesChange}
+        <FieldSourceControl
+          adapter={adapter} controlId={controlId} describedBy={describedBy} disabled={disabled}
+          field={resolveEffectiveFieldState(field, values, audience, kinds).field} invalid={messages.length > 0}
+          labelledBy={labelId} name={name} options={options} resolved={resolved} onChange={onChange} onFilesChange={onFilesChange}
+          render={(sourceOptions) => <Renderer
+            adapter={adapter} controlId={controlId} describedBy={describedBy} disabled={disabled} field={field}
+            invalid={messages.length > 0} labelledBy={labelId} name={name} options={sourceOptions}
+            resolved={resolved} onChange={onChange} onFilesChange={onFilesChange}
+          />}
         />
       )}
       {descriptionId && resolved.general.description_placement === 'after' && (

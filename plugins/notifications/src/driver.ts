@@ -6,7 +6,9 @@ import {
   type DriverSendContext,
   type NotificationChannelDriver,
   type PluginCredentialVault,
+  notificationWireAttachments,
 } from '@platform/notification-contracts';
+import { createHmac } from 'node:crypto';
 
 const MAX_RESPONSE_BYTES = 8_192;
 const DEFAULT_TIMEOUT_MS = 4_000;
@@ -19,21 +21,23 @@ export class NotificationsProviderDriver implements NotificationChannelDriver {
   private readonly credentialVault: PluginCredentialVault;
   private readonly environment: NodeJS.ProcessEnv;
   private readonly fetchImplementation: typeof fetch;
+  private readonly transportAvailable: boolean;
 
   constructor(
     credentialVault: PluginCredentialVault,
     environment: NodeJS.ProcessEnv = process.env,
-    fetchImplementation: typeof fetch = fetch,
+    fetchImplementation?: typeof fetch,
   ) {
     this.credentialVault = credentialVault;
     this.environment = environment;
-    this.fetchImplementation = fetchImplementation;
+    this.transportAvailable = fetchImplementation !== undefined;
+    this.fetchImplementation = fetchImplementation ?? (async () => { throw new NotificationSendFailedError('The host notification transport is unavailable.'); });
   }
 
   ready(channel: ConfiguredChannel): boolean {
     try {
       endpoint(channel.metadata.endpoint_url, this.environment);
-      return channel.driverKey === this.key && typeof channel.metadata.credential_ciphertext === 'string';
+      return this.transportAvailable && channel.driverKey === this.key && typeof channel.metadata.credential_ciphertext === 'string';
     } catch {
       return false;
     }
@@ -56,6 +60,16 @@ export class NotificationsProviderDriver implements NotificationChannelDriver {
     }
     const timeout = boundedTimeout(channel.metadata.timeout_ms);
     const signal = AbortSignal.any([context.signal, AbortSignal.timeout(timeout)]);
+    const body = JSON.stringify({
+      type: message.type, to: message.to,
+      ...(message.from === undefined ? {} : { from: message.from }),
+      ...(message.subject === undefined ? {} : { subject: message.subject }),
+      ...(message.actionPath === undefined ? {} : { action_path: message.actionPath }),
+      body: message.body,
+      ...(message.attachments?.length ? { attachments: notificationWireAttachments(message, (content) => Buffer.from(content).toString('base64')) } : {}),
+    });
+    const timestamp = String(Math.floor(Date.now() / 1_000));
+    const signature = createHmac('sha256', token).update(`${timestamp}.${message.idempotencyKey}.${body}`).digest('hex');
     let response: Response;
     try {
       response = await this.fetchImplementation(url, {
@@ -68,17 +82,12 @@ export class NotificationsProviderDriver implements NotificationChannelDriver {
           Authorization: `Bearer ${token}`,
           'Idempotency-Key': message.idempotencyKey,
           'User-Agent': 'Platform-Notifications/1',
+          ...(message.type === 'crm.webhook' ? { 'X-Platform-Timestamp': timestamp, 'X-Platform-Delivery-Id': message.idempotencyKey, 'X-Platform-Signature': `v1=${signature}` } : {}),
         },
-        body: JSON.stringify({
-          type: message.type,
-          to: message.to,
-          ...(message.from === undefined ? {} : { from: message.from }),
-          ...(message.subject === undefined ? {} : { subject: message.subject }),
-          ...(message.actionPath === undefined ? {} : { action_path: message.actionPath }),
-          body: message.body,
-        }),
+        body,
       });
     } catch (error) {
+      if (error instanceof NotificationSendFailedError) throw error;
       throw new NotificationSendFailedError('The notification provider could not be reached.', true);
     }
     const length = response.headers.get('content-length');
@@ -87,11 +96,12 @@ export class NotificationsProviderDriver implements NotificationChannelDriver {
       throw new NotificationSendFailedError('The notification provider returned an invalid response.');
     }
     const providerMessageId = response.headers.get('x-message-id')?.trim();
-    await response.body?.cancel();
+    try { await response.body?.cancel(); } catch { /* Provider acceptance is independent of response disposal. */ }
     if (!response.ok) throw new NotificationSendFailedError(
       'The notification provider rejected the message.',
       response.status === 408 || response.status === 429 || response.status >= 500,
     );
+    if (message.type === 'crm.webhook' && (!providerMessageId || Buffer.byteLength(providerMessageId) > 255 || /[\u0000-\u001f\u007f]/u.test(providerMessageId))) throw new NotificationSendFailedError('The webhook acknowledgement is unavailable.', true);
     return providerMessageId && providerMessageId.length <= 255 ? { providerMessageId } : {};
   }
 }
@@ -99,9 +109,9 @@ export class NotificationsProviderDriver implements NotificationChannelDriver {
 function endpoint(value: string | number | boolean | undefined, environment: NodeJS.ProcessEnv): string {
   if (typeof value !== 'string' || value.length > 2_048) throw new Error('invalid endpoint');
   const url = new URL(value);
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.replace(/^\[|\]$/gu, '').toLowerCase();
   const local = environment.NODE_ENV !== 'production' && ['localhost', '127.0.0.1', '::1'].includes(host);
-  const allowed = new Set((environment.NOTIFICATIONS_PROVIDER_ORIGINS ?? '').split(',').map((item) => item.trim()).filter(Boolean));
+  const allowed = new Set((environment.NOTIFICATION_PROVIDER_ORIGINS ?? '').split(',').map((item) => item.trim()).filter(Boolean));
   if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) || url.username || url.password || url.search || url.hash || (!local && !allowed.has(url.origin))) {
     throw new Error('invalid endpoint');
   }

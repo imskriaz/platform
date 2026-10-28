@@ -4,7 +4,7 @@ import {
   NotificationEncryptionKeyUnavailableError,
 } from './errors.ts';
 import type { DeliveryClaim, DeliveryPayload } from './types.ts';
-import { validNotificationTransport } from './validation.ts';
+import { validNotificationTransport, notificationSourceInput, notificationAttachmentReferencesInput } from './validation.ts';
 
 const FORMAT_VERSION = 'v1';
 const MAXIMUM_KEYS = 8;
@@ -74,6 +74,12 @@ function validatePayload(value: unknown, binding: DeliveryPayloadBinding): Deliv
   if (!isRecord(value) || !isRecord(value.channel) || !isRecord(value.message)) throw invalid();
   const channel = value.channel;
   const message = value.message;
+  if (value.source !== undefined) notificationSourceInput(value.source);
+  if (value.attachments !== undefined) {
+    const attachments = notificationAttachmentReferencesInput(value.attachments);
+    if (attachments.length && (!value.source || message.type !== 'mail')) throw invalid();
+  }
+  if (message.attachments !== undefined) throw invalid();
   if (
     channel.id !== binding.channelId
     || channel.effectiveNetworkId !== binding.networkId

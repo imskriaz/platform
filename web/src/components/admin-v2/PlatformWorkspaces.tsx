@@ -324,7 +324,7 @@ export function PlatformNetworksWorkspace() {
       action={
         <Button
           ref={dialogTriggerRef}
-          className="h-11 rounded-none border-[var(--teal-600)] text-[var(--link)] hover:bg-[var(--accent-subtle)] hover:text-[var(--link)] sm:h-8"
+          className="h-11 border-[var(--teal-600)] text-[var(--link)] hover:bg-[var(--accent-subtle)] hover:text-[var(--link)] sm:h-8"
           size="sm"
           variant="outline"
           onClick={() => {
@@ -448,7 +448,7 @@ export function PlatformNetworksWorkspace() {
               />
               {createNetwork.error && (
                 <p
-                  className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
+                  className="col-span-12 rounded-[var(--site-card-radius)] border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                   role="alert"
                 >
                   We could not create this Network. Check the details and try again.
@@ -564,7 +564,7 @@ export function PlatformNetworksWorkspace() {
                   }}
                 />
                 {editInput.parent_network_id !== editingNetwork.parent_network_id && (
-                  <div className="col-span-12 rounded-md border border-[var(--warning-border)] bg-[var(--warning-surface)] p-3 text-sm text-[var(--warning)]">
+                  <div className="col-span-12 rounded-[var(--site-card-radius)] border border-[var(--warning-border)] bg-[var(--warning-surface)] p-3 text-sm text-[var(--warning)]">
                     <p className="font-semibold">Hierarchy change</p>
                     <p className="mt-1">
                       {editingNetwork.parent_network_name ?? 'Top-level'} → {editParentName || 'Top-level'}
@@ -576,7 +576,7 @@ export function PlatformNetworksWorkspace() {
                 )}
                 {updateNetwork.error && (
                   <p
-                    className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
+                    className="col-span-12 rounded-[var(--site-card-radius)] border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                     role="alert"
                   >
                     {networkUpdateErrorMessage(updateNetwork.error)}
@@ -885,7 +885,7 @@ export function PlatformSitesWorkspace() {
               />
               {createSite.error && (
                 <p
-                  className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
+                  className="col-span-12 rounded-[var(--site-card-radius)] border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                   role="alert"
                 >
                   We could not create this Site. Check the details and try again.
@@ -962,7 +962,8 @@ export function PlatformSitesWorkspace() {
                   iconURL={editingSite.icon_url}
                   iconEditable={editingSite.id === environment.data?.site_id}
                   rootSite={editingSite.primary}
-                  showCanonicalURL={Boolean(environment.data && editingSite.url !== environment.data.platform_url)}
+                  showCanonicalURL={Boolean(editingSite.primary && environment.data?.platform_site)
+                    || Boolean(environment.data && editingSite.url !== environment.data.platform_url)}
                   status={editInput.status}
                   value={editInput}
                   onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
@@ -989,7 +990,7 @@ export function PlatformSitesWorkspace() {
                 )}
                 {updateSite.error && (
                   <p
-                    className="col-span-12 rounded-md border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
+                    className="col-span-12 rounded-[var(--site-card-radius)] border border-[var(--danger-border)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]"
                     role="alert"
                   >
                     We could not update this Site. Check the details and try again.
@@ -1326,7 +1327,7 @@ function PageSizeOption({
 function LoadingState({ message }: { message: string }) {
   return (
     <p
-      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--text-secondary)]"
+      className="rounded-[var(--site-card-radius)] border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--text-secondary)]"
       role="status"
       aria-live="polite"
     >
@@ -1382,7 +1383,7 @@ function NetworkBulkActions({
         <option value="export">Export selected</option>
       </select>
       <Button
-        className="h-11 rounded-none px-3 sm:h-8"
+        className="h-11 px-3 sm:h-8"
         disabled={action !== 'export' || selectedCount === 0}
         type="button"
         variant="outline"

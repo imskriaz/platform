@@ -10,7 +10,7 @@ export type AdminEnvironmentInput = {
 };
 
 export function isPlatformSite(tenant: TenantContext, platformUrl: string | null): boolean {
-  return platformUrl !== null && (tenant.origin === platformUrl || tenant.url === platformUrl);
+  return tenant.platform_site === true || (platformUrl !== null && (tenant.origin === platformUrl || tenant.url === platformUrl));
 }
 
 export function adminEnvironment(input: AdminEnvironmentInput): AdminEnvironment {

@@ -32,10 +32,16 @@ function field(id: string, key: string, label: string, fieldType: 'text') {
 }
 
 test('projects only active, audience-visible typed Profile values', async () => {
+  const runtime = new FieldRuntime();
+  const resolvedKeys: string[] = [];
   const service = new MemberProfileService(
     { getEffective: async () => schema() },
     { resolve: async () => ({ context: { roles: ['user'], member_types: [], user_memberships: [] }, networkMember: true }) },
-    new FieldRuntime(),
+    { resolveState: async (definition, values, ...context) => {
+      resolvedKeys.push(definition.key);
+      assert.equal(Object.hasOwn(values, 'secret'), false, 'private values never enter public projection hooks');
+      return runtime.resolveState(definition, values, ...context);
+    } },
     { get: async () => ({ member: { id: '7', network_id: '1', display_name: 'Member', member_slug: 'member' }, values: [
       { field_id: '11', occurrence_path: [], value_kind: 'text', value_text: 'Hello', value_integer: null, value_decimal: null, value_boolean: null, value_timestamp: null, value_json: null },
       { field_id: '12', occurrence_path: [], value_kind: 'text', value_text: 'Do not expose', value_integer: null, value_decimal: null, value_boolean: null, value_timestamp: null, value_json: null },
@@ -45,6 +51,7 @@ test('projects only active, audience-visible typed Profile values', async () => 
   );
   const result = await service.get(tenant, { userId: '7', platformAdmin: false, networkAdmin: false, siteAdmin: false }, '7');
   assert.deepEqual(result.fields, [{ field_key: 'bio', label: 'Biography', occurrence_path: [], value: 'Hello' }]);
+  assert.deepEqual(resolvedKeys, ['bio', 'staff_note']);
 });
 
 test('rejects malformed or missing member identifiers before exposing data', async () => {

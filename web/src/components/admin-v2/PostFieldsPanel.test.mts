@@ -6,7 +6,8 @@ import ts from 'typescript';
 import * as field from '@platform/field';
 import { validatePostFieldValuesResponse } from '@platform/api-client/post-field-values';
 import { encodeFieldValueKey } from '@platform/ui/form-occurrences';
-import { formAnswers } from '../../features/forms/model.ts';
+import { fieldValueAnswers } from '@platform/ui/form-occurrences';
+import { hasRuntimeFieldSources } from '@platform/ui/field-sources';
 
 type Node = { type: unknown; props: Record<string, unknown> };
 const nodes = (value: unknown): Node[] => Array.isArray(value) ? value.flatMap(nodes) : value && typeof value === 'object' && 'props' in value ? [value as Node, ...nodes((value as Node).props.children)] : [];
@@ -21,6 +22,7 @@ async function fixture() {
   let cursor = 0; let changed = false; let effects: (() => void)[] = [];
   const same = (left: unknown[] | undefined, right: unknown[]) => Boolean(left && left.length === right.length && left.every((item, index) => Object.is(item, right[index])));
   const react = {
+    useCallback(callback: unknown) { return callback; },
     useState(initial: unknown) { const slot = slots[cursor++] ??= { value: typeof initial === 'function' ? initial() : initial }; return [slot.value, (next: unknown) => { const value = typeof next === 'function' ? next(slot.value) : next; if (!Object.is(value, slot.value)) { slot.value = value; changed = true; } }]; },
     useRef(initial: unknown) { return (slots[cursor++] ??= { value: { current: initial } }).value; },
     useMemo(calculate: () => unknown, deps: unknown[]) { const slot = slots[cursor++] ??= {}; if (!same(slot.deps, deps)) { slot.value = calculate(); slot.deps = deps; } return slot.value; },
@@ -38,7 +40,7 @@ async function fixture() {
       assert.equal(options.retry, false); assert.equal(options.networkMode, 'always'); return query;
     }, useUpdateAdminPostFields: () => ({ mutate: (variables: typeof calls[number]['variables'], callbacks: typeof calls[number]['callbacks']) => calls.push({ variables, callbacks }), reset() {} }) },
     '@platform/ui': { AdminSchemaForm: 'AdminSchemaForm', Button: 'Button', ErrorState: 'ErrorState', LoadingState: 'LoadingState', encodeFieldValueKey },
-    '@/components/SitePathProvider': { useSiteBasePath: () => site }, '@/features/forms/model': { formAnswers },
+    '@/components/SitePathProvider': { useSiteBasePath: () => site }, '@platform/ui/form-occurrences': { fieldValueAnswers }, '@platform/ui/field-sources': { hasRuntimeFieldSources },
     './useUnsavedChanges': { useUnsavedChanges: (enabled: () => boolean) => { navigation = enabled; } }, './adminLocalization': { useAdminTranslations: () => (message: string) => message },
   };
   const compiled = ts.transpileModule(await readFile(new URL('./PostFieldsPanel.tsx', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -138,4 +140,20 @@ test('Post, Site, disabled and unmounted callbacks cannot mutate another owner o
   await f.reload(); assert.equal(f.value(), 'other'); f.edit('second'); f.save(); f.site('/elsewhere'); f.render();
   f.calls[1]!.callbacks.onSuccess(receipt('second', 'c'.repeat(43))); f.calls[1]!.callbacks.onSettled(); f.render(); assert.equal(f.render().some(node => node.type === 'AdminSchemaForm'), false);
   await f.reload(); f.edit('last'); f.save(); f.cleanup(); f.calls[2]!.callbacks.onSuccess(receipt('last', 'd'.repeat(43))); f.calls[2]!.callbacks.onSettled();
+});
+
+
+test('runtime source schemas accept the server-normalized receipt without inventing choice identities', async () => {
+  const f = await fixture();
+  const source = receipt();
+  source.schema.groups[0]!.fields[0]!.suggestions = { enabled: true, mode: 'suggest', source: { type: 'entries', entries: [{ value: '1', label: 'One' }] }, mappings: [] };
+  f.query.data = source; f.edit('selected');
+  assert.equal(f.form().props.sourceRevision, source.schema.revision);
+  assert.equal(typeof f.form().props.resolveSource, 'function');
+  f.save(); assert.equal(f.calls.length, 1);
+  const saved = structuredClone(source); saved.revision = 'b'.repeat(43); saved.answers[0]!.value = 'server-approved';
+  f.query.data = saved;
+  f.calls[0]!.callbacks.onSuccess(saved); f.calls[0]!.callbacks.onSettled(); f.render();
+  assert.equal(f.value(), 'server-approved');
+  assert.match(f.text(), /Post Fields saved/u);
 });

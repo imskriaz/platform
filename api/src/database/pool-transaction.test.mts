@@ -13,8 +13,20 @@ test('transaction context rejects malformed and orphaned tenant identifiers befo
   assert.doesNotThrow(() => assertTransactionContext({ networkId: '7', siteId: '9', userId: '11' }));
 });
 
+test('transaction authority flags reject PostgreSQL boolean coercion', () => {
+  for (const name of ['platformAdmin', 'networkAdmin', 'siteAdmin', 'authentication',
+    'notificationDelivery', 'notificationWorker', 'taskProducer', 'taskWorker', 'taskScheduler']) {
+    for (const value of ['true', 'on', 1, null, { toString: () => 'true' }]) {
+      assert.throws(() => assertTransactionContext({ [name]: value }), new RegExp(name, 'u'));
+    }
+    for (const value of [true, false, undefined]) {
+      assert.doesNotThrow(() => assertTransactionContext({ [name]: value }));
+    }
+  }
+});
+
 async function fixture(execute: (events: string[], releases: boolean[]) => Promise<void>, hooks: Readonly<{
-  connected?: () => void; query?: (statement: string, client: EventEmitter) => void | Promise<void>;
+  connected?: () => void; query?: (statement: string, client: EventEmitter, values?: readonly unknown[]) => void | Promise<void>;
   acquired?: (client: EventEmitter) => void; released?: (client: EventEmitter) => void;
 }> = {}): Promise<void> {
   const state = globalThis as PoolState;
@@ -24,9 +36,9 @@ async function fixture(execute: (events: string[], releases: boolean[]) => Promi
   state.platformDatabasePool = { connect: async () => {
     events.push('CONNECT'); hooks.connected?.();
     const client = new EventEmitter();
-    Object.assign(client, { query: async (sql: string) => {
+    Object.assign(client, { query: async (sql: string, values?: readonly unknown[]) => {
       const statement = sql.trim().startsWith('SELECT set_config') ? 'CONTEXT' : sql;
-      events.push(statement); await hooks.query?.(statement, client); return { rows: [] };
+      events.push(statement); await hooks.query?.(statement, client, values); return { rows: [] };
     }, release: (discard?: boolean) => { releases.push(discard === true); hooks.released?.(client); } });
     hooks.acquired?.(client);
     return client;
@@ -34,6 +46,25 @@ async function fixture(execute: (events: string[], releases: boolean[]) => Promi
   try { await execute(events, releases); }
   finally { if (previous === undefined) delete state.platformDatabasePool; else state.platformDatabasePool = previous; }
 }
+
+test('checkout preserves the admitted tenant, authority and cancellation guard', async () => {
+  const controller = new AbortController();
+  const context = { networkId: '7', siteId: '9', userId: '11', platformAdmin: false, signal: controller.signal };
+  let settings: readonly unknown[] | undefined;
+  await fixture(async (events, releases) => {
+    await assert.rejects(withTransaction(context, async () => {
+      controller.abort(new Error('admitted request cancelled'));
+    }), /admitted request cancelled/u);
+    assert.deepEqual(settings?.slice(0, 4), ['7', '9', '11', 'false']);
+    assert.equal(events.includes('COMMIT'), false);
+    assert.equal(events.at(-1), 'ROLLBACK');
+    assert.deepEqual(releases, [false]);
+  }, {
+    connected: () => Object.assign(context, { networkId: '13', siteId: '15', userId: '17', platformAdmin: true,
+      signal: new AbortController().signal }),
+    query: (statement, _client, values) => { if (statement === 'CONTEXT') settings = values; },
+  });
+});
 
 test('transaction commit and read-only behavior keep existing context and release a clean connection', async () => {
   await fixture(async (events, releases) => {

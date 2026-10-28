@@ -255,8 +255,8 @@ export function PageEditorToolbar({
   function closeMenu() { setMenuOpen(false); menuButton.current?.focus(); }
 
   const label = (text: string) => showLabels ? text : undefined;
-  const actionClass = 'min-h-11 min-w-11 shrink-0 rounded-md shadow-sm';
-  const menuItemClass = 'flex min-h-11 w-full justify-start gap-2 rounded-none px-3 text-left text-sm hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-50';
+  const actionClass = 'min-h-11 min-w-11 shrink-0 shadow-sm';
+  const menuItemClass = 'flex min-h-11 w-full justify-start gap-2 px-3 text-left text-sm hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)] focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-50';
 
   return (
     <>
@@ -267,7 +267,7 @@ export function PageEditorToolbar({
             <Link href={backHref}><ArrowLeft className="size-4" aria-hidden="true" /><span className="sr-only sm:not-sr-only sm:ml-1">{__('Pages')}</span></Link>
           </Button>
           <span className="mx-1 hidden h-5 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
-          {onSelectPageSettings ? <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 flex-1 justify-start overflow-hidden rounded-none px-1" disabled={disabled} onClick={onSelectPageSettings} aria-label={__('Page settings')} title={title}><strong className="truncate text-sm font-semibold">{title}</strong></Button> : <strong className="min-w-0 flex-1 truncate px-1 text-sm font-semibold" title={title}>{title}</strong>}
+          {onSelectPageSettings ? <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 flex-1 justify-start overflow-hidden px-1" disabled={disabled} onClick={onSelectPageSettings} aria-label={__('Page settings')} title={title}><strong className="truncate text-sm font-semibold">{title}</strong></Button> : <strong className="min-w-0 flex-1 truncate px-1 text-sm font-semibold" title={title}>{title}</strong>}
           <span className="mr-1 inline-flex min-h-8 shrink-0 items-center gap-1 text-xs text-[var(--text-secondary)]" role="status" aria-live="polite" title={saving ? __('Saving…') : dirty ? __('Unsaved changes') : __('Saved')}>
             {saving ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : dirty ? <span className="mx-0.5 size-2 rounded-full bg-[var(--warning)]" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
             <span className="sr-only sm:not-sr-only">{saving ? __('Saving…') : dirty ? __('Unsaved changes') : __('Saved')}</span>
@@ -305,7 +305,7 @@ export function PageEditorToolbar({
               <MoreHorizontal className="size-4" aria-hidden="true" />
             </Button>
             {menuOpen && (
-              <div ref={menu} className="absolute right-0 top-full z-[80] mt-1 max-h-[60dvh] min-w-56 max-w-[calc(100vw-2rem)] overflow-y-auto border border-[var(--border-strong)] bg-[var(--surface)] py-1 shadow-lg" role="menu" aria-label={__('Editor options')} onKeyDown={(event) => {
+              <div ref={menu} className="absolute right-0 top-full z-[80] mt-1 max-h-[60dvh] min-w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[var(--site-card-radius)] border border-[var(--border-strong)] bg-[var(--surface)] py-1 shadow-lg" role="menu" aria-label={__('Editor options')} onKeyDown={(event) => {
                 if (event.defaultPrevented) return;
                 if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(); return; }
                 if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;

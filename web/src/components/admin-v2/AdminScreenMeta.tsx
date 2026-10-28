@@ -43,14 +43,14 @@ export function AdminScreenMeta({
       className={cn(
         'relative z-30',
         panel
-          ? '-mx-4 -mt-4 mb-11 sm:-mx-5 sm:-mt-5 sm:mb-10'
+          ? '-mx-4 -mt-4 mb-11 sm:-mx-5 sm:-mt-5'
           : 'h-7 sm:h-0',
       )}
     >
       <div
         className={cn(
           'absolute right-0 z-20 flex justify-end',
-          panel ? '-bottom-8' : '-top-4 sm:-top-5',
+          panel ? '-bottom-11' : '-top-4 sm:-top-5',
         )}
       >
         {options && (
@@ -78,10 +78,10 @@ export function AdminScreenMeta({
         >
           {panel === 'help' ? (
             <div className="admin-help-panel">
-              <div className="admin-help-tabs" role="tablist" aria-label={__('Help topics')}>
-                <button type="button" role="tab" aria-selected="true">{__('Overview')}</button>
+              <div className="admin-help-tabs">
+                <h3 id={`${panelId}-overview`} className="border-l-2 border-[var(--link)] px-3 py-2 font-medium text-[var(--text-primary)]">{__('Overview')}</h3>
               </div>
-              <div className="admin-help-topic" role="tabpanel">{localizedHelp}</div>
+              <section className="admin-help-topic" aria-labelledby={`${panelId}-overview`}>{localizedHelp}</section>
             </div>
           ) : localizedOptions}
         </section>
@@ -102,15 +102,15 @@ function ScreenMetaButton({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button variant="ghost"
       type="button"
-      aria-controls={controls}
+      aria-controls={expanded ? controls : undefined}
       aria-expanded={expanded}
-      className="-ml-px flex min-h-11 items-center gap-1 border border-t-0 border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--link)] focus-visible:relative focus-visible:z-10 sm:h-8 sm:min-h-8 sm:px-3 sm:text-xs"
+      className="h-auto gap-1 border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] text-[var(--text-secondary)] hover:text-[var(--link)] focus-visible:relative focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0 sm:text-xs"
       onClick={onClick}
     >
       {children}
       <ChevronDown size={13} className={expanded ? 'rotate-180' : ''} />
-    </button>
+    </Button>
   );
 }

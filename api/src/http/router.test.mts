@@ -314,13 +314,13 @@ test('accepts same-origin cookie mutations and Origin-less Bearer mutations', as
 });
 
 
-test('redirect addresses preserve API paths and queries before invoking a service', async () => {
+test('redirect addresses preserve the canonical Site prefix, API path and query before service dispatch', async () => {
   const response = await routeApiRequest(
     new Request('http://platform.localhost:3000/api/v1/theme-assets?version=2', { headers: { host: 'platform.localhost:3000' } }),
     ['theme-assets'],
     async () => ({ ...tenant, url: 'https://canonical.example.com/community', address_type: 'redirect' }),
   );
   assert.equal(response.status, 307);
-  assert.equal(response.headers.get('location'), 'https://canonical.example.com/api/v1/theme-assets?version=2');
+  assert.equal(response.headers.get('location'), 'https://canonical.example.com/community/api/v1/theme-assets?version=2');
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });

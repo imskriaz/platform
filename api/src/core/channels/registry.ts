@@ -7,6 +7,7 @@ import type {
 } from '@platform/notification-contracts';
 import { validNotificationTransport } from './validation.ts';
 import { HostPluginCredentialVault } from '../extensions/plugin-credential-vault.ts';
+import { notificationProviderHttp } from './http-driver.ts';
 
 export class NotificationChannelDriverRegistry {
   private readonly drivers = new Map<string, NotificationChannelDriver>();
@@ -37,6 +38,7 @@ export class NotificationChannelDriverRegistry {
     return Object.freeze({
       runTransaction,
       credentialVault: new HostPluginCredentialVault(owner, environment),
+      providerHttp: notificationProviderHttp(environment),
       register: (driver: NotificationChannelDriver) => this.registerOwned(owner, allowedScopes, driver),
     });
   }

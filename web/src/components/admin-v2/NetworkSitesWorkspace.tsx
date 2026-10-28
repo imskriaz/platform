@@ -198,7 +198,7 @@ export function NetworkSitesWorkspace() {
       action={
         <Button
           ref={createTriggerRef}
-          className="h-11 rounded-none border-[var(--teal-600)] text-[var(--link)] hover:bg-[var(--accent-subtle)] hover:text-[var(--link)] sm:h-8"
+          className="h-11 border-[var(--teal-600)] text-[var(--link)] hover:bg-[var(--accent-subtle)] hover:text-[var(--link)] sm:h-8"
           size="sm"
           variant="outline"
           onClick={() => {

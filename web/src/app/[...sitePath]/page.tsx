@@ -5,7 +5,7 @@ import { ErrorState, LoadingState, RemoteDataContainer } from '@platform/ui';
 import { useParams, useSearchParams } from 'react-router';
 import NotFound from '../not-found';
 import { SitePageChrome, useSitePresentation } from '@/components/SiteChrome';
-import { formatMediumDate } from '@/lib/dateFormat';
+import { formatMediumDate } from '@platform/ui/date-format';
 import { PublicPostContent } from '@/components/public/PublicPostContent';
 import { PublicPostBlocks } from '@/components/public/PublicPostBlocks';
 import { publicArchiveRoute } from '@/lib/publicArchive';

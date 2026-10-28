@@ -60,7 +60,7 @@ test('rejects missing, malformed, duplicate and over-capacity address inputs bef
 });
 
 
-test('protects the current deployment URL after routing configuration changes', async (context) => {
+test('allows the Platform Site canonical address to move through the Site editor', async (context) => {
   const previous = process.env.PLATFORM_URL;
   context.after(() => {
     if (previous === undefined) delete process.env.PLATFORM_URL;
@@ -69,8 +69,8 @@ test('protects the current deployment URL after routing configuration changes', 
   process.env.PLATFORM_URL = 'https://previous.example.com';
   const { service, statements } = fixture();
   process.env.PLATFORM_URL = configuration.url;
-  await assert.rejects(service.updatePlatformSite(tenant, actor, '2', {
+  await service.updatePlatformSite(tenant, actor, '2', {
     ...configuration, url: 'https://changed.example.com',
-  }), NetworkManagementInputError);
-  assert.ok(!statements.some(({ sql }) => /UPDATE sites|DELETE FROM site_meta/.test(sql)));
+  });
+  assert.ok(statements.some(({ sql }) => sql.includes('UPDATE sites')));
 });

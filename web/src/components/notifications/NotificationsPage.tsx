@@ -21,6 +21,7 @@ import { LoginRedirect } from "@/components/LoginRedirect";
 import { SitePageChrome } from "@/components/SiteChrome";
 import { useSiteTheme } from "@/themes/useSiteTheme";
 import { useSiteHref } from "@/components/SitePathProvider";
+import { usePublicLocalization } from "@/components/PublicLocalization";
 import { NotificationItems } from "./NotificationItems";
 
 type InboxFilter = NonNullable<ListNotificationsQuery["status"]>;
@@ -32,6 +33,7 @@ const filters: ReadonlyArray<{ label: string; value: InboxFilter }> = [
 ];
 
 export function NotificationsPage() {
+  const { locale, translate: __ } = usePublicLocalization();
   const theme = useSiteTheme();
   const [filter, setFilter] = useState<InboxFilter>("inbox");
   const [pageStarts, setPageStarts] = useState<Array<string | undefined>>([
@@ -87,14 +89,15 @@ export function NotificationsPage() {
   return (
     <SitePageChrome>
       <theme.Page
-        title="Notifications"
-        description="Updates that need your attention."
+        title={__("Notifications")}
+        description={__("Updates that need your attention.")}
         action={
           notifications.data?.unread_through_id ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="whitespace-normal"
               disabled={markAllRead.isPending}
               onClick={() =>
                 markAllRead.mutate({
@@ -102,7 +105,7 @@ export function NotificationsPage() {
                 })
               }
             >
-              {markAllRead.isPending ? "Updating…" : "Mark all as read"}
+              {__(markAllRead.isPending ? "Updating…" : "Mark all as read")}
             </Button>
           ) : undefined
         }
@@ -113,25 +116,28 @@ export function NotificationsPage() {
           onValueChange={(value) => changeFilter(value as InboxFilter)}
         >
           <TabsList
-            aria-label="Notification filters"
+            aria-label={__("Notification filters")}
             className="border-0 bg-transparent"
           >
             {filters.map((item) => (
               <TabsTrigger
                 key={item.value}
-                className="rounded-md border-0"
+                className="border-0"
                 value={item.value}
               >
-                {item.label}
+                {__(item.label)}
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent
-            value={filter}
-            className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white"
+          {filters.map((item) => <TabsContent
+            key={item.value}
+            value={item.value}
+            className="mt-3 overflow-hidden rounded-[var(--site-card-radius)] border border-[var(--border)] bg-[var(--surface)]"
             aria-live="polite"
           >
-            <NotificationItems
+            {filter === item.value && <NotificationItems
+              locale={locale}
+              translate={__}
               error={notifications.error}
               isLoading={notifications.isLoading}
               items={notifications.data?.items ?? []}
@@ -158,14 +164,14 @@ export function NotificationsPage() {
               onActivate={activate}
               onRetry={() => notifications.refetch()}
               onStateChange={changeState}
-            />
-          </TabsContent>
+            />}
+          </TabsContent>)}
         </Tabs>
 
         {(pageStarts.length > 1 || notifications.data?.next_before_id) && (
           <nav
             className="mt-4 flex items-center justify-between gap-2"
-            aria-label="Notification pages"
+            aria-label={__("Notification pages")}
           >
             <Button
               type="button"
@@ -173,10 +179,10 @@ export function NotificationsPage() {
               disabled={pageStarts.length === 1 || notifications.isFetching}
               onClick={() => setPageStarts((current) => current.slice(0, -1))}
             >
-              Previous
+              {__("Previous")}
             </Button>
-            <span className="text-xs text-slate-500">
-              Page {pageStarts.length}
+            <span className="text-xs text-[var(--text-secondary)]">
+              {__("Page {number}", { number: pageStarts.length })}
             </span>
             <Button
               type="button"
@@ -191,7 +197,7 @@ export function NotificationsPage() {
                 ])
               }
             >
-              Next
+              {__("Next")}
             </Button>
           </nav>
         )}

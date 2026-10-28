@@ -367,3 +367,32 @@ test('HEAD discards a body whose provider cancellation fails without an unhandle
   assert.equal(response.body, '');
   assert.equal(cancelled, 1);
 });
+
+test('redirect Site APIs reach the canonical Site prefix through the listener', async (t) => {
+  const { routeApiRequest } = await import('../../../api/src/http/router.ts');
+  const resolutions: string[] = [];
+  const app = await createApplication({ ready: async () => true, diagnosticSink: () => true,
+    dispatch: (request) => routeApiRequest(request, new URL(request.url).pathname.slice('/api/v1/'.length).split('/'), {
+      diagnostics: { record() {} },
+      resolveTenant: async (_origin, path) => {
+        resolutions.push(path);
+        return { ...site, status: 'public', site_icon_url: null, scope: 'site', origin: 'http://old.example.test',
+          path_prefix: '/old', url: 'https://canonical.example.test/community', address_type: 'redirect' };
+      },
+      authentication: { logout: async () => { throw new Error('Redirect must precede mutation.'); } } as never,
+      themeAssets: { get: async () => { throw new Error('Redirect must precede content access.'); } },
+    }),
+    render: async () => { throw new Error('API redirects must not render.'); },
+  });
+  t.after(() => app.close());
+  for (const method of ['GET', 'HEAD', 'POST'] as const) {
+    const endpoint = method === 'POST' ? 'auth/logout' : 'theme-assets';
+    const response = await app.inject({ method, url: `/old/api/v1/${endpoint}?version=2`,
+      headers: { host: 'old.example.test', 'x-platform-site-path': '/forged' } });
+    assert.equal(response.statusCode, 307);
+    assert.equal(response.headers.location, `https://canonical.example.test/community/api/v1/${endpoint}?version=2`);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    assert.equal(response.body, '');
+  }
+  assert.deepEqual(resolutions, ['/old', '/old', '/old']);
+});

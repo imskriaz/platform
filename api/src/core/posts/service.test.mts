@@ -7,6 +7,7 @@ import type {
   PostTypeCatalog,
   PublishedPostRecord,
   PublishedPostRepositoryContract,
+  PublicPostReferenceInput,
 } from './types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
@@ -147,6 +148,22 @@ test('rejects duplicate post type authorities and non-public repository output',
   );
 });
 
+test('bounded public references use the effective catalog without loading bodies, languages or full-page hooks', async () => {
+  const repository = new FakeRepository([postRecord({ postType: 'page' })]);
+  repository.listPublished = async () => assert.fail('Reference lookup loaded full public Posts.');
+  const service = new PublicPostService(repository, catalog([postType({ public: false })]), {
+    list: async () => assert.fail('Reference lookup loaded permalink languages.'),
+  }, undefined, { effectiveTypes: async () => [postType({ key: 'page' })] });
+  assert.deepEqual(await service.listPublishedReferences(tenant, { limit: 200, post_id: '42', search: 'body term' }),
+    [{ id: '42', title: 'Sample post', slug: 'sample-post', post_type: 'page' }]);
+  assert.deepEqual(repository.publicPostTypes, ['page']);
+  for (const input of [{ limit: 201 }, { limit: 0 }, { limit: 1, search: 'x'.repeat(161) }, { limit: 1, post_id: '9223372036854775808' }, { limit: 1, locale: 'invalid' }]) {
+    await assert.rejects(service.listPublishedReferences(tenant, input));
+  }
+  const privateService = new PublicPostService(repository, catalog([postType({ key: 'page', public: false })]), languages([]));
+  await assert.rejects(privateService.listPublishedReferences(tenant, { limit: 1 }), InvalidPostTypeCatalogError);
+});
+
 class FakeRepository implements PublishedPostRepositoryContract {
   public publicPostTypes: readonly string[] = [];
   private readonly items: PublishedPostRecord[];
@@ -171,6 +188,11 @@ class FakeRepository implements PublishedPostRepositoryContract {
       permalinkStructure: '/%year%/%postname%/',
       ...(this.archiveContext ? { archiveContext: this.archiveContext } : {}),
     };
+  }
+
+  async listPublishedReferences(_tenant: TenantContext, _input: PublicPostReferenceInput, publicPostTypes: readonly string[]) {
+    this.publicPostTypes = publicPostTypes;
+    return this.items.map((record) => ({ id: record.id, title: record.title, slug: record.slug, post_type: record.postType }));
   }
 }
 

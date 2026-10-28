@@ -105,13 +105,15 @@ test('restricted PostgreSQL queue admits atomically, fences stale work, accounts
     assert.equal(revived.attemptCount, 1, 'retry preserves crash history');
     await assert.rejects(() => management.replay(actor, last.id), QueueTaskMutationRejectedError);
     await transaction({ taskWorker: true }, async (client) => { await client.query('DELETE FROM background_tasks WHERE queue_key = $1', [queue]); });
-    const permanentId = await repository.enqueue({ taskType: 'core.permanent', queueKey: queue, maxAttempts: 5 });
+    // PostgreSQL NOW has submillisecond precision; immediate claims need already-due fixtures.
+    const availableAt = new Date(0);
+    const permanentId = await repository.enqueue({ taskType: 'core.permanent', queueKey: queue, maxAttempts: 5, availableAt });
     const [permanent] = await repository.claim(queue, ['core.permanent'], 1, new Date());
     assert.ok(permanent);
     assert.equal(await repository.fail(permanent, 'generation_unavailable', new Date(), 7, false), 'failed');
     const permanentDetail = await transaction({ taskWorker: true }, async (client) => client.query('SELECT status, attempt_count, max_attempts FROM background_tasks WHERE id = $1', [permanentId]));
     assert.deepEqual(permanentDetail.rows[0], { status: 'failed', attempt_count: 1, max_attempts: 5 });
-    const unknownId = await repository.enqueue({ taskType: 'core.removed', queueKey: queue, maxAttempts: 5 });
+    const unknownId = await repository.enqueue({ taskType: 'core.removed', queueKey: queue, maxAttempts: 5, availableAt });
     const missingWorker = new TaskWorker({ repository, queueKey: queue, registry: new TaskRegistry(), resources });
     assert.equal((await missingWorker.runBatch()).failed, 1);
     const unknown = await transaction({ taskWorker: true }, (client) => client.query('SELECT status, attempt_count, max_attempts, last_error_code FROM background_tasks WHERE id=$1', [unknownId]));

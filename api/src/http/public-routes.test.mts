@@ -1,4 +1,4 @@
-import { FormReceiptUnavailableError, FormSubmissionNotFoundError } from '../plugins/forms/errors.ts';
+import { FormReceiptUnavailableError, FormSubmissionNotFoundError } from '@platform/forms/server/errors';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PublicBlockTree } from '@platform/api-client';
@@ -40,6 +40,7 @@ function services(authenticated = true): PublicRouteServices {
     profileDirectory: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     profileMember: { get: async () => ({ id: '1', network_id: '1', display_name: 'Member', member_slug: 'member', fields: [] }) },
     profileValues: {
+      source: async () => { throw new Error('Profile source service not configured for this fixture.'); },
       get: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }),
       replace: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }),
       export: async () => ({ profile: { schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }, exported_at: '2026-09-02T00:00:00.000Z' }),
@@ -80,6 +81,8 @@ function services(authenticated = true): PublicRouteServices {
       markAllRead: async () => ({ updated_count: 1 }),
     },
     forms: {
+      source: async () => { throw new Error('Forms source service not configured for this fixture.'); },
+      deleteOwnDraft: async () => { throw new Error('Owner draft deletion not configured for this fixture.'); },
       uploadAttachment: async () => { throw new Error('Attachment service not configured.'); },
       getAttachment: async () => { throw new Error('Attachment service not configured.'); },
       discardAttachment: async () => { throw new Error('Attachment service not configured.'); },
@@ -243,6 +246,7 @@ test('routes self Profile field reads and revision-safe updates through the Plug
   const runtime = services();
   let received: unknown;
   runtime.profileValues = {
+    source: async () => ({ revision: 'A'.repeat(43), choices: [], records: [], values: {} }),
     get: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }),
     replace: async (_tenant, _actor, input) => {
       received = input;

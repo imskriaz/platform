@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { normalizeMailRecipient, validateNotificationText } from '@platform/extensions/notification-validation';
 import { InvalidNotificationError } from './errors.ts';
 import { BUILTIN_NOTIFICATION_TRANSPORTS, type NormalizedNotification, type SendNotificationInput } from './types.ts';
+import { notificationAttachmentLimits, type NotificationSourceReference, type NotificationAttachmentReference } from '@platform/notification-contracts';
 
 const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/u;
 const TYPE_PATTERN = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$/u;
@@ -58,6 +59,10 @@ export function normalizeNotification(
   const actionPath = input.actionPath === undefined ? undefined : validActionPath(input.actionPath);
   const expiresAt = normalizeExpiry(input.expiresAt);
   const sensitive = input.sensitive === true;
+  const source = input.source === undefined ? undefined : notificationSourceInput(input.source);
+  const attachments = input.attachments === undefined ? undefined : notificationAttachmentReferencesInput(input.attachments);
+  if ((source || attachments?.length) && (!sensitive || deliveryMode !== 'queued' || visibility !== 'delivery_only')
+    || attachments?.length && (input.type !== 'mail' || !source)) throw new InvalidNotificationError('Private delivery references require a sensitive queued notification.');
   if (sensitive && (!sensitiveHashKey || sensitiveHashKey.byteLength < 32)) {
     throw new InvalidNotificationError('Sensitive notification hashing is unavailable.');
   }
@@ -76,6 +81,8 @@ export function normalizeNotification(
     supersedePending: input.supersedePending === true,
     ...(expiresAt === undefined ? {} : { expiresAt }),
     idempotencyKey: input.idempotencyKey,
+    ...(source === undefined ? {} : { source }),
+    ...(attachments === undefined ? {} : { attachments }),
   };
   const notification = {
     ...immutableRequest,
@@ -141,10 +148,32 @@ function notificationRequestHash(
     supersedePending: notification.supersedePending,
     ...(notification.expiresAt === undefined ? {} : { expiresAt: notification.expiresAt }),
     idempotencyKey: notification.idempotencyKey,
+    ...(notification.source === undefined ? {} : { source: notification.source }),
+    ...(notification.attachments === undefined ? {} : { attachments: notification.attachments }),
   });
   return notification.sensitive
     ? createHmac('sha256', sensitiveHashKey!).update(hashInput).digest('hex')
     : createHash('sha256').update(hashInput).digest('hex');
+}
+
+export function notificationSourceInput(value: unknown): NotificationSourceReference {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new InvalidNotificationError('Invalid notification source.');
+  const source = value as Record<string, unknown>;
+  if (Object.keys(source).some((key) => !['owner', 'resourceId', 'eventId'].includes(key))
+    || typeof source.owner !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/u.test(source.owner)
+    || typeof source.resourceId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(source.resourceId)
+    || typeof source.eventId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(source.eventId)) throw new InvalidNotificationError('Invalid notification source.');
+  return Object.freeze({ owner: source.owner, resourceId: source.resourceId, eventId: source.eventId });
+}
+
+export function notificationAttachmentReferencesInput(value: unknown): readonly NotificationAttachmentReference[] {
+  if (!Array.isArray(value) || value.length > notificationAttachmentLimits.maximumCount) throw new InvalidNotificationError('Invalid notification attachments.');
+  const seen = new Set<string>();
+  return value.map((item: unknown) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).length !== 1 || !('id' in item)
+      || typeof item.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(item.id) || seen.has(item.id)) throw new InvalidNotificationError('Invalid notification attachment reference.');
+    seen.add(item.id); return Object.freeze({ id: item.id });
+  });
 }
 
 function validActionPath(value: string): string {

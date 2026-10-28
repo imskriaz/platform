@@ -10,6 +10,7 @@ test("keeps database diagnostics read-only and gives the mobile table chooser a 
   assert.match(source, /md:h-auto/u);
   assert.match(source, /grid shrink-0 md:min-h-0 md:flex-1 md:shrink/u);
   assert.doesNotMatch(source, /useExecutePlatformDatabaseQuery|DatabaseDialogs|SQL editor|Run query/u);
+  assert.match(source, /Counts and row-level security cover tables readable by the runtime role\./u);
 });
 
 test("reuses shared sorting and selection for the database grid", () => {

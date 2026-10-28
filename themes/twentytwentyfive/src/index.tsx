@@ -91,11 +91,11 @@ function blockHeadingLevel(block: Block): 1 | 2 | 3 | 4 | 5 | 6 {
 }
 
 const frame = 'mx-auto min-w-0 w-full max-w-[var(--site-wide-width)] px-[var(--site-page-gutter)]';
-const card = 'border border-[var(--site-border)] bg-[var(--site-surface)] shadow-[var(--site-card-shadow)]';
+const card = 'rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] shadow-[var(--site-card-shadow)]';
 const control = 'min-h-[var(--site-control-height)] rounded-[var(--site-control-radius)]';
 const templates = createTemplateRegistry({
   templates: {
-    card: `<article class="min-w-0 [overflow-wrap:anywhere] border border-[var(--site-border)] bg-[var(--site-surface)] p-[var(--site-card-padding)] shadow-[var(--site-card-shadow)]">
+    card: `<article class="rounded-[var(--site-card-radius)] min-w-0 [overflow-wrap:anywhere] border border-[var(--site-border)] bg-[var(--site-surface)] p-[var(--site-card-padding)] shadow-[var(--site-card-shadow)]">
       @if(hasEyebrow)<div class="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--site-link)]">@slot('eyebrow')</div>@endif
       <h2 class="mt-2 text-lg font-semibold">@slot('title')</h2>
       @if(hasDescription)<div class="mt-2 line-clamp-6 text-sm leading-6 text-[var(--site-muted-text)]">@slot('description')</div>@endif

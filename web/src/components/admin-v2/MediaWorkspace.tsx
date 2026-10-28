@@ -25,7 +25,7 @@ import {
 } from '@platform/ui';
 import { File, Image as ImageIcon, Upload, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { formatMediumDate } from '@/lib/dateFormat';
+import { formatMediumDate } from '@platform/ui/date-format';
 import {
   AdminListBottomControls,
   type AdminListColumn,
@@ -138,7 +138,7 @@ export function MediaWorkspace() {
         <select
           ref={selectRef}
           id={id}
-          className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
+          className="h-11 min-w-40 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
           value={bulkAction}
           disabled={pending}
           onChange={(event) => setBulkAction(event.target.value)}
@@ -150,7 +150,6 @@ export function MediaWorkspace() {
           type="button"
           size="sm"
           variant="outline"
-          className="rounded-none"
           disabled={!bulkAction || selectedItems.length === 0 || pending}
           onClick={() => applyBulkAction(selectRef?.current ?? null)}
         >
@@ -169,7 +168,7 @@ export function MediaWorkspace() {
         <label className="grid gap-1 text-xs font-semibold text-[var(--text-primary)]">
           {__('Items per page')}
           <select
-            className="h-11 rounded-none border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
+            className="h-11 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm sm:h-9"
             value={pageSize}
             onChange={(event) => {
               setPageSize(Number(event.target.value));
@@ -231,7 +230,7 @@ export function MediaWorkspace() {
           type="button"
           size="sm"
           variant="outline"
-          className="rounded-none border-[var(--teal-600)] text-[var(--link)]"
+          className="border-[var(--teal-600)] text-[var(--link)]"
           onClick={() => setUploadOpen(true)}
         >
           <Upload aria-hidden="true" className="mr-1.5 size-4" />{__('Add New')}
@@ -333,7 +332,7 @@ function UploadDialog({ open, triggerRef, onClose, onUploaded }: { open: boolean
               <label className="grid gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                 {__('Alternative text')}
                 <textarea
-                  className="min-h-24 w-full rounded-none border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                  className="min-h-24 w-full rounded-[var(--site-control-radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                   maxLength={500}
                   value={altText}
                   disabled={upload.isPending}
@@ -377,7 +376,7 @@ function EditDialog({ asset, triggerRef, onClose, onUpdated }: { asset?: AdminAs
           <DialogBody className="grid gap-4">
             {asset?.kind === 'image' && <img src={asset.content_url} alt={asset.alt_text || ''} width={640} height={320} className="max-h-48 w-full object-contain" />}
             <label className="grid gap-1.5 text-sm font-semibold text-[var(--text-primary)]">{__('File name')}<Input required maxLength={255} value={fileName} disabled={update.isPending} onChange={(event) => setFileName(event.target.value)} /></label>
-            {asset?.kind === 'image' && <label className="grid gap-1.5 text-sm font-semibold text-[var(--text-primary)]">{__('Alternative text')}<textarea className="min-h-24 rounded-none border border-[var(--border)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" maxLength={500} value={altText} disabled={update.isPending} onChange={(event) => setAltText(event.target.value)} /></label>}
+            {asset?.kind === 'image' && <label className="grid gap-1.5 text-sm font-semibold text-[var(--text-primary)]">{__('Alternative text')}<textarea className="min-h-24 rounded-[var(--site-control-radius)] border border-[var(--border)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" maxLength={500} value={altText} disabled={update.isPending} onChange={(event) => setAltText(event.target.value)} /></label>}
             {update.error && <p className="border-l-4 border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-sm text-[var(--danger)]" role="alert">{__(assetErrorMessage(update.error))}</p>}
           </DialogBody>
           <DialogFooter><Button type="button" variant="outline" disabled={update.isPending} onClick={close}>{__('Cancel')}</Button><Button type="submit" disabled={update.isPending || !fileName.trim()}>{__(update.isPending ? 'Saving…' : 'Save changes')}</Button></DialogFooter>

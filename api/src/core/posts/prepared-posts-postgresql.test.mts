@@ -47,9 +47,10 @@ test('generic public-post plans retain current tenant RLS and exclude private po
       return operation(client as unknown as PoolClient);
     });
     const genericByTenant = [0, 0];
+    const referenceGenericByTenant = [0, 0];
     for (let turn = 0; turn < 16; turn += 1) {
       const index = turn % fixtures.length; const fixture = fixtures[index]!;
-      const counters = () => client.query("SELECT generic_plans::INT AS count FROM pg_prepared_statements WHERE name='platform-published-posts-v3'");
+      const counters = () => client.query("SELECT generic_plans::INT AS count FROM pg_prepared_statements WHERE name='platform-published-posts-v4'");
       const before = (await counters()).rows[0]?.count ?? 0;
       const result = await repository.listPublished(fixture.tenant, { limit: 50, offset: 0 }, ['post']);
       assert.equal(result.total, 1);
@@ -57,12 +58,20 @@ test('generic public-post plans retain current tenant RLS and exclude private po
       assert.equal(result.items[0]!.templateKey, index === 1 ? 'page' : 'default', 'Generic plans preserve each tenant\'s selected or SQL-default template.');
       assert.ok(result.items.every(({ id }) => fixtures.every((other) => id !== other.privateId) && id !== fixtures[1 - index]!.publicId));
       genericByTenant[index]! += ((await counters()).rows[0]?.count ?? 0) - before;
+      const referenceCounters = () => client.query("SELECT generic_plans::INT AS count FROM pg_prepared_statements WHERE name='platform-published-references-v1'");
+      const referenceBefore = (await referenceCounters()).rows[0]?.count ?? 0;
+      const references = await repository.listPublishedReferences(fixture.tenant, { limit: 200 }, ['post']);
+      assert.deepEqual(references.map(({ id }) => id), [fixture.publicId]);
+      assert.deepEqual(Object.keys(references[0]!).sort(), ['id', 'post_type', 'slug', 'title']);
+      referenceGenericByTenant[index]! += ((await referenceCounters()).rows[0]?.count ?? 0) - referenceBefore;
     }
     assert.ok(genericByTenant.every((count) => count > 0), 'Generic plans must actually run in both scopes.');
+    assert.ok(referenceGenericByTenant.every((count) => count > 0), 'Reference generic plans must retain the current tenant in both scopes.');
     for (const [index, fixture] of fixtures.entries()) {
       for (const postId of [fixture.privateId, fixtures[1 - index]!.publicId]) {
         const hidden = await repository.listPublished(fixture.tenant, { limit: 1, offset: 0, post_id: postId }, ['post']);
         assert.equal(hidden.total, 0); assert.deepEqual(hidden.items, []);
+        assert.deepEqual(await repository.listPublishedReferences(fixture.tenant, { limit: 1, post_id: postId }, ['post']), []);
       }
       const selected = await repository.listPublished(fixture.tenant, { limit: 1, offset: 0, post_id: fixture.publicId }, ['post']);
       assert.deepEqual(selected.items.map(({ id }) => id), [fixture.publicId]);

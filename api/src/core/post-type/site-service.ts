@@ -4,6 +4,7 @@ import { validateFieldSchemaDefinition, type FieldGroupDefinition } from '@platf
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { SiteFieldSchemaRepository } from '../field/schema-repository.ts';
+import { FieldRuntime } from '../field/runtime.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { createPostTypeRegistry } from './registry.ts';
 import { configurationFromRow, SitePostTypeRepository } from './site-repository.ts';
@@ -30,14 +31,16 @@ export class SitePostTypeService {
   readonly #contributions?: InstalledPluginContributions;
   readonly #authorization: Pick<RoleAuthorizationService,'allowed'>;
   readonly #runTransaction: typeof withTransaction;
+  readonly #field: FieldRuntime;
 
-  constructor(compiled: CompiledPostTypeCatalog, repository = new SitePostTypeRepository(), schemas = new SiteFieldSchemaRepository('post', 'Post fields'), contributions?: InstalledPluginContributions, authorization?: Pick<RoleAuthorizationService,'allowed'>, runTransaction: typeof withTransaction = withTransaction) {
+  constructor(compiled: CompiledPostTypeCatalog, repository = new SitePostTypeRepository(), schemas = new SiteFieldSchemaRepository('post', 'Post fields'), contributions?: InstalledPluginContributions, authorization?: Pick<RoleAuthorizationService,'allowed'>, runTransaction: typeof withTransaction = withTransaction, field = new FieldRuntime()) {
     this.#compiled = compiled;
     this.#repository = repository;
     this.#schemas = schemas;
     this.#contributions = contributions;
     this.#authorization = authorization ?? new RoleAuthorizationService(new RoleCapabilityRegistry(), new PostgreSQLRolePolicyStore(undefined, contributions));
     this.#runTransaction = runTransaction;
+    this.#field = field;
   }
 
   async effectiveTypes(tenant: TenantContext, client?: PoolClient): Promise<readonly PostTypeDefinition[]> {
@@ -111,6 +114,7 @@ export class SitePostTypeService {
   async replaceFieldSchema(tenant: TenantContext, actor: RoleActor, postType: string, revision: string, groups: readonly FieldGroupDefinition[]): Promise<PostFieldSchema> {
     assertPostTypeKey(postType);
     const candidate = validateFieldSchemaDefinition({ context_key: 'post', schema_key: postType, revision, groups }, { contextKey: 'post', schemaKey: postType });
+    this.#field.assertSupported(candidate);
     return this.#runTransaction(transactionContext(tenant, actor), async (client) => {
       await this.authorizeMutation(client, tenant, actor);
       await this.requireEffectiveType(tenant, postType, client);

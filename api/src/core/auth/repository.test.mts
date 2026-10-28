@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { PoolClient, QueryResult } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { AuthenticationRepository } from './repository.ts';
+import { validateContractSchema } from '@platform/api-client/validation';
 
 const tenant: TenantContext = {
   network_id: '3',
@@ -16,6 +17,23 @@ const tenant: TenantContext = {
   origin: 'http://platform.localhost:3000',
   path_prefix: '/',
 };
+
+test('session membership is a contract-valid boolean when the Network join is absent or inactive', async () => {
+  for (const membership of [true, false, null]) {
+    const expiresAt = new Date('2030-01-01T00:00:00Z');
+    const client = { query: async () => ({ rows: [{
+      id: '101', email: 'admin@example.com', display_name: 'Administrator', platform_admin: true,
+      network_role: membership === true ? 'network_admin' : '', network_member: membership,
+      expires_at: expiresAt,
+    }] }) } as unknown as PoolClient;
+    const session = await new AuthenticationRepository().sessionByHash(client, tenant, 'a'.repeat(64));
+    assert.ok(session);
+    assert.equal(session.user.network_member, membership === true);
+    assert.equal(session.user.network_role, membership === true ? 'network_admin' : undefined);
+    assert.equal(session.expiresAt, expiresAt);
+    validateContractSchema('AuthSession', { authenticated: true, user: session.user });
+  }
+});
 
 test('resolves password identity before granting the narrow user write context', async () => {
   const calls: Array<{ sql: string; values: unknown[] }> = [];

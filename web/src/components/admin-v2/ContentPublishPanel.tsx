@@ -3,7 +3,7 @@
 import { Button } from '@platform/ui';
 import { CalendarDays, Eye, KeyRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { formatMediumDateTime } from '@/lib/dateFormat';
+import { formatMediumDateTime } from '@platform/ui/date-format';
 import type { AdminContentStatus as ContentStatus } from './contentModel';
 import { useAdminTranslations } from './adminLocalization';
 
@@ -71,7 +71,7 @@ export function ContentPublishPanel({
           <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 whitespace-normal px-0 text-[var(--danger)] underline" disabled={pending} onClick={onDelete}>
             {__('Delete permanently')}
           </Button>
-          {showActions && <Button type="button" size="sm" className="min-h-11 min-w-11 rounded-none" disabled={pending} onClick={() => onSave('draft')}>
+          {showActions && <Button type="button" size="sm" className="min-h-11 min-w-11" disabled={pending} onClick={() => onSave('draft')}>
             {__('Restore')}
           </Button>}
         </div>
@@ -83,16 +83,16 @@ export function ContentPublishPanel({
     <div>
       {showActions && <div className="flex min-h-14 items-center justify-end gap-2 border-b border-[var(--border)] px-3 py-2">
         {!published && (
-          <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11 rounded-none" disabled={pending} onClick={() => onSave('draft')}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11" disabled={pending} onClick={() => onSave('draft')}>
             {__('Save Draft')}
           </Button>
         )}
         {previewURL ? (
-          <Button asChild size="sm" variant="outline" className="min-h-11 min-w-11 rounded-none">
+          <Button asChild size="sm" variant="outline" className="min-h-11 min-w-11">
             <a href={previewURL} target="_blank" rel="noopener noreferrer">{__(published ? 'Preview Changes' : 'Preview')}</a>
           </Button>
         ) : (
-          <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11 rounded-none" disabled title={__('Preview is available after publishing')}>
+          <Button type="button" size="sm" variant="outline" className="min-h-11 min-w-11" disabled title={__('Preview is available after publishing')}>
             {__('Preview')}
           </Button>
         )}
@@ -105,7 +105,7 @@ export function ContentPublishPanel({
               <label className="sr-only" htmlFor="content-publish-status">{__('Status')}</label>
               <select
                 id="content-publish-status"
-                className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]"
+                className="min-h-11 min-w-0 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]"
                 value={status}
                 disabled={pending}
                 onChange={(event) => onStatusChange(event.target.value as ContentStatus)}
@@ -126,7 +126,7 @@ export function ContentPublishPanel({
           {editingVisibility ? (
             <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 flex-1">
               <label className="sr-only" htmlFor="content-visibility">{__('Visibility')}</label>
-              <select id="content-visibility" className="min-h-11 min-w-0 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={visibility} disabled={pending} onChange={(event) => onVisibilityChange(event.target.value as 'public' | 'private')}>
+              <select id="content-visibility" className="min-h-11 min-w-0 rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[13px]" value={visibility} disabled={pending} onChange={(event) => onVisibilityChange(event.target.value as 'public' | 'private')}>
                 <option value="public">{__('Public')}</option>
                 <option value="private">{__('Private')}</option>
               </select>
@@ -140,7 +140,7 @@ export function ContentPublishPanel({
           {editingDate ? (
             <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 flex-1">
               <label className="sr-only" htmlFor="content-published-at">{__('Publication date')}</label>
-              <input id="content-published-at" type="datetime-local" className="min-h-11 min-w-0 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-1 text-[12px]" value={toLocalDateTime(publishedAt)} onChange={(event) => onPublishedAtChange(event.target.value ? new Date(event.target.value).toISOString() : null)} />
+              <input id="content-published-at" type="datetime-local" className="min-h-11 min-w-0 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong)] bg-[var(--surface)] px-1 text-[12px]" value={toLocalDateTime(publishedAt)} onChange={(event) => onPublishedAtChange(event.target.value ? new Date(event.target.value).toISOString() : null)} />
               <Button type="button" size="sm" variant="link" className="min-h-11 min-w-11 shrink-0 px-1 underline" onClick={() => setEditingDate(false)}>{__('OK')}</Button>
             </span>
           ) : (
@@ -157,7 +157,7 @@ export function ContentPublishPanel({
             {__('Move to Trash')}
           </Button>
         ) : <span />}
-        {showActions && <Button type="button" size="sm" className="min-h-11 min-w-11 rounded-none" disabled={pending} onClick={() => onSave(primaryStatus)}>
+        {showActions && <Button type="button" size="sm" className="min-h-11 min-w-11" disabled={pending} onClick={() => onSave(primaryStatus)}>
           {__(primaryLabel)}
         </Button>}
       </div>

@@ -43,7 +43,8 @@ test('uses full generated Site configuration and protects the permanent root Sit
   assert.match(source, /type UpdateSiteInput/);
   assert.match(source, /useDeletePlatformSite\(\)/);
   assert.match(source, /<SiteConfigurationFields/);
-  assert.match(source, /showCanonicalURL=\{Boolean\(environment\.data && editingSite\.url !== environment\.data\.platform_url\)\}/);
+  assert.match(source, /showCanonicalURL=\{Boolean\(editingSite\.primary && environment\.data\?\.platform_site\)\s*\|\| Boolean\(environment\.data && editingSite\.url !== environment\.data\.platform_url\)\}/);
+  assert.match(source, /!editingSite\.primary && \([\s\S]*Delete Site…/u);
   assert.match(source, /url_redirects: site\.url_redirects/);
   assert.match(source, /url: site\.url/);
   assert.match(source, /url_aliases: site\.url_aliases/);

@@ -95,13 +95,19 @@ export async function resolveWebContext(request: Request, dispatch: ApiDispatch,
       if ([401, 403, 404].includes(environmentResponse.status)) return { bootstrap, applicationPath, denied: true };
       if (!environmentResponse.ok) return unavailable();
       const environment = await boundedJson(environmentResponse, maxContextBytes, request.signal);
-      if (!isAdminEnvironment(environment) || !canAccessAdminArea(environment, adminAreaFromPath(applicationPath))) {
+      if (!isAdminEnvironment(environment) || environment.network_id !== site.network_id || environment.site_id !== site.site_id) return unavailable();
+      if (!canAccessAdminArea(environment, adminAreaFromPath(applicationPath))) {
         return { bootstrap, applicationPath, denied: true };
       }
       bootstrap.initialAdminEnvironment = environment;
     } else if (applicationPath !== '/login' && site.status === 'private') {
       const sessionResponse = await dispatch(internalApiRequest(request, '/api/v1/auth/session'));
       if (!sessionResponse.ok) return unavailable();
+      if (sessionResponse.headers.get('X-Platform-Network-Id') !== site.network_id
+        || sessionResponse.headers.get('X-Platform-Site-Id') !== site.site_id) {
+        void sessionResponse.body?.cancel().catch(() => {});
+        return unavailable();
+      }
       const session = await boundedJson(sessionResponse, maxContextBytes, request.signal) as AuthSession;
       if (typeof session?.authenticated !== 'boolean') return unavailable();
       if (!session.authenticated) {

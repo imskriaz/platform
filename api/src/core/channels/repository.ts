@@ -124,6 +124,8 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
           if (created) {
             const encryptedPayload = this.payloadVault.seal(binding(existing), {
               channel,
+              ...(notification.source === undefined ? {} : { source: notification.source }),
+              ...(notification.attachments === undefined ? {} : { attachments: notification.attachments }),
               message: {
                 type: notification.type, to: notification.recipient,
                 ...(channel.senderIdentity === undefined ? {} : { from: channel.senderIdentity }),
@@ -137,6 +139,10 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
               network_id, notification_id, meta_key, value_kind, value_text
             ) VALUES ($1::BIGINT, $2::BIGINT, 'delivery_payload', 'text', $3)
             `, [tenant.network_id, existing.id, encryptedPayload]);
+            if (notification.source) await client.query(`
+              INSERT INTO notification_source (notification_id, network_id, site_id, owner_key, resource_id, event_id)
+              VALUES ($1::BIGINT,$2::BIGINT,$3::BIGINT,$4,$5,$6)
+            `, [existing.id, tenant.network_id, tenant.site_id, notification.source.owner, notification.source.resourceId, notification.source.eventId]);
           }
         }
       }
@@ -247,6 +253,7 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
         WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
           AND delivery_status = 'sending' AND delivery_lease_token = $4::UUID
           AND delivery_lease_expires_at > NOW()
+          AND (expires_at IS NULL OR expires_at > NOW())
         RETURNING id
       `, [claim.networkId, claim.siteId, claim.id, claim.leaseToken, this.resources.leaseMs]);
       return result.rows.length === 1;

@@ -53,7 +53,9 @@ export async function routeAuthenticationOperation(
       case 'verifyPassword':
         return await verifyPassword(request, tenant, secureRequest, service, passwordLimiter);
       case 'getAuthSession':
-        return jsonResponse(await service.session(tenant, sessionCredential(request)), 200, authHeaders());
+        return jsonResponse(await service.session(tenant, sessionCredential(request)), 200, {
+          ...authHeaders(), 'X-Platform-Network-Id': tenant.network_id, 'X-Platform-Site-Id': tenant.site_id,
+        });
       case 'logout':
         await service.logout(tenant, sessionCredential(request));
         return new Response(null, { status: 204, headers: { ...authHeaders(), 'Set-Cookie': clearSessionCookie(secureRequest) } });

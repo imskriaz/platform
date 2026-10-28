@@ -26,6 +26,12 @@
       "templateEntry": "text-analysis.pot",
       "sourceEntry": "text-analysis-bn.po",
       "translationEntry": "text-analysis-bn.mo"
+    },
+    {
+      "textDomain": "forms",
+      "templateEntry": "forms.pot",
+      "sourceEntry": "forms-bn.po",
+      "translationEntry": "forms-bn.mo"
     }
   ]
 }

@@ -32,6 +32,39 @@ const environment = {
   NOTIFICATION_REQUEST_HASH_KEY: 'r'.repeat(32),
 };
 
+test('private source adapters fence delivery and dispose bytes after acceptance, revocation and retry', async () => {
+  const source = { owner: 'forms', resourceId: '7', eventId: 'response-1' };
+  const claimed = claim('61');
+  const vault = new DeliveryPayloadVault(environment);
+  claimed.encryptedPayload = vault.seal(claimed, { ...vault.open(claimed, claimed.encryptedPayload), source, attachments: [{ id: 'private-1' }] });
+  let content = Buffer.from('private bytes'); let sends = 0; let checks = 0; let revoked = false; let rejectProvider = false;
+  const repository = stubRepository({ discoverDueNetworks: async () => ['3'], claimDue: async () => [claimed] });
+  const service = serviceWith(repository, { key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async (_channel, message) => {
+    sends += 1; assert.equal(message.attachments?.[0]?.content, content); assert.equal(Buffer.from(message.attachments![0]!.content).toString(), 'private bytes');
+    if (rejectProvider) throw new NotificationSendFailedError('Retry', true);
+    return { providerMessageId: 'accepted' };
+  } });
+  service.registerSourceResolver('forms', {
+    assertActive: async (candidate, scope) => { assert.deepEqual(candidate, source); assert.equal(scope.networkId, '3'); assert.equal(scope.siteId, '31'); checks += 1; if (revoked && checks % 2 === 0) throw new NotificationSendFailedError('Redacted'); },
+    resolveAttachments: async (_source, references) => { assert.deepEqual(references, [{ id: 'private-1' }]); return [{ name: 'private.txt', contentType: 'text/plain', content }]; },
+  });
+  assert.equal((await service.processOutboxBatch(1)).sent, 1); assert.equal(sends, 1); assert.deepEqual(content, Buffer.alloc(content.length));
+  content = Buffer.from('private bytes'); rejectProvider = true;
+  assert.equal((await service.processOutboxBatch(1)).retryableFailures, 1); assert.deepEqual(content, Buffer.alloc(content.length));
+  content = Buffer.from('private bytes'); rejectProvider = false; revoked = true;
+  assert.equal((await service.processOutboxBatch(1)).terminalFailures, 1); assert.equal(sends, 2); assert.deepEqual(content, Buffer.alloc(content.length));
+  const missing = serviceWith(repository, { key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async () => { throw new Error('must not send'); } });
+  assert.equal((await missing.processOutboxBatch(1)).terminalFailures, 1);
+  assert.throws(() => service.registerSourceResolver('forms', {} as never), /duplicate/u);
+});
+
+test('notification filters cannot strip source revocation or replace private references', async () => {
+  const service = serviceWith(stubRepository({}), { key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async () => ({}) }, undefined,
+    createCoreHooks([(hooks) => { hooks.addFilter('core.notifications.delivery.before_enqueue', (message) => ({ ...message, source: undefined })); }]));
+  await assert.rejects(service.prepareQueuedNotification(tenant, { type: 'mail', recipient: 'a@example.test', subject: 'Private', body: 'Body', notificationType: 'forms.submission', idempotencyKey: 'private.1',
+    sensitive: true, deliveryMode: 'queued', source: { owner: 'forms', resourceId: '7', eventId: 'response-1' } }), /private source identity/u);
+});
+
 test('sends through the immutable channel snapshot and records provider acceptance', async () => {
   const calls: string[] = [];
   const repository = stubRepository({

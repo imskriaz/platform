@@ -9,7 +9,8 @@ export class UnknownSiteError extends Error {}
 export function normalizeRequestPath(raw: string): string {
   const value = raw.trim() || '/';
   if (
-    value.length > MAX_SITE_URL_LENGTH
+    raw !== raw.trim()
+    || value.length > MAX_SITE_URL_LENGTH
     || !value.startsWith('/')
     || /[?#\\%]/u.test(value)
     || hasNonURLASCII(value)
@@ -26,11 +27,14 @@ export function selectTenant<T extends SiteRoute>(
   routes: readonly T[],
   requestPath: string,
 ): T | undefined {
-  return routes.find((route) => (
-    route.path_prefix === '/'
-    || requestPath === route.path_prefix
-    || requestPath.startsWith(`${route.path_prefix}/`)
-  ));
+  let selected: T | undefined;
+  for (const route of routes) {
+    if ((route.path_prefix === '/'
+      || requestPath === route.path_prefix
+      || requestPath.startsWith(`${route.path_prefix}/`))
+      && (!selected || route.path_prefix.length > selected.path_prefix.length)) selected = route;
+  }
+  return selected;
 }
 
 export function hasNonURLASCII(value: string): boolean {

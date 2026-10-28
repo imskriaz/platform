@@ -41,7 +41,8 @@ import {
   subscriptionInput,
 } from '../core/comments/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
-import { InvalidFieldSubmissionError } from '@platform/field';
+import { InvalidFieldSourceError, InvalidFieldSubmissionError } from '@platform/field';
+import { requestErrorResponse } from './errors.ts';
 import {
   FormAttachmentNotFoundError, FormAttachmentConflictError, FormAttachmentCapacityError, FormAttachmentUnavailableError,
   FormNotFoundError,
@@ -57,7 +58,7 @@ import {
   FormsInactiveError,
   InvalidFormInputError,
   type FormsService,
-} from '../plugins/forms/index.ts';
+} from '@platform/forms';
 import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, RequestBodyTooLargeError, readStrictMultipart, readStrictJSONObject } from './input.ts';
 import {
@@ -87,7 +88,7 @@ import {
 } from '../plugins/profile/index.ts';
 
 import { AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError } from '../core/admin-assets-network/index.ts';
-import { formAttachmentPolicy } from '../plugins/forms/attachments.ts';
+import { formAttachmentPolicy } from '@platform/forms/server/attachments';
 import { formAttachmentResponse } from './form-attachment-response.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
@@ -113,7 +114,7 @@ export type PublicRouteServices = {
   profileActivation: Pick<ProfileActivation, 'assertActive'>;
   profileDirectory: Pick<MemberDirectoryService, 'list'>;
   profileMember: Pick<MemberProfileService, 'get'>;
-  profileValues: Pick<ProfileValuesService, 'get' | 'replace' | 'export' | 'erase'>;
+  profileValues: Pick<ProfileValuesService, 'get' | 'replace' | 'export' | 'erase' | 'source'>;
   profileConnections: Pick<ProfileConnectionService, 'list' | 'request' | 'update' | 'remove'>;
   networks: Pick<AccessibleNetworksService, 'list'>;
   fields: Pick<FieldGroupsService, 'list'>;
@@ -121,7 +122,7 @@ export type PublicRouteServices = {
   languages: Pick<ActiveLanguagesService, 'list'>;
   languageCatalogs: Pick<LanguageCatalogService, 'get'>;
   notifications: NotificationServiceContract;
-  forms: Pick<FormsService, 'getPublished' | 'submit' | 'saveDraft' | 'getDraft' | 'getReceipt' | 'uploadAttachment' | 'getAttachment' | 'discardAttachment' | 'attachmentContent'>;
+  forms: Pick<FormsService, 'getPublished' | 'source' | 'submit' | 'saveDraft' | 'getDraft' | 'deleteOwnDraft' | 'getReceipt' | 'uploadAttachment' | 'getAttachment' | 'discardAttachment' | 'attachmentContent'>;
   blocks: Pick<BlockService, 'types' | 'getPublic'>;
   settings: Pick<SettingsService, 'getPresentation'>;
   comments: Pick<CommentsService,
@@ -150,6 +151,14 @@ export async function routePublicOperation(
         return await listMembers(request, tenant, services, sitePrincipal);
       case 'getMemberProfile':
         return await getMemberProfile(request, tenant, services, sitePrincipal, pathParameters.memberId ?? '');
+      case 'queryMyProfileFieldSource': {
+        assertNoQuery(request);
+        const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+        await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+        if (!await profileValuesAllowed(principal, tenant, services.authorization, 'view')) throw new ProfileValuesForbiddenError();
+        const body = await readStrictJSONObject(request, ['revision', 'field_key', 'purpose', 'search', 'selected', 'occurrence_path', 'answers'], ['revision', 'field_key', 'purpose'], 300_000);
+        return jsonResponse(await services.profileValues.source(tenant, profileValuesActor(principal), body as import('@platform/field').FieldSourceQueryInput, request.signal));
+      }
       case 'getMyProfileFields':
         return await getMyProfileFields(request, tenant, services, sitePrincipal);
       case 'updateMyProfileFields':
@@ -311,6 +320,12 @@ export async function routePublicOperation(
         await services.forms.discardAttachment(tenant, actor, formId, id);
         return new Response(null, { status: 204 });
       }
+      case 'queryFormFieldSource': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(request, ['revision', 'field_key', 'purpose', 'search', 'selected', 'occurrence_path', 'answers'], ['revision', 'field_key', 'purpose'], 300_000);
+        return jsonResponse(await services.forms.source(tenant, formsActor(principal), pathParameters.formId ?? '', body as import('@platform/field').FieldSourceQueryInput, request.signal, request.headers.get('x-form-draft-token') ?? undefined));
+      }
       case 'getPublishedForm': {
         assertNoQuery(request);
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
@@ -362,6 +377,12 @@ export async function routePublicOperation(
           pathParameters.formId ?? '',
           request.headers.get('x-form-draft-token'),
         ));
+      }
+      case 'deleteOwnFormDraft': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        await services.forms.deleteOwnDraft(tenant, formsActor(principal), pathParameters.formId ?? '', request.headers.get('x-form-draft-token'), request.headers.get('x-form-draft-version'));
+        return new Response(null, { status: 204 });
       }
       case 'updateNotificationState': {
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
@@ -446,6 +467,7 @@ export async function routePublicOperation(
     if (error instanceof InvalidFieldSubmissionError) {
       return apiError(422, 'form_answers_invalid', 'Check the highlighted answers and try again.');
     }
+    if (error instanceof InvalidFieldSourceError) return apiError(422, 'field_source_unavailable', 'This field source changed or is unavailable. Review its settings or retry.');
     if (error instanceof InvalidFormInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
@@ -458,7 +480,9 @@ export async function routePublicOperation(
     if (error instanceof NotificationRevisionConflictError) {
       return apiError(409, 'notification_changed', 'This notification changed. Refresh and try again.');
     }
-    console.error(`Public API operation ${operationId} failed.`, error);
+    const shared = requestErrorResponse(error);
+    if (shared) return shared;
+    console.error(`Public API operation ${operationId} failed.`);
     return unavailable(operationId);
   }
 }
@@ -733,6 +757,7 @@ function unavailable(operationId: string): Response {
     case 'getMemberProfile':
       return apiError(503, 'member_profile_unavailable', 'Member profiles are temporarily unavailable.');
     case 'getMyProfileFields':
+    case 'queryMyProfileFieldSource':
     case 'updateMyProfileFields':
     case 'exportMyProfileData':
     case 'eraseMyProfileData':
@@ -769,6 +794,8 @@ function unavailable(operationId: string): Response {
     case 'submitForm':
     case 'saveFormDraft':
     case 'getFormDraft':
+    case 'queryFormFieldSource':
+    case 'deleteOwnFormDraft':
     case 'getFormReceipt':
       return apiError(503, 'forms_unavailable', 'Forms are temporarily unavailable.');
     default:

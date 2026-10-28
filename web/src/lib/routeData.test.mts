@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
 import { queryKeys, type ApiInfo, type PublishedPostPage, type PublicBlockTree } from '@platform/api-client';
 import { acceptedLanguages, loadApplicationRoute, type ApiDispatcher } from './routeData.ts';
-import type { ApplicationBootstrap } from './applicationBootstrap.ts';
+import { retireApplicationQueryClient, type ApplicationBootstrap } from './applicationBootstrap.ts';
 import { applicationKeys } from '../extensions/application-api.ts';
 
 function publishedPage(items: Array<Partial<PublishedPostPage['items'][number]>>): PublishedPostPage {
@@ -19,6 +19,10 @@ function fixture(overrides: Partial<ApiInfo> = {}) {
   const calls: Request[] = [];
   const responses: Record<string, unknown> = {
     '/api/v1/auth/session': { authenticated: false },
+    '/api/v1/admin/environment': { user: { id: '31', email: 'admin@example.test', display_name: 'Admin', platform_admin: false, network_member: true },
+      network_id: '7', network_name: 'Network', site_id: '11', site_name: 'Site', site_url: 'https://example.test/association',
+      site_icon_url: null, platform_url: null, platform_admin: false, network_admin: false, site_admin: true, platform_site: false, multisite: true },
+    '/api/v1/extensions': { items: [] },
     '/api/v1/presentation': { posts_per_page: 10, homepage_mode: 'posts', archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' } },
     '/api/v1/languages': [{ locale: 'en', path_segment: 'en' }, { locale: 'bn', path_segment: 'bn' }],
     '/api/v1/languages/bn/catalog': { locale: 'bn', text_domain: 'platform', plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} },
@@ -49,6 +53,204 @@ test('denied direct-entry keeps original route identity and does not read protec
   } finally { f.client.clear(); }
 });
 
+test('fresh permission probes belong to their navigation and never inherit another request cancellation', { timeout: 10000 }, async () => {
+  const f = fixture(); const controller = new AbortController();
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const reason = new Error('Older navigation cancelled'); let reads = 0;
+  const dispatch: ApiDispatcher = async request => {
+    if (new URL(request.url).pathname === '/api/v1/admin/environment' && reads++ === 0) { entered.resolve(); await release.promise; }
+    return f.dispatch(request);
+  };
+  try {
+    const first = assert.rejects(loadApplicationRoute(new Request(f.request('/association/admin/forms/1'), { signal: controller.signal }), 'admin/forms/:formId', f.bootstrap, f.client, dispatch), error => error === reason);
+    await entered.promise;
+    const second = loadApplicationRoute(f.request('/association/admin/forms/1'), 'admin/forms/:formId', f.bootstrap, f.client, dispatch);
+    controller.abort(reason);
+    await first;
+    assert.equal(await second, null);
+    assert.equal(reads, 2);
+    assert.deepEqual(f.client.getQueryData(queryKeys.adminEnvironment), f.responses['/api/v1/admin/environment']);
+  } finally { release.resolve(); f.client.clear(); }
+});
+
+test('cancelled permission delivery cannot publish authorization or start later reads', async () => {
+  const f = fixture(); const controller = new AbortController(); const reason = new Error('Permission owner changed');
+  const dispatch: ApiDispatcher = async request => {
+    const result = await f.dispatch(request);
+    if (new URL(request.url).pathname === '/api/v1/admin/environment') controller.abort(reason);
+    return result;
+  };
+  try {
+    await assert.rejects(loadApplicationRoute(new Request(f.request('/association/admin/forms/1'), { signal: controller.signal }), 'admin/forms/:formId', f.bootstrap, f.client, dispatch), error => error === reason);
+    assert.equal(f.client.getQueryData(queryKeys.adminEnvironment), undefined);
+    assert.deepEqual(f.calls.map(request => new URL(request.url).pathname), ['/api/v1/admin/environment']);
+  } finally { f.client.clear(); }
+});
+
+async function heldRouteRead(endpoint: string, key: QueryKey, customHash = false) {
+  const f = fixture();
+  f.client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity, ...(customHash ? { queryKeyHashFn: (key: QueryKey) => JSON.stringify(['owned', key]) } : {}) } });
+  await loadApplicationRoute(f.request(), '*', f.bootstrap, f.client, f.dispatch);
+  f.client.removeQueries({ queryKey: key, exact: true });
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  const signals: AbortSignal[] = [], bootstraps: ApplicationBootstrap[] = [];
+  let failNextReply = false;
+  const dispatch: ApiDispatcher = async request => {
+    if (new URL(request.url).pathname !== endpoint) return f.dispatch(request);
+    signals.push(request.signal); entered.resolve();
+    await release.promise;
+    if (failNextReply) { failNextReply = false; return Response.json({ error: { code: 'api_unavailable', message: 'Try again.' } }, { status: 503 }); }
+    return Response.json(f.responses[endpoint]);
+  };
+  const load = (signal: AbortSignal) => {
+    const bootstrap = { ...f.bootstrap, initialLocale: 'en' }; bootstraps.push(bootstrap);
+    return loadApplicationRoute(new Request(f.request(), { signal }), '*', bootstrap, f.client, dispatch);
+  };
+  return { ...f, key, signals, bootstraps, entered: entered.promise, release: () => release.resolve(), failNextReply: () => { failNextReply = true; }, load };
+}
+
+test('a surviving navigation can retry public Blocks after the original navigation leaves', { timeout: 10000 }, async () => {
+  const f = await heldRouteRead('/api/v1/posts/1/blocks', queryKeys.publicPostBlocks('1'));
+  const controllers = [new AbortController(), new AbortController()]; const reason = new Error('Original navigation left');
+  const first = assert.rejects(f.load(controllers[0]!.signal), error => error === reason);
+  const second = f.load(controllers[1]!.signal);
+  try {
+    await f.entered; await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(f.client.getQueryCache().find({ queryKey: f.key, exact: true })!.getObserversCount(), 2);
+    controllers[0]!.abort(reason); await first;
+    f.failNextReply(); f.release(); assert.equal(await second, null);
+    assert.equal(f.signals.length, 2); assert.ok(f.signals.every(signal => !signal.aborted));
+    assert.deepEqual(f.client.getQueryData(f.key), f.responses['/api/v1/posts/1/blocks']);
+  } finally { controllers.forEach(controller => controller.abort(reason)); f.release(); await Promise.allSettled([first, second]); f.client.clear(); }
+});
+
+test('optional owner catalog fallback cannot turn a cancelled Plugin navigation into success', { timeout: 10000 }, async () => {
+  const f = fixture(); const controller = new AbortController(); const reason = new Error('Plugin navigation left');
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>(); let transportSignal: AbortSignal | undefined;
+  f.responses['/api/v1/extensions/text-analysis/descriptor'] = { text_domain: 'text-analysis' };
+  f.responses['/api/v1/extensions/text-analysis/settings'] = { revision: 'a'.repeat(64), values: {}, locale: null, primary_locale: 'en', fields: {} };
+  const dispatch: ApiDispatcher = async request => {
+    if (new URL(request.url).searchParams.get('text_domain') !== 'text-analysis') return f.dispatch(request);
+    transportSignal = request.signal; entered.resolve(); await release.promise;
+    return Response.json({ ...f.responses['/api/v1/languages/bn/catalog'] as object, text_domain: 'text-analysis' });
+  };
+  const route = assert.rejects(loadApplicationRoute(new Request(f.request('/association/admin/extensions/text-analysis'), { signal: controller.signal }),
+    'admin/extensions/:pluginKey', f.bootstrap, f.client, dispatch), error => error === reason);
+  try {
+    await entered.promise; controller.abort(reason); await route;
+    assert.equal(transportSignal?.aborted, true);
+    release.resolve(); await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(f.client.getQueryData(queryKeys.languageCatalog('bn', 'text-analysis')), undefined);
+  } finally { controller.abort(reason); release.resolve(); await Promise.allSettled([route]); f.client.clear(); }
+});
+
+for (const [endpoint, key] of [['/api/v1/languages', queryKeys.activeLanguages], ['/api/v1/posts/1/blocks', queryKeys.publicPostBlocks('1')]] as const) {
+  for (const cancelled of [0, 1]) test(`overlapping ${endpoint} navigation cancels only waiter ${cancelled} and keeps one shared read`, { timeout: 10000 }, async () => {
+    const f = await heldRouteRead(endpoint, key, cancelled === 1);
+    const controllers = [new AbortController(), new AbortController()]; const reason = new Error('One navigation left');
+    const results = controllers.map(controller => f.load(controller.signal));
+    const rejected = assert.rejects(results[cancelled]!, error => error === reason);
+    try {
+      await f.entered;
+      await new Promise<void>(resolve => setImmediate(resolve));
+      assert.equal(f.client.getQueryCache().find({ queryKey: key, exact: true })!.getObserversCount(), 2);
+      controllers[cancelled]!.abort(reason);
+      await rejected;
+      assert.equal(f.signals.length, 1);
+      assert.equal(f.signals[0]!.aborted, false, 'The remaining navigation still owns the shared transport.');
+      f.release();
+      assert.equal(await results[1 - cancelled], null);
+      assert.deepEqual(f.client.getQueryData(key), f.responses[endpoint]);
+      if (endpoint === '/api/v1/languages') assert.equal(f.bootstraps[cancelled]!.initialLocale, 'en');
+    } finally { controllers.forEach(controller => controller.abort(reason)); f.release(); await Promise.allSettled(results); f.client.clear(); }
+  });
+
+  test(`all abandoned ${endpoint} waiters cancel transport and cannot cache an uncooperative late reply`, { timeout: 10000 }, async () => {
+    const f = await heldRouteRead(endpoint, key); const controllers = [new AbortController(), new AbortController()];
+    const reason = new Error('All navigation owners left'); const results = controllers.map(controller => f.load(controller.signal));
+    const rejected = results.map(result => assert.rejects(result, error => error === reason));
+    try {
+      await f.entered;
+      await new Promise<void>(resolve => setImmediate(resolve));
+      assert.equal(f.client.getQueryCache().find({ queryKey: key, exact: true })!.getObserversCount(), 2);
+      controllers.forEach(controller => controller.abort(reason));
+      await Promise.all(rejected);
+      assert.equal(f.signals.length, 1); assert.equal(f.signals[0]!.aborted, true);
+      f.release(); await new Promise<void>(resolve => setImmediate(resolve));
+      assert.equal(f.client.getQueryData(key), undefined);
+      assert.equal(f.signals.length, 1, 'Cancelled public reads cannot start another retry.');
+    } finally { controllers.forEach(controller => controller.abort(reason)); f.release(); await Promise.allSettled(results); f.client.clear(); }
+  });
+}
+
+test('a third navigation can retain a shared read after both earlier owners leave', { timeout: 10000 }, async () => {
+  const f = await heldRouteRead('/api/v1/languages', queryKeys.activeLanguages); const controllers = Array.from({ length: 3 }, () => new AbortController());
+  const reason = new Error('Earlier owner left'); const first = f.load(controllers[0]!.signal); const firstRejected = assert.rejects(first, error => error === reason);
+  const second = f.load(controllers[1]!.signal); const secondRejected = assert.rejects(second, error => error === reason);
+  let third: Promise<null> | undefined;
+  try {
+    await f.entered;
+    await new Promise<void>(resolve => setImmediate(resolve));
+    controllers[0]!.abort(reason); await firstRejected;
+    third = f.load(controllers[2]!.signal);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(f.client.getQueryCache().find({ queryKey: f.key, exact: true })!.getObserversCount(), 2);
+    controllers[1]!.abort(reason); await secondRejected;
+    assert.equal(f.signals.length, 1); assert.equal(f.signals[0]!.aborted, false);
+    f.release(); assert.equal(await third, null);
+  } finally { controllers.forEach(controller => controller.abort(reason)); f.release(); await Promise.allSettled([first, second, ...(third ? [third] : [])]); f.client.clear(); }
+});
+
+for (const leaving of ['view', 'navigation'] as const) test(`shared queries survive the ${leaving} consumer leaving while the other remains`, { timeout: 10000 }, async () => {
+  const f = await heldRouteRead('/api/v1/languages', queryKeys.activeLanguages); const controller = new AbortController(); const reason = new Error('Navigation changed');
+  const route = f.load(controller.signal); const routeResult = leaving === 'navigation' ? assert.rejects(route, error => error === reason) : route;
+  let unsubscribe = () => {};
+  try {
+    await f.entered;
+    const value = Promise.withResolvers<unknown>();
+    const observer = new QueryObserver<unknown>(f.client, { queryKey: f.key, retry: false, refetchOnMount: false,
+      queryFn: async () => { throw new Error('The existing transport must remain shared.'); } });
+    unsubscribe = observer.subscribe(result => { if (result.data !== undefined) value.resolve(result.data); });
+    if (leaving === 'view') unsubscribe(); else { controller.abort(reason); await routeResult; }
+    assert.equal(f.signals.length, 1); assert.equal(f.signals[0]!.aborted, false);
+    f.release();
+    if (leaving === 'view') assert.equal(await routeResult, null);
+    else assert.deepEqual(await value.promise, f.responses['/api/v1/languages']);
+    assert.deepEqual(f.client.getQueryData(f.key), f.responses['/api/v1/languages']);
+  } finally { controller.abort(reason); unsubscribe(); f.release(); await Promise.allSettled([route, routeResult]); f.client.clear(); }
+});
+
+test('retiring a document cancels its shared reads and prevents later cache or locale publication', { timeout: 10000 }, async () => {
+  const f = await heldRouteRead('/api/v1/languages', queryKeys.activeLanguages); const controller = new AbortController();
+  const route = assert.rejects(f.load(controller.signal), (error: unknown) => error instanceof Response && error.status === 409);
+  try {
+    await f.entered; retireApplicationQueryClient(f.client); await route;
+    assert.equal(f.signals[0]!.aborted, true);
+    f.release(); await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(f.client.getQueryCache().getAll().length, 0);
+    assert.equal(f.bootstraps[0]!.initialLocale, 'en');
+    await assert.rejects(f.load(new AbortController().signal), (error: unknown) => error instanceof Response && error.status === 409);
+    assert.equal(f.signals.length, 1);
+  } finally { controller.abort(); f.release(); await Promise.allSettled([route]); f.client.clear(); }
+});
+
+test('cancellation while awaiting a warm cache hit cannot publish its locale or remove saved data', async context => {
+  const f = fixture(); const controller = new AbortController(); const reason = new Error('Warm route cancelled');
+  try {
+    await loadApplicationRoute(f.request(), '*', f.bootstrap, f.client, f.dispatch);
+    const before = f.client.getQueryData(queryKeys.activeLanguages); const ensure = f.client.ensureQueryData.bind(f.client);
+    context.mock.method(f.client, 'ensureQueryData', (options: FetchQueryOptions<unknown>) => {
+      const value = ensure(options);
+      if (JSON.stringify(options.queryKey) === JSON.stringify(queryKeys.activeLanguages)) queueMicrotask(() => controller.abort(reason));
+      return value;
+    });
+    f.bootstrap.initialLocale = 'en';
+    await assert.rejects(loadApplicationRoute(new Request(f.request(), { signal: controller.signal }), '*', f.bootstrap, f.client, f.dispatch), error => error === reason);
+    assert.equal(f.bootstrap.initialLocale, 'en');
+    assert.deepEqual(f.client.getQueryData(queryKeys.activeLanguages), before);
+  } finally { f.client.clear(); }
+});
+
 test('SSR forwards tenant context, selects supported locale, caches blocks and prevents duplicate reads', async () => {
   const f = fixture();
   try {
@@ -60,6 +262,17 @@ test('SSR forwards tenant context, selects supported locale, caches blocks and p
     const count = f.calls.length;
     await loadApplicationRoute(f.request(), '*', f.bootstrap, f.client, f.dispatch);
     assert.equal(f.calls.length, count);
+  } finally { f.client.clear(); }
+});
+
+test('SSR retains bearer identity for every tenant-scoped authority read', async () => {
+  const f = fixture();
+  try {
+    const request = new Request(f.request(), { headers: { authorization: 'Bearer opaque', host: 'example.test' } });
+    await loadApplicationRoute(request, '*', f.bootstrap, f.client, f.dispatch);
+    assert.ok(f.calls.length > 0);
+    assert.ok(f.calls.every((call) => call.headers.get('authorization') === 'Bearer opaque'
+      && call.headers.get('X-Platform-Site-Path') === '/association/story'));
   } finally { f.client.clear(); }
 });
 
@@ -230,7 +443,9 @@ test('compiled and installed Themes preload their canonical template assets and 
 test('direct settings entry prefetches only its selected view and preserves inactive-language recovery', async () => {
   for (const selector of ['', 'settings_locale=bn', 'settings_locale=fr', 'settings_locale=bn&settings_locale=en']) {
     const f = fixture({ browser_locale_fallback: false });
-    f.responses['/api/v1/admin/environment'] = { site_admin: true };
+    f.responses['/api/v1/admin/environment'] = { user: { id: '31', email: 'admin@example.test', display_name: 'Admin', platform_admin: false, network_member: true },
+      network_id: '7', network_name: 'Network', site_id: '11', site_name: 'Site', site_url: 'https://example.test/association',
+      site_icon_url: null, platform_url: null, platform_admin: false, network_admin: false, site_admin: true, platform_site: false, multisite: true };
     f.responses['/api/v1/extensions'] = { items: [] };
     f.responses['/api/v1/extensions/text-analysis/descriptor'] = { text_domain: 'text-analysis' };
     const reads: string[] = [];

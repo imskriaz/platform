@@ -125,7 +125,7 @@ test('builder portal controls retain shared spacing and touch rules for placemen
 
 test('admin row actions and notices use the readable link role rather than filled-surface hover colors', async () => {
   const sources = await Promise.all([
-    readFile(new URL('../features/forms/FormsWorkspace.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../../plugins/forms/src/browser/FormsWorkspace.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../components/admin-v2/DatabaseWorkspace.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/globals.css', import.meta.url), 'utf8'),
   ]);

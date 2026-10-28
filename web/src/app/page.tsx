@@ -4,7 +4,7 @@ import { usePosts } from "@platform/api-client";
 import { ErrorState, RemoteDataContainer } from "@platform/ui";
 import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
 import { SiteLink as Link } from "@/components/SitePathProvider";
-import { formatMediumDate } from "@/lib/dateFormat";
+import { formatMediumDate } from "@platform/ui/date-format";
 import { PublicPostBlocks } from "@/components/public/PublicPostBlocks";
 import { PublicPostContent } from "@/components/public/PublicPostContent";
 import { useSearchParams } from "react-router";
@@ -26,7 +26,7 @@ export default function HomePage() {
         aria-busy="true"
       >
         <div className="w-full max-w-6xl space-y-5" role="status">
-          <div className="h-8 w-52 animate-pulse rounded bg-slate-200" />
+          <div className="h-8 w-52 animate-pulse rounded-[var(--site-control-radius)] bg-[var(--surface-2)]" />
           <div className="h-52 animate-pulse rounded-2xl bg-slate-200" />
           <span className="sr-only">{__('Loading Site…')}</span>
         </div>

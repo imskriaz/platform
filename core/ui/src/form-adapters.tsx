@@ -162,11 +162,11 @@ const sharedClasses = {
   root: 'grid gap-[var(--form-gap,1rem)]',
   step: 'grid gap-[var(--form-step-gap,1rem)]',
   stepHeading: 'text-xl font-semibold text-[var(--form-heading,var(--text-primary,#0f172a))]',
-  group: 'col-span-12 min-w-0 border-0 p-0',
+  group: 'col-span-full min-w-0 border-0 p-0',
   groupHeading: 'mb-1 text-base font-semibold text-[var(--form-heading,var(--text-primary,#0f172a))]',
   groupDescription: 'mb-3 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]',
   fields: 'grid grid-cols-12 gap-x-[var(--form-column-gap,1rem)] gap-y-[var(--form-row-gap,1rem)]',
-  field: 'min-w-0',
+  field: 'relative min-w-0',
   label: 'mb-1.5 block text-sm font-medium text-[var(--form-label,var(--text-primary,#334155))]',
   description: 'mt-1 text-xs leading-5 text-[var(--form-muted,var(--text-secondary,#64748b))]',
   error: 'mt-1 text-sm text-[var(--form-error,#b91c1c)]',
@@ -174,7 +174,7 @@ const sharedClasses = {
   redacted: 'min-h-10 py-2 text-sm italic text-[var(--form-muted,var(--text-secondary,#64748b))]',
   unsupported: 'border border-[var(--form-error,#b91c1c)] bg-[var(--form-error-surface,#fef2f2)] px-3 py-2 text-sm text-[var(--form-error,#991b1b)]',
   actions: 'flex flex-wrap items-center justify-end gap-2',
-  control: 'min-h-11 w-full rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-control-surface,var(--surface,#fff))] px-3 py-2 text-sm text-[var(--form-value,var(--text-primary,#0f172a))] outline-none placeholder:text-[var(--form-placeholder,#94a3b8)] focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)] disabled:cursor-not-allowed disabled:opacity-60',
+  control: 'min-h-11 min-w-0 w-full rounded-[var(--site-control-radius)] border border-[var(--form-border,#cbd5e1)] bg-[var(--form-control-surface,var(--surface,#fff))] px-3 py-2 text-sm text-[var(--form-value,var(--text-primary,#0f172a))] outline-none placeholder:text-[var(--form-placeholder,#94a3b8)] focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)] disabled:cursor-not-allowed disabled:opacity-60',
   choiceGroup: 'grid gap-2',
   choice: 'flex min-h-11 items-center gap-2 text-sm text-[var(--form-value,var(--text-primary,#0f172a))]',
 } satisfies AdapterClasses;
@@ -183,9 +183,9 @@ export const coreFormAdapter = createFormAdapter(sharedClasses, false);
 
 export const publicFormAdapter = createFormAdapter({
   ...sharedClasses,
-  root: `${sharedClasses.root} rounded-xl`,
-  step: `${sharedClasses.step} rounded-xl border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,var(--surface,#fff))] p-4 sm:p-6`,
-  group: `${sharedClasses.group} rounded-lg`,
+  root: `${sharedClasses.root} rounded-[var(--site-card-radius)]`,
+  step: `${sharedClasses.step} rounded-[var(--site-card-radius)] border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,var(--surface,#fff))] p-4 sm:p-6`,
+  group: `${sharedClasses.group} rounded-[var(--site-card-radius)]`,
   actions: `${sharedClasses.actions} border-t border-[var(--form-border,#e2e8f0)] pt-4`,
 }, false);
 
@@ -193,8 +193,8 @@ export const publicFormAdapter = createFormAdapter({
 // the same semantic Site Design System variables as every other surface.
 export const adminFormAdapter = createFormAdapter({
   ...sharedClasses,
-  root: 'grid gap-4 text-[13px]',
-  step: 'grid gap-3 border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] p-4',
+  root: 'grid gap-3 text-[13px]',
+  step: 'grid gap-3 rounded-[var(--site-card-radius)] border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] p-3',
   stepHeading: 'text-lg font-semibold text-[var(--text-primary,#1d2327)]',
   groupHeading: 'mb-1 text-sm font-semibold text-[var(--text-primary,#1d2327)]',
   groupDescription: 'mb-3 text-[13px] text-[var(--text-secondary,#646970)]',
@@ -206,7 +206,7 @@ export const adminFormAdapter = createFormAdapter({
   redacted: 'min-h-9 py-1.5 text-[13px] italic text-[var(--text-secondary,#646970)]',
   unsupported: 'border-l-4 border-[var(--danger,#b32d2e)] bg-[var(--danger-surface,#fcf0f1)] px-3 py-2 text-[13px] text-[var(--danger,#b32d2e)]',
   actions: 'flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border,#dcdcde)] pt-3',
-  control: 'min-h-11 w-full rounded-[2px] border border-[var(--border-strong,#8c8f94)] bg-[var(--surface,#fff)] px-2 py-1.5 text-[13px] text-[var(--text-primary,#1d2327)] outline-none focus:border-[var(--focus,#2271b1)] focus:ring-1 focus:ring-[var(--focus,#2271b1)] disabled:bg-[var(--surface-2,#f0f0f1)] disabled:text-[var(--text-secondary,#646970)]',
+  control: 'min-h-11 min-w-0 w-full rounded-[var(--site-control-radius)] border border-[var(--border-strong,#8c8f94)] bg-[var(--surface,#fff)] px-2 py-1.5 text-[13px] text-[var(--text-primary,#1d2327)] outline-none focus:border-[var(--focus,#2271b1)] focus:ring-1 focus:ring-[var(--focus,#2271b1)] disabled:bg-[var(--surface-2,#f0f0f1)] disabled:text-[var(--text-secondary,#646970)]',
   choiceGroup: 'grid gap-1.5',
   choice: 'flex min-h-11 items-center gap-2 text-[13px] text-[var(--text-primary,#1d2327)]',
 }, true);

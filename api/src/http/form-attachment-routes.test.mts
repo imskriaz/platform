@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { routePublicOperation } from './public-routes.ts';
 import { routeAdminOperation } from './admin-routes.ts';
-import { FormAttachmentCapacityError, FormAttachmentConflictError, FormAttachmentNotFoundError, FormAttachmentUnavailableError } from '../plugins/forms/errors.ts';
-import type { FormsService } from '../plugins/forms/service.ts';
-import { formAttachmentPolicy } from '../plugins/forms/attachments.ts';
+import { FormAttachmentCapacityError, FormAttachmentConflictError, FormAttachmentNotFoundError, FormAttachmentUnavailableError } from '@platform/forms/server/errors';
+import type { FormsService } from '@platform/forms/server/service';
+import { formAttachmentPolicy } from '@platform/forms/server/attachments';
 import { AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError } from '../core/admin-assets-network/index.ts';
 
 const tenant = { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', site_icon_url: null, url: 'http://localhost', scope: 'site' as const, status: 'public' as const, origin: 'http://localhost', path_prefix: '/' };

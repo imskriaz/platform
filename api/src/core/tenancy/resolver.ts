@@ -3,7 +3,9 @@ import { databasePool } from '../../database/pool.ts';
 import { builtInThemeRegistry } from '../themes/registry.ts';
 import { tenancyConfiguration, type TenancyConfiguration } from './configuration.ts';
 import { refreshRuntimeEnvironment } from '../platform/runtime-environment.ts';
+import { readPlatformIdentity } from '../platform/identity.ts';
 import type { SiteDesignSystem } from '@platform/api-client';
+import { parseAbsoluteSiteURL, type SiteURL } from './site-url.ts';
 import {
   hasNonURLASCII,
   MAX_SITE_URL_LENGTH,
@@ -31,6 +33,7 @@ export type TenantContext = {
   design_system?: SiteDesignSystem;
   origin: string;
   path_prefix: string;
+  platform_site?: boolean;
 };
 
 type ResolutionRow = {
@@ -69,26 +72,42 @@ export class TenantResolver {
     refreshRuntimeEnvironment(this.environment);
     const configuration = tenancyConfiguration(this.environment);
     const canonicalOrigin = normalizeOrigin(origin);
-    // Central administration has an independent deployment URL. Its login
-    // and administration reuse the first active database Site's identity.
-    const platformOrigin = this.environment.PLATFORM_URL ? normalizeOrigin(this.environment.PLATFORM_URL) : undefined;
+    // Prefer a registered Platform Site; an independent deployment URL uses
+    // the first active Site without adding a routing alias.
+    const platform = this.environment.DATABASE_URL ? await this.platformIdentity() : null;
+    const platformOrigin = platform?.url ?? (this.environment.PLATFORM_URL ? normalizeOrigin(this.environment.PLATFORM_URL) : undefined);
     const routing = { multisite: configuration.multisite && canonicalOrigin !== platformOrigin };
     const path = normalizeRequestPath(rawPath);
-    const routes = await this.routesForRequest(canonicalOrigin, path, routing);
+    const routes = await this.routesForRequest(canonicalOrigin, path, routing, routing.multisite ? undefined : platformOrigin);
     const tenant = selectTenant(routes, path);
     if (!tenant) throw new UnknownSiteError('No active Site matches this URL.');
+    if (platform?.site_id === tenant.site_id) tenant.platform_site = true;
     return tenant;
   }
 
-  private async routesForRequest(origin: string, path: string, configuration: TenancyConfiguration): Promise<TenantContext[]> {
-    const requestKey = `${configuration.multisite}\0${origin}\0${path}`;
+  private async platformIdentity() {
+    if (!this.environment.DATABASE_URL) return null;
+    try {
+      const identity = await readPlatformIdentity(this.pool);
+      return identity ? { ...identity, url: normalizeOrigin(identity.url) } : null;
+    } catch (error) {
+      // Existing installations before the identity migration use the bootstrap value until migrated.
+      if ((error as { code?: string }).code === '42P01') return null;
+      throw new TenantRegistryUnavailableError('Platform identity is unavailable.', { cause: error });
+    }
+  }
+
+  private async routesForRequest(origin: string, path: string, configuration: TenancyConfiguration, preferredSiteURL?: string): Promise<TenantContext[]> {
+    const requestKey = `${configuration.multisite}\0${preferredSiteURL ?? ''}\0${origin}\0${path}`;
     const existing = this.pending.get(requestKey);
     if (existing) return existing;
 
-    const query = this.loadRoutes(origin, path, configuration);
     // Coalesce normal duplicate lookups, but do not let attacker-controlled
     // unique paths turn the in-flight map into an unbounded memory queue.
-    if (this.pending.size >= MAX_PENDING_RESOLUTIONS) return query;
+    if (this.pending.size >= MAX_PENDING_RESOLUTIONS) {
+      throw new TenantRegistryUnavailableError('Site verification is at capacity.');
+    }
+    const query = this.loadRoutes(origin, path, configuration, preferredSiteURL);
     const tracked = query.finally(() => {
       if (this.pending.get(requestKey) === tracked) this.pending.delete(requestKey);
     });
@@ -96,7 +115,7 @@ export class TenantResolver {
     return tracked;
   }
 
-  private async loadRoutes(origin: string, path: string, configuration: TenancyConfiguration): Promise<TenantContext[]> {
+  private async loadRoutes(origin: string, path: string, configuration: TenancyConfiguration, preferredSiteURL?: string): Promise<TenantContext[]> {
     let rows: ResolutionRow[];
     try {
       const result = await this.pool.query<ResolutionRow>(`
@@ -121,11 +140,11 @@ export class TenantResolver {
           AND (
             path_prefix = '/'
             OR path_prefix = $2::TEXT
-            OR $2::TEXT LIKE path_prefix || '/%'
+            OR LEFT($2::TEXT, LENGTH(path_prefix) + 1) = path_prefix || '/'
           )` : "address_type = 'primary'"}
-        ORDER BY ${configuration.multisite ? 'LENGTH(path_prefix) DESC, ' : ''}site_id::BIGINT, CASE WHEN address_type='primary' THEN 0 ELSE 1 END
+        ORDER BY ${configuration.multisite ? 'LENGTH(path_prefix) DESC, ' : preferredSiteURL ? 'CASE WHEN canonical_url = $1::TEXT THEN 0 ELSE 1 END, ' : ''}site_id::BIGINT, CASE WHEN address_type='primary' THEN 0 ELSE 1 END
         LIMIT 1
-      `, configuration.multisite ? [origin, path] : []);
+      `, configuration.multisite ? [origin, path] : preferredSiteURL ? [preferredSiteURL] : []);
       rows = result.rows;
     } catch (error) {
       throw new TenantRegistryUnavailableError('Site verification is unavailable.', { cause: error });
@@ -137,7 +156,8 @@ export class TenantResolver {
 }
 
 function normalizeOrigin(raw: string): string {
-  if (raw.length > MAX_SITE_URL_LENGTH || hasNonURLASCII(raw) || raw.includes('\\')) {
+  if (raw.length > MAX_SITE_URL_LENGTH || hasNonURLASCII(raw) || /[\\%]/u.test(raw)
+    || !/^https?:\/\/[^/?#\s]+\/?$/iu.test(raw)) {
     throw new UnknownSiteError('The Site origin is invalid.');
   }
   let parsed: URL;
@@ -160,26 +180,21 @@ function normalizeOrigin(raw: string): string {
 }
 
 function tenantFromRow(row: ResolutionRow, requestOrigin: string, singleSiteMode = false): TenantContext {
-  let canonical: URL;
+  let canonical: SiteURL;
+  let route: SiteURL;
   try {
-    canonical = new URL(row.canonical_url);
+    canonical = parseAbsoluteSiteURL(row.canonical_url);
+    route = parseAbsoluteSiteURL(row.url);
   } catch (error) {
     throw new TenantRegistryUnavailableError('A stored Site URL is invalid.', { cause: error });
   }
-  let routePath: string;
-  try {
-    routePath = normalizeRequestPath(row.path_prefix);
-  } catch (error) {
-    throw new TenantRegistryUnavailableError('A stored Site route is invalid.', { cause: error });
-  }
   if (
-    !['http:', 'https:'].includes(canonical.protocol)
-    || canonical.username
-    || canonical.password
-    || canonical.search
-    || canonical.hash
+    canonical.url !== row.canonical_url
+    || route.url !== row.url
+    || route.origin !== row.origin
+    || route.pathPrefix !== row.path_prefix
+    || (row.address_type === 'primary' && route.url !== canonical.url)
     || (!singleSiteMode && row.origin !== requestOrigin)
-    || routePath !== row.path_prefix
     || !['public', 'private'].includes(row.status)
     || !['primary', 'alias', 'redirect'].includes(row.address_type)
   ) {

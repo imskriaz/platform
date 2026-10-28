@@ -42,3 +42,11 @@ test('shared states omit actions when no callback is available', () => {
     assert.equal(nodes(loaded.exports[state]({ title: 'Unavailable' })).some(node => node.type === 'button'), false);
   }
 });
+
+test('shared empty, error and permission surfaces use the Site card geometry', () => {
+  for (const state of ['EmptyState', 'ErrorState', 'PermissionState']) {
+    const html = renderToStaticMarkup(loaded.exports[state]({ title: 'Unavailable' }));
+    assert.match(html, /rounded-\[var\(--site-card-radius\)\]/u);
+    assert.doesNotMatch(html, /rounded-(?:md|lg|xl)\b|sm:p-12/u);
+  }
+});

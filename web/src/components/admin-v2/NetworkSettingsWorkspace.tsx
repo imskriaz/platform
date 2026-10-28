@@ -64,7 +64,7 @@ export function NetworkSettingsWorkspace() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="ml-3 rounded-[2px] bg-[var(--surface)]"
+                  className="ml-3 bg-[var(--surface)]"
                   disabled={settings.isFetching}
                   onClick={async () => {
                     const latest = await settings.refetch();
@@ -118,7 +118,7 @@ export function NetworkSettingsWorkspace() {
             }}
           />
           <div className="col-span-12 mt-2 border-t border-[var(--border)] pt-4">
-            <Button type="submit" size="sm" className="rounded-[2px]" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
+            <Button type="submit" size="sm" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
           </div>
         </form>
       )}

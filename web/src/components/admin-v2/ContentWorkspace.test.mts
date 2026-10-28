@@ -47,7 +47,7 @@ test('uses the canonical title and permalink controls in Page settings and exist
   assert.match(source, /onCancel/);
   assert.match(source, /event\.key === 'Escape'/);
   assert.match(source, /className="h-11 min-w-48 flex-1/u);
-  assert.match(source, /className="min-h-11 rounded-none px-2" onClick=\{onEdit\}/u);
+  assert.match(source, /className="min-h-11 px-2" onClick=\{onEdit\}/u);
   assert.match(source, /<RichContentEditor value=\{draft\.body_markdown\}/);
   assert.match(source, /<BlockEditorPanel ref=\{blockEditorRef\}/);
   assert.match(source, /resolvedContentType === 'page'/);

@@ -70,7 +70,7 @@ export function PluginOperationRecovery({ descriptor, environment, children }: {
   };
   if (!commands) return <ErrorState title={__('Operation recovery is unavailable. Enable session storage and reload.')} />;
   return <Context.Provider value={{ commands, discard, setDirty, execute }}>
-    {(commands.error() || commands.snapshot().length > 0) && <section aria-label={__('Unfinished operations')} className="mb-4 space-y-3 rounded border border-[var(--border)] bg-[var(--surface)] p-4">
+    {(commands.error() || commands.snapshot().length > 0) && <section aria-label={__('Unfinished operations')} className="mb-4 space-y-3 rounded-[var(--site-card-radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
       <p className="font-medium">{__('An operation is unfinished. Retry its original request or review its result before discarding it.')}</p>
       {commands.error() ? <div role="alert" className="space-y-2"><p>{__('Operation recovery is unavailable. Review existing results before clearing recovery data.')}</p><Button variant="outline" onClick={() => {
         if (!window.confirm(__('The operation may have completed. Review its result before discarding this recovery command. Discard it?'))) return;

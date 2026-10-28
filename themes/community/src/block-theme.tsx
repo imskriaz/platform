@@ -61,7 +61,7 @@ function Image({ block, children }: BlockRendererProps) {
   const decorative = block.content.decorative === true;
   const alt = textContent(block, 'alt').trim();
   if (!isSafeThemeUrl(src) || (!decorative && !alt)) return <>{children}</>;
-  return <><img className="h-auto w-full rounded-xl" src={src} alt={decorative ? '' : alt} loading="lazy" />{children}</>;
+  return <><img className="h-auto w-full rounded-[var(--site-card-radius)]" src={src} alt={decorative ? '' : alt} loading="lazy" />{children}</>;
 }
 
 function Button({ block, children }: BlockRendererProps) {

@@ -5,6 +5,7 @@ import type { FieldDefinition, FieldValue } from '@platform/field';
 import { FieldRuntime } from '../../core/field/runtime.ts';
 import { ProfileValuesForbiddenError, ProfileValuesService } from './values-service.ts';
 import { profileValuesRevision, type ProfileValueRow } from './values-repository.ts';
+import { fieldValueLockIdentity, type NormalizedFieldSubmissionAnswer } from '@platform/field';
 
 const tenant = { network_id: '1', site_id: '2' } as never;
 const actor = { userId: '7', platformAdmin: false, networkAdmin: false, siteAdmin: false };
@@ -31,6 +32,13 @@ function row(fieldId: string, key: string, value: string): ProfileValueRow {
 
 function service(definition: ProfileFieldSchema, rows: ProfileValueRow[]) {
   const calls: { fieldIds: readonly string[]; values: readonly unknown[] }[] = [];
+  const markers: Record<string, number> = {};
+  const locks = {
+    serialize: async () => {},
+    snapshot: async (_client: unknown, _owner: unknown, answers: readonly NormalizedFieldSubmissionAnswer[]) => ({ now: 2_000, first_saved: { ...markers }, answers }),
+    record: async (_client: unknown, _owner: unknown, answers: readonly NormalizedFieldSubmissionAnswer[]) => { for (const answer of answers) if (answer.field_id) markers[fieldValueLockIdentity(answer.field_id, answer.occurrence_path)] ??= 1_000; },
+    erase: async () => { for (const key of Object.keys(markers)) delete markers[key]; },
+  };
   const repository = {
     read: async () => rows,
     erase: async () => {
@@ -57,8 +65,9 @@ function service(definition: ProfileFieldSchema, rows: ProfileValueRow[]) {
     async (_context, operation) => operation({} as never),
     undefined,
     async (_context, operation) => operation({} as never),
+    locks,
   );
-  return { result, calls };
+  return { result, calls, markers };
 }
 
 test('self reads project the schema and values to the caller audience', async () => {
@@ -96,4 +105,18 @@ test('Profile export is audience-safe and erasure is revision-bound to Profile-o
   assert.equal(erased.erased_field_count, 1);
   assert.deepEqual(rows, []);
   await assert.rejects(() => result.erase(tenant, actor, revision));
+});
+
+test('Profile first-save locks survive reload, unchanged saves and explicit privacy erasure', async () => {
+  const definition = schema([field('11', 'bio', { edit_lock: 'after_first_save' }), field('12', 'other')]);
+  const rows: ProfileValueRow[] = [];
+  const { result, markers } = service(definition, rows);
+  const initial = await result.get(tenant, actor);
+  const saved = await result.replace(tenant, actor, { revision: initial.revision, answers: [{ field_key: 'bio', occurrence_path: [], value: 'First' }] });
+  assert.deepEqual(saved.locked_occurrences, [{ field_key: 'bio', occurrence_path: [] }]);
+  assert.equal(markers[fieldValueLockIdentity('11', [])], 1_000);
+  const unchanged = await result.replace(tenant, actor, { revision: saved.revision, answers: [{ field_key: 'bio', occurrence_path: [], value: 'First' }, { field_key: 'other', occurrence_path: [], value: 'Updated' }] });
+  await assert.rejects(() => result.replace(tenant, actor, { revision: unchanged.revision, answers: [{ field_key: 'bio', occurrence_path: [], value: 'Changed' }] }));
+  await result.erase(tenant, actor, unchanged.revision);
+  assert.deepEqual(markers, {});
 });

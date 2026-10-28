@@ -140,8 +140,8 @@ export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string;
       {items.length > 0 && (
         <ol className="space-y-2">
           {items.map((item, index) => (
-            <li key={item.asset_id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 border border-[var(--border)] bg-[var(--surface-2)] p-2">
-              <div className="relative grid aspect-square place-items-center overflow-hidden bg-[var(--admin-theme-surface-navigation)] text-[var(--admin-theme-text-inverse)]">
+            <li key={item.asset_id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 rounded-[var(--site-card-radius)] border border-[var(--border)] bg-[var(--surface-2)] p-2">
+              <div className="relative grid aspect-square place-items-center overflow-hidden rounded-[var(--site-control-radius)] bg-[var(--admin-theme-surface-navigation)] text-[var(--admin-theme-text-inverse)]">
                 {item.asset.kind === 'image'
                   ? <img sizes="64px" className="absolute inset-0 size-full object-cover" src={item.asset.content_url} alt={item.asset.alt_text || ''} />
                   : <Video className="size-7" aria-hidden="true" />}
@@ -175,7 +175,7 @@ export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string;
         ref={triggerRef}
         type="button"
         variant="outline"
-        className="h-10 w-full rounded-none"
+        className="h-10 w-full"
         disabled={pending}
         onClick={() => void openAssetPicker()}
       >

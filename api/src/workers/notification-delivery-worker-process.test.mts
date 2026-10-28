@@ -75,6 +75,8 @@ test('worker signals stop running lanes and remove owned heartbeat, listeners an
     const worker = start('signal', join(directory, 'ready.json'));
     try {
       await worker.event('batch.started');
+      assert.equal(names(worker).filter((name) => name === 'forms.resolver.registered').length, 1);
+      assert.ok(names(worker).indexOf('forms.resolver.registered') < names(worker).indexOf('database.open'));
       const marker = JSON.parse(await readFile(join(directory, 'ready.json'), 'utf8'));
       assert.equal(marker.pid, worker.child.pid); assert.equal(marker.identity, 'signal');
       await worker.send({ signal }); await successfulStop(worker);
@@ -160,6 +162,25 @@ test('startup and heartbeat failures close every acquired resource and preserve 
     }));
   }
 });
+
+test('running worker failures retain safe cause codes without startup duration or private messages', () => fixture(async (directory) => {
+  const readyPath = join(directory, 'ready.json');
+  const worker = start('runtime-heartbeat-failure', readyPath);
+  try {
+    await worker.event('batch.started');
+    const rejected = await worker.event('rejected');
+    assert.equal(rejected.signalsRemoved, true);
+    assert.deepEqual(await worker.closed, { code: 1, signal: null });
+    const output = worker.output();
+    const failed = output.stdout.trim().split('\n').map((line) => JSON.parse(line) as Event).find(({ event }) => event === 'worker_failed');
+    assert.deepEqual(failed, { level: 'error', event: 'worker_failed', operation_id: 'executeWorkerTasks', startup_failure_code: 'postgres.08006' });
+    assert.doesNotMatch(output.stdout + output.stderr, /private|heartbeat secret|password|fixture:/iu);
+    assert.ok(names(worker).includes('batch.aborted'));
+    assert.ok(names(worker).includes('connection.stopped'));
+    assert.deepEqual(names(worker).filter((name) => cleanup.includes(name)), cleanup);
+    await assert.rejects(readFile(readyPath), { code: 'ENOENT' });
+  } finally { await worker.dispose(); }
+}));
 
 test('fatal unresponsive work retires isolated children and a fresh process replaces its stale heartbeat safely', () => fixture(async (directory) => {
   const path = join(directory, 'ready.json'); const failed = start('fatal-provider', path);

@@ -12,6 +12,10 @@ import {
   type NotificationDriverRegistrationScope,
   type NotificationTransactionRunner,
   type NotificationTransport,
+  type NotificationSourceResolver,
+  type DriverAttachment,
+  notificationAttachmentLimits,
+  validateNotificationAttachments,
 } from '@platform/notification-contracts';
 import { HttpJsonNotificationDriver } from './http-driver.ts';
 import { DeliveryPayloadVault } from './payload-vault.ts';
@@ -51,6 +55,12 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
   private fatal?: TaskHandlerUnresponsiveError;
   private activeDeliveries = 0;
   private processingBatch = false;
+  private readonly sourceResolvers = new Map<string, NotificationSourceResolver>();
+
+  registerSourceResolver(owner: string, resolver: NotificationSourceResolver): void {
+    if (!/^[a-z][a-z0-9-]{0,63}$/u.test(owner) || this.sourceResolvers.has(owner)) throw new Error('Invalid or duplicate notification source owner.');
+    this.sourceResolvers.set(owner, resolver);
+  }
 
   constructor(
     repository: NotificationDeliveryRepositoryContract | undefined = undefined,
@@ -136,6 +146,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     input: UnboundNotificationInput,
   ): Promise<UnboundPreparedQueuedNotification> {
     if (this.fatal) throw this.fatal;
+    const privateIdentity = JSON.stringify([input.source ?? null, input.attachments ?? null]);
     const filteredInput = await this.hooks.applyFilters(
       'core.notifications.delivery.before_enqueue',
       input,
@@ -145,6 +156,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
       throw new NotificationSendFailedError('A prepared notification cannot bind its recipient user.');
     }
     const notification = this.normalizeForStorage(filteredInput);
+    if (privateIdentity !== JSON.stringify([notification.source ?? null, notification.attachments ?? null])) throw new NotificationSendFailedError('A notification hook cannot replace its private source identity.');
     if (notification.deliveryMode !== 'queued') {
       throw new NotificationSendFailedError('Transactional notification reservation must be queued.');
     }
@@ -353,11 +365,27 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     if (!driver.ready(payload.channel)) {
       throw new NotificationSendFailedError('The saved notification provider is unavailable.', false);
     }
-    const result = await runDriverAttempt(
-      (context) => driver.send(payload.channel, {
+    const scope = { networkId: claim.networkId, siteId: claim.siteId, signal };
+    const resolver = payload.source ? this.sourceResolvers.get(payload.source.owner) : undefined;
+    if (payload.source && !resolver) throw new NotificationSendFailedError('The notification source is unavailable.');
+    let attachments: readonly DriverAttachment[] = [];
+    try {
+      const result = await runDriverAttempt(
+      async (context) => {
+        if (payload.source && resolver) {
+          const attemptScope = { ...scope, signal: context.signal };
+          await resolver.assertActive(payload.source, attemptScope);
+          attachments = await resolver.resolveAttachments(payload.source, payload.attachments ?? [], attemptScope);
+          validateResolvedAttachments(attachments, payload.attachments?.length ?? 0);
+          await resolver.assertActive(payload.source, attemptScope);
+        }
+        context.signal.throwIfAborted();
+        return driver.send(payload.channel, {
         ...payload.message,
+        ...(attachments.length ? { attachments } : {}),
         idempotencyKey: providerIdempotencyKey(claim.networkId, claim.siteId, claim.idempotencyKey),
-      }, context),
+      }, context);
+      },
       this.driverAttemptTimeoutMs,
       () => this.clock.now(),
       signal,
@@ -369,7 +397,10 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
         this.onUnresponsive();
       },
     );
-    return result.providerMessageId;
+      return result.providerMessageId;
+    } finally {
+      for (const attachment of attachments) if (attachment?.content instanceof Uint8Array) attachment.content.fill(0);
+    }
   }
 
   private retryAt(attempt: number): Date {
@@ -377,6 +408,11 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     const jitter = 0.8 + Math.min(1, Math.max(0, this.clock.random())) * 0.4;
     return new Date(this.clock.now() + Math.round(exponential * jitter));
   }
+}
+
+function validateResolvedAttachments(attachments: readonly DriverAttachment[], expected: number): void {
+  if (!Array.isArray(attachments) || attachments.length !== expected || attachments.length > notificationAttachmentLimits.maximumCount) throw new NotificationSendFailedError('The private attachment set is unavailable.');
+  validateNotificationAttachments(attachments, 'mail');
 }
 
 async function runDriverAttempt<T>(

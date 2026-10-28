@@ -35,6 +35,7 @@ export type PutSitePostTypeInput = {
 export type PostFieldSchema = FieldSchemaDefinition & { context_key: 'post' };
 
 export type PostFieldValues = {
+  locked_occurrences?: Array<{ field_key: string; occurrence_path: string[] }>;
   schema: PostFieldSchema;
   answers: Array<{ field_key: string; occurrence_path: string[]; value: FieldValue }>;
   revision: string;

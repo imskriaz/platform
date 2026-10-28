@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider, QueryObserver, type QueryObserverOptions } from '@tanstack/react-query';
-import { ApiError, queryKeys, useActiveLanguages, useAdminTerm, useAdminTerms, useSiteSettings } from './index.ts';
+import { ApiError, queryKeys, useActiveLanguages, useAdminTerm, useAdminTerms, useSiteSettings, useApiInfo, useAuthSession, useAdminEnvironment } from './index.ts';
 
 type Family = 'list' | 'detail' | 'settings' | 'languages';
 const families: Family[] = ['list', 'detail', 'settings', 'languages'];
@@ -81,6 +81,28 @@ function lateResponse(value: unknown, cancelled: () => void): Response {
     cancel: cancelled,
   }), { headers: { 'content-type': 'application/json' } });
 }
+
+test('tenant and authentication boundary hooks cancel their transport when the owning cache retires', async (t) => {
+  const calls = controlledFetch(t);
+  const probes = [
+    { key: queryKeys.info, Component: function InfoProbe() { useApiInfo(); return null; } },
+    { key: queryKeys.session, Component: function SessionProbe() { useAuthSession(); return null; } },
+    { key: queryKeys.adminEnvironment, Component: function EnvironmentProbe() { useAdminEnvironment(); return null; } },
+  ];
+  for (const [index, probe] of probes.entries()) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    try {
+      renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(probe.Component)));
+      const query = client.getQueryCache().find({ queryKey: probe.key, exact: true }); assert.ok(query);
+      const cancelled = assert.rejects(query.fetch());
+      await until(() => calls.length === index + 1);
+      client.clear();
+      assert.equal(calls[index]!.signal.aborted, true);
+      calls[index]!.resolve(Response.json({})); await cancelled;
+      assert.equal(client.getQueryCache().getAll().length, 0);
+    } finally { calls[index]?.resolve(Response.json({})); client.clear(); }
+  }
+});
 
 test('pilot reads and active languages finish normally and abort late transport after the last observer unmounts', { timeout: 10_000 }, async (t) => {
   const calls = controlledFetch(t);

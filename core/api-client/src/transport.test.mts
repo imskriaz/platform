@@ -4,6 +4,25 @@ import { ApiClient, ApiError } from './transport.ts';
 
 const term = { id: '1', network_id: '2', inherited: false, translation_group_id: '1', taxonomy: 'category', locale: 'en', name: 'Example', slug: 'example', sort_order: 0, status: 'active', post_count: 0, created_at: '2026-10-11T00:00:00Z', updated_at: '2026-10-11T00:00:00Z', revision: 'a'.repeat(43) };
 
+test('shared session and admin reads reject incomplete identities before caller or cache publication', async () => {
+  const user = { id: '31', email: 'member@example.test', display_name: 'Member', platform_admin: false, network_member: true };
+  const environment = { user, network_id: '7', network_name: 'Network', site_id: '11', site_name: 'Site', site_url: 'https://example.test',
+    site_icon_url: null, platform_url: null, platform_admin: false, network_admin: false, site_admin: true, platform_site: false, multisite: true };
+  for (const [path, valid, invalid] of [
+    ['/api/v1/auth/session', { authenticated: true, user }, [{}, { authenticated: 'true' }, { authenticated: true }, { authenticated: true, user: { id: '31' } }]],
+    ['/api/v1/admin/environment', environment, [{}, { site_admin: true }, { ...environment, user: {} }, { ...environment, site_admin: 'true' }]],
+  ] as const) {
+    for (const payload of invalid) {
+      const client = new ApiClient({ baseUrl: 'https://example.test', transport: async () => Response.json(payload) });
+      await assert.rejects(() => client.request(path), (error: unknown) => error instanceof ApiError && error.code === 'invalid_response');
+    }
+    const client = new ApiClient({ baseUrl: 'https://example.test', transport: async () => Response.json(valid) });
+    assert.deepEqual(await client.request(path), valid);
+  }
+  const anonymous = new ApiClient({ baseUrl: 'https://example.test', transport: async () => Response.json({ authenticated: false }) });
+  assert.deepEqual(await anonymous.request('/api/v1/auth/session'), { authenticated: false });
+});
+
 test('migrated CRUD client rejects malformed request/response before cache or caller publication and never retries writes', async () => {
   let calls = 0;
   const client = new ApiClient({ baseUrl: 'https://example.test/api/v1', transport: async () => { calls++; return Response.json(term, { status: 201 }); } });

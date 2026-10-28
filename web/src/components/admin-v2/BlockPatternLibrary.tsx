@@ -78,7 +78,7 @@ export function BlockPatternLibrary({ postId, locale, selectedBlocks = [], disab
     <Button type="button" disabled={frozen || !selectedBlocks.length} onClick={() => open()}>{__('Create pattern from selection')}</Button>
     {list.isLoading && <LoadingState />}{list.isError && <><ErrorState title={__('Could not load saved patterns')} /><Button type="button" onClick={() => void list.refetch()}>{__('Reload patterns')}</Button></>}
     {notice && <p role="alert">{notice}</p>}
-    {list.data?.items.map(pattern => <article key={pattern.id} className="grid gap-2 rounded border p-3">
+    {list.data?.items.map(pattern => <article key={pattern.id} className="grid gap-2 rounded-[var(--site-card-radius)] border border-[var(--border)] p-3">
       <p className="font-medium">{pattern.name}</p><p className="text-sm break-words">{pattern.description}</p>
       <p className="text-sm">{__(pattern.mode === 'synced' ? 'Synchronized pattern' : 'Copied pattern')}{pattern.published_revision !== pattern.revision ? ` · ${__('Unpublished changes')}` : ''}</p>
       <div className="flex flex-wrap gap-2"><Button type="button" size="sm" disabled={frozen} onClick={() => setLookup({ owner, summary: pattern, action: 'copied' })}>{__('Insert independent copy')}</Button>

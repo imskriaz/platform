@@ -159,6 +159,8 @@ export type FormConfirmation = Schemas['FormConfirmation'];
 export type FormConfirmationCondition = Schemas['FormConfirmationCondition'];
 export type FormConfirmationRule = Schemas['FormConfirmationRule'];
 export type FormNotification = Schemas['FormNotification'];
+export type FormWebhook = Schemas['FormWebhook'];
+export type FormSubmissionExport = Schemas['FormSubmissionExport'];
 export type FormSpamProtection = Schemas['FormSpamProtection'];
 export type FormPage = Schemas['FormPage'];
 export type CreateFormInput = Schemas['CreateForm'];
@@ -508,7 +510,7 @@ function extensionListQueryKey(
 export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, ApiError>, 'queryKey' | 'queryFn'>) {
   return useQuery({
     queryKey: queryKeys.info,
-    queryFn: () => browserApi.request<ApiInfo>('/api/v1/info'),
+    queryFn: ({ signal }) => browserApi.request<ApiInfo>('/api/v1/info', { signal }),
     ...options,
   });
 }
@@ -539,7 +541,7 @@ export function useAuthSession(
 ) {
   return useQuery({
     queryKey: queryKeys.session,
-    queryFn: () => browserApi.request<AuthSession>('/api/v1/auth/session'),
+    queryFn: ({ signal }) => browserApi.request<AuthSession>('/api/v1/auth/session', { signal }),
     retry: false,
     ...options,
   });
@@ -1728,7 +1730,7 @@ export function useReplacePostTermAssignment(
 export function useAdminEnvironment() {
   return useQuery({
     queryKey: queryKeys.adminEnvironment,
-    queryFn: () => browserApi.request<AdminEnvironment>('/api/v1/admin/environment'),
+    queryFn: ({ signal }) => browserApi.request<AdminEnvironment>('/api/v1/admin/environment', { signal }),
     retry: false,
     staleTime: 5 * 60 * 1000,
   });

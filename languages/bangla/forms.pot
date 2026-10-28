@@ -1,0 +1,889 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Platform 1.0.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A form copy is awaiting confirmation. Retry retrieves the same copy. Dismissing this request can leave an existing copy in the list."
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Add a condition. Empty rules do not match any response."
+msgstr ""
+
+msgid "Add condition"
+msgstr ""
+
+msgid "Add conditional confirmation"
+msgstr ""
+
+msgid "Add integration"
+msgstr ""
+
+msgid "Add notification"
+msgstr ""
+
+msgid "Add page"
+msgstr ""
+
+msgid "Add your own fields to an empty form."
+msgstr ""
+
+msgid "Adds a hidden website field and rejects automated responses that fill it."
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "All conditions"
+msgstr ""
+
+msgid "Always"
+msgstr ""
+
+msgid "Any condition"
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "Audit history"
+msgstr ""
+
+msgid "Automatic progress saving stopped. Previously saved answers remain until you delete them or they expire."
+msgstr ""
+
+msgid "Back to builder"
+msgstr ""
+
+msgid "Blank form"
+msgstr ""
+
+msgid "Body"
+msgstr ""
+
+msgid "Bulk actions"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Cancel request"
+msgstr ""
+
+msgid "Check again"
+msgstr ""
+
+msgid "Check availability"
+msgstr ""
+
+msgid "Check or retry file"
+msgstr ""
+
+msgid "Check whether the form was created, or retry with its original name. Dismissing this request can leave a form in the list."
+msgstr ""
+
+msgid "Check your fields and confirmation settings, then try again."
+msgstr ""
+
+msgid "Checking file…"
+msgstr ""
+
+msgid "Checking your response…"
+msgstr ""
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Choose a form"
+msgstr ""
+
+msgid "Choose a non-empty file up to {size} MB."
+msgstr ""
+
+msgid "Choose a valid form to embed."
+msgstr ""
+
+msgid "Choose the first matching confirmation after a response. Rules are evaluated in order; the default is used when none match."
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Closes at (UTC)"
+msgstr ""
+
+msgid "Closing must follow opening. The response limit must be a whole number from 1 to 1,000,000. Retention must be a whole number from 1 to 3,650 days."
+msgstr ""
+
+msgid "Confirmation rule name"
+msgstr ""
+
+msgid "Confirmation type"
+msgstr ""
+
+msgid "Confirmations"
+msgstr ""
+
+msgid "Contains"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Copy a tag into a message, email subject or body. Links and recipients stay unchanged."
+msgstr ""
+
+msgid "Copying…"
+msgstr ""
+
+msgid "Create form"
+msgstr ""
+
+msgid "Create your first form"
+msgstr ""
+
+msgid "Creating…"
+msgstr ""
+
+msgid "Creation is not confirmed. Retry with the original name to recover the same request."
+msgstr ""
+
+msgid "Default confirmation"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Delete partial entry"
+msgstr ""
+
+msgid "Delete partial entry?"
+msgstr ""
+
+msgid "Delete saved progress"
+msgstr ""
+
+msgid "Delete saved template"
+msgstr ""
+
+msgid "Delete this reusable template?"
+msgstr ""
+
+msgid "Deleting template…"
+msgstr ""
+
+msgid "Deleting…"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Details unavailable"
+msgstr ""
+
+msgid "Discard your unsaved form changes?"
+msgstr ""
+
+msgid "Dismiss request"
+msgstr ""
+
+msgid "Does not equal"
+msgstr ""
+
+msgid "Downloading…"
+msgstr ""
+
+msgid "Duplicate selected"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Edit form"
+msgstr ""
+
+msgid "Email attachments"
+msgstr ""
+
+msgid "Enable honeypot spam protection"
+msgstr ""
+
+msgid "Enabled"
+msgstr ""
+
+msgid "Entries"
+msgstr ""
+
+msgid "Equals"
+msgstr ""
+
+msgid "Export PDF"
+msgstr ""
+
+msgid "Export all"
+msgstr ""
+
+msgid "Export definition"
+msgstr ""
+
+msgid "Export selected"
+msgstr ""
+
+msgid "Exported"
+msgstr ""
+
+msgid "Exporting…"
+msgstr ""
+
+msgid "Field"
+msgstr ""
+
+msgid "File recovery storage is unavailable. Enable browser storage and reload before choosing a file."
+msgstr ""
+
+msgid "Form"
+msgstr ""
+
+msgid "Form ID"
+msgstr ""
+
+msgid "Form name"
+msgstr ""
+
+msgid "Form pages"
+msgstr ""
+
+msgid "Form responses"
+msgstr ""
+
+msgid "Form settings"
+msgstr ""
+
+msgid "Form settings sections"
+msgstr ""
+
+msgid "Form unavailable"
+msgstr ""
+
+msgid "Forms"
+msgstr ""
+
+msgid "Forms unavailable"
+msgstr ""
+
+msgid "Import definition"
+msgstr ""
+
+msgid "In progress"
+msgstr ""
+
+msgid "Inactive"
+msgstr ""
+
+msgid "Included fields"
+msgstr ""
+
+msgid "Integration"
+msgstr ""
+
+msgid "Integrations"
+msgstr ""
+
+msgid "Invalid form definition file"
+msgstr ""
+
+msgid "Is empty"
+msgstr ""
+
+msgid "Is not empty"
+msgstr ""
+
+msgid "Keep editing"
+msgstr ""
+
+msgid "Leave blank for no schedule, limit, or automatic response expiry. Saved answers do not reserve a response slot."
+msgstr ""
+
+msgid "Load saved answers"
+msgstr ""
+
+msgid "Loading forms…"
+msgstr ""
+
+msgid "Loading form…"
+msgstr ""
+
+msgid "Loading responses…"
+msgstr ""
+
+msgid "Loading response…"
+msgstr ""
+
+msgid "Loading templates…"
+msgstr ""
+
+msgid "Loading {label}…"
+msgstr ""
+
+msgid "Manage all forms"
+msgstr ""
+
+msgid "Manual redaction"
+msgstr ""
+
+msgid "Match"
+msgstr ""
+
+msgid "Merge tag"
+msgstr ""
+
+msgid "Merge tags"
+msgstr ""
+
+msgid "Message"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "Move up"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "No audit events yet."
+msgstr ""
+
+msgid "No forms match your search"
+msgstr ""
+
+msgid "No forms match your search."
+msgstr ""
+
+msgid "No forms match “{search}”."
+msgstr ""
+
+msgid "No value required"
+msgstr ""
+
+msgid "No {status} forms"
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Opens at (UTC)"
+msgstr ""
+
+msgid "Operator"
+msgstr ""
+
+msgid "Original name"
+msgstr ""
+
+msgid "PDF"
+msgstr ""
+
+msgid "PDF design and export"
+msgstr ""
+
+msgid "PDF export preview"
+msgstr ""
+
+msgid "Page path"
+msgstr ""
+
+msgid "Page {number}"
+msgstr ""
+
+msgid "Partial entries"
+msgstr ""
+
+msgid "Partial entries for {name}"
+msgstr ""
+
+msgid "Partial entries unavailable"
+msgstr ""
+
+msgid "Preview and export PDF"
+msgstr ""
+
+msgid "Preview ignores the schedule and response limit."
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Progress is private to your account and expires after 30 days. Turn saving off to stop future saves, or delete saved progress."
+msgstr ""
+
+msgid "Publish"
+msgstr ""
+
+msgid "Publish form"
+msgstr ""
+
+msgid "Publish {name}?"
+msgstr ""
+
+msgid "Publishing…"
+msgstr ""
+
+msgid "Recipients"
+msgstr ""
+
+msgid "Recover form copy"
+msgstr ""
+
+msgid "Recover form creation"
+msgstr ""
+
+msgid "Redact"
+msgstr ""
+
+msgid "Redact response"
+msgstr ""
+
+msgid "Redact this response?"
+msgstr ""
+
+msgid "Redacted"
+msgstr ""
+
+msgid "Redacting…"
+msgstr ""
+
+msgid "Redirect"
+msgstr ""
+
+msgid "Redirect URL"
+msgstr ""
+
+msgid "Reload"
+msgstr ""
+
+msgid "Reload server version"
+msgstr ""
+
+msgid "Reloading…"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Remove file"
+msgstr ""
+
+msgid "Remove integration"
+msgstr ""
+
+msgid "Remove notification"
+msgstr ""
+
+msgid "Removing file…"
+msgstr ""
+
+msgid "Reset preview"
+msgstr ""
+
+msgid "Resolve these field issues before publishing."
+msgstr ""
+
+msgid "Respondent preview"
+msgstr ""
+
+msgid "Response availability and privacy"
+msgstr ""
+
+msgid "Response details"
+msgstr ""
+
+msgid "Response received"
+msgstr ""
+
+msgid "Response recovery"
+msgstr ""
+
+msgid "Response retention (days)"
+msgstr ""
+
+msgid "Response unavailable"
+msgstr ""
+
+msgid "Responses"
+msgstr ""
+
+msgid "Responses received by {name}"
+msgstr ""
+
+msgid "Responses unavailable"
+msgstr ""
+
+msgid "Resume link"
+msgstr ""
+
+msgid "Retention policy"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
+
+msgid "Retry copy"
+msgstr ""
+
+msgid "Retry creation"
+msgstr ""
+
+msgid "Retry the same response"
+msgstr ""
+
+msgid "Review and publish"
+msgstr ""
+
+msgid "Review and start another response"
+msgstr ""
+
+msgid "Review and try again"
+msgstr ""
+
+msgid "Review current form"
+msgstr ""
+
+msgid "Review saved answers"
+msgstr ""
+
+msgid "Routing key"
+msgstr ""
+
+msgid "Rule {number} · evaluated in order"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Save and continue"
+msgstr ""
+
+msgid "Save as reusable template"
+msgstr ""
+
+msgid "Save as template"
+msgstr ""
+
+msgid "Save form"
+msgstr ""
+
+msgid "Save progress as I continue"
+msgstr ""
+
+msgid "Save template"
+msgstr ""
+
+msgid "Save this validated field layout for your future forms. It is private to your account on this Site."
+msgstr ""
+
+msgid "Saving answers…"
+msgstr ""
+
+msgid "Saving…"
+msgstr ""
+
+msgid "Search forms"
+msgstr ""
+
+msgid "Search member IDs"
+msgstr ""
+
+msgid "Search responses"
+msgstr ""
+
+msgid "Searching forms…"
+msgstr ""
+
+msgid "Select a merge tag"
+msgstr ""
+
+msgid "Selected private files are sent with the email. Delivered copies cannot be recalled."
+msgstr ""
+
+msgid "Send an email after a response is saved."
+msgstr ""
+
+msgid "Send only when conditions match"
+msgstr ""
+
+msgid "Send selected answers through the configured CRM webhook channel. Use its routing key; configure credentials and destination in Channels."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Show message"
+msgstr ""
+
+msgid "Show page"
+msgstr ""
+
+msgid "Shown when no conditional rule matches."
+msgstr ""
+
+msgid "Sign in"
+msgstr ""
+
+msgid "Sign in again"
+msgstr ""
+
+msgid "Sign in again with the same account to recover your file."
+msgstr ""
+
+msgid "Sign in to complete this form."
+msgstr ""
+
+msgid "Sign in with the same account to recover your response."
+msgstr ""
+
+msgid "Signed-in member"
+msgstr ""
+
+msgid "Some saved answers cannot be restored because their fields changed or are no longer available. Omitted answers: {count}"
+msgstr ""
+
+msgid "Start a new saved response"
+msgstr ""
+
+msgid "Start blank or choose a template. You can edit every field."
+msgstr ""
+
+msgid "Subject"
+msgstr ""
+
+msgid "Submit"
+msgstr ""
+
+msgid "Submit another response"
+msgstr ""
+
+msgid "Submitted"
+msgstr ""
+
+msgid "Submitting…"
+msgstr ""
+
+msgid "Switch form. Current form: {name}"
+msgstr ""
+
+msgid "Template"
+msgstr ""
+
+msgid "Template name"
+msgstr ""
+
+msgid "Templates could not be loaded. You can create a blank form or retry."
+msgstr ""
+
+msgid "Thank you. Your response has been received."
+msgstr ""
+
+msgid "The PDF uses this form’s title, description, sections, and fields in a print-ready layout."
+msgstr ""
+
+msgid "The answers were redacted and are no longer available."
+msgstr ""
+
+msgid "The copy may already exist. Retry to recover it."
+msgstr ""
+
+msgid "The copy recovery address is invalid. Check the forms list before starting another copy."
+msgstr ""
+
+msgid "The creation recovery address is invalid. Check the forms list before starting another form."
+msgstr ""
+
+msgid "The file could not be downloaded."
+msgstr ""
+
+msgid "The form may already exist. Check again or retry with the original name."
+msgstr ""
+
+msgid "The form or file changed. Remove this file, reload the form and choose it again."
+msgstr ""
+
+msgid "The form will accept responses wherever it is embedded."
+msgstr ""
+
+msgid "The original form or its copy is unavailable."
+msgstr ""
+
+msgid "The partial entry could not be deleted. Retry to check its current state."
+msgstr ""
+
+msgid "The recovery address could not be cleared."
+msgstr ""
+
+msgid "The recovery address could not be saved. No copy was requested."
+msgstr ""
+
+msgid "The recovery address could not be saved. No form was requested."
+msgstr ""
+
+msgid "The request could not be completed."
+msgstr ""
+
+msgid "The response could not be redacted. Retry to check its current state."
+msgstr ""
+
+msgid "The response export could not be completed. Try again or narrow the search."
+msgstr ""
+
+msgid "The same fields are shown in a print-ready layout. Choose “Save as PDF” in the print dialog."
+msgstr ""
+
+msgid "The template could not be saved. Try again."
+msgstr ""
+
+msgid "This copy request expired or conflicts with an earlier request."
+msgstr ""
+
+msgid "This creation request expired or its original name or template does not match. Check the forms list."
+msgstr ""
+
+msgid "This file is unavailable. Remove it and choose a file again."
+msgstr ""
+
+msgid "This form changed since your answers were saved. Review the current form before continuing."
+msgstr ""
+
+msgid "This form changed while you were completing it. Reload the form, review the latest questions, and submit again."
+msgstr ""
+
+msgid "This form has reached its response limit. Your answers are still here."
+msgstr ""
+
+msgid "This form is closed. Your answers are still here."
+msgstr ""
+
+msgid "This form is not accepting responses yet. Your answers are still here."
+msgstr ""
+
+msgid "This form is not available."
+msgstr ""
+
+msgid "This older response has no saved confirmation. Check your entries before starting another response."
+msgstr ""
+
+msgid "This permanently removes the stored answers and marks the response as redacted. The action cannot be undone."
+msgstr ""
+
+msgid "This removes the saved answers and resume link. The member can start a new saved response."
+msgstr ""
+
+msgid "This response has no answers."
+msgstr ""
+
+msgid "This saved response has expired. Start a new saved response to keep your current answers."
+msgstr ""
+
+msgid "Too many recent forms. Retry this request later."
+msgstr ""
+
+msgid "Total response limit"
+msgstr ""
+
+msgid "Try your form. Responses are not saved and links stay in preview."
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Untitled form"
+msgstr ""
+
+msgid "Uploading file…"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "View responses"
+msgstr ""
+
+msgid "We could not confirm deletion. Load saved answers to check the current version, then retry deleting saved progress."
+msgstr ""
+
+msgid "We could not confirm your response. Check again before starting another response."
+msgstr ""
+
+msgid "You are offline. Your answers stay here; edit again or choose Save and continue when connected."
+msgstr ""
+
+msgid "Your access changed before the copy could be recovered."
+msgstr ""
+
+msgid "Your access changed before the form could be recovered."
+msgstr ""
+
+msgid "Your answers are saved until {expires}. Keep this link and sign in with the same account to continue."
+msgstr ""
+
+msgid "Your answers could not be saved. They are still here; try again. If another tab changed this saved response, reload it or start a new saved response."
+msgstr ""
+
+msgid "Your compatible answers are restored. Review the form, then save your answers before submitting."
+msgstr ""
+
+msgid "Your earlier response may have been received. Starting another can create a duplicate."
+msgstr ""
+
+msgid "Your file could not be confirmed. Retry with the same file, or remove it before continuing."
+msgstr ""
+
+msgid "Your response was not submitted. Your answers are still here, so you can try again."
+msgstr ""
+
+msgid "Your saved answers are ready. Review them before submitting."
+msgstr ""
+
+msgid "Your saved answers could not be loaded. Reload to retry, or start a new saved response with the answers shown here."
+msgstr ""
+
+msgid "Your saved progress was deleted. Other answers stay here until you leave or submit. Select files again if needed."
+msgstr ""
+
+msgid "Your sign-in expired. Sign in again before saving your answers."
+msgstr ""
+
+msgid "Your sign-in expired. Sign in again before submitting."
+msgstr ""
+
+msgid "Your sign-in expired. Sign in again to resume your saved answers."
+msgstr ""
+
+msgid "section"
+msgstr ""
+
+msgid "sections"
+msgstr ""
+
+msgid "this form"
+msgstr ""
+
+msgid "{name} responses"
+msgstr ""
+
+msgid "{sections} {sectionLabel} · {fields} fields"
+msgstr ""
+
+msgid "{size} KB"
+msgstr ""
+

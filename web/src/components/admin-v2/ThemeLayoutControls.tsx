@@ -31,7 +31,7 @@ export function ThemeLayoutControls({ section, layout, theme, version, onChange 
   </div>;
   return <div className="grid gap-3">{THEME_LAYOUT_VIEWPORTS.map((viewport) => {
     const item = layout.responsive.find((entry) => entry.viewport === viewport);
-    return <fieldset key={viewport} className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md border border-[var(--border)] p-3"><legend>{__(VIEWPORT_LABELS[viewport])}</legend>{Object.entries(THEME_RESPONSIVE_FIELDS).map(([field, [minimum, maximum]]) => {
+    return <fieldset key={viewport} className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-[var(--site-card-radius)] border border-[var(--border)] p-3"><legend>{__(VIEWPORT_LABELS[viewport])}</legend>{Object.entries(THEME_RESPONSIVE_FIELDS).map(([field, [minimum, maximum]]) => {
       const key = field as keyof typeof THEME_RESPONSIVE_FIELDS;
       return <label key={field} className="grid min-w-0 gap-1">{__(FIELD_LABELS[key])}<Input className="min-h-11" type="number" min={minimum} max={maximum} step={1} value={item?.[key] ?? ''} placeholder={__('Default')} onChange={(event) => {
         const changed: ThemeResponsiveLayout = { viewport, page_gutter: null, header_height: null, content_width: null, navigation_width: null, ...item, [key]: event.target.value === '' ? null : Number(event.target.value) };

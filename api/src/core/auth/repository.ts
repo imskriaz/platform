@@ -39,7 +39,7 @@ type UserRow = {
   display_name: string;
   platform_admin: boolean;
   network_role: 'member' | 'network_admin';
-  network_member: boolean;
+  network_member: boolean | null;
 };
 
 type PasswordRow = UserRow & {
@@ -576,7 +576,7 @@ function userFromRow(row: UserRow): AuthUser {
     display_name: row.display_name,
     platform_admin: row.platform_admin,
     ...(row.network_role ? { network_role: row.network_role } : {}),
-    network_member: row.network_member,
+    network_member: row.network_member === true,
   };
 }
 

@@ -134,8 +134,8 @@ test('keeps icon fields clear at every Site Design System density', async () => 
   assert.match(source, /className="login-icon-field login-password-field h-11/);
   assert.match(source, /start-\[var\(--site-input-padding\)\]/);
   assert.match(source, /size-\[var\(--site-icon-size\)\]/);
-  assert.match(globalStyles, /:where\(\[data-site-theme\]\) :where\(input, select, textarea\) \{/u);
-  assert.match(globalStyles, /:where\(\[data-site-theme\]\) :where\(input, select, textarea\):focus-visible \{/u);
+  assert.match(globalStyles, /:where\(\[data-site-theme\]\) :where\(input, select, textarea\):not\(:where\(\.radix-themes \*\)\) \{/u);
+  assert.match(globalStyles, /:where\(\[data-site-theme\]\) :where\(input, select, textarea\):not\(:where\(\.radix-themes \*\)\):focus-visible \{/u);
   assert.doesNotMatch(globalStyles, /\.site-theme-community :is\(input, select, textarea\)/u);
   assert.match(globalStyles, /:where\(\[data-site-theme\]\) \.login-icon-field \{\s*padding-inline-start: calc\(var\(--site-input-padding\) \+ var\(--site-icon-size\) \+ var\(--site-component-gap\)\);/u);
   assert.match(globalStyles, /:where\(\[data-site-theme\]\) \.login-password-field \{\s*padding-inline-end: calc\(var\(--site-input-padding\) \+ var\(--site-control-height\)\);/u);

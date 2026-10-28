@@ -65,7 +65,8 @@ export function PostCategoriesPanel({ scope: editorScope, beginMutation, endMuta
           <TabsTrigger value="all" disabled={disabled || create.isPending}>{__('All Categories')}</TabsTrigger>
           <TabsTrigger value="used" disabled={disabled || create.isPending}>{__('Most Used')}</TabsTrigger>
         </TabsList>
-        <TabsContent value={tab} className="max-h-44 overflow-y-auto border border-t-0 border-[var(--border)] bg-[var(--surface)] p-2">
+        {(['all', 'used'] as const).map((section) => <TabsContent key={section} value={section} className="max-h-44 overflow-y-auto border border-t-0 border-[var(--border)] bg-[var(--surface)] p-2">
+        {tab === section && <>
         {(activeLanguages.isLoading || terms.loading) && <p className="py-2 text-xs text-[var(--text-secondary)]">{__('Loading categories…')}</p>}
         {visible.map(({ term, depth }) => (
           <label key={term.id} className="flex min-h-11 min-w-0 items-center gap-2 text-[13px]" style={{ paddingInlineStart: `min(calc(${depth} * var(--site-component-gap)), max(0px, calc(100% - 2 * var(--site-control-height))))` }}>
@@ -78,21 +79,22 @@ export function PostCategoriesPanel({ scope: editorScope, beginMutation, endMuta
         </label>)}
         {!activeLanguages.isLoading && !terms.loading && !localeAvailable && <p className="py-2 text-xs text-[var(--text-secondary)]">{__('Enable a Site language before choosing categories.')}</p>}
         {!activeLanguages.isLoading && !terms.loading && localeAvailable && visible.length === 0 && <p className="py-2 text-xs text-[var(--text-secondary)]">{__('No categories yet.')}</p>}
-        </TabsContent>
+        </>}
+        </TabsContent>)}
       </Tabs>
       <AdminTermChoiceControls choices={terms} taxonomy="category" disabled={disabled || create.isPending} />
       <button type="button" className="mt-2 min-h-11 text-xs text-[var(--link)] underline disabled:cursor-not-allowed disabled:opacity-60" disabled={!localeAvailable || disabled || create.isPending || value.length >= 100} onClick={() => setAdding((current) => !current)}>+ {__('Add Category')}</button>
       {adding && (
         <div className="mt-2 space-y-2 border-l-2 border-[var(--teal-600)] pl-2">
           <label className="sr-only" htmlFor="new-post-category">{__('New category name')}</label>
-          <Input id="new-post-category" className="rounded-none text-xs" disabled={disabled || create.isPending} maxLength={adminTermFieldLimits.name * 2} value={name} onChange={(event) => setName(event.target.value)} />
+          <Input id="new-post-category" className="text-xs" disabled={disabled || create.isPending} maxLength={adminTermFieldLimits.name * 2} value={name} onChange={(event) => setName(event.target.value)} />
           <label className="sr-only" htmlFor="new-post-category-parent">{__('Parent category')}</label>
           <NativeSelect id="new-post-category-parent" className="text-xs" disabled={disabled || create.isPending || terms.loading} value={parentTermID} onChange={(event) => setParentTermID(event.target.value)}>
             <option value="">{__('Parent Category')}</option>
             {parentTermID && !terms.items.some(term => term.id === parentTermID) && <option value={parentTermID} disabled>{__('Categories could not be loaded.')}</option>}
             {ordered.map(({ term, depth }) => <option key={term.id} value={term.id}>{'— '.repeat(depth)}{term.name}</option>)}
           </NativeSelect>
-          <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={disabled || !localeAvailable || !name.trim() || create.isPending || value.length >= 100} onClick={addCategory}>{__('Add New Category')}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={disabled || !localeAvailable || !name.trim() || create.isPending || value.length >= 100} onClick={addCategory}>{__('Add New Category')}</Button>
         </div>
       )}
       {create.error && <p className="mt-2 text-xs text-[var(--danger)]" role="alert">{__(termMutationError(create.error))}</p>}
@@ -143,13 +145,13 @@ export function PostTagsPanel({ scope: editorScope, beginMutation, endMutation, 
     <div className="p-3">
       <div className="flex items-center gap-2">
         <label className="sr-only" htmlFor="post-tags">{__('Tags')}</label>
-        <Input id="post-tags" className="min-w-0 flex-1 rounded-none" disabled={!localeAvailable || disabled || batchPending} value={input} maxLength={500} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addTags(); } }} />
-        <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={!localeAvailable || disabled || !input.trim() || batchPending || value.length >= 100} onClick={addTags}>{__('Add')}</Button>
+        <Input id="post-tags" className="min-w-0 flex-1" disabled={!localeAvailable || disabled || batchPending} value={input} maxLength={500} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addTags(); } }} />
+        <Button type="button" size="sm" variant="outline" disabled={!localeAvailable || disabled || !input.trim() || batchPending || value.length >= 100} onClick={addTags}>{__('Add')}</Button>
       </div>
       <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Separate tags with commas.')}</p>
       {selected.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1" aria-label={__('Selected tags')}>
-          {selected.map((term) => <button key={term.id} type="button" disabled={disabled || batchPending} className="min-h-11 max-w-full break-words border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs hover:border-[var(--danger-border)]" aria-label={`${__('Remove')} ${term.name}`} onClick={() => onChange(value.filter((id) => id !== term.id))}>{term.name} ×</button>)}
+          {selected.map((term) => <button key={term.id} type="button" disabled={disabled || batchPending} className="min-h-11 max-w-full break-words rounded-[var(--site-control-radius)] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs hover:border-[var(--danger-border)]" aria-label={`${__('Remove')} ${term.name}`} onClick={() => onChange(value.filter((id) => id !== term.id))}>{term.name} ×</button>)}
         </div>
       )}
       <AdminTermChoiceControls choices={terms} taxonomy="tag" disabled={disabled || batchPending} />

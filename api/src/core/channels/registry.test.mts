@@ -8,6 +8,13 @@ const driver = {
   ready: () => true, send: async () => ({}),
 };
 
+test('Plugin notification registration exposes the shared fail-closed outbound capability', async () => {
+  const registry = new NotificationChannelDriverRegistry();
+  const scope = registry.scope('plugin', ['network'], { NODE_ENV: 'production', NOTIFICATION_PROVIDER_ORIGINS: 'https://provider.example' });
+  await assert.rejects(async () => scope.providerHttp.request('https://evil.example/send', { method: 'POST', body: '{}' }), /endpoint is invalid/u);
+  await assert.rejects(async () => scope.providerHttp.request('http://127.0.0.1/send', { method: 'POST', body: '{}' }), /endpoint is invalid/u);
+});
+
 test('composes owned compiled Plugin drivers before freezing the final registry', () => {
   const registry = coreNotificationDrivers([{
     owner: 'plugin', allowedScopes: ['network'], registrar: (drivers) => drivers.register(driver),

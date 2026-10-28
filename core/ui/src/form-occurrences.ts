@@ -27,6 +27,15 @@ export function decodeFieldValueKey(valueKey: string): FieldValueIdentity {
   return { fieldKey: valueKey.slice(0, separatorIndex), occurrencePath };
 }
 
+export function fieldValueAnswers(values: FieldValueMap): { field_key: string; occurrence_path: string[]; value: FieldValue }[] {
+  return Object.entries(values)
+    .filter((entry): entry is [string, NonNullable<typeof entry[1]>] => entry[1] !== undefined)
+    .map(([valueKey, value]) => {
+      const identity = decodeFieldValueKey(valueKey);
+      return { field_key: identity.fieldKey, occurrence_path: identity.occurrencePath, value };
+    });
+}
+
 export function valuesForOccurrence(values: FieldValueMap, occurrencePath: readonly string[]): FieldValueMap {
   const result: Record<string, FieldValue | undefined> = {};
   for (const [valueKey, value] of Object.entries(values)) {

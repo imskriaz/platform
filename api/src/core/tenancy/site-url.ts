@@ -14,6 +14,7 @@ export class InvalidSiteURLError extends Error {}
 
 export function normalizeSiteURL(raw: string): SiteURL {
   const value = raw.trim();
+  if (value.length > MAX_SITE_URL_LENGTH) throw invalidSiteURL();
   if (value.includes('://')) return parseAbsoluteSiteURL(value);
   let candidate: URL;
   try {
@@ -31,11 +32,13 @@ export function parseAbsoluteSiteURL(raw: string): SiteURL {
   if (
     !value
     || value.length > MAX_SITE_URL_LENGTH
+    || !/^https?:\/\/[^/]/iu.test(value)
     || hasNonURLASCII(value)
     || value.includes('\\')
     || value.includes('%')
     || value.includes('?')
     || value.includes('#')
+    || value.includes('@')
   ) throw invalidSiteURL();
   rejectRawDotSegments(value);
 
@@ -51,6 +54,7 @@ export function parseAbsoluteSiteURL(raw: string): SiteURL {
 
   const scheme = parsed.protocol.slice(0, -1) as SiteURL['scheme'];
   const hostname = normalizeHostname(parsed.hostname);
+  if (hostname.startsWith('::ffff:')) throw invalidSiteURL();
   if (scheme === 'http' && !isDevelopmentHTTPHost(hostname)) throw invalidSiteURL();
 
   const port = parsed.port;
@@ -67,7 +71,7 @@ export function parseAbsoluteSiteURL(raw: string): SiteURL {
 }
 
 export function isDevelopmentHTTPHost(rawHostname: string): boolean {
-  const hostname = rawHostname.toLowerCase().replace(/\.$/u, '');
+  const hostname = rawHostname.toLowerCase().replace(/^\[|\]$/gu, '').replace(/\.$/u, '');
   if (hostname === 'localhost' || hostname.endsWith('.localhost')) return true;
   const version = isIP(hostname);
   if (version === 4) return isDevelopmentIPv4(hostname);
@@ -93,12 +97,15 @@ function normalizeHostname(raw: string): string {
 }
 
 function canonicalPath(pathname: string): string {
+  if (pathname.includes('%')) throw invalidSiteURL();
   if (!pathname || pathname === '/') return '/';
   const segments = pathname.split('/').filter(Boolean);
   if (segments.some((segment) => segment === '.' || segment === '..' || hasNonURLASCII(segment))) {
     throw invalidSiteURL();
   }
-  return segments.length === 0 ? '/' : `/${segments.join('/')}`;
+  const path = segments.length === 0 ? '/' : `/${segments.join('/')}`;
+  if (path.length > 2_048) throw invalidSiteURL();
+  return path;
 }
 
 function rejectRawDotSegments(value: string): void {

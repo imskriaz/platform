@@ -1,4 +1,5 @@
 import type { PostTypeDefinition, PublishedPostPage } from '@platform/api-client';
+import { fieldSourceLimits } from '@platform/field';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { createCoreHooks, type CoreHooks } from '../extensions/core-hooks.ts';
 import { InvalidPublishedPostError, publishedPostPermalink } from './permalink.ts';
@@ -6,6 +7,8 @@ import type {
   ActiveLanguageProvider,
   PostTypeCatalog,
   PublicPostListInput,
+  PublicPostReferenceInput,
+  PublishedPostReference,
   PublishedPost,
   PublishedPostRecord,
   PublishedPostRepositoryContract,
@@ -18,8 +21,11 @@ export class InvalidPostTypeCatalogError extends Error {}
 export interface PublicPostServiceContract {
   listPublished(tenant: TenantContext, input: PublicPostListInput): Promise<PublishedPostPage>;
 }
+export interface PublicPostReferenceServiceContract {
+  listPublishedReferences(tenant: TenantContext, input: PublicPostReferenceInput): Promise<PublishedPostReference[]>;
+}
 
-export class PublicPostService implements PublicPostServiceContract {
+export class PublicPostService implements PublicPostServiceContract, PublicPostReferenceServiceContract {
   private readonly repository: PublishedPostRepositoryContract;
   private readonly postTypes: PostTypeCatalog;
   private readonly languages: ActiveLanguageProvider;
@@ -68,6 +74,17 @@ export class PublicPostService implements PublicPostServiceContract {
       ...(records.archiveContext ? { archive_context: records.archiveContext } : {}),
     };
     return this.hooks.applyFilters('core.posts.public.list', page, tenant, input);
+  }
+
+  async listPublishedReferences(tenant: TenantContext, input: PublicPostReferenceInput): Promise<PublishedPostReference[]> {
+    if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > fieldSourceLimits.results
+      || (input.post_id !== undefined && (!/^[1-9][0-9]{0,18}$/u.test(input.post_id) || BigInt(input.post_id) > 9223372036854775807n))
+      || (input.search !== undefined && (typeof input.search !== 'string' || input.search.length > fieldSourceLimits.search || /[\u0000-\u001f\u007f]/u.test(input.search)))
+      || (input.locale !== undefined && !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(input.locale))) throw new InvalidPublishedPostError('Invalid public reference request.');
+    const definitions = publicDefinitions(this.sitePostTypes ? await this.sitePostTypes.effectiveTypes(tenant) : this.postTypes.types());
+    const records = await this.repository.listPublishedReferences(tenant, input, [...definitions.keys()]);
+    if (records.length > input.limit || records.some((record) => !definitions.has(record.post_type))) throw new InvalidPostTypeCatalogError('A public reference has no public post type.');
+    return records;
   }
 }
 
